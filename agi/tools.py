@@ -312,7 +312,7 @@ def _subagent_action(args: dict[str, Any]) -> dict[str, Any]:
 
 def build_default_registry() -> ToolRegistry:
     from .deploy import plan_promote, plan_rollback, plan_stage
-    from . import artifact_tools, capabilities, context_compaction, document_tools, fs_tools, image_tools, local_bridge, ocr_tools, office_tools, pdf_tools, shell_tools, subagent_tools, web_tools
+    from . import artifact_tools, capabilities, context_compaction, document_tools, fs_tools, fs_unified, image_tools, local_bridge, ocr_tools, office_tools, pdf_tools, shell_tools, subagent_tools, web_tools
 
     registry = ToolRegistry()
     for tool_id, handler, description in (
@@ -329,7 +329,7 @@ def build_default_registry() -> ToolRegistry:
         ("ocr.image", ocr_tools.image, "Extract text from an image via vision model"),
         ("ocr.pdf", ocr_tools.pdf, "OCR rendered PDF pages via vision model"),
     ):
-        hidden = tool_id in {"office.read", "pdf.read", "image.read", "ocr.image", "ocr.pdf"}
+        hidden = tool_id in {"office.read", "pdf.read", "image.read", "ocr.image", "ocr.pdf"} or tool_id.startswith("fs.")
         registry.register(ToolSpec(tool_id, handler, "read", frozenset({"main", "sub"}), description, hidden=hidden))
     registry.register(ToolSpec("document.read", document_tools.read, "read",
                                frozenset({"main", "sub"}), "Read Office/PDF/image, optional OCR"))
@@ -343,7 +343,8 @@ def build_default_registry() -> ToolRegistry:
         ("shell.write", shell_tools.run_write, "Allowlisted mkdir/copy/move (approval required)"),
         ("office.write", office_tools.write, "Write docx/xlsx/pptx (approval required)"),
     ):
-        registry.register(ToolSpec(tool_id, handler, "write", frozenset({"main", "sub"}), description))
+        registry.register(ToolSpec(tool_id, handler, "write", frozenset({"main", "sub"}), description,
+                                   hidden=tool_id.startswith("fs.")))
     registry.register(ToolSpec("shell.run", shell_tools.run, "read", frozenset({"main", "sub"}),
                                "Run a read-only allowlisted shell command"))
     for tool_id, local_tool in (
@@ -362,7 +363,8 @@ def build_default_registry() -> ToolRegistry:
     ):
         registry.register(ToolSpec(tool_id, lambda a, t=local_tool: local_bridge.run_readonly(t, a),
                                    "read", frozenset({"main"}),
-                                   "Read-only local runtime " + local_tool))
+                                   "Read-only local runtime " + local_tool,
+                                   hidden=tool_id.startswith("local.fs.")))
     for tool_id, local_tool in (
         ("local.fs.write", "fs.write"),
         ("local.fs.edit", "fs.edit"),
@@ -374,7 +376,8 @@ def build_default_registry() -> ToolRegistry:
     ):
         registry.register(ToolSpec(tool_id, lambda a, t=local_tool: local_bridge.start(t, a),
                                    "write", frozenset({"main"}),
-                                   "Queue a local write; local runtime requires approval"))
+                                   "Queue a local write; local runtime requires approval",
+                                   hidden=tool_id.startswith("local.fs.")))
     registry.register(ToolSpec("node.health", health, "read", frozenset({"main", "sub"}),
                                "Read /health from a SASES node"))
     def workflow_run(args: dict) -> dict:
@@ -425,6 +428,8 @@ def build_default_registry() -> ToolRegistry:
                     deps.discard(node_id)
         return {"ok": True, "results": results}
 
+    registry.register(ToolSpec("fs", fs_unified.run, "read", frozenset({"main", "sub"}),
+                               "Unified filesystem action: list/read/grep/glob/write/edit/mkdir/copy/move/delete"))
     registry.register(ToolSpec("workflow.run", workflow_run, "read", frozenset({"main"}),
                                "Run a bounded read-only tool workflow"))
     for tool_id, handler, risk, desc in (
