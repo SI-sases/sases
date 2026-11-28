@@ -12,6 +12,11 @@ def run(args: dict) -> dict:
     scope = str(args.get("scope") or "server").lower()
     if action not in READ_ACTIONS | WRITE_ACTIONS:
         return {"ok": False, "error": f"unknown fs action: {action}"}
+    if action == "delete":
+        from . import repair_grants
+        blocked = repair_grants.gate(args.get("incident_id"), "delete")
+        if blocked:
+            return blocked
     if scope == "local":
         target = "fs." + action
         if action in READ_ACTIONS:

@@ -62,3 +62,19 @@ def request_approval(conn: sqlite3.Connection, incident_id: int, action: str,
                                    risk="high")
     incidents.set_status(conn, incident_id, "waiting_approval")
     return approval_id
+
+
+def gate(incident_id, action: str) -> dict | None:
+    """Consume a grant when a high-risk repair carries an incident_id."""
+    if not incident_id:
+        return None
+    import os
+    conn = sqlite3.connect(os.environ.get("SASES_AGI_DB", "data/agi.db"))
+    try:
+        ok = consume(conn, int(incident_id), action)
+    finally:
+        conn.close()
+    if ok:
+        return None
+    return {"ok": False, "error": "repair_approval_required",
+            "action": action, "incident_id": int(incident_id)}

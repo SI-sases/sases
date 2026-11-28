@@ -248,6 +248,10 @@ def _plugin(args: dict[str, Any], action: str) -> dict[str, Any]:
 
 
 def _platform_post(args: dict[str, Any]) -> dict[str, Any]:
+    from . import repair_grants
+    blocked = repair_grants.gate(args.get("incident_id"), "publish")
+    if blocked:
+        return blocked
     platform = str(args.get("platform") or "").lower()
     actions = {"reddit": "reddit_post", "douyin": "douyin_post",
                "bilibili": "bilibili_post", "youtube": "youtube_post"}
@@ -328,7 +332,12 @@ def _support(args: dict[str, Any], action: str) -> dict[str, Any]:
 
 def _deploy_action(args: dict[str, Any]) -> dict[str, Any]:
     from .deploy import plan_promote, plan_rollback, plan_stage
+    from . import repair_grants
     action = str(args.get("action") or "stage")
+    if action in {"promote", "rollback"}:
+        blocked = repair_grants.gate(args.get("incident_id"), "deploy")
+        if blocked:
+            return blocked
     if action == "stage":
         return plan_stage(str(args.get("node_id") or "local"), str(args.get("version") or "next"), int(args.get("port") or 8002))
     if action == "verify":
