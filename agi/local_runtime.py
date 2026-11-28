@@ -527,6 +527,7 @@ class LocalRuntime:
             return {"ok": True, "started": agent_id, "approved": True}
 
         listing = _call(self.server, self.token, "GET", "/agents")
+        started = []
         for agent in listing.get("agents", []):
             agent_id = str(agent.get("agent_id") or "")
             if agent.get("status") != "queued" or str(agent.get("node_id") or "") not in ("local", "desktop"):
@@ -554,8 +555,9 @@ class LocalRuntime:
                         self.general_active = max(0, self.general_active - 1)
                 continue
             self._submit(agent)
-            return {"ok": True, "started": agent_id, "approved": False}
-        return {"ok": True, "started": None}
+            started.append(agent_id)
+        return {"ok": True, "started": started[0] if started else None,
+                "started_agents": started, "approved": False}
 
     def heartbeat(self, outcome: dict | None = None) -> None:
         _call(self.server, self.token, "POST", "/local-worker/status", {
