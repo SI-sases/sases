@@ -338,6 +338,14 @@ class Handler(BaseHTTPRequestHandler):
                     conn.close()
                 self._send(200 if ok else 409, {"ok": ok, "leader": current})
                 return
+            if self.path == "/operator/chat":
+                from . import operator
+                import sqlite3
+                result = operator.chat(str(body.get("text") or ""),
+                                       int(body.get("session_id") or 0),
+                                       int(body.get("user_id") or 0))
+                self._send(200, result)
+                return
             if self.path == "/backlog":
                 from . import backlog
                 import sqlite3

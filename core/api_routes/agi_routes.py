@@ -106,6 +106,15 @@ async def agent_wait(agent_id: str, timeout: int = 20, user_id: int = Depends(ge
                                    f"/agents/{agent_id}/wait?timeout={max(0, min(timeout, 60))}")
 
 
+@router.post("/operator/chat")
+async def operator_chat(body: dict, user_id: int = Depends(get_current_user)):
+    return _main_request("POST", "/operator/chat", {
+        "text": str(body.get("text") or ""),
+        "session_id": int(body.get("session_id") or 0),
+        "user_id": user_id,
+    })
+
+
 @router.get("/backlog")
 async def backlog(user_id: int = Depends(get_current_user)):
     return _main_request("GET", "/backlog")

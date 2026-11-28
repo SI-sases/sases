@@ -444,7 +444,7 @@ async function sendMessage() {
   if (chatState.agentId === '__main_agi__') {
     try {
       const token = localStorage.getItem('sases_token') || '';
-      const resp = await fetch('/agi/ask', {
+      const resp = await fetch('/agi/operator/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
         body: JSON.stringify({ text, conversation_id: chatState.conversationId || null,
