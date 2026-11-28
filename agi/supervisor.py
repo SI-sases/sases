@@ -9,6 +9,7 @@ import argparse
 import json
 import os
 import sqlite3
+import threading
 import time
 
 from . import agents, incidents, observability, repair
@@ -29,6 +30,9 @@ PLANS = {
     "stalled": [{"action": "inspect_trace"}, {"action": "change_strategy"}],
     "unknown": [{"action": "escalate"}],
 }
+
+
+_SIGNAL_LOCK = threading.Lock()
 
 
 def detect_loop_signals(conn) -> int | None:
@@ -66,13 +70,14 @@ def run_once(db_path: str) -> dict:
         return {"ok": True, "stopped": True, "processed": 0}
     conn = sqlite3.connect(db_path)
     try:
-        signal_incident = detect_loop_signals(conn)
-        if signal_incident:
-            return {"ok": True, "processed": 1, "incident_id": signal_incident,
-                    "failure_type": "loop", "source": "signals"}
-        stalled = detect_stalled(conn)
-        if stalled:
-            return {"ok": True, "processed": 1, "incident_id": stalled, "failure_type": "stalled"}
+        with _SIGNAL_LOCK:
+            signal_incident = detect_loop_signals(conn)
+            if signal_incident:
+                return {"ok": True, "processed": 1, "incident_id": signal_incident,
+                        "failure_type": "loop", "source": "signals"}
+            stalled = detect_stalled(conn)
+            if stalled:
+                return {"ok": True, "processed": 1, "incident_id": stalled, "failure_type": "stalled"}
         repairing = incidents.list_by_status(conn, "repairing", 5)
         if repairing:
             result = repair.verify(conn, repairing[0])
@@ -100,18 +105,28 @@ def main() -> int:
     parser.add_argument("--db", default=os.environ.get("SASES_AGI_DB", "data/agi.db"))
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--interval", type=int, default=5)
+    parser.add_argument("--workers", type=int,
+                        default=int(os.environ.get("SASES_SUPERVISOR_WORKERS", "4")))
     args = parser.parse_args()
     if args.once:
         print(json.dumps(run_once(args.db), ensure_ascii=False))
         return 0
+
+    def worker() -> None:
+        while True:
+            try:
+                result = run_once(args.db)
+                if result.get("processed"):
+                    print(json.dumps(result, ensure_ascii=False), flush=True)
+            except Exception as exc:  # noqa: BLE001
+                print(json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}"},
+                                 ensure_ascii=False), flush=True)
+            time.sleep(max(2, args.interval))
+
+    for _ in range(max(1, min(args.workers, 16))):
+        threading.Thread(target=worker, daemon=True).start()
     while True:
-        try:
-            result = run_once(args.db)
-            if result.get("processed"):
-                print(json.dumps(result, ensure_ascii=False))
-        except Exception as exc:  # noqa: BLE001
-            print(json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}"}, ensure_ascii=False))
-        time.sleep(max(2, args.interval))
+        time.sleep(3600)
 
 
 if __name__ == "__main__":

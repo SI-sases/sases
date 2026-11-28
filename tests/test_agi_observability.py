@@ -62,3 +62,16 @@ def test_loop_report_for_active_agent(tmp_path):
     assert out["count"] == 1
     assert out["agents"][0]["agent_id"] == aid
     conn.close()
+
+
+def test_agent_dashboard_contains_incident(tmp_path):
+    import sqlite3
+    from agi import agents, incidents
+    from agi.observability import agent_dashboard
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    aid = agents.spawn(conn, "local", {"steps": [{"tool": "fs.list"}]}, "sub", "", 60)
+    incidents.create(conn, aid, "local", "p", "selector")
+    out = agent_dashboard(conn)
+    assert out["count"] == 1
+    assert out["agents"][0]["incident"]["failure_type"] == "selector"
+    conn.close()

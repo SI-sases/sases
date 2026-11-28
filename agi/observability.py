@@ -100,3 +100,22 @@ def loop_report(conn) -> dict:
                          "goal": agent.get("goal"),
                          "signals": signals})
     return {"ok": True, "agents": rows, "count": len(rows)}
+
+
+def agent_dashboard(conn) -> dict:
+    """Read-only dashboard rows for main-AGI supervision."""
+    from . import agent_trace, agents, incidents
+    agents.ensure_schema(conn)
+    incidents.ensure_schema(conn)
+    rows = []
+    for agent in agents.list_agents(conn):
+        aid = str(agent.get("agent_id") or "")
+        trace = agent_trace.list_for(conn, aid)
+        signals = analyze_trace(trace)
+        inc = incidents.list_for_agent(conn, aid, 1)
+        rows.append({"agent_id": aid, "status": agent.get("status"),
+                     "goal": agent.get("goal"), "progress": agent.get("progress"),
+                     "last_seen": agent.get("last_seen"),
+                     "signals": signals,
+                     "incident": inc[0] if inc else None})
+    return {"ok": True, "agents": rows, "count": len(rows)}
