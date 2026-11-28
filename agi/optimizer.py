@@ -25,6 +25,9 @@ def analyze(conn: sqlite3.Connection, limit: int = 20) -> dict:
         elif failure_type in {"quota", "platform_limit"}:
             suggestions.append({"failure_type": failure_type, "count": count,
                                 "suggestion": "fallback platform or wait until quota reset"})
+        elif failure_type == "loop":
+            suggestions.append({"failure_type": failure_type, "count": count,
+                                "suggestion": "cancel, change strategy and avoid identical requeue"})
         elif failure_type == "login":
             suggestions.append({"failure_type": failure_type, "count": count,
                                 "suggestion": "do not retry; escalate for human re-login"})

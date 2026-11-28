@@ -45,3 +45,18 @@ def test_repair_verify_resolves_done_agent(tmp_path):
     conn = sqlite3.connect(str(tmp_path / "agi.db"))
     assert conn.execute("SELECT status FROM agi_incidents WHERE id=?", (iid,)).fetchone()[0] == "resolved"
     conn.close()
+
+
+def test_loop_failure_is_classified_and_not_requeued(tmp_path):
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    aid = agents.spawn(conn, "local", {"steps": [{"tool": "fs.list"}]}, "sub", "", 60)
+    agents.finish(conn, aid, "failed", {"ok": False, "error": "duplicate_action_suppressed"})
+    iid = incidents.create(conn, aid, "local", "loop", "duplicate_action_suppressed")
+    conn.close()
+    supervisor.run_once(str(tmp_path / "agi.db"))
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    row = conn.execute("SELECT failure_type,status,repair_plan FROM agi_incidents WHERE id=?", (iid,)).fetchone()
+    assert row[0] == "loop"
+    assert row[1] == "escalated"
+    assert "change_strategy" in row[2]
+    conn.close()

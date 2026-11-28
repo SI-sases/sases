@@ -24,6 +24,7 @@ PLANS = {
     "captcha": [{"action": "escalate"}],
     "policy": [{"action": "escalate"}],
     "data": [{"action": "return_to_input"}],
+    "loop": [{"action": "cancel"}, {"action": "change_strategy"}, {"action": "retry"}],
     "unknown": [{"action": "escalate"}],
 }
 

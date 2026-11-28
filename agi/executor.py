@@ -34,8 +34,8 @@ def execute(package: TaskPackage, registry, conn: sqlite3.Connection,
             action_key = tool_id + ":" + json.dumps(args, ensure_ascii=False, sort_keys=True)
             repeats[action_key] = repeats.get(action_key, 0) + 1
             if repeats[action_key] > 2:
-                return {"ok": False, "error": "duplicate_action_suppressed", "step": index,
-                        "trace_id": package.trace_id, "results": results}
+                return {"ok": False, "error": "duplicate_action_suppressed", "loop_detected": True,
+                        "step": index, "trace_id": package.trace_id, "results": results}
         try:
             result = registry.invoke(profile, tool_id, args)
         except Exception as exc:  # noqa: BLE001

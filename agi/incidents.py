@@ -12,6 +12,7 @@ FAILURE_TYPES = {
     "transient": ("connection", "network", "temporary", "econn", "timeout"),
     "policy": ("policy", "forbidden", "blocked"),
     "data": ("invalid", "missing", "bad input", "empty"),
+    "loop": ("duplicate_action", "loop_detected", "repeated action"),
 }
 
 
