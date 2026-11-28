@@ -16,6 +16,7 @@ from contextlib import ExitStack
 from pathlib import Path
 
 from . import browser, browser_agent, browser_lease, browser_process, browser_profiles, browser_snapshot, browser_tab, capacity, disk_guard, fallback_policy, local_outbox, local_store, page_state
+from .guard import stop_requested
 from .local_worker import _call, _execute, _read_only
 from .tools import build_default_registry
 
@@ -143,6 +144,8 @@ class LocalRuntime:
         return inner
 
     def _run(self, agent: dict, approved: bool = False, approval_id: int = 0) -> None:
+        if stop_requested():
+            return
         agent_id = str(agent.get("agent_id") or "")
         task = self._json(agent)
         goal = str(agent.get("goal") or task.get("goal") or "local task")
@@ -494,6 +497,8 @@ class LocalRuntime:
                 local_outbox.bump(int(row["id"]))
 
     def poll(self) -> dict:
+        if stop_requested():
+            return {"ok": True, "stopped": True, "started": None, "started_agents": []}
         self.flush_outbox()
         approved = _call(self.server, self.token, "GET", "/approvals/approved").get("approvals", [])
         for row in approved:

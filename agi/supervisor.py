@@ -12,6 +12,7 @@ import sqlite3
 import time
 
 from . import agents, incidents, observability, repair
+from .guard import stop_requested
 
 PLANS = {
     "selector": [{"action": "snapshot"}, {"action": "change_target"}, {"action": "retry"}],
@@ -61,6 +62,8 @@ def detect_stalled(conn, threshold: int = 300) -> int | None:
 
 
 def run_once(db_path: str) -> dict:
+    if stop_requested():
+        return {"ok": True, "stopped": True, "processed": 0}
     conn = sqlite3.connect(db_path)
     try:
         signal_incident = detect_loop_signals(conn)
