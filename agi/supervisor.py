@@ -1,0 +1,69 @@
+"""Main-AGI incident supervisor (diagnose phase).
+
+P0: consume incidents created by local runtime, classify and record a repair
+plan. It does not execute repairs yet.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sqlite3
+import time
+
+from . import incidents
+
+PLANS = {
+    "selector": [{"action": "snapshot"}, {"action": "change_target"}, {"action": "retry"}],
+    "transient": [{"action": "retry"}],
+    "quota": [{"action": "fallback"}],
+    "platform_limit": [{"action": "fallback"}],
+    "timeout": [{"action": "increase_timeout"}, {"action": "retry"}],
+    "tool_bug": [{"action": "plan_fix", "requires_approval": True}],
+    "login": [{"action": "escalate"}],
+    "captcha": [{"action": "escalate"}],
+    "policy": [{"action": "escalate"}],
+    "data": [{"action": "return_to_input"}],
+    "unknown": [{"action": "escalate"}],
+}
+
+
+def run_once(db_path: str) -> dict:
+    conn = sqlite3.connect(db_path)
+    try:
+        open_rows = incidents.list_open(conn)
+        if not open_rows:
+            return {"ok": True, "processed": 0}
+        row = open_rows[0]
+        if not incidents.claim(conn, row["id"]):
+            return {"ok": False, "processed": 0, "error": "claim failed"}
+        failure_type = incidents.classify(str(row.get("error") or ""))
+        plan = {"failure_type": failure_type, "actions": PLANS.get(failure_type, PLANS["unknown"])}
+        incidents.diagnose(conn, row["id"], failure_type, plan)
+        return {"ok": True, "processed": 1, "incident_id": row["id"],
+                "failure_type": failure_type, "plan": plan}
+    finally:
+        conn.close()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--db", default=os.environ.get("SASES_AGI_DB", "data/agi.db"))
+    parser.add_argument("--once", action="store_true")
+    parser.add_argument("--interval", type=int, default=5)
+    args = parser.parse_args()
+    if args.once:
+        print(json.dumps(run_once(args.db), ensure_ascii=False))
+        return 0
+    while True:
+        try:
+            result = run_once(args.db)
+            if result.get("processed"):
+                print(json.dumps(result, ensure_ascii=False))
+        except Exception as exc:  # noqa: BLE001
+            print(json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}"}, ensure_ascii=False))
+        time.sleep(max(2, args.interval))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

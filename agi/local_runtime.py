@@ -395,6 +395,16 @@ class LocalRuntime:
             _call(self.server, self.token, "POST", f"/agents/{agent_id}/finish",
                   {"status": "failed", "result": inner or {"ok": False, "error": err}})
             try:
+                _call(self.server, self.token, "POST", "/incidents", {
+                    "agent_id": agent_id,
+                    "node_id": str(agent.get("node_id") or "local"),
+                    "goal": goal,
+                    "error": err or "unknown",
+                    "trace_id": str(agent.get("trace_id") or ""),
+                })
+            except Exception:
+                pass
+            try:
                 _call(self.server, self.token, "POST", "/escalations", {
                     "node_id": str(agent.get("node_id") or "local"),
                     "reason": "子智能体执行失败: " + (err or "unknown"),

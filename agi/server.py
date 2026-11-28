@@ -201,6 +201,15 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 conn.close()
             return
+        if self.path.startswith("/incidents"):
+            from . import incidents
+            import sqlite3
+            conn = sqlite3.connect(self.agi.db_path)
+            try:
+                self._send(200, {"incidents": incidents.list_open(conn)})
+            finally:
+                conn.close()
+            return
         if self.path.startswith("/leader"):
             from urllib.parse import parse_qs, urlparse
             from . import leader
@@ -266,6 +275,19 @@ class Handler(BaseHTTPRequestHandler):
                 finally:
                     conn.close()
                 self._send(200 if ok else 409, {"ok": ok, "leader": current})
+                return
+            if self.path == "/incidents":
+                from . import incidents
+                import sqlite3
+                conn = sqlite3.connect(self.agi.db_path)
+                try:
+                    incident_id = incidents.create(
+                        conn, str(body.get("agent_id") or ""), str(body.get("node_id") or "local"),
+                        str(body.get("goal") or ""), str(body.get("error") or ""),
+                        str(body.get("trace_id") or ""))
+                    self._send(200, {"ok": True, "incident_id": incident_id})
+                finally:
+                    conn.close()
                 return
             if self.path == "/escalations":
                 from . import escalation, notifications
