@@ -30,10 +30,9 @@ def execute(package: TaskPackage, registry, conn: sqlite3.Connection,
             return {"ok": False, "error": f"tool not allowed: {tool_id}", "step": index,
                     "trace_id": package.trace_id, "results": results}
         args = dict(step.get("args") or {})
-        if tool_id.startswith("browser."):
-            action_key = tool_id + ":" + json.dumps(args, ensure_ascii=False, sort_keys=True)
-            repeats[action_key] = repeats.get(action_key, 0) + 1
-            if repeats[action_key] > 2:
+        action_key = tool_id + ":" + json.dumps(args, ensure_ascii=False, sort_keys=True)
+        repeats[action_key] = repeats.get(action_key, 0) + 1
+        if repeats[action_key] > 2:
                 return {"ok": False, "error": "duplicate_action_suppressed", "loop_detected": True,
                         "step": index, "trace_id": package.trace_id, "results": results}
         try:
