@@ -264,3 +264,44 @@ agent status = done
 ```text
 主 AGI 已能发现循环、改变策略、修复子 AGI 并验证。
 ```
+
+
+## 12. 高风险管理修复
+
+新增 `repair_grants`：
+
+```text
+incident_id
+action
+expires_at
+used_at
+```
+
+规则：
+
+```text
+TTL 10 分钟
+单次使用
+审批后发放
+用后失效
+```
+
+高风险修复：
+
+```text
+rollback
+deploy
+delete
+publish
+```
+
+必须：
+
+```text
+repair request
+→ approval
+→ grant
+→ consume
+→ apply
+→ verify
+```
