@@ -1,0 +1,34 @@
+import sqlite3
+
+from agi import backlog, scheduler
+
+
+def test_backlog_priority_and_skip(tmp_path, monkeypatch):
+    db = str(tmp_path / "agi.db")
+    conn = sqlite3.connect(db)
+    low = backlog.add(conn, "low", [{"tool": "fs.list"}], priority=1)
+    high = backlog.add(conn, "high", [{"tool": "fs.list"}], priority=9)
+    missing = backlog.add(conn, "missing", [{"tool": "fs.list"}], requires_account=True)
+    private = backlog.add(conn, "private", [{"tool": "fs.list"}], privacy_level="secret")
+    conn.close()
+    monkeypatch.setattr(scheduler, "_spawn", lambda task: "agent_" + str(task["id"]))
+    out = scheduler.run_once(db)
+    assert out["spawned"] == [high, low]
+    conn = sqlite3.connect(db)
+    assert backlog.get(conn, missing)["status"] == "skipped"
+    assert backlog.get(conn, private)["status"] == "skipped"
+    assert backlog.get(conn, high)["status"] == "running"
+    conn.close()
+
+
+def test_scheduler_reaps_done_agent(tmp_path, monkeypatch):
+    db = str(tmp_path / "agi.db")
+    conn = sqlite3.connect(db)
+    tid = backlog.add(conn, "x", [{"tool": "fs.list"}])
+    backlog.set_status(conn, tid, "running", agent_id="a1")
+    conn.close()
+    monkeypatch.setattr(scheduler, "_agent", lambda aid: {"status": "done"})
+    scheduler.run_once(db)
+    conn = sqlite3.connect(db)
+    assert backlog.get(conn, tid)["status"] == "done"
+    conn.close()

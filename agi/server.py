@@ -241,6 +241,16 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 conn.close()
             return
+        if self.path.startswith("/backlog"):
+            from . import backlog
+            import sqlite3
+            conn = sqlite3.connect(self.agi.db_path)
+            try:
+                rows = backlog.list_status(conn, "queued", 100)
+                self._send(200, {"backlog": rows})
+            finally:
+                conn.close()
+            return
         if self.path.startswith("/incidents"):
             from . import incidents
             import sqlite3
@@ -327,6 +337,18 @@ class Handler(BaseHTTPRequestHandler):
                 finally:
                     conn.close()
                 self._send(200 if ok else 409, {"ok": ok, "leader": current})
+                return
+            if self.path == "/backlog":
+                from . import backlog
+                import sqlite3
+                conn = sqlite3.connect(self.agi.db_path)
+                try:
+                    kwargs = {k: v for k, v in body.items() if k not in {"goal", "steps"}}
+                    task_id = backlog.add(conn, str(body.get("goal") or ""),
+                                          body.get("steps") or [], **kwargs)
+                    self._send(200, {"ok": True, "task_id": task_id})
+                finally:
+                    conn.close()
                 return
             if self.path == "/incidents":
                 from . import incidents
