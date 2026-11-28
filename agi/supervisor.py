@@ -11,7 +11,7 @@ import os
 import sqlite3
 import time
 
-from . import incidents
+from . import incidents, repair
 
 PLANS = {
     "selector": [{"action": "snapshot"}, {"action": "change_target"}, {"action": "retry"}],
@@ -31,6 +31,11 @@ PLANS = {
 def run_once(db_path: str) -> dict:
     conn = sqlite3.connect(db_path)
     try:
+        repairing = incidents.list_by_status(conn, "repairing", 5)
+        if repairing:
+            result = repair.verify(conn, repairing[0])
+            return {"ok": bool(result.get("ok")), "processed": 1,
+                    "incident_id": repairing[0]["id"], "verify": result}
         open_rows = incidents.list_open(conn)
         if not open_rows:
             return {"ok": True, "processed": 0}
@@ -40,8 +45,10 @@ def run_once(db_path: str) -> dict:
         failure_type = incidents.classify(str(row.get("error") or ""))
         plan = {"failure_type": failure_type, "actions": PLANS.get(failure_type, PLANS["unknown"])}
         incidents.diagnose(conn, row["id"], failure_type, plan)
+        updated = incidents.get(conn, row["id"]) or row
+        applied = repair.apply(conn, updated)
         return {"ok": True, "processed": 1, "incident_id": row["id"],
-                "failure_type": failure_type, "plan": plan}
+                "failure_type": failure_type, "plan": plan, "repair": applied}
     finally:
         conn.close()
 

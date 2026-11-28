@@ -60,11 +60,15 @@ def create(conn: sqlite3.Connection, agent_id: str, node_id: str = "",
 
 
 def list_open(conn: sqlite3.Connection, limit: int = 20) -> list[dict]:
+    return list_by_status(conn, "open", limit)
+
+
+def list_by_status(conn: sqlite3.Connection, status: str, limit: int = 20) -> list[dict]:
     ensure_schema(conn)
     rows = conn.execute(
         "SELECT id,agent_id,node_id,goal,failure_type,error,trace_id,status,attempts,"
-        "repair_plan,created_at,updated_at FROM agi_incidents WHERE status='open' "
-        "ORDER BY id ASC LIMIT ?", (max(1, min(limit, 100)),),
+        "repair_plan,created_at,updated_at FROM agi_incidents WHERE status=? "
+        "ORDER BY id ASC LIMIT ?", (status, max(1, min(limit, 100))),
     ).fetchall()
     keys = ("id", "agent_id", "node_id", "goal", "failure_type", "error", "trace_id",
             "status", "attempts", "repair_plan", "created_at", "updated_at")
@@ -103,5 +107,28 @@ def close(conn: sqlite3.Connection, incident_id: int, status: str = "resolved",
         "UPDATE agi_incidents SET status=?,repair_plan=?,updated_at=?,closed_at=? WHERE id=?",
         (status, json.dumps(plan or {}, ensure_ascii=False), now, now, incident_id),
     )
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def get(conn: sqlite3.Connection, incident_id: int) -> dict | None:
+    ensure_schema(conn)
+    row = conn.execute("SELECT * FROM agi_incidents WHERE id=?", (incident_id,)).fetchone()
+    if not row:
+        return None
+    keys = [d[0] for d in conn.execute("SELECT * FROM agi_incidents LIMIT 0").description]
+    return dict(zip(keys, row))
+
+
+def set_status(conn: sqlite3.Connection, incident_id: int, status: str,
+               attempts: int | None = None) -> bool:
+    ensure_schema(conn)
+    now = int(time.time())
+    if attempts is None:
+        cur = conn.execute("UPDATE agi_incidents SET status=?,updated_at=? WHERE id=?",
+                           (status, now, incident_id))
+    else:
+        cur = conn.execute("UPDATE agi_incidents SET status=?,attempts=?,updated_at=? WHERE id=?",
+                           (status, attempts, now, incident_id))
     conn.commit()
     return cur.rowcount > 0

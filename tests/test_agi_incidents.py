@@ -1,18 +1,20 @@
 import sqlite3
 
-from agi import incidents, supervisor
+from agi import agents, incidents, supervisor
 
 
 def test_incident_lifecycle_and_supervisor_diagnose(tmp_path):
     conn = sqlite3.connect(str(tmp_path / "agi.db"))
-    iid = incidents.create(conn, "a1", "local", "publish", "selector: button not found", "trace1")
+    aid = agents.spawn(conn, "local", {"steps": [{"tool": "fs.list"}]}, "sub", "", 60)
+    agents.finish(conn, aid, "failed", {"ok": False, "error": "selector: button not found"})
+    iid = incidents.create(conn, aid, "local", "publish", "selector: button not found", "trace1")
     assert incidents.list_open(conn)[0]["failure_type"] == "selector"
     conn.close()
     out = supervisor.run_once(str(tmp_path / "agi.db"))
     assert out["processed"] == 1
     conn = sqlite3.connect(str(tmp_path / "agi.db"))
     row = conn.execute("SELECT status,failure_type,repair_plan FROM agi_incidents WHERE id=?", (iid,)).fetchone()
-    assert row[0] == "diagnosed"
+    assert row[0] == "repairing"
     assert row[1] == "selector"
     assert "change_target" in row[2]
     conn.close()
@@ -25,4 +27,21 @@ def test_login_is_escalated(tmp_path):
     supervisor.run_once(str(tmp_path / "agi.db"))
     conn = sqlite3.connect(str(tmp_path / "agi.db"))
     assert conn.execute("SELECT status FROM agi_incidents WHERE id=?", (iid,)).fetchone()[0] == "escalated"
+    conn.close()
+
+
+def test_repair_verify_resolves_done_agent(tmp_path):
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    aid = agents.spawn(conn, "local", {"steps": [{"tool": "fs.list"}]}, "sub", "", 60)
+    agents.finish(conn, aid, "failed", {"ok": False, "error": "selector"})
+    iid = incidents.create(conn, aid, "local", "publish", "selector")
+    conn.close()
+    supervisor.run_once(str(tmp_path / "agi.db"))
+    supervisor.run_once(str(tmp_path / "agi.db"))
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    agents.finish(conn, aid, "done", {"ok": True})
+    conn.close()
+    supervisor.run_once(str(tmp_path / "agi.db"))
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    assert conn.execute("SELECT status FROM agi_incidents WHERE id=?", (iid,)).fetchone()[0] == "resolved"
     conn.close()

@@ -159,7 +159,12 @@ def list_agents(conn: sqlite3.Connection, status: str | None = None) -> list[dic
 def get_agent(conn: sqlite3.Connection, agent_id: str) -> dict | None:
     ensure_schema(conn)
     row = conn.execute("SELECT * FROM agi_agents WHERE agent_id=?", (agent_id,)).fetchone()
-    return dict(row) if row else None
+    if not row:
+        return None
+    if hasattr(row, "keys"):
+        return dict(row)
+    cols = [d[0] for d in conn.execute("SELECT * FROM agi_agents LIMIT 0").description]
+    return dict(zip(cols, row))
 
 
 def set_progress(conn: sqlite3.Connection, agent_id: str, progress: str) -> bool:
