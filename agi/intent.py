@@ -18,3 +18,24 @@ def classify(text: str) -> str:
     if any(word in low for word in PLAN):
         return "plan"
     return "plan"
+
+
+def classify_llm(text: str) -> str:
+    fallback = classify(text)
+    if not __import__("os").environ.get("SASES_OPERATOR_LLM") == "1":
+        return fallback
+    try:
+        import json as _json
+        import os as _os
+        from openai import OpenAI
+        client = OpenAI(api_key=_os.environ.get("DEEPSEEK_API_KEY", ""),
+                        base_url=_os.environ.get("DEEPSEEK_BASE_URL", "https://api.deepseek.com"))
+        resp = client.chat.completions.create(
+            model=_os.environ.get("MODEL_NAME", "deepseek-chat"),
+            messages=[{"role": "system", "content": "Return one word: status, plan, execute, stop."},
+                      {"role": "user", "content": text}],
+            temperature=0, max_tokens=8, timeout=10)
+        value = str(resp.choices[0].message.content or "").strip().lower()
+        return value if value in {"status", "plan", "execute", "stop"} else fallback
+    except Exception:
+        return fallback

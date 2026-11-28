@@ -50,6 +50,7 @@ def run_once(db_path: str, max_spawn: int = 5) -> dict:
                 backlog.set_status(conn, task["id"], "failed", agent_id=str(agent.get("agent_id") or ""),
                                    reason=str((agent.get("result_json") or ""))[:300])
         spawned = []
+        started_agents = []
         for task in backlog.list_ready(conn, 50):
             if len(spawned) >= max_spawn:
                 break
@@ -71,9 +72,11 @@ def run_once(db_path: str, max_spawn: int = 5) -> dict:
             if agent_id:
                 backlog.set_status(conn, task["id"], "running", agent_id=agent_id)
                 spawned.append(task["id"])
+                started_agents.append(agent_id)
             else:
                 backlog.set_status(conn, task["id"], "blocked", reason="spawn_failed")
-        return {"ok": True, "spawned": spawned, "count": len(spawned)}
+        return {"ok": True, "spawned": spawned, "agents": started_agents,
+                "count": len(spawned)}
     finally:
         conn.close()
 
