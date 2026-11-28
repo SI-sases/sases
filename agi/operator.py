@@ -33,6 +33,14 @@ def _wait_agent(agent_id: str, timeout: int = 30) -> dict:
         return {"ok": False, "error": str(exc)}
 
 
+def _steer_agent(agent_id: str, text: str = "请继续执行当前任务") -> None:
+    try:
+        _call("POST", f"/agents/{agent_id}/messages",
+              {"message": text})
+    except Exception:
+        pass
+
+
 def _run_until_blocked(max_rounds: int = 5) -> list:
     spawned = []
     for _ in range(max(1, min(max_rounds, 20))):
@@ -43,9 +51,20 @@ def _run_until_blocked(max_rounds: int = 5) -> list:
             break
         spawned.extend(batch)
         for agent_id in agents:
-            _wait_agent(agent_id)
+            waited = _wait_agent(agent_id)
+            if waited.get("timed_out"):
+                _steer_agent(agent_id)
         if result.get("stopped") or result.get("budget_exhausted"):
             break
+    conn = sqlite3.connect(_db())
+    try:
+        for task in backlog.list_status(conn, "running", 50):
+            agent_id = str(task.get("agent_id") or "")
+            if agent_id:
+                _wait_agent(agent_id)
+        scheduler.run_once(_db())
+    finally:
+        conn.close()
     return spawned
 
 
@@ -57,7 +76,7 @@ def chat(text: str, session_id: int = 0, user_id: int = 0) -> dict:
         history = operator_store.messages(conn, sid, 8)
         operator_store.message(conn, sid, "user", text)
         state = state_view.snapshot(conn)
-        kind = intent.classify_llm(text)
+        kind = intent.classify_llm(text, history)
         if kind == "status":
             md = state_view.markdown(state)
         elif kind == "execute":

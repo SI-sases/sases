@@ -20,7 +20,7 @@ def classify(text: str) -> str:
     return "plan"
 
 
-def classify_llm(text: str) -> str:
+def classify_llm(text: str, history: list | None = None) -> str:
     fallback = classify(text)
     if not __import__("os").environ.get("SASES_OPERATOR_LLM") == "1":
         return fallback
@@ -33,7 +33,9 @@ def classify_llm(text: str) -> str:
         resp = client.chat.completions.create(
             model=_os.environ.get("MODEL_NAME", "deepseek-chat"),
             messages=[{"role": "system", "content": "Return one word: status, plan, execute, stop."},
-                      {"role": "user", "content": text}],
+                      {"role": "user", "content": text},
+                      {"role": "assistant", "content": "recent history: " +
+                       " | ".join(str(m.get("text") or "")[:80] for m in (history or [])[-4:])}],
             temperature=0, max_tokens=8, timeout=10)
         value = str(resp.choices[0].message.content or "").strip().lower()
         return value if value in {"status", "plan", "execute", "stop"} else fallback
