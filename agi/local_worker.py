@@ -40,6 +40,18 @@ def _execute(server: str, token: str, registry, agent_id: str, steps: list[dict]
         _call(server, token, "POST", f"/agents/{agent_id}/progress", {"progress": "本地执行中"})
     except Exception:
         pass
+    from .loop_guard import check_steps
+    loop = check_steps(steps)
+    if loop:
+        result = {"ok": False, "error": "loop_detected", "loop": loop}
+        try:
+            if not defer_finish:
+                _call(server, token, "POST", f"/agents/{agent_id}/finish",
+                      {"status": "failed", "result": result})
+        except Exception:
+            pass
+        return {"ok": False, "claimed": True, "agent_id": agent_id,
+                "status": "failed", "result": result}
     package = TaskPackage(goal=goal, node_id="local", acceptance=["local result reported"],
                           steps=steps, tools_allowed=[s.get("tool") for s in steps])
     conn = sqlite3.connect(":memory:")

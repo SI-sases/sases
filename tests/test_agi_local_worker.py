@@ -20,3 +20,12 @@ def test_local_worker_claims_local_agent(monkeypatch):
     assert result["claimed"] is True
     assert result["status"] == "done"
     assert any(c[1].endswith("/finish") for c in calls)
+
+
+def test_local_worker_rejects_repeated_steps(monkeypatch):
+    from agi import local_worker
+    monkeypatch.setattr(local_worker, "_call", lambda *a, **k: {"ok": True})
+    step = {"tool": "fs.read", "args": {"path": "README.md"}}
+    out = local_worker._execute("http://x", "t", None, "a1", [step, step, step], "loop")
+    assert out["status"] == "failed"
+    assert out["result"]["error"] == "loop_detected"
