@@ -116,3 +116,27 @@ def test_xlsx_chart(tmp_path, monkeypatch):
     wb = load_workbook(str(tmp_path / "c.xlsx"))
     assert len(wb.active._charts) == 1
     wb.close()
+
+
+def test_office_advanced_styles(tmp_path, monkeypatch):
+    from docx import Document
+    from openpyxl import load_workbook
+    from agi.tools import build_default_registry
+    monkeypatch.setenv("SASES_FS_ROOT", str(tmp_path))
+    monkeypatch.setenv("SASES_AGI_DB", str(tmp_path / "agi.db"))
+    reg = build_default_registry()
+    reg.invoke("main", "office.write", {"path": "a.docx", "heading": "Title",
+        "lines": ["body"], "tables": [[["a", "b"]]],
+        "styles": {"font": "Arial", "size": 11, "table_style": "Table Grid"},
+        "_approved": True})
+    doc = Document(str(tmp_path / "a.docx"))
+    assert doc.paragraphs[0].style.name.startswith("Heading")
+    assert doc.styles["Normal"].font.name == "Arial"
+    reg.invoke("main", "office.write", {"path": "a.xlsx",
+        "rows": [["a", 1]], "freeze": "A2", "autofilter": True,
+        "number_formats": {"B1": "0.00"}, "_approved": True})
+    wb = load_workbook(str(tmp_path / "a.xlsx"))
+    assert wb.active.freeze_panes == "A2"
+    assert wb.active.auto_filter.ref
+    assert wb.active["B1"].number_format == "0.00"
+    wb.close()

@@ -57,6 +57,14 @@ def write(args: dict) -> dict:
         if suffix == ".docx":
             from docx import Document
             doc = Document()
+            styles = args.get("styles") if isinstance(args.get("styles"), dict) else {}
+            if styles.get("font"):
+                doc.styles["Normal"].font.name = str(styles["font"])
+            if styles.get("size"):
+                doc.styles["Normal"].font.size = int(styles["size"])
+            heading = str(args.get("heading") or "").strip()
+            if heading:
+                doc.add_heading(heading, level=int(args.get("heading_level") or 1))
             for line in (args.get("lines") or str(args.get("text") or "").splitlines()):
                 doc.add_paragraph(str(line))
             for table in args.get("tables") or []:
@@ -65,6 +73,8 @@ def write(args: dict) -> dict:
                     continue
                 width = max(len(r) for r in rows)
                 table_obj = doc.add_table(rows=len(rows), cols=width)
+                if styles.get("table_style"):
+                    table_obj.style = str(styles["table_style"])
                 for ri, row in enumerate(rows):
                     for ci, cell in enumerate(row):
                         table_obj.cell(ri, ci).text = str(cell)
@@ -93,6 +103,12 @@ def write(args: dict) -> dict:
                     cell.font = Font(bold=True)
             for column, width in (args.get("widths") or {}).items():
                 ws.column_dimensions[str(column)].width = float(width)
+            if args.get("freeze"):
+                ws.freeze_panes = str(args["freeze"])
+            if args.get("autofilter"):
+                ws.auto_filter.ref = ws.dimensions
+            for cell, fmt in (args.get("number_formats") or {}).items():
+                ws[cell].number_format = str(fmt)
             chart = args.get("chart")
             if isinstance(chart, dict) and ws.max_row >= 2 and ws.max_column >= 1:
                 from openpyxl.chart import BarChart, Reference
