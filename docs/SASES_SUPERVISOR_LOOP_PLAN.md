@@ -189,3 +189,43 @@ P2
 [ ] 成功后 resolved
 [ ] 失败后 escalated
 ```
+
+
+## 10. 真实循环探测结果
+
+已交给 SASES 真实执行：
+
+```text
+3 次完全相同的 fs.read README.md
+```
+
+修复前：
+
+```text
+status = done
+未产生 incident
+```
+
+修复后：
+
+```text
+agent failed
+error = loop_detected
+count = 3
+action_key = fs.read:{"path": "README.md"}
+```
+
+incident：
+
+```text
+failure_type = loop
+status = escalated
+repair_plan = cancel / change_strategy / retry
+```
+
+说明：
+
+```text
+主 AGI 已能在真实 local runtime 路径发现重复执行
+并且不会对 loop 直接 requeue
+```
