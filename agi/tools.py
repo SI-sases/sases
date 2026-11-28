@@ -51,6 +51,8 @@ class ToolRegistry:
             raise KeyError(f"unknown tool: {tool_id}") from exc
 
     def for_profile(self, profile: str) -> list[ToolSpec]:
+        if profile == "main_supervisor":
+            return [t for t in self._tools.values() if profile in t.profiles]
         return [t for t in self._tools.values() if profile in t.profiles and not t.hidden]
 
     def invoke(self, profile: str, tool_id: str, args: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -662,7 +664,7 @@ def build_default_registry() -> ToolRegistry:
         spec = registry._tools.get(tool_id)
         if spec:
             registry._tools[tool_id] = replace(
-                spec, profiles=spec.profiles | {"main_supervisor"}, hidden=False)
+                spec, profiles=spec.profiles | {"main_supervisor"})
     registry.register(ToolSpec("deploy", _deploy_action, "deploy", frozenset({"main"}),
                                "Deploy action: stage/verify/promote/rollback"))
     registry.register(ToolSpec("skill", _skill_action, "read", frozenset({"main", "sub"}),

@@ -14,6 +14,9 @@ CONTROL_PLANE = {
 }
 
 LOCAL_ONLY = {
+    "local.fs.list", "local.fs.read", "local.fs.grep", "local.fs.glob",
+    "local.office.read", "local.pdf.read", "local.ocr.image", "local.ocr.pdf",
+    "local.image.read", "local.document.read",
     "local.fs.write", "local.fs.edit", "local.fs.mkdir", "local.fs.copy",
     "local.fs.move", "local.fs.delete", "local.shell.run", "local.shell.write",
  "local.image.read",
@@ -24,7 +27,6 @@ SUPERVISOR_ALLOWED = {
     "node.health", "node.version", "agent.trace", "capability.list",
     "platform.policy", "context.compact", "planner.plan", "task.list",
     "skill.list", "skill.load", "skill.run",
-    "fs.list", "fs.read", "fs.grep", "fs.glob",
     "web.fetch", "web.search", "browser.snapshot", "browser.extract",
 
     "artifact.present", "optimize", "document.read", "fs", "shell.run",
