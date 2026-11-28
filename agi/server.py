@@ -204,9 +204,18 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.startswith("/incidents"):
             from . import incidents
             import sqlite3
+            from urllib.parse import parse_qs, urlparse
+            parts = [p for p in self.path.split("?")[0].split("/") if p]
+            query = parse_qs(urlparse(self.path).query)
             conn = sqlite3.connect(self.agi.db_path)
             try:
-                self._send(200, {"incidents": incidents.list_open(conn)})
+                if len(parts) >= 2:
+                    row = incidents.get(conn, int(parts[1]))
+                    self._send(200 if row else 404, {"incident": row})
+                elif query.get("status", ["open"])[0] == "all":
+                    self._send(200, {"incidents": incidents.list_all(conn)})
+                else:
+                    self._send(200, {"incidents": incidents.list_open(conn)})
             finally:
                 conn.close()
             return

@@ -133,3 +133,15 @@ def set_status(conn: sqlite3.Connection, incident_id: int, status: str,
                            (status, attempts, now, incident_id))
     conn.commit()
     return cur.rowcount > 0
+
+
+def list_all(conn: sqlite3.Connection, limit: int = 100) -> list[dict]:
+    ensure_schema(conn)
+    rows = conn.execute(
+        "SELECT id,agent_id,node_id,goal,failure_type,error,trace_id,status,attempts,"
+        "repair_plan,created_at,updated_at FROM agi_incidents ORDER BY id DESC LIMIT ?",
+        (max(1, min(limit, 500)),),
+    ).fetchall()
+    keys = ("id", "agent_id", "node_id", "goal", "failure_type", "error", "trace_id",
+            "status", "attempts", "repair_plan", "created_at", "updated_at")
+    return [dict(zip(keys, row)) for row in rows]

@@ -1,0 +1,84 @@
+# AGI Failure / Loop Event Protocol
+
+This document defines the boundary between a sub AGI and the main AGI.
+
+The sub AGI detects and reports. The main AGI diagnoses and repairs.
+
+## Sub AGI → Main AGI
+
+### agent.failed
+
+```json
+{
+  "type": "agent.failed",
+  "agent_id": "agent_x",
+  "node_id": "local",
+  "goal": "publish",
+  "failure_type": "selector",
+  "error": "button not found",
+  "trace_id": "trace_x",
+  "step": 3
+}
+```
+
+### agent.loop_suspected
+
+```json
+{
+  "type": "agent.loop_suspected",
+  "agent_id": "agent_x",
+  "goal": "publish",
+  "reason": "duplicate_action_suppressed",
+  "action_key": "fs.read:{\"path\":\"README.md\"}",
+  "step": 3,
+  "trace_id": "trace_x"
+}
+```
+
+The sub AGI may stop at a safe point, but must not choose a repair strategy.
+
+## Main AGI → Incident
+
+```json
+{
+  "agent_id": "agent_x",
+  "failure_type": "loop",
+  "error": "duplicate_action_suppressed",
+  "trace_id": "trace_x",
+  "status": "open",
+  "attempts": 0,
+  "repair_plan": {}
+}
+```
+
+## Main AGI → Sub AGI repair
+
+```json
+{
+  "action": "change_strategy",
+  "reason": "duplicate_action_suppressed",
+  "steps_before": 3,
+  "steps_after": 1,
+  "requires_approval": false
+}
+```
+
+## Invariants
+
+```text
+1. Sub AGI reports, it does not decide repairs.
+2. Main AGI owns diagnosis and repair.
+3. Loop is never auto-requeued unchanged.
+4. Main AGI defaults to read-only supervision.
+5. Every repair has a trace and a verification step.
+6. A repair that cannot change strategy is escalated.
+```
+
+## Observability
+
+```text
+GET /incidents
+GET /incidents?status=all
+GET /incidents/{id}
+GET /agents/{id}/trace
+```
