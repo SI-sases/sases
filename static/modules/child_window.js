@@ -8,6 +8,7 @@ const state = {
   tab: 'agents',
   agents: [],
   overview: [],
+  backlog: [],
   tasks: [],
   approvals: [],
   localWorker: null,
@@ -146,6 +147,16 @@ function renderPanel() {
   document.querySelectorAll('.child-tab').forEach((b) => {
     b.classList.toggle('active', b.dataset.childTab === state.tab);
   });
+  if (state.tab === 'backlog') {
+    const rows = state.backlog || [];
+    body.innerHTML = rows.length ? rows.map((b) => {
+      const score = (b.urgency||0)*40 + (b.impact||0)*30 + (b.priority||0)*20 - (b.effort||0)*10 - (b.risk||0)*20;
+      return `<div class="child-agent-card"><div class="child-agent-top"><b>#${b.id}</b><span>${esc(b.status||'')}</span></div>` +
+        `<div class="child-agent-desc">${esc(b.goal||'')}</div>` +
+        `<div class="child-agent-desc">score=${score} · ${esc(b.blocked_reason||'')}</div></div>`;
+    }).join('') : '<div class="child-empty">Backlog 为空</div>';
+    return;
+  }
   if (state.tab === 'overview') {
     const rows = state.overview || [];
     body.innerHTML = rows.length ? rows.map((a) => {
@@ -297,18 +308,20 @@ function renderPanel() {
 
 export async function refreshChildWindow() {
   try {
-    const [agents, tasks, approvals, local, overview] = await Promise.all([
+    const [agents, tasks, approvals, local, overview, backlog] = await Promise.all([
       getJSON('/agi/agents'),
       getJSON('/agi/background-tasks'),
       getJSON('/agi/approvals'),
       getJSON('/agi/local-worker/status').catch(() => ({ workers: [] })),
-      getJSON('/agi/observability/agents').catch(() => ({ agents: [] }))
+      getJSON('/agi/observability/agents').catch(() => ({ agents: [] })),
+      getJSON('/agi/backlog').catch(() => ({ backlog: [] }))
     ]);
     state.agents = agents.agents || [];
     state.tasks = tasks.tasks || [];
     state.approvals = approvals.approvals || [];
     state.localWorker = (local.workers || [])[0] || null;
     state.overview = overview.agents || [];
+    state.backlog = backlog.backlog || [];
     renderChildWindow();
   } catch (e) {
     const body = $('child-window-body');

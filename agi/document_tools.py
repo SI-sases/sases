@@ -7,6 +7,10 @@ from . import image_tools, ocr_tools, office_tools, pdf_tools
 
 
 def read(args: dict) -> dict:
+    if str(args.get("scope") or "server").lower() == "local":
+        from . import local_bridge
+        return local_bridge.run_readonly("document.read",
+                                         {k: v for k, v in args.items() if k != "scope"})
     path = Path(str(args.get("path") or ""))
     mode = str(args.get("mode") or "auto").lower()
     suffix = path.suffix.lower()

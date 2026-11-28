@@ -18,6 +18,10 @@ def _root() -> Path:
 
 
 def run(args: dict) -> dict:
+    if str(args.get("scope") or "server").lower() == "local":
+        from . import local_bridge
+        return local_bridge.run_readonly("shell.run",
+                                         {k: v for k, v in args.items() if k != "scope"})
     command = str(args.get("command") or "").strip()
     if not command:
         return {"ok": False, "error": "command is required"}

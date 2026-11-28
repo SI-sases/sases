@@ -8,6 +8,10 @@ from .fs_tools import _safe
 
 
 def present(args: dict) -> dict:
+    if str(args.get("scope") or "server").lower() == "local":
+        from . import local_bridge
+        return local_bridge.run_readonly("artifact.present",
+                                         {k: v for k, v in args.items() if k != "scope"})
     try:
         path = _safe(args.get("path") or "")
         if not path.is_file():

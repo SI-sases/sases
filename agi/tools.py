@@ -51,17 +51,9 @@ class ToolRegistry:
             raise KeyError(f"unknown tool: {tool_id}") from exc
 
     def for_profile(self, profile: str) -> list[ToolSpec]:
-        if profile == "main_supervisor":
-            from .capabilities import SUPERVISOR_ALLOWED
-            return [t for t in self._tools.values() if t.id in SUPERVISOR_ALLOWED]
         return [t for t in self._tools.values() if profile in t.profiles and not t.hidden]
 
     def invoke(self, profile: str, tool_id: str, args: dict[str, Any] | None = None) -> dict[str, Any]:
-        if profile == "main_supervisor":
-            from .capabilities import SUPERVISOR_ALLOWED
-            if tool_id not in SUPERVISOR_ALLOWED:
-                raise PermissionError(f"tool {tool_id} is not allowed for main_supervisor")
-            profile = "main"
         spec = self.get(tool_id)
         if profile not in spec.profiles:
             raise PermissionError(f"tool {tool_id} is not allowed for profile {profile}")
@@ -452,7 +444,7 @@ def build_default_registry() -> ToolRegistry:
         registry.register(ToolSpec(tool_id, lambda a, t=local_tool: local_bridge.run_readonly(t, a),
                                    "read", frozenset({"main"}),
                                    "Read-only local runtime " + local_tool,
-                                   hidden=tool_id.startswith("local.fs.")))
+                                   hidden=tool_id.startswith("local.")))
     for tool_id, local_tool in (
         ("local.fs.write", "fs.write"),
         ("local.fs.edit", "fs.edit"),
@@ -465,7 +457,7 @@ def build_default_registry() -> ToolRegistry:
         registry.register(ToolSpec(tool_id, lambda a, t=local_tool: local_bridge.start(t, a),
                                    "write", frozenset({"main"}),
                                    "Queue a local write; local runtime requires approval",
-                                   hidden=tool_id.startswith("local.fs.")))
+                                   hidden=tool_id.startswith("local.")))
     registry.register(ToolSpec("node.health", health, "read", frozenset({"main", "sub"}),
                                "Read /health from a SASES node", hidden=True))
     def workflow_run(args: dict) -> dict:
@@ -665,6 +657,12 @@ def build_default_registry() -> ToolRegistry:
         spec = registry._tools.get(tool_id)
         if spec:
             registry._tools[tool_id] = replace(spec, action_risks=risks)
+    from .capabilities import SUPERVISOR_ALLOWED
+    for tool_id in SUPERVISOR_ALLOWED:
+        spec = registry._tools.get(tool_id)
+        if spec:
+            registry._tools[tool_id] = replace(
+                spec, profiles=spec.profiles | {"main_supervisor"}, hidden=False)
     registry.register(ToolSpec("deploy", _deploy_action, "deploy", frozenset({"main"}),
                                "Deploy action: stage/verify/promote/rollback"))
     registry.register(ToolSpec("skill", _skill_action, "read", frozenset({"main", "sub"}),

@@ -5,7 +5,7 @@ from agi.tools import ToolRegistry, ToolSpec
 def test_main_loop_executes_read_only_steps(monkeypatch):
     reg = ToolRegistry()
     reg.register(ToolSpec("fs.read", lambda a: {"ok": True, "value": 1}, "read",
-                          frozenset({"main"})))
+                          frozenset({"main", "main_supervisor"})))
     monkeypatch.setattr(main_loop, "plan", lambda *a, **k: {
         "mode": "test", "steps": [{"tool": "fs.read", "args": {}}]})
     out = main_loop.run("read", reg)
@@ -17,7 +17,7 @@ def test_main_loop_executes_read_only_steps(monkeypatch):
 def test_main_loop_step_mode():
     from agi.tools import ToolRegistry, ToolSpec
     reg = ToolRegistry(); seen = []
-    reg.register(ToolSpec("fs.read", lambda a: {"ok": True}, "read", frozenset({"main"})))
+    reg.register(ToolSpec("fs.read", lambda a: {"ok": True}, "read", frozenset({"main", "main_supervisor"})))
     def decide(goal, trace, registry):
         seen.append(len(trace))
         if trace: return {"ok": True, "done": True}
