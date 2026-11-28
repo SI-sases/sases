@@ -101,3 +101,13 @@ def list_status(conn: sqlite3.Connection, status: str, limit: int = 50) -> list[
                         (status, max(1, min(limit, 200)))).fetchall()
     keys = [d[0] for d in conn.execute("SELECT * FROM agi_backlog LIMIT 0").description]
     return [dict(zip(keys, row)) for row in rows]
+
+
+def claim(conn: sqlite3.Connection, task_id: int) -> bool:
+    ensure_schema(conn)
+    cur = conn.execute(
+        "UPDATE agi_backlog SET status='claiming',updated_at=? WHERE id=? AND status='queued'",
+        (int(time.time()), task_id),
+    )
+    conn.commit()
+    return cur.rowcount > 0

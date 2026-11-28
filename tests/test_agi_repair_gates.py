@@ -12,10 +12,10 @@ def test_platform_post_requires_publish_grant(monkeypatch, tmp_path):
     calls = []
     monkeypatch.setattr(tools, "_browser", lambda args, action: calls.append(action) or {"ok": True})
     reg = tools.build_default_registry()
-    denied = reg.invoke("main", "platform.post", {"platform": "reddit", "incident_id": iid})
+    denied = reg.invoke("sub", "platform.post", {"platform": "reddit", "incident_id": iid})
     assert denied["error"] == "repair_approval_required"
     conn = sqlite3.connect(str(tmp_path / "agi.db"))
     repair_grants.issue(conn, iid, "publish", 60)
     conn.close()
-    ok = reg.invoke("main", "platform.post", {"platform": "reddit", "incident_id": iid})
+    ok = reg.invoke("sub", "platform.post", {"platform": "reddit", "incident_id": iid})
     assert ok["ok"] is True and calls == ["reddit_post"]

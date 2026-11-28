@@ -28,6 +28,6 @@ def test_platform_post_dispatches(monkeypatch):
     calls = []
     monkeypatch.setattr(tools, "_browser", lambda args, action: calls.append(action) or {"ok": True})
     reg = tools.build_default_registry()
-    reg.invoke("main", "platform.post", {"platform": "youtube", "video": "x"})
+    reg.invoke("sub", "platform.post", {"platform": "youtube", "video": "x"})
     assert calls == ["youtube_post"]
     assert "browser.youtube_post" not in {t.id for t in reg.for_profile("main")}

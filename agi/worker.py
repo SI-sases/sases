@@ -19,8 +19,9 @@ def _read_only(registry, steps: list[dict]) -> tuple[bool, str]:
             spec = registry.get(str(step.get("tool") or ""))
         except KeyError:
             return False, f"unknown tool: {step.get('tool')}"
-        if spec.risk != "read":
-            return False, f"tool requires approval: {spec.id} ({spec.risk})"
+        risk = spec.risk_for(step.get("args") or {})
+        if risk != "read":
+            return False, f"tool requires approval: {spec.id} ({risk})"
     return True, ""
 
 

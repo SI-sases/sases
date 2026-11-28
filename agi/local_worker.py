@@ -58,7 +58,7 @@ def _execute(server: str, token: str, registry, agent_id: str, steps: list[dict]
     _old_agent = os.environ.get("SASES_AGENT_ID")
     os.environ["SASES_AGENT_ID"] = agent_id
     try:
-        result = execute(package, registry, conn, owner="local-worker", profile="main",
+        result = execute(package, registry, conn, owner="local-worker", profile="sub",
                          on_step=on_step, should_continue=should_continue)
     finally:
         if _old_agent is None:

@@ -65,6 +65,8 @@ def run_once(db_path: str, max_spawn: int = 5) -> dict:
                                        "backlog task requires approval", risk="high")
                 backlog.set_status(conn, task["id"], "waiting_approval", approval_id=aid)
                 continue
+            if not backlog.claim(conn, task["id"]):
+                continue
             agent_id = _spawn(task)
             if agent_id:
                 backlog.set_status(conn, task["id"], "running", agent_id=agent_id)

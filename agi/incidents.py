@@ -41,6 +41,11 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
     cols = {row[1] for row in conn.execute("PRAGMA table_info(agi_incidents)")}
     if "signal_json" not in cols:
         conn.execute("ALTER TABLE agi_incidents ADD COLUMN signal_json TEXT")
+    try:
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS uniq_open_incident_agent "
+                     "ON agi_incidents(agent_id) WHERE status='open'")
+    except sqlite3.IntegrityError:
+        pass
     conn.commit()
 
 
@@ -57,14 +62,19 @@ def create(conn: sqlite3.Connection, agent_id: str, node_id: str = "",
            signal: dict | None = None) -> int:
     ensure_schema(conn)
     now = int(time.time())
-    cur = conn.execute(
-        "INSERT INTO agi_incidents(agent_id,node_id,goal,failure_type,error,trace_id,"
-        "signal_json,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?, 'open', ?, ?)",
-        (agent_id, node_id, goal, classify(error), error[:2000], trace_id,
-         json.dumps(signal or {}, ensure_ascii=False), now, now),
-    )
-    conn.commit()
-    return int(cur.lastrowid)
+    try:
+        cur = conn.execute(
+            "INSERT INTO agi_incidents(agent_id,node_id,goal,failure_type,error,trace_id,"
+            "signal_json,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?, 'open', ?, ?)",
+            (agent_id, node_id, goal, classify(error), error[:2000], trace_id,
+             json.dumps(signal or {}, ensure_ascii=False), now, now),
+        )
+        conn.commit()
+        return int(cur.lastrowid)
+    except sqlite3.IntegrityError:
+        row = conn.execute("SELECT id FROM agi_incidents WHERE agent_id=? AND status='open' LIMIT 1",
+                           (agent_id,)).fetchone()
+        return int(row[0]) if row else 0
 
 
 def list_open(conn: sqlite3.Connection, limit: int = 20) -> list[dict]:

@@ -26,6 +26,13 @@ class ToolSpec:
     approval_required: bool = False
     idempotent: bool = False
     hidden: bool = False
+    action_risks: dict[str, str] | None = None
+
+    def risk_for(self, args: dict | None) -> str:
+        if not self.action_risks:
+            return self.risk
+        action = str((args or {}).get("action") or "").lower()
+        return self.action_risks.get(action, self.risk)
 
 
 class ToolRegistry:
@@ -556,7 +563,7 @@ def build_default_registry() -> ToolRegistry:
     registry.register(ToolSpec("browser.act", _browser_act, "write",
                                frozenset({"main", "sub"}),
                                "Unified browser action: open/click/fill/upload/wait/extract"))
-    registry.register(ToolSpec("platform.post", _platform_post, "write", frozenset({"main"}),
+    registry.register(ToolSpec("platform.post", _platform_post, "write", frozenset({"sub"}),
                                "Platform post dispatcher: bilibili/youtube/douyin/reddit"))
     registry.register(ToolSpec("browser.fill", lambda a: _browser(a, "fill_page"), "write",
                                frozenset({"main", "sub"}), "Fill selectors and optionally click", hidden=True))
@@ -611,9 +618,9 @@ def build_default_registry() -> ToolRegistry:
     registry.register(ToolSpec("plugin.run", lambda a: _plugin(a, "run"), "write",
                                frozenset({"main"}), "Run a tool plugin (disabled by default)"))
     registry.register(ToolSpec("adapter.list", lambda a: _adapter(a, "list"), "read",
-                               frozenset({"main"}), "List platform adapters"))
+                               frozenset({"sub"}), "List platform adapters"))
     registry.register(ToolSpec("adapter.run", lambda a: _adapter(a, "run"), "write",
-                               frozenset({"main"}), "Run one platform adapter"))
+                               frozenset({"sub"}), "Run one platform adapter"))
     registry.register(ToolSpec("support.classify", lambda a: _support(a, "classify"), "read",
                                frozenset({"main", "sub"}), "Classify a support request", hidden=True))
     registry.register(ToolSpec("support.kb_search", lambda a: _support(a, "search"), "read",
@@ -641,6 +648,23 @@ def build_default_registry() -> ToolRegistry:
     registry.register(ToolSpec("deploy.rollback", lambda a: plan_rollback(
         str(a.get("node_id") or "local"), str(a.get("version") or "previous")),
         "deploy", frozenset({"main"}), "Plan a rollback (approval required)", hidden=True))
+    from dataclasses import replace
+    action_risks = {
+        "browser.act": {"open": "read", "wait": "read", "extract": "read",
+                        "click": "write", "fill": "write", "upload": "write"},
+        "task": {"list": "read", "claim": "write", "create": "write", "receipt": "write"},
+        "support": {"classify": "read", "search": "read", "draft": "read", "ticket": "write"},
+        "fs": {"list": "read", "read": "read", "grep": "read", "glob": "read",
+               "write": "write", "edit": "write", "mkdir": "write",
+               "copy": "write", "move": "write", "delete": "write"},
+        "mcp": {"servers": "read", "tools": "read", "call": "write"},
+        "subagent": {"wait": "read", "trace": "read", "spawn": "write",
+                     "message": "write", "cancel": "write"},
+    }
+    for tool_id, risks in action_risks.items():
+        spec = registry._tools.get(tool_id)
+        if spec:
+            registry._tools[tool_id] = replace(spec, action_risks=risks)
     registry.register(ToolSpec("deploy", _deploy_action, "deploy", frozenset({"main"}),
                                "Deploy action: stage/verify/promote/rollback"))
     registry.register(ToolSpec("skill", _skill_action, "read", frozenset({"main", "sub"}),

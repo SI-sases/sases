@@ -7,7 +7,7 @@ and the sub AGI gets execution tools only.
 from __future__ import annotations
 
 CONTROL_PLANE = {
-    "adapter.list", "adapter.run", "deploy.stage", "deploy.verify",
+    "deploy.stage", "deploy.verify",
     "deploy.promote", "deploy.rollback", "mcp.call", "mcp.servers",
     "mcp.tools", "plugin.list", "plugin.run", "planner.plan",
     "recovery.plan", "task.create", "workflow.run", "deploy", "subagent", "mcp",

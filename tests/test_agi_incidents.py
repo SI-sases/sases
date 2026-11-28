@@ -153,3 +153,11 @@ def test_rollback_requires_grant_and_restores_task(tmp_path):
     assert out["action"] == "rollback"
     assert "fs.list" in agents.get_agent(conn, aid)["task_json"]
     conn.close()
+
+
+def test_one_open_incident_per_agent(tmp_path):
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    a = incidents.create(conn, "same", "local", "p", "selector")
+    b = incidents.create(conn, "same", "local", "p", "selector")
+    assert a == b
+    conn.close()
