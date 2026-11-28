@@ -25,6 +25,19 @@ def _plan_markdown(conn: sqlite3.Connection) -> str:
     return "\n".join(lines)
 
 
+def _run_until_blocked(max_rounds: int = 5) -> list:
+    spawned = []
+    for _ in range(max(1, min(max_rounds, 20))):
+        result = scheduler.run_once(_db())
+        batch = result.get("spawned") or []
+        if not batch:
+            break
+        spawned.extend(batch)
+        if result.get("stopped") or result.get("budget_exhausted"):
+            break
+    return spawned
+
+
 def chat(text: str, session_id: int = 0, user_id: int = 0) -> dict:
     text = (text or "").strip()
     conn = sqlite3.connect(_db())
@@ -36,9 +49,9 @@ def chat(text: str, session_id: int = 0, user_id: int = 0) -> dict:
         if kind == "status":
             md = state_view.markdown(state)
         elif kind == "execute":
-            result = scheduler.run_once(_db())
+            spawned = _run_until_blocked()
             md = state_view.markdown(state_view.snapshot(conn))
-            md += "\n\n## 已执行\n\n" + f"spawned={result.get('spawned') or []}"
+            md += "\n\n## 已执行\n\n" + f"spawned={spawned}"
         else:
             md = state_view.markdown(state) + "\n\n" + _plan_markdown(conn)
             kind = "plan"
