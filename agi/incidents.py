@@ -70,11 +70,24 @@ def create(conn: sqlite3.Connection, agent_id: str, node_id: str = "",
              json.dumps(signal or {}, ensure_ascii=False), now, now),
         )
         conn.commit()
-        return int(cur.lastrowid)
+        incident_id = int(cur.lastrowid)
+        try:
+            from . import agent_trace
+            agent_trace.link_incident(conn, agent_id, incident_id)
+        except Exception:
+            pass
+        return incident_id
     except sqlite3.IntegrityError:
         row = conn.execute("SELECT id FROM agi_incidents WHERE agent_id=? AND status='open' LIMIT 1",
                            (agent_id,)).fetchone()
-        return int(row[0]) if row else 0
+        if not row:
+            return 0
+        try:
+            from . import agent_trace
+            agent_trace.link_incident(conn, agent_id, int(row[0]))
+        except Exception:
+            pass
+        return int(row[0])
 
 
 def list_open(conn: sqlite3.Connection, limit: int = 20) -> list[dict]:
