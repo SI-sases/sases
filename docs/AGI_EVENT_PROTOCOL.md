@@ -108,3 +108,27 @@ Each step may include:
 ```
 
 These are observability fields only. They do not change execution decisions.
+
+
+## Loop signal schema
+
+```json
+{
+  "loop_suspected": true,
+  "steps": 4,
+  "signals": [
+    {"type": "action_repeat", "streak": 3},
+    {"type": "state_stall", "streak": 4},
+    {"type": "no_progress", "streak": 10},
+    {"type": "oscillation"}
+  ]
+}
+```
+
+Thresholds:
+
+```text
+action_repeat: 3
+state_stall: 4
+no_progress: 10
+```

@@ -15,3 +15,22 @@ def test_trace_signals_detect_action_repeat():
     out = analyze_trace(rows)
     assert out["loop_suspected"] is True
     assert any(s["type"] == "action_repeat" for s in out["signals"])
+
+
+def test_trace_signals_state_stall_and_oscillation():
+    from agi.observability import analyze_trace
+    rows = [
+        {"action_hash": "a1", "state_hash": "s", "progress_hash": "p1"},
+        {"action_hash": "a2", "state_hash": "s", "progress_hash": "p2"},
+        {"action_hash": "a3", "state_hash": "s", "progress_hash": "p3"},
+        {"action_hash": "a4", "state_hash": "s", "progress_hash": "p4"},
+    ]
+    out = analyze_trace(rows)
+    assert any(s["type"] == "state_stall" for s in out["signals"])
+    osc = [
+        {"action_hash": "a", "state_hash": "1", "progress_hash": "1"},
+        {"action_hash": "b", "state_hash": "2", "progress_hash": "2"},
+        {"action_hash": "a", "state_hash": "3", "progress_hash": "3"},
+        {"action_hash": "b", "state_hash": "4", "progress_hash": "4"},
+    ]
+    assert any(s["type"] == "oscillation" for s in analyze_trace(osc)["signals"])
