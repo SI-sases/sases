@@ -47,3 +47,18 @@ def test_summary_counts_incidents(tmp_path):
     assert out["incidents"].get("open") == 1
     assert out["failures"].get("selector") == 1
     conn.close()
+
+
+def test_loop_report_for_active_agent(tmp_path):
+    import sqlite3
+    from agi import agent_trace, agents
+    from agi.observability import loop_report
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    aid = agents.spawn(conn, "local", {"steps": [{"tool": "fs.list"}]}, "sub", "", 60)
+    for seq in range(1, 4):
+        agent_trace.add(conn, aid, seq, "step", "fs.read", {}, {"ok": True},
+                        "same", "state", f"p{seq}")
+    out = loop_report(conn)
+    assert out["count"] == 1
+    assert out["agents"][0]["agent_id"] == aid
+    conn.close()

@@ -85,6 +85,7 @@ GET /agents/{id}/trace
 GET /agents/{id}/signals
 GET /agents/{id}/timeline
 GET /observability
+GET /observability/loops
 ```
 
 `GET /agents/{id}/signals` returns observability-only loop signals:

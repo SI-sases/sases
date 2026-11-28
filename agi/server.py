@@ -223,6 +223,15 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 conn.close()
             return
+        if self.path == "/observability/loops":
+            from . import observability
+            import sqlite3
+            conn = sqlite3.connect(self.agi.db_path)
+            try:
+                self._send(200, observability.loop_report(conn))
+            finally:
+                conn.close()
+            return
         if self.path.startswith("/incidents"):
             from . import incidents
             import sqlite3

@@ -82,3 +82,21 @@ def summary(conn) -> dict:
         "SELECT status, COUNT(*) FROM agi_agents GROUP BY status").fetchall())
     return {"ok": True, "incidents": incident_counts, "failures": failure_counts,
             "agents": agent_counts}
+
+
+def loop_report(conn) -> dict:
+    """Read-only loop signals for active/queued agents."""
+    from . import agent_trace, agents
+    agents.ensure_schema(conn)
+    rows = []
+    for agent in agents.list_agents(conn):
+        if agent.get("status") not in {"active", "queued"}:
+            continue
+        trace = agent_trace.list_for(conn, str(agent.get("agent_id") or ""))
+        signals = analyze_trace(trace)
+        if signals["loop_suspected"]:
+            rows.append({"agent_id": agent.get("agent_id"),
+                         "status": agent.get("status"),
+                         "goal": agent.get("goal"),
+                         "signals": signals})
+    return {"ok": True, "agents": rows, "count": len(rows)}
