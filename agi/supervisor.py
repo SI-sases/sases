@@ -11,7 +11,7 @@ import os
 import sqlite3
 import time
 
-from . import incidents, repair
+from . import agents, incidents, repair
 
 PLANS = {
     "selector": [{"action": "snapshot"}, {"action": "change_target"}, {"action": "retry"}],
@@ -25,13 +25,33 @@ PLANS = {
     "policy": [{"action": "escalate"}],
     "data": [{"action": "return_to_input"}],
     "loop": [{"action": "cancel"}, {"action": "change_strategy"}, {"action": "retry"}],
+    "stalled": [{"action": "inspect_trace"}, {"action": "change_strategy"}],
     "unknown": [{"action": "escalate"}],
 }
+
+
+def detect_stalled(conn, threshold: int = 300) -> int | None:
+    now = int(time.time())
+    open_agents = {row.get("agent_id") for row in incidents.list_open(conn, 100)}
+    for agent in agents.list_agents(conn):
+        if agent.get("status") not in {"active", "queued"}:
+            continue
+        seen = int(agent.get("last_seen") or 0)
+        if seen and now - seen > threshold and agent.get("agent_id") not in open_agents:
+            return incidents.create(conn, str(agent.get("agent_id") or ""),
+                                    str(agent.get("node_id") or "local"),
+                                    str(agent.get("goal") or ""),
+                                    f"stalled: no progress for {now - seen}s",
+                                    str(agent.get("trace_id") or ""))
+    return None
 
 
 def run_once(db_path: str) -> dict:
     conn = sqlite3.connect(db_path)
     try:
+        stalled = detect_stalled(conn)
+        if stalled:
+            return {"ok": True, "processed": 1, "incident_id": stalled, "failure_type": "stalled"}
         repairing = incidents.list_by_status(conn, "repairing", 5)
         if repairing:
             result = repair.verify(conn, repairing[0])

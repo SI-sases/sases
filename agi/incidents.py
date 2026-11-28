@@ -13,6 +13,7 @@ FAILURE_TYPES = {
     "policy": ("policy", "forbidden", "blocked"),
     "data": ("invalid", "missing", "bad input", "empty"),
     "loop": ("duplicate_action", "loop_detected", "repeated action"),
+    "stalled": ("stalled", "no progress", "heartbeat lost"),
 }
 
 

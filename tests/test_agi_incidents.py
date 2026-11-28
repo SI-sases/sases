@@ -61,3 +61,17 @@ def test_loop_failure_is_classified_and_not_requeued(tmp_path):
     assert row[1] == "repairing"
     assert "change_strategy" in row[2]
     conn.close()
+
+
+def test_stalled_agent_creates_incident(tmp_path):
+    import time
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    aid = agents.spawn(conn, "local", {"steps": [{"tool": "fs.list"}]}, "sub", "", 60)
+    conn.execute("UPDATE agi_agents SET status='active',last_seen=? WHERE agent_id=?",
+                 (int(time.time()) - 600, aid))
+    conn.commit(); conn.close()
+    out = supervisor.run_once(str(tmp_path / "agi.db"))
+    assert out["failure_type"] == "stalled"
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    assert conn.execute("SELECT failure_type FROM agi_incidents WHERE agent_id=?", (aid,)).fetchone()[0] == "stalled"
+    conn.close()

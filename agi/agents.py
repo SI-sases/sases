@@ -153,7 +153,12 @@ def list_agents(conn: sqlite3.Connection, status: str | None = None) -> list[dic
         params = (status,)
     sql += " ORDER BY created_at DESC"
     rows = conn.execute(sql, params).fetchall()
-    return [dict(row) for row in rows]
+    if not rows:
+        return []
+    if hasattr(rows[0], "keys"):
+        return [dict(row) for row in rows]
+    cols = [d[0] for d in conn.execute("SELECT * FROM agi_agents LIMIT 0").description]
+    return [dict(zip(cols, row)) for row in rows]
 
 
 def get_agent(conn: sqlite3.Connection, agent_id: str) -> dict | None:
