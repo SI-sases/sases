@@ -134,3 +134,22 @@ def test_repair_change_target_from_snapshot(tmp_path):
     assert row["status"] == "queued"
     assert "button" in row["task_json"]
     conn.close()
+
+
+def test_rollback_requires_grant_and_restores_task(tmp_path):
+    from agi import repair, repair_grants
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    steps = [{"tool": "fs.list"}]
+    aid = agents.spawn(conn, "local", {"steps": steps}, "sub", "", 60)
+    incident_id = incidents.create(conn, aid, "local", "p", "tool_bug")
+    incident = incidents.get(conn, incident_id)
+    repair._save_baseline(conn, incident_id, agents.get_agent(conn, aid))
+    conn.execute("UPDATE agi_agents SET task_json=? WHERE agent_id=?", ('{"steps":[]}', aid))
+    conn.commit()
+    waiting = repair.rollback(conn, incident)
+    assert waiting["action"] == "waiting_approval"
+    repair_grants.issue(conn, incident_id, "rollback", 60)
+    out = repair.rollback(conn, incident)
+    assert out["action"] == "rollback"
+    assert "fs.list" in agents.get_agent(conn, aid)["task_json"]
+    conn.close()

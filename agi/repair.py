@@ -9,7 +9,7 @@ import json
 import sqlite3
 import time
 
-from . import agent_trace, agents, incidents
+from . import agent_trace, agents, incidents, repair_grants
 
 
 def apply(conn: sqlite3.Connection, incident: dict) -> dict:
@@ -41,6 +41,7 @@ def apply(conn: sqlite3.Connection, incident: dict) -> dict:
             if len(unique) >= len(steps):
                 incidents.set_status(conn, incident["id"], "escalated", attempts)
                 return {"ok": False, "action": "escalate", "reason": "no_strategy_change"}
+            _save_baseline(conn, incident["id"], agent)
             task["steps"] = unique
             conn.execute("UPDATE agi_agents SET task_json=?,status='queued',lease_owner=NULL,"
                          "lease_until=NULL,updated_at=? WHERE agent_id=?",
@@ -63,6 +64,38 @@ def apply(conn: sqlite3.Connection, incident: dict) -> dict:
         return {"ok": bool(ok), "action": "retry", "attempts": attempts + 1}
     incidents.set_status(conn, incident["id"], "escalated", attempts)
     return {"ok": False, "action": "escalate", "reason": "no repair rule"}
+
+
+def _save_baseline(conn: sqlite3.Connection, incident_id: int, agent: dict) -> None:
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS agi_repair_baseline (incident_id INTEGER PRIMARY KEY, "
+        "agent_id TEXT, task_json TEXT, created_at INTEGER)"
+    )
+    conn.execute(
+        "INSERT OR IGNORE INTO agi_repair_baseline(incident_id,agent_id,task_json,created_at) "
+        "VALUES(?,?,?,?)",
+        (incident_id, agent.get("agent_id"), agent.get("task_json"), int(time.time())),
+    )
+    conn.commit()
+
+
+def rollback(conn: sqlite3.Connection, incident: dict, approved: bool = False) -> dict:
+    incident_id = int(incident["id"])
+    if not approved and not repair_grants.consume(conn, incident_id, "rollback"):
+        approval_id = repair_grants.request_approval(
+            conn, incident_id, "rollback", {"agent_id": incident.get("agent_id")})
+        return {"ok": False, "action": "waiting_approval", "approval_id": approval_id}
+    row = conn.execute("SELECT agent_id,task_json FROM agi_repair_baseline WHERE incident_id=?",
+                       (incident_id,)).fetchone()
+    if not row:
+        incidents.set_status(conn, incident_id, "escalated")
+        return {"ok": False, "action": "rollback", "reason": "no_baseline"}
+    conn.execute("UPDATE agi_agents SET task_json=?,status='queued',lease_owner=NULL,"
+                 "lease_until=NULL,updated_at=? WHERE agent_id=?",
+                 (row[1], int(time.time()), row[0]))
+    conn.commit()
+    incidents.set_status(conn, incident_id, "repairing")
+    return {"ok": True, "action": "rollback", "agent_id": row[0]}
 
 
 def _change_target(conn: sqlite3.Connection, incident: dict) -> dict | None:
@@ -109,6 +142,7 @@ def _change_target(conn: sqlite3.Connection, incident: dict) -> dict | None:
         step_args["target"] = new_target
         step["args"] = step_args
         steps[index] = step
+        _save_baseline(conn, incident["id"], agent)
         task["steps"] = steps
         conn.execute("UPDATE agi_agents SET task_json=?,status='queued',lease_owner=NULL,"
                      "lease_until=NULL,updated_at=? WHERE agent_id=?",
