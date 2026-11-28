@@ -75,3 +75,17 @@ def test_stalled_agent_creates_incident(tmp_path):
     conn = sqlite3.connect(str(tmp_path / "agi.db"))
     assert conn.execute("SELECT failure_type FROM agi_incidents WHERE agent_id=?", (aid,)).fetchone()[0] == "stalled"
     conn.close()
+
+
+def test_supervisor_consumes_active_loop_signals(tmp_path):
+    from agi import agent_trace
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    step = {"tool": "fs.read", "args": {"path": "README.md"}}
+    aid = agents.spawn(conn, "local", {"steps": [step, step, step]}, "sub", "", 60)
+    for seq in range(1, 4):
+        agent_trace.add(conn, aid, seq, "step", "fs.read", {"path": "README.md"},
+                        {"ok": True}, "same", "state", f"p{seq}")
+    conn.close()
+    out = supervisor.run_once(str(tmp_path / "agi.db"))
+    assert out["failure_type"] == "loop"
+    assert out["source"] == "signals"

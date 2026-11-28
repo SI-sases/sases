@@ -136,3 +136,16 @@ action_repeat: 3
 state_stall: 4
 no_progress: 10
 ```
+
+
+## Main AGI signal consumption
+
+The supervisor reads active agent traces, computes loop signals, and creates a
+`loop` incident when no incident already exists for that agent:
+
+```text
+/observability/loops
+→ incident loop
+→ signal_json
+→ change_strategy
+```

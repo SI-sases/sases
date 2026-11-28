@@ -11,7 +11,7 @@ import os
 import sqlite3
 import time
 
-from . import agents, incidents, repair
+from . import agents, incidents, observability, repair
 
 PLANS = {
     "selector": [{"action": "snapshot"}, {"action": "change_target"}, {"action": "retry"}],
@@ -28,6 +28,20 @@ PLANS = {
     "stalled": [{"action": "inspect_trace"}, {"action": "change_strategy"}],
     "unknown": [{"action": "escalate"}],
 }
+
+
+def detect_loop_signals(conn) -> int | None:
+    report = observability.loop_report(conn)
+    open_agents = {row.get("agent_id") for row in incidents.list_open(conn, 100)}
+    for item in report.get("agents") or []:
+        agent_id = str(item.get("agent_id") or "")
+        if not agent_id or agent_id in open_agents:
+            continue
+        return incidents.create(conn, agent_id, "local",
+                                str(item.get("goal") or ""),
+                                "loop_suspected: " + str(item.get("signals") or {}),
+                                signal=item.get("signals") or {})
+    return None
 
 
 def detect_stalled(conn, threshold: int = 300) -> int | None:
@@ -49,6 +63,10 @@ def detect_stalled(conn, threshold: int = 300) -> int | None:
 def run_once(db_path: str) -> dict:
     conn = sqlite3.connect(db_path)
     try:
+        signal_incident = detect_loop_signals(conn)
+        if signal_incident:
+            return {"ok": True, "processed": 1, "incident_id": signal_incident,
+                    "failure_type": "loop", "source": "signals"}
         stalled = detect_stalled(conn)
         if stalled:
             return {"ok": True, "processed": 1, "incident_id": stalled, "failure_type": "stalled"}
