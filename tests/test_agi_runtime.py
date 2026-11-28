@@ -25,8 +25,8 @@ def test_profile_filtering():
 def test_deploy_tools_are_main_only_and_dry_run():
     from agi.tools import build_default_registry
     reg = build_default_registry()
-    assert {"deploy.stage", "deploy.promote", "deploy.rollback"} <= {t.id for t in reg.for_profile("main")}
-    assert "deploy.stage" not in {t.id for t in reg.for_profile("sub")}
+    assert "deploy" in {t.id for t in reg.for_profile("main")}
+    assert "deploy" not in {t.id for t in reg.for_profile("sub")}
     assert "task.create" in {t.id for t in reg.for_profile("main")}
     assert "task.create" not in {t.id for t in reg.for_profile("sub")}
     assert "task.claim" in {t.id for t in reg.for_profile("sub")}

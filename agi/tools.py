@@ -25,6 +25,7 @@ class ToolSpec:
     input_schema: dict[str, Any] | None = None
     approval_required: bool = False
     idempotent: bool = False
+    hidden: bool = False
 
 
 class ToolRegistry:
@@ -43,7 +44,7 @@ class ToolRegistry:
             raise KeyError(f"unknown tool: {tool_id}") from exc
 
     def for_profile(self, profile: str) -> list[ToolSpec]:
-        return [t for t in self._tools.values() if profile in t.profiles]
+        return [t for t in self._tools.values() if profile in t.profiles and not t.hidden]
 
     def invoke(self, profile: str, tool_id: str, args: dict[str, Any] | None = None) -> dict[str, Any]:
         spec = self.get(tool_id)
@@ -269,6 +270,38 @@ def _support(args: dict[str, Any], action: str) -> dict[str, Any]:
     raise ValueError(f"unknown support action: {action}")
 
 
+def _deploy_action(args: dict[str, Any]) -> dict[str, Any]:
+    from .deploy import plan_promote, plan_rollback, plan_stage
+    action = str(args.get("action") or "stage")
+    if action == "stage":
+        return plan_stage(str(args.get("node_id") or "local"), str(args.get("version") or "next"), int(args.get("port") or 8002))
+    if action == "verify":
+        return _verify_candidate(args)
+    if action == "promote":
+        return plan_promote(str(args.get("node_id") or "local"), str(args.get("version") or "next"))
+    if action == "rollback":
+        return plan_rollback(str(args.get("node_id") or "local"), str(args.get("version") or "previous"))
+    raise ValueError(f"unknown deploy action: {action}")
+
+
+def _skill_action(args: dict[str, Any]) -> dict[str, Any]:
+    action = str(args.get("action") or "list")
+    if action not in {"list", "load", "run"}:
+        raise ValueError(f"unknown skill action: {action}")
+    return _skill(args, action)
+
+
+def _subagent_action(args: dict[str, Any]) -> dict[str, Any]:
+    from . import subagent_tools
+    action = str(args.get("action") or "")
+    handlers = {"spawn": subagent_tools.spawn, "wait": subagent_tools.wait,
+                "message": subagent_tools.message, "cancel": subagent_tools.cancel,
+                "trace": subagent_tools.trace}
+    if action not in handlers:
+        raise ValueError(f"unknown subagent action: {action}")
+    return handlers[action](args)
+
+
 def build_default_registry() -> ToolRegistry:
     from .deploy import plan_promote, plan_rollback, plan_stage
     from . import artifact_tools, capabilities, context_compaction, fs_tools, image_tools, local_bridge, ocr_tools, office_tools, pdf_tools, shell_tools, subagent_tools, web_tools
@@ -389,7 +422,7 @@ def build_default_registry() -> ToolRegistry:
         ("subagent.cancel", subagent_tools.cancel, "write", "Cancel a child agent"),
         ("subagent.trace", subagent_tools.trace, "read", "Read a child agent trace"),
     ):
-        registry.register(ToolSpec(tool_id, handler, risk, frozenset({"main"}), desc))
+        registry.register(ToolSpec(tool_id, handler, risk, frozenset({"main"}), desc, hidden=True))
     registry.register(ToolSpec("context.compact", lambda a: context_compaction.compact_text(
         str(a.get("text") or ""), int(a.get("max_head") or 4000), int(a.get("max_tail") or 1000)),
         "read", frozenset({"main", "sub"}), "Compact long text into head/tail plus artifact"))
@@ -398,7 +431,7 @@ def build_default_registry() -> ToolRegistry:
                                "List tool profiles and role-policy audit"))
     registry.register(ToolSpec("agent.trace", lambda a: _api(
         "GET", a, "/agents/" + str(a.get("agent_id") or "") + "/trace"), "read",
-        frozenset({"main", "sub"}), "Read a child agent tool trace"))
+        frozenset({"main", "sub"}), "Read a child agent tool trace", hidden=True))
     registry.register(ToolSpec("node.version", version, "read", frozenset({"main", "sub"}),
                                "Read /version from a SASES node"))
     registry.register(ToolSpec("task.list", task_list, "read", frozenset({"main", "sub"}),
@@ -446,11 +479,11 @@ def build_default_registry() -> ToolRegistry:
     registry.register(ToolSpec("platform.policy", lambda a: _platform_check(a), "read",
                                frozenset({"main", "sub"}), "Check platform automation policy"))
     registry.register(ToolSpec("skill.list", lambda a: _skill(a, "list"), "read",
-                               frozenset({"main", "sub"}), "List versioned skills"))
+                               frozenset({"main", "sub"}), "List versioned skills", hidden=True))
     registry.register(ToolSpec("skill.load", lambda a: _skill(a, "load"), "read",
-                               frozenset({"main", "sub"}), "Load a skill"))
+                               frozenset({"main", "sub"}), "Load a skill", hidden=True))
     registry.register(ToolSpec("skill.run", lambda a: _skill(a, "run"), "read",
-                               frozenset({"main", "sub"}), "Activate a skill's instructions"))
+                               frozenset({"main", "sub"}), "Activate a skill's instructions", hidden=True))
     registry.register(ToolSpec("skill.evaluate", lambda a: _skill(a, "evaluate"), "read",
                                frozenset({"main"}), "Static skill evaluation"))
     registry.register(ToolSpec("mcp.servers", lambda a: _mcp(a, "servers"), "read",
@@ -479,13 +512,19 @@ def build_default_registry() -> ToolRegistry:
                                frozenset({"main", "sub"}), "Create a support ticket"))
     registry.register(ToolSpec("deploy.stage", lambda a: plan_stage(
         str(a.get("node_id") or "local"), str(a.get("version") or "next"), int(a.get("port") or 8002)),
-        "deploy", frozenset({"main"}), "Plan a staging deploy (dry run)"))
+        "deploy", frozenset({"main"}), "Plan a staging deploy (dry run)", hidden=True))
     registry.register(ToolSpec("deploy.verify", lambda a: _verify_candidate(a),
-        "deploy", frozenset({"main"}), "Run a candidate package on an alternate port"))
+        "deploy", frozenset({"main"}), "Run a candidate package on an alternate port", hidden=True))
     registry.register(ToolSpec("deploy.promote", lambda a: plan_promote(
         str(a.get("node_id") or "local"), str(a.get("version") or "next")),
-        "deploy", frozenset({"main"}), "Plan a promote (approval required)"))
+        "deploy", frozenset({"main"}), "Plan a promote (approval required)", hidden=True))
     registry.register(ToolSpec("deploy.rollback", lambda a: plan_rollback(
         str(a.get("node_id") or "local"), str(a.get("version") or "previous")),
-        "deploy", frozenset({"main"}), "Plan a rollback (approval required)"))
+        "deploy", frozenset({"main"}), "Plan a rollback (approval required)", hidden=True))
+    registry.register(ToolSpec("deploy", _deploy_action, "deploy", frozenset({"main"}),
+                               "Deploy action: stage/verify/promote/rollback"))
+    registry.register(ToolSpec("skill", _skill_action, "read", frozenset({"main", "sub"}),
+                               "Skill action: list/load/run"))
+    registry.register(ToolSpec("subagent", _subagent_action, "write", frozenset({"main"}),
+                               "Subagent action: spawn/wait/message/cancel/trace"))
     return registry
