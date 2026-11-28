@@ -229,3 +229,38 @@ repair_plan = cancel / change_strategy / retry
 主 AGI 已能在真实 local runtime 路径发现重复执行
 并且不会对 loop 直接 requeue
 ```
+
+
+## 11. 主 AGI 修复循环的真实结果
+
+再一次交给 SASES：
+
+```text
+3 次完全相同的 fs.read README.md
+```
+
+执行过程：
+
+```text
+子 AGI -> loop_detected
+主 AGI -> incident loop
+主 AGI -> change_strategy
+主 AGI -> 去重 steps
+主 AGI -> 重新入队
+子 AGI -> 执行 1 次
+主 AGI -> verify
+```
+
+结果：
+
+```text
+incident status = resolved
+attempts = 1
+agent status = done
+```
+
+说明：
+
+```text
+主 AGI 已能发现循环、改变策略、修复子 AGI 并验证。
+```
