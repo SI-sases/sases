@@ -173,6 +173,15 @@ class Handler(BaseHTTPRequestHandler):
                         from . import agent_trace, observability
                         rows = agent_trace.list_for(conn, agent_id)
                         self._send(200, {"signals": observability.analyze_trace(rows)})
+                    elif len(parts) >= 3 and parts[2] == "timeline":
+                        from . import agent_trace, incidents, observability
+                        rows = agent_trace.list_for(conn, agent_id)
+                        self._send(200, {
+                            "agent": agent,
+                            "trace": rows,
+                            "signals": observability.analyze_trace(rows),
+                            "incidents": incidents.list_for_agent(conn, agent_id),
+                        })
                     elif len(parts) >= 3 and parts[2] == "messages":
                         self._send(200, {"messages": agents.messages(conn, agent_id)})
                     elif len(parts) >= 3 and parts[2] == "wait":

@@ -20,3 +20,12 @@ def test_loop_incident_and_observability(tmp_path):
     assert incidents.get(conn, iid)["signal_json"]
     assert incidents.list_all(conn)[0]["id"] == iid
     conn.close()
+
+
+def test_incident_timeline_by_agent(tmp_path):
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    iid = incidents.create(conn, "a1", "local", "probe", "selector")
+    rows = incidents.list_for_agent(conn, "a1")
+    assert rows[0]["id"] == iid
+    assert incidents.list_for_agent(conn, "other") == []
+    conn.close()

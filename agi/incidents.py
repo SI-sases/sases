@@ -152,3 +152,16 @@ def list_all(conn: sqlite3.Connection, limit: int = 100) -> list[dict]:
     keys = ("id", "agent_id", "node_id", "goal", "failure_type", "error", "trace_id",
             "status", "attempts", "repair_plan", "signal_json", "created_at", "updated_at")
     return [dict(zip(keys, row)) for row in rows]
+
+
+def list_for_agent(conn: sqlite3.Connection, agent_id: str, limit: int = 20) -> list[dict]:
+    ensure_schema(conn)
+    rows = conn.execute(
+        "SELECT id,agent_id,failure_type,error,trace_id,status,attempts,repair_plan,"
+        "signal_json,created_at,updated_at,closed_at FROM agi_incidents "
+        "WHERE agent_id=? ORDER BY id DESC LIMIT ?",
+        (agent_id, max(1, min(limit, 100))),
+    ).fetchall()
+    keys = ("id", "agent_id", "failure_type", "error", "trace_id", "status", "attempts",
+            "repair_plan", "signal_json", "created_at", "updated_at", "closed_at")
+    return [dict(zip(keys, row)) for row in rows]
