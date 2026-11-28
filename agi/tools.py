@@ -349,6 +349,30 @@ def _subagent_action(args: dict[str, Any]) -> dict[str, Any]:
     return handlers[action](args)
 
 
+def _task_action(args: dict[str, Any]) -> dict[str, Any]:
+    action = str(args.get("action") or "list")
+    handlers = {"list": task_list, "create": task_create, "claim": task_claim, "receipt": task_receipt}
+    if action not in handlers:
+        raise ValueError(f"unknown task action: {action}")
+    return handlers[action](args)
+
+
+def _mcp_action(args: dict[str, Any]) -> dict[str, Any]:
+    action = str(args.get("action") or "servers")
+    if action not in {"servers", "tools", "call"}:
+        raise ValueError(f"unknown mcp action: {action}")
+    return _mcp(args, action)
+
+
+def _support_action(args: dict[str, Any]) -> dict[str, Any]:
+    action = str(args.get("action") or "classify")
+    if action == "search":
+        action = "search"
+    if action not in {"classify", "search", "draft", "ticket"}:
+        raise ValueError(f"unknown support action: {action}")
+    return _support(args, action)
+
+
 def build_default_registry() -> ToolRegistry:
     from .deploy import plan_promote, plan_rollback, plan_stage
     from . import artifact_tools, capabilities, context_compaction, document_tools, fs_tools, fs_unified, image_tools, local_bridge, ocr_tools, office_tools, pdf_tools, shell_tools, subagent_tools, web_tools
@@ -500,13 +524,13 @@ def build_default_registry() -> ToolRegistry:
     registry.register(ToolSpec("node.version", version, "read", frozenset({"main", "sub"}),
                                "Read /version from a SASES node"))
     registry.register(ToolSpec("task.list", task_list, "read", frozenset({"main", "sub"}),
-                               "List HQ tasks with an executor token"))
+                               "List HQ tasks with an executor token", hidden=True))
     registry.register(ToolSpec("task.create", task_create, "write", frozenset({"main"}),
-                               "Create an HQ campaign (admin token)"))
+                               "Create an HQ campaign (admin token)", hidden=True))
     registry.register(ToolSpec("task.claim", task_claim, "write", frozenset({"main", "sub"}),
-                               "Claim one manual HQ task"))
+                               "Claim one manual HQ task", hidden=True))
     registry.register(ToolSpec("task.receipt", task_receipt, "write", frozenset({"main", "sub"}),
-                               "Submit a task receipt"))
+                               "Submit a task receipt", hidden=True))
     registry.register(ToolSpec("browser.open", lambda a: _browser(a, "open_page"), "read",
                                frozenset({"main", "sub"}), "Open a URL in the CDP browser", hidden=True))
     registry.register(ToolSpec("browser.snapshot", lambda a: _browser(a, "snapshot"), "read",
@@ -557,11 +581,11 @@ def build_default_registry() -> ToolRegistry:
     registry.register(ToolSpec("skill.evaluate", lambda a: _skill(a, "evaluate"), "read",
                                frozenset({"main"}), "Static skill evaluation"))
     registry.register(ToolSpec("mcp.servers", lambda a: _mcp(a, "servers"), "read",
-                               frozenset({"main"}), "List MCP servers (disabled by default)"))
+                               frozenset({"main"}), "List MCP servers (disabled by default)", hidden=True))
     registry.register(ToolSpec("mcp.tools", lambda a: _mcp(a, "tools"), "read",
-                               frozenset({"main"}), "List MCP tools (disabled by default)"))
+                               frozenset({"main"}), "List MCP tools (disabled by default)", hidden=True))
     registry.register(ToolSpec("mcp.call", lambda a: _mcp(a, "call"), "write",
-                               frozenset({"main"}), "Call an MCP tool (disabled by default)"))
+                               frozenset({"main"}), "Call an MCP tool (disabled by default)", hidden=True))
     registry.register(ToolSpec("planner.plan", lambda a: _planner(a, registry), "read",
                                frozenset({"main"}), "Plan a read-only tool sequence"))
     registry.register(ToolSpec("plugin.list", lambda a: _plugin(a, "list"), "read",
@@ -573,13 +597,19 @@ def build_default_registry() -> ToolRegistry:
     registry.register(ToolSpec("adapter.run", lambda a: _adapter(a, "run"), "write",
                                frozenset({"main"}), "Run one platform adapter"))
     registry.register(ToolSpec("support.classify", lambda a: _support(a, "classify"), "read",
-                               frozenset({"main", "sub"}), "Classify a support request"))
+                               frozenset({"main", "sub"}), "Classify a support request", hidden=True))
     registry.register(ToolSpec("support.kb_search", lambda a: _support(a, "search"), "read",
-                               frozenset({"main", "sub"}), "Search the support knowledge base"))
+                               frozenset({"main", "sub"}), "Search the support knowledge base", hidden=True))
     registry.register(ToolSpec("support.draft", lambda a: _support(a, "draft"), "read",
-                               frozenset({"main", "sub"}), "Draft an answer from the knowledge base"))
+                               frozenset({"main", "sub"}), "Draft an answer from the knowledge base", hidden=True))
     registry.register(ToolSpec("support.ticket", lambda a: _support(a, "ticket"), "write",
-                               frozenset({"main", "sub"}), "Create a support ticket"))
+                               frozenset({"main", "sub"}), "Create a support ticket", hidden=True))
+    registry.register(ToolSpec("task", _task_action, "write", frozenset({"main", "sub"}),
+                               "Task action: list/create/claim/receipt"))
+    registry.register(ToolSpec("mcp", _mcp_action, "write", frozenset({"main"}),
+                               "MCP action: servers/tools/call"))
+    registry.register(ToolSpec("support", _support_action, "write", frozenset({"main", "sub"}),
+                               "Support action: classify/search/draft/ticket"))
     registry.register(ToolSpec("deploy.stage", lambda a: plan_stage(
         str(a.get("node_id") or "local"), str(a.get("version") or "next"), int(a.get("port") or 8002)),
         "deploy", frozenset({"main"}), "Plan a staging deploy (dry run)", hidden=True))

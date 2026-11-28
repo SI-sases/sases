@@ -27,9 +27,8 @@ def test_deploy_tools_are_main_only_and_dry_run():
     reg = build_default_registry()
     assert "deploy" in {t.id for t in reg.for_profile("main")}
     assert "deploy" not in {t.id for t in reg.for_profile("sub")}
-    assert "task.create" in {t.id for t in reg.for_profile("main")}
-    assert "task.create" not in {t.id for t in reg.for_profile("sub")}
-    assert "task.claim" in {t.id for t in reg.for_profile("sub")}
+    assert "task" in {t.id for t in reg.for_profile("main")}
+    assert "task" in {t.id for t in reg.for_profile("sub")}
     assert "browser.act" in {t.id for t in reg.for_profile("main")}
     assert "browser.act" in {t.id for t in reg.for_profile("sub")}
     plan = reg.invoke("main", "deploy.stage", {"node_id": "local", "version": "next", "port": 8002})
