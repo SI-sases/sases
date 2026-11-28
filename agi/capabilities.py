@@ -28,7 +28,7 @@ SUPERVISOR_ALLOWED = {
     "fs.list", "fs.read", "fs.grep", "fs.glob",
     "web.fetch", "web.search", "browser.snapshot", "browser.extract",
     "office.read", "pdf.read", "ocr.image", "ocr.pdf", "image.read",
-    "artifact.present",
+    "artifact.present", "optimize",
     "local.fs.list", "local.fs.read", "local.fs.grep", "local.fs.glob",
     "local.shell.run", "local.office.read", "local.pdf.read",
     "local.ocr.image", "local.ocr.pdf", "local.image.read",

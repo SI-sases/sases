@@ -434,6 +434,15 @@ def build_default_registry() -> ToolRegistry:
     registry.register(ToolSpec("context.compact", lambda a: context_compaction.compact_text(
         str(a.get("text") or ""), int(a.get("max_head") or 4000), int(a.get("max_tail") or 1000)),
         "read", frozenset({"main", "sub"}), "Compact long text into head/tail plus artifact"))
+    def _optimize(args: dict) -> dict:
+        conn = sqlite3.connect(os.environ.get("SASES_AGI_DB", "data/agi.db"))
+        try:
+            return optimizer.analyze(conn, int(args.get("limit") or 20))
+        finally:
+            conn.close()
+
+    registry.register(ToolSpec("optimize", _optimize, "read", frozenset({"main"}),
+                               "Analyze incident failure patterns and suggest fixes"))
     registry.register(ToolSpec("capability.list", lambda a: capabilities.list_manifest(registry),
                                "read", frozenset({"main", "sub"}),
                                "List tool profiles and role-policy audit"))
