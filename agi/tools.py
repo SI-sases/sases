@@ -247,6 +247,35 @@ def _plugin(args: dict[str, Any], action: str) -> dict[str, Any]:
     raise ValueError(f"unknown plugin action: {action}")
 
 
+def _browser_act(args: dict[str, Any]) -> dict[str, Any]:
+    action = str(args.get("action") or "").lower()
+    if action == "open":
+        return _browser({"url": args.get("url") or "", "wait_ms": args.get("wait_ms")}, "open_page")
+    if action == "click":
+        target = args.get("target") if isinstance(args.get("target"), dict) else {}
+        if args.get("x") is not None and args.get("y") is not None:
+            return _browser({"x": args.get("x"), "y": args.get("y")}, "click_at")
+        if target.get("element_index") is not None:
+            return _browser({"index": target.get("element_index")}, "click_element")
+        if target.get("visual_instruction"):
+            return _browser({"instruction": target.get("visual_instruction"),
+                             "verify_target": target.get("verify_target"),
+                             "verify_text": target.get("verify_text")}, "visual_click")
+        return _browser({"target": target, "wait_ms": args.get("wait_ms")}, "click_target")
+    if action == "fill":
+        if isinstance(args.get("fields"), list):
+            return _browser({"targets": args["fields"]}, "fill_targets")
+        return _browser({"target": args.get("target") or {}, "value": args.get("value") or "",
+                         "click": args.get("click")}, "fill_page")
+    if action == "upload":
+        return _browser({"target": args.get("target") or {}, "path": args.get("path") or ""}, "upload")
+    if action == "wait":
+        return _browser({"target": args.get("target") or {}}, "wait_for")
+    if action == "extract":
+        return _browser({"target": args.get("target") or {}}, "extract")
+    return {"ok": False, "error": f"unknown browser action: {action}"}
+
+
 def _adapter(args: dict[str, Any], action: str) -> dict[str, Any]:
     from . import adapters
     if action == "list":
@@ -469,29 +498,32 @@ def build_default_registry() -> ToolRegistry:
     registry.register(ToolSpec("task.receipt", task_receipt, "write", frozenset({"main", "sub"}),
                                "Submit a task receipt"))
     registry.register(ToolSpec("browser.open", lambda a: _browser(a, "open_page"), "read",
-                               frozenset({"main", "sub"}), "Open a URL in the CDP browser"))
+                               frozenset({"main", "sub"}), "Open a URL in the CDP browser", hidden=True))
     registry.register(ToolSpec("browser.snapshot", lambda a: _browser(a, "snapshot"), "read",
                                frozenset({"main", "sub"}), "Read the current browser page snapshot"))
+    registry.register(ToolSpec("browser.act", _browser_act, "write",
+                               frozenset({"main", "sub"}),
+                               "Unified browser action: open/click/fill/upload/wait/extract"))
     registry.register(ToolSpec("browser.fill", lambda a: _browser(a, "fill_page"), "write",
-                               frozenset({"main", "sub"}), "Fill selectors and optionally click"))
+                               frozenset({"main", "sub"}), "Fill selectors and optionally click", hidden=True))
     registry.register(ToolSpec("browser.wait_for", lambda a: _browser(a, "wait_for"), "read",
-                               frozenset({"main", "sub"}), "Wait for a selector/role/text target"))
+                               frozenset({"main", "sub"}), "Wait for a selector/role/text target", hidden=True))
     registry.register(ToolSpec("browser.extract", lambda a: _browser(a, "extract"), "read",
-                               frozenset({"main", "sub"}), "Extract text or value from a target"))
+                               frozenset({"main", "sub"}), "Extract text or value from a target", hidden=True))
     registry.register(ToolSpec("browser.upload", lambda a: _browser(a, "upload"), "write",
-                               frozenset({"main", "sub"}), "Set a file on an upload input"))
+                               frozenset({"main", "sub"}), "Set a file on an upload input", hidden=True))
     registry.register(ToolSpec("browser.click_target", lambda a: _browser(a, "click_target"), "write",
-                               frozenset({"main", "sub"}), "Click by selector/role/name/text with fallback"))
+                               frozenset({"main", "sub"}), "Click by selector/role/name/text with fallback", hidden=True))
     registry.register(ToolSpec("browser.fill_targets", lambda a: _browser(a, "fill_targets"), "write",
-                               frozenset({"main", "sub"}), "Fill fields by selector/role/label/text with fallback"))
+                               frozenset({"main", "sub"}), "Fill fields by selector/role/label/text with fallback", hidden=True))
     registry.register(ToolSpec("browser.click_element", lambda a: _browser(a, "click_element"), "write",
-                               frozenset({"main", "sub"}), "Click the center of a snapshot element bbox"))
+                               frozenset({"main", "sub"}), "Click the center of a snapshot element bbox", hidden=True))
     registry.register(ToolSpec("browser.visual_click", lambda a: _browser(a, "visual_click"), "write",
-                               frozenset({"main", "sub"}), "Locate a target with a vision model and click it"))
+                               frozenset({"main", "sub"}), "Locate a target with a vision model and click it", hidden=True))
     registry.register(ToolSpec("browser.click_at", lambda a: _browser(a, "click_at"), "write",
-                               frozenset({"main", "sub"}), "Click viewport coordinates from a screenshot"))
+                               frozenset({"main", "sub"}), "Click viewport coordinates from a screenshot", hidden=True))
     registry.register(ToolSpec("browser.click", lambda a: _browser(a, "click_page"), "write",
-                               frozenset({"main", "sub"}), "Click a selector and screenshot"))
+                               frozenset({"main", "sub"}), "Click a selector and screenshot", hidden=True))
     registry.register(ToolSpec("browser.reddit_post", lambda a: _browser(a, "reddit_post"), "write",
                                frozenset({"main"}), "Fill and optionally submit a Reddit post"))
     registry.register(ToolSpec("browser.douyin_post", lambda a: _browser(a, "douyin_post"), "write",
