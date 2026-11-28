@@ -89,3 +89,28 @@ def test_supervisor_consumes_active_loop_signals(tmp_path):
     out = supervisor.run_once(str(tmp_path / "agi.db"))
     assert out["failure_type"] == "loop"
     assert out["source"] == "signals"
+
+
+def test_supervisor_consumes_state_stall(tmp_path):
+    from agi import agent_trace
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    aid = agents.spawn(conn, "local", {"steps": [{"tool": "fs.list"}]}, "sub", "", 60)
+    for seq in range(1, 5):
+        agent_trace.add(conn, aid, seq, "step", "fs.list", {"path": str(seq)},
+                        {"ok": True}, f"a{seq}", "same-state", f"p{seq}")
+    conn.close()
+    out = supervisor.run_once(str(tmp_path / "agi.db"))
+    assert out["failure_type"] == "loop"
+    assert out["source"] == "signals"
+
+
+def test_supervisor_consumes_no_progress(tmp_path):
+    from agi import agent_trace
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    aid = agents.spawn(conn, "local", {"steps": [{"tool": "fs.list"}]}, "sub", "", 60)
+    for seq in range(1, 11):
+        agent_trace.add(conn, aid, seq, "step", "fs.list", {"path": str(seq)},
+                        {"ok": True}, f"a{seq}", f"s{seq}", "same-progress")
+    conn.close()
+    out = supervisor.run_once(str(tmp_path / "agi.db"))
+    assert out["failure_type"] == "loop"
