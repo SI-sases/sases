@@ -81,7 +81,12 @@ GET /incidents
 GET /incidents?status=all
 GET /incidents/{id}
 GET /agents/{id}/trace
+GET /agents/{id}/signals
 ```
+
+`GET /agents/{id}/signals` returns observability-only loop signals:
+`action_repeat`, `state_stall`, `no_progress`, `oscillation`.
+It does not repair or execute.
 
 
 ## Trace observability fields

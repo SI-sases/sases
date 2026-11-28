@@ -33,3 +33,37 @@ def progress_hash(step: int, result: dict | None) -> str:
         "ok": result.get("ok"),
         "bytes": result.get("bytes"),
     })
+
+
+def analyze_trace(rows: list[dict], action_limit: int = 3,
+                  state_limit: int = 4, progress_limit: int = 10) -> dict:
+    """Return loop signals for the main AGI. Never executes anything."""
+    actions = []
+    states = []
+    progress = []
+    for row in rows:
+        actions.append(str(row.get("action_hash") or ""))
+        states.append(str(row.get("state_hash") or ""))
+        progress.append(str(row.get("progress_hash") or ""))
+    signals = []
+    if _streak(actions) >= action_limit:
+        signals.append({"type": "action_repeat", "streak": _streak(actions)})
+    if _streak(states) >= state_limit:
+        signals.append({"type": "state_stall", "streak": _streak(states)})
+    if _streak(progress) >= progress_limit:
+        signals.append({"type": "no_progress", "streak": _streak(progress)})
+    if len(actions) >= 4 and actions[-1] == actions[-3] and actions[-2] == actions[-4]:
+        signals.append({"type": "oscillation"})
+    return {"loop_suspected": bool(signals), "signals": signals,
+            "steps": len(rows)}
+
+
+def _streak(values: list[str]) -> int:
+    if not values:
+        return 0
+    best = 1
+    current = 1
+    for a, b in zip(values, values[1:]):
+        current = current + 1 if a and a == b else 1
+        best = max(best, current)
+    return best
