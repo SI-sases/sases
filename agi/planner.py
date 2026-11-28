@@ -13,7 +13,8 @@ from .package import TaskPackage
 
 
 FALLBACK = {
-    "status": [{"tool": "node.health", "args": {}}, {"tool": "node.version", "args": {}}],
+    "status": [{"tool": "node", "args": {"action": "health"}},
+               {"tool": "node", "args": {"action": "version"}}],
     "support": [{"tool": "support.draft", "args": {}}],
     "policy": [{"tool": "platform.policy", "args": {}}],
     "readme": [{"tool": "fs.read", "args": {"path": "README.md"}}],
@@ -87,7 +88,7 @@ def _normalize(steps: Any, goal: str, base_url: str, registry, max_steps: int) -
         if tool not in allowed:
             continue
         args = step.get("args") if isinstance(step.get("args"), dict) else {}
-        if tool in {"node.health", "node.version", "task.list"}:
+        if tool in {"node", "node.health", "node.version", "task.list"}:
             args.setdefault("base_url", base_url)
         out.append({"tool": tool, "args": args})
     return out
