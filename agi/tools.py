@@ -247,6 +247,16 @@ def _plugin(args: dict[str, Any], action: str) -> dict[str, Any]:
     raise ValueError(f"unknown plugin action: {action}")
 
 
+def _platform_post(args: dict[str, Any]) -> dict[str, Any]:
+    platform = str(args.get("platform") or "").lower()
+    actions = {"reddit": "reddit_post", "douyin": "douyin_post",
+               "bilibili": "bilibili_post", "youtube": "youtube_post"}
+    if platform not in actions:
+        return {"ok": False, "error": f"unknown platform: {platform}"}
+    payload = {k: v for k, v in args.items() if k != "platform"}
+    return _browser(payload, actions[platform])
+
+
 def _browser_act(args: dict[str, Any]) -> dict[str, Any]:
     action = str(args.get("action") or "").lower()
     if action == "open":
@@ -504,6 +514,8 @@ def build_default_registry() -> ToolRegistry:
     registry.register(ToolSpec("browser.act", _browser_act, "write",
                                frozenset({"main", "sub"}),
                                "Unified browser action: open/click/fill/upload/wait/extract"))
+    registry.register(ToolSpec("platform.post", _platform_post, "write", frozenset({"main"}),
+                               "Platform post dispatcher: bilibili/youtube/douyin/reddit"))
     registry.register(ToolSpec("browser.fill", lambda a: _browser(a, "fill_page"), "write",
                                frozenset({"main", "sub"}), "Fill selectors and optionally click", hidden=True))
     registry.register(ToolSpec("browser.wait_for", lambda a: _browser(a, "wait_for"), "read",
@@ -525,13 +537,13 @@ def build_default_registry() -> ToolRegistry:
     registry.register(ToolSpec("browser.click", lambda a: _browser(a, "click_page"), "write",
                                frozenset({"main", "sub"}), "Click a selector and screenshot", hidden=True))
     registry.register(ToolSpec("browser.reddit_post", lambda a: _browser(a, "reddit_post"), "write",
-                               frozenset({"main"}), "Fill and optionally submit a Reddit post"))
+                               frozenset({"main"}), "Fill and optionally submit a Reddit post", hidden=True))
     registry.register(ToolSpec("browser.douyin_post", lambda a: _browser(a, "douyin_post"), "write",
-                               frozenset({"main"}), "Upload and optionally publish a Douyin image post"))
+                               frozenset({"main"}), "Upload and optionally publish a Douyin image post", hidden=True))
     registry.register(ToolSpec("browser.bilibili_post", lambda a: _browser(a, "bilibili_post"), "write",
-                               frozenset({"main"}), "Upload and optionally publish a Bilibili video"))
+                               frozenset({"main"}), "Upload and optionally publish a Bilibili video", hidden=True))
     registry.register(ToolSpec("browser.youtube_post", lambda a: _browser(a, "youtube_post"), "write",
-                               frozenset({"main"}), "Upload and optionally publish a YouTube video"))
+                               frozenset({"main"}), "Upload and optionally publish a YouTube video", hidden=True))
     registry.register(ToolSpec("recovery.plan", lambda a: _recovery_plan(a), "read",
                                frozenset({"main"}), "Plan retry or reroute after a failure"))
     registry.register(ToolSpec("platform.policy", lambda a: _platform_check(a), "read",
