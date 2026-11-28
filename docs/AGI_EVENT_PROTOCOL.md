@@ -47,7 +47,8 @@ The sub AGI may stop at a safe point, but must not choose a repair strategy.
   "trace_id": "trace_x",
   "status": "open",
   "attempts": 0,
-  "repair_plan": {}
+  "repair_plan": {},
+  "signal_json": "{"type":"action_repeat","streak":3}"
 }
 ```
 

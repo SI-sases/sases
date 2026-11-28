@@ -297,7 +297,7 @@ class Handler(BaseHTTPRequestHandler):
                     incident_id = incidents.create(
                         conn, str(body.get("agent_id") or ""), str(body.get("node_id") or "local"),
                         str(body.get("goal") or ""), str(body.get("error") or ""),
-                        str(body.get("trace_id") or ""))
+                        str(body.get("trace_id") or ""), body.get("signal") or {})
                     self._send(200, {"ok": True, "incident_id": incident_id})
                 finally:
                     conn.close()

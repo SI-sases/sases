@@ -31,12 +31,16 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
             status TEXT NOT NULL DEFAULT 'open',
             attempts INTEGER NOT NULL DEFAULT 0,
             repair_plan TEXT,
+            signal_json TEXT,
             created_at INTEGER NOT NULL,
             updated_at INTEGER NOT NULL,
             closed_at INTEGER
         )
         """
     )
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(agi_incidents)")}
+    if "signal_json" not in cols:
+        conn.execute("ALTER TABLE agi_incidents ADD COLUMN signal_json TEXT")
     conn.commit()
 
 
@@ -49,13 +53,15 @@ def classify(error: str) -> str:
 
 
 def create(conn: sqlite3.Connection, agent_id: str, node_id: str = "",
-           goal: str = "", error: str = "", trace_id: str = "") -> int:
+           goal: str = "", error: str = "", trace_id: str = "",
+           signal: dict | None = None) -> int:
     ensure_schema(conn)
     now = int(time.time())
     cur = conn.execute(
-        "INSERT INTO agi_incidents(agent_id,node_id,goal,failure_type,error,trace_id,status,created_at,updated_at) "
-        "VALUES(?,?,?,?,?,?, 'open', ?, ?)",
-        (agent_id, node_id, goal, classify(error), error[:2000], trace_id, now, now),
+        "INSERT INTO agi_incidents(agent_id,node_id,goal,failure_type,error,trace_id,"
+        "signal_json,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?, 'open', ?, ?)",
+        (agent_id, node_id, goal, classify(error), error[:2000], trace_id,
+         json.dumps(signal or {}, ensure_ascii=False), now, now),
     )
     conn.commit()
     return int(cur.lastrowid)
@@ -69,11 +75,11 @@ def list_by_status(conn: sqlite3.Connection, status: str, limit: int = 20) -> li
     ensure_schema(conn)
     rows = conn.execute(
         "SELECT id,agent_id,node_id,goal,failure_type,error,trace_id,status,attempts,"
-        "repair_plan,created_at,updated_at FROM agi_incidents WHERE status=? "
+        "repair_plan,signal_json,created_at,updated_at FROM agi_incidents WHERE status=? "
         "ORDER BY id ASC LIMIT ?", (status, max(1, min(limit, 100))),
     ).fetchall()
     keys = ("id", "agent_id", "node_id", "goal", "failure_type", "error", "trace_id",
-            "status", "attempts", "repair_plan", "created_at", "updated_at")
+            "status", "attempts", "repair_plan", "signal_json", "created_at", "updated_at")
     return [dict(zip(keys, row)) for row in rows]
 
 
@@ -140,9 +146,9 @@ def list_all(conn: sqlite3.Connection, limit: int = 100) -> list[dict]:
     ensure_schema(conn)
     rows = conn.execute(
         "SELECT id,agent_id,node_id,goal,failure_type,error,trace_id,status,attempts,"
-        "repair_plan,created_at,updated_at FROM agi_incidents ORDER BY id DESC LIMIT ?",
+        "repair_plan,signal_json,created_at,updated_at FROM agi_incidents ORDER BY id DESC LIMIT ?",
         (max(1, min(limit, 500)),),
     ).fetchall()
     keys = ("id", "agent_id", "node_id", "goal", "failure_type", "error", "trace_id",
-            "status", "attempts", "repair_plan", "created_at", "updated_at")
+            "status", "attempts", "repair_plan", "signal_json", "created_at", "updated_at")
     return [dict(zip(keys, row)) for row in rows]

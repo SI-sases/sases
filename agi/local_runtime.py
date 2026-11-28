@@ -407,6 +407,7 @@ class LocalRuntime:
                     "goal": goal,
                     "error": err or "unknown",
                     "trace_id": str(agent.get("trace_id") or ""),
+                    "signal": (inner or {}).get("loop") or (inner or {}).get("signal") or {},
                 })
             except Exception:
                 pass

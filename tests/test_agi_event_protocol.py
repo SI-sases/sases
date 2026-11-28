@@ -14,7 +14,9 @@ def test_loop_event_contract():
 
 def test_loop_incident_and_observability(tmp_path):
     conn = sqlite3.connect(str(tmp_path / "agi.db"))
-    iid = incidents.create(conn, "a1", "local", "probe", "duplicate_action_suppressed")
+    iid = incidents.create(conn, "a1", "local", "probe", "duplicate_action_suppressed",
+                           signal={"type": "action_repeat", "streak": 3})
     assert incidents.get(conn, iid)["failure_type"] == "loop"
+    assert incidents.get(conn, iid)["signal_json"]
     assert incidents.list_all(conn)[0]["id"] == iid
     conn.close()
