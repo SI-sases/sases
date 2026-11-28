@@ -16,6 +16,7 @@ from contextlib import ExitStack
 from pathlib import Path
 
 from . import browser, browser_agent, browser_lease, browser_process, browser_profiles, browser_snapshot, browser_tab, capacity, disk_guard, fallback_policy, local_outbox, local_store, page_state
+from . import budget
 from .guard import stop_requested
 from .local_worker import _call, _execute, _read_only
 from .tools import build_default_registry
@@ -499,6 +500,8 @@ class LocalRuntime:
     def poll(self) -> dict:
         if stop_requested():
             return {"ok": True, "stopped": True, "started": None, "started_agents": []}
+        if not budget.allow("tasks", "SASES_DAILY_TASK_LIMIT"):
+            return {"ok": True, "budget_exhausted": True, "started": None, "started_agents": []}
         self.flush_outbox()
         approved = _call(self.server, self.token, "GET", "/approvals/approved").get("approvals", [])
         for row in approved:
@@ -559,6 +562,7 @@ class LocalRuntime:
                     else:
                         self.general_active = max(0, self.general_active - 1)
                 continue
+            budget.spend("tasks")
             self._submit(agent)
             started.append(agent_id)
         return {"ok": True, "started": started[0] if started else None,

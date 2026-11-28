@@ -79,8 +79,10 @@ def run_once(db_path: str) -> dict:
             if stalled:
                 return {"ok": True, "processed": 1, "incident_id": stalled, "failure_type": "stalled"}
         repairing = incidents.list_by_status(conn, "repairing", 5)
-        if repairing:
+        if repairing and incidents.claim_repairing(conn, repairing[0]["id"]):
             result = repair.verify(conn, repairing[0])
+            if result.get("state") == "waiting":
+                incidents.set_status(conn, repairing[0]["id"], "repairing")
             return {"ok": bool(result.get("ok")), "processed": 1,
                     "incident_id": repairing[0]["id"], "verify": result}
         open_rows = incidents.list_open(conn)

@@ -286,6 +286,15 @@ def _browser_act(args: dict[str, Any]) -> dict[str, Any]:
     return {"ok": False, "error": f"unknown browser action: {action}"}
 
 
+def _node_action(args: dict[str, Any]) -> dict[str, Any]:
+    action = str(args.get("action") or "health")
+    if action == "health":
+        return health(args)
+    if action == "version":
+        return version(args)
+    raise ValueError(f"unknown node action: {action}")
+
+
 def _adapter(args: dict[str, Any], action: str) -> dict[str, Any]:
     from . import adapters
     if action == "list":
@@ -442,7 +451,7 @@ def build_default_registry() -> ToolRegistry:
                                    "Queue a local write; local runtime requires approval",
                                    hidden=tool_id.startswith("local.fs.")))
     registry.register(ToolSpec("node.health", health, "read", frozenset({"main", "sub"}),
-                               "Read /health from a SASES node"))
+                               "Read /health from a SASES node", hidden=True))
     def workflow_run(args: dict) -> dict:
         steps = args.get("steps")
         if not isinstance(steps, list) or not steps:
@@ -522,7 +531,7 @@ def build_default_registry() -> ToolRegistry:
         "GET", a, "/agents/" + str(a.get("agent_id") or "") + "/trace"), "read",
         frozenset({"main", "sub"}), "Read a child agent tool trace", hidden=True))
     registry.register(ToolSpec("node.version", version, "read", frozenset({"main", "sub"}),
-                               "Read /version from a SASES node"))
+                               "Read /version from a SASES node", hidden=True))
     registry.register(ToolSpec("task.list", task_list, "read", frozenset({"main", "sub"}),
                                "List HQ tasks with an executor token", hidden=True))
     registry.register(ToolSpec("task.create", task_create, "write", frozenset({"main"}),
@@ -604,6 +613,8 @@ def build_default_registry() -> ToolRegistry:
                                frozenset({"main", "sub"}), "Draft an answer from the knowledge base", hidden=True))
     registry.register(ToolSpec("support.ticket", lambda a: _support(a, "ticket"), "write",
                                frozenset({"main", "sub"}), "Create a support ticket", hidden=True))
+    registry.register(ToolSpec("node", _node_action, "read", frozenset({"main", "sub"}),
+                               "Node action: health/version"))
     registry.register(ToolSpec("task", _task_action, "write", frozenset({"main", "sub"}),
                                "Task action: list/create/claim/receipt"))
     registry.register(ToolSpec("mcp", _mcp_action, "write", frozenset({"main"}),

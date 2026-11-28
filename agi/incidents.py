@@ -165,3 +165,14 @@ def list_for_agent(conn: sqlite3.Connection, agent_id: str, limit: int = 20) -> 
     keys = ("id", "agent_id", "failure_type", "error", "trace_id", "status", "attempts",
             "repair_plan", "signal_json", "created_at", "updated_at", "closed_at")
     return [dict(zip(keys, row)) for row in rows]
+
+
+def claim_repairing(conn: sqlite3.Connection, incident_id: int) -> bool:
+    ensure_schema(conn)
+    cur = conn.execute(
+        "UPDATE agi_incidents SET status='verifying',updated_at=? "
+        "WHERE id=? AND status='repairing'",
+        (int(time.time()), incident_id),
+    )
+    conn.commit()
+    return cur.rowcount > 0
