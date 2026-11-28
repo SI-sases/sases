@@ -32,3 +32,23 @@ def test_scheduler_reaps_done_agent(tmp_path, monkeypatch):
     conn = sqlite3.connect(db)
     assert backlog.get(conn, tid)["status"] == "done"
     conn.close()
+
+
+def test_scheduler_parks_and_resumes_approval(tmp_path, monkeypatch):
+    db = str(tmp_path / "agi.db")
+    conn = sqlite3.connect(db)
+    tid = backlog.add(conn, "needs approval", [{"tool": "fs.list"}], requires_approval=True)
+    conn.close()
+    monkeypatch.setattr(scheduler, "_spawn", lambda task: "agent_ok")
+    scheduler.run_once(db)
+    conn = sqlite3.connect(db)
+    row = backlog.get(conn, tid)
+    assert row["status"] == "waiting_approval"
+    aid = row["approval_id"]
+    from agi import approvals
+    assert approvals.decide(conn, aid, "allow")
+    conn.close()
+    scheduler.run_once(db)
+    conn = sqlite3.connect(db)
+    assert backlog.get(conn, tid)["status"] == "running"
+    conn.close()

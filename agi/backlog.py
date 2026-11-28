@@ -25,11 +25,17 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
             attempts INTEGER NOT NULL DEFAULT 0,
             agent_id TEXT,
             blocked_reason TEXT,
+            requires_approval INTEGER NOT NULL DEFAULT 0,
+            approval_id INTEGER,
             created_at INTEGER NOT NULL,
             updated_at INTEGER NOT NULL
         )
         """
     )
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(agi_backlog)")}
+    for name, ddl in (("requires_approval", "INTEGER NOT NULL DEFAULT 0"), ("approval_id", "INTEGER")):
+        if name not in cols:
+            conn.execute(f"ALTER TABLE agi_backlog ADD COLUMN {name} {ddl}")
     conn.commit()
 
 
@@ -44,14 +50,14 @@ def add(conn: sqlite3.Connection, goal: str, steps: list[dict], **kwargs) -> int
     now = int(time.time())
     cur = conn.execute(
         "INSERT INTO agi_backlog(goal,steps_json,priority,urgency,impact,effort,risk,"
-        "requires_account,privacy_level,deadline,created_at,updated_at) "
-        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+        "requires_account,privacy_level,deadline,requires_approval,created_at,updated_at) "
+        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (goal, json.dumps(steps, ensure_ascii=False), int(kwargs.get("priority") or 0),
          int(kwargs.get("urgency") or 0), int(kwargs.get("impact") or 0),
          int(kwargs.get("effort") or 0), int(kwargs.get("risk") or 0),
          1 if kwargs.get("requires_account") else 0,
          str(kwargs.get("privacy_level") or "normal"),
-         kwargs.get("deadline"), now, now),
+         kwargs.get("deadline"), 1 if kwargs.get("requires_approval") else 0, now, now),
     )
     conn.commit()
     return int(cur.lastrowid)
@@ -69,12 +75,12 @@ def list_ready(conn: sqlite3.Connection, limit: int = 20) -> list[dict]:
 
 
 def set_status(conn: sqlite3.Connection, task_id: int, status: str,
-               agent_id: str = "", reason: str = "") -> None:
+               agent_id: str = "", reason: str = "", approval_id: int | None = None) -> None:
     ensure_schema(conn)
     conn.execute(
         "UPDATE agi_backlog SET status=?,agent_id=COALESCE(NULLIF(?,''),agent_id),"
-        "blocked_reason=?,updated_at=? WHERE id=?",
-        (status, agent_id, reason, int(time.time()), task_id),
+        "blocked_reason=?,approval_id=COALESCE(?,approval_id),updated_at=? WHERE id=?",
+        (status, agent_id, reason, approval_id, int(time.time()), task_id),
     )
     conn.commit()
 

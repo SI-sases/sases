@@ -74,3 +74,13 @@ def decide(conn: sqlite3.Connection, approval_id: int, decision: str,
     )
     conn.commit()
     return cur.rowcount > 0
+
+
+def get(conn: sqlite3.Connection, approval_id: int) -> dict | None:
+    ensure_schema(conn)
+    row = conn.execute("SELECT id,tool,args_json,description,risk,trace_id,status,"
+                       "created_at FROM agi_approvals WHERE id=?", (approval_id,)).fetchone()
+    if not row:
+        return None
+    keys = ("id", "tool", "args_json", "description", "risk", "trace_id", "status", "created_at")
+    return dict(zip(keys, row))

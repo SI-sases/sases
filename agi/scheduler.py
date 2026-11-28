@@ -7,7 +7,7 @@ import os
 import sqlite3
 import time
 
-from . import backlog
+from . import approvals, backlog
 from .guard import stop_requested
 from .local_bridge import _call
 
@@ -30,6 +30,16 @@ def run_once(db_path: str, max_spawn: int = 5) -> dict:
         return {"ok": True, "stopped": True}
     conn = sqlite3.connect(db_path)
     try:
+        for task in backlog.list_status(conn, "waiting_approval", 50):
+            if not task.get("approval_id"):
+                continue
+            approval = approvals.get(conn, int(task["approval_id"]))
+            if not approval:
+                continue
+            if approval["status"] == "allow":
+                backlog.set_status(conn, task["id"], "queued")
+            elif approval["status"] == "deny":
+                backlog.set_status(conn, task["id"], "blocked", reason="approval_denied")
         # Reap finished running tasks.
         for task in backlog.list_status(conn, "running", 50):
             agent = _agent(str(task.get("agent_id") or ""))
@@ -48,6 +58,12 @@ def run_once(db_path: str, max_spawn: int = 5) -> dict:
                 continue
             if str(task.get("privacy_level") or "normal") in {"secret", "private"}:
                 backlog.set_status(conn, task["id"], "skipped", reason="privacy_blocked")
+                continue
+            if task.get("requires_approval") and not task.get("approval_id"):
+                aid = approvals.create(conn, "backlog.execute",
+                                       {"task_id": task["id"], "goal": task.get("goal")},
+                                       "backlog task requires approval", risk="high")
+                backlog.set_status(conn, task["id"], "waiting_approval", approval_id=aid)
                 continue
             agent_id = _spawn(task)
             if agent_id:
