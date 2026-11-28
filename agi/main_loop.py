@@ -17,7 +17,7 @@ from .planner import plan
 
 def _read_tools(registry) -> list[dict]:
     return [{"id": t.id, "description": t.description}
-            for t in registry.for_profile("main") if t.risk == "read"]
+            for t in registry.for_profile("main_supervisor") if t.risk == "read"]
 
 
 def _llm_decide(goal: str, trace: list[dict], registry) -> dict:
@@ -63,7 +63,7 @@ def run(goal: str, registry, base_url: str = "http://127.0.0.1:8001",
             tool = str(step.get("tool") or "")
             args = step.get("args") if isinstance(step.get("args"), dict) else {}
             try:
-                result = registry.invoke("main", tool, args)
+                result = registry.invoke("main_supervisor", tool, args)
             except Exception as exc:  # noqa: BLE001
                 result = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
             trace.append({"tool": tool, "args": args, "ok": bool(result.get("ok")),
@@ -82,7 +82,7 @@ def run(goal: str, registry, base_url: str = "http://127.0.0.1:8001",
                     tool = str(step.get("tool") or "")
                     args = step.get("args") if isinstance(step.get("args"), dict) else {}
                     try:
-                        result = registry.invoke("main", tool, args)
+                        result = registry.invoke("main_supervisor", tool, args)
                     except Exception as exc:  # noqa: BLE001
                         result = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
                     trace.append({"tool": tool, "args": args, "ok": bool(result.get("ok")),
@@ -99,7 +99,7 @@ def run(goal: str, registry, base_url: str = "http://127.0.0.1:8001",
                     tool = str(step.get("tool") or "")
                     args = step.get("args") if isinstance(step.get("args"), dict) else {}
                     try:
-                        result = registry.invoke("main", tool, args)
+                        result = registry.invoke("main_supervisor", tool, args)
                     except Exception as exc:  # noqa: BLE001
                         result = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
                     trace.append({"tool": tool, "args": args, "ok": bool(result.get("ok")),
@@ -115,7 +115,7 @@ def run(goal: str, registry, base_url: str = "http://127.0.0.1:8001",
             break
         seen_actions.add(action_key)
         try:
-            result = registry.invoke("main", tool, args)
+            result = registry.invoke("main_supervisor", tool, args)
         except Exception as exc:  # noqa: BLE001
             result = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
         trace.append({"tool": tool, "args": args, "ok": bool(result.get("ok")),
@@ -124,7 +124,7 @@ def run(goal: str, registry, base_url: str = "http://127.0.0.1:8001",
             break
     if "readme" in goal.lower() and not any(t.get("tool") == "fs.read" for t in trace):
         try:
-            result = registry.invoke("main", "fs.read", {"path": "README.md"})
+            result = registry.invoke("main_supervisor", "fs.read", {"path": "README.md"})
         except Exception as exc:  # noqa: BLE001
             result = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
         trace.append({"tool": "fs.read", "args": {"path": "README.md"},

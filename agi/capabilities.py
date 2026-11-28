@@ -20,6 +20,20 @@ LOCAL_ONLY = {
     "local.office.read", "local.pdf.read", "local.image.read",
 }
 
+# Default main-AGI supervisor view: diagnostics and orchestration only.
+SUPERVISOR_ALLOWED = {
+    "node.health", "node.version", "agent.trace", "capability.list",
+    "platform.policy", "context.compact", "planner.plan", "task.list",
+    "skill.list", "skill.load", "skill.run",
+    "fs.list", "fs.read", "fs.grep", "fs.glob",
+    "web.fetch", "web.search", "browser.snapshot", "browser.extract",
+    "office.read", "pdf.read", "ocr.image", "ocr.pdf", "image.read",
+    "artifact.present",
+    "local.fs.list", "local.fs.read", "local.fs.grep", "local.fs.glob",
+    "local.shell.run", "local.office.read", "local.pdf.read",
+    "local.ocr.image", "local.ocr.pdf", "local.image.read",
+}
+
 # Execution tools a sub AGI may use.  Anything not listed stays main-only.
 SUB_ALLOWED_PREFIXES = ("browser.", "fs.", "office.", "pdf.", "image.", "shell.run", "skill.")
 

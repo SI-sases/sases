@@ -44,9 +44,17 @@ class ToolRegistry:
             raise KeyError(f"unknown tool: {tool_id}") from exc
 
     def for_profile(self, profile: str) -> list[ToolSpec]:
+        if profile == "main_supervisor":
+            from .capabilities import SUPERVISOR_ALLOWED
+            return [t for t in self._tools.values() if t.id in SUPERVISOR_ALLOWED]
         return [t for t in self._tools.values() if profile in t.profiles and not t.hidden]
 
     def invoke(self, profile: str, tool_id: str, args: dict[str, Any] | None = None) -> dict[str, Any]:
+        if profile == "main_supervisor":
+            from .capabilities import SUPERVISOR_ALLOWED
+            if tool_id not in SUPERVISOR_ALLOWED:
+                raise PermissionError(f"tool {tool_id} is not allowed for main_supervisor")
+            profile = "main"
         spec = self.get(tool_id)
         if profile not in spec.profiles:
             raise PermissionError(f"tool {tool_id} is not allowed for profile {profile}")
