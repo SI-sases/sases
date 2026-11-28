@@ -245,6 +245,9 @@ class Handler(BaseHTTPRequestHandler):
                     self._send(200 if row else 404, {"incident": row})
                 elif query.get("status", ["open"])[0] == "all":
                     self._send(200, {"incidents": incidents.list_all(conn)})
+                elif query.get("status", ["open"])[0] != "open":
+                    self._send(200, {"incidents": incidents.list_by_status(
+                        conn, query["status"][0])})
                 else:
                     self._send(200, {"incidents": incidents.list_open(conn)})
             finally:

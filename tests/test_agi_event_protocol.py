@@ -29,3 +29,12 @@ def test_incident_timeline_by_agent(tmp_path):
     assert rows[0]["id"] == iid
     assert incidents.list_for_agent(conn, "other") == []
     conn.close()
+
+
+def test_incident_status_filter(tmp_path):
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    iid = incidents.create(conn, "a1", "local", "probe", "selector")
+    incidents.set_status(conn, iid, "resolved")
+    assert incidents.list_by_status(conn, "resolved")[0]["id"] == iid
+    assert incidents.list_open(conn) == []
+    conn.close()
