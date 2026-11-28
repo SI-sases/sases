@@ -93,6 +93,15 @@ def write(args: dict) -> dict:
                     cell.font = Font(bold=True)
             for column, width in (args.get("widths") or {}).items():
                 ws.column_dimensions[str(column)].width = float(width)
+            chart = args.get("chart")
+            if isinstance(chart, dict) and ws.max_row >= 2 and ws.max_column >= 1:
+                from openpyxl.chart import BarChart, Reference
+                data = Reference(ws, min_col=1, min_row=1, max_row=ws.max_row,
+                                 max_col=min(ws.max_column, 2))
+                bar = BarChart()
+                bar.title = str(chart.get("title") or "Chart")
+                bar.add_data(data, titles_from_data=True)
+                ws.add_chart(bar, str(chart.get("anchor") or "E2"))
             wb.save(str(path))
         elif suffix == ".pptx":
             from pptx import Presentation

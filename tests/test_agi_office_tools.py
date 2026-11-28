@@ -101,3 +101,18 @@ def test_office_header_footer_and_xlsx_style(tmp_path, monkeypatch):
     wb = load_workbook(str(tmp_path / "a.xlsx"))
     assert wb.active["A1"].font.bold is True
     assert wb.active.column_dimensions["A"].width == 20
+
+
+def test_xlsx_chart(tmp_path, monkeypatch):
+    from openpyxl import load_workbook
+    from agi.tools import build_default_registry
+    monkeypatch.setenv("SASES_FS_ROOT", str(tmp_path))
+    monkeypatch.setenv("SASES_AGI_DB", str(tmp_path / "agi.db"))
+    reg = build_default_registry()
+    out = reg.invoke("main", "office.write", {"path": "c.xlsx",
+        "rows": [["name", "value"], ["a", 1], ["b", 2]],
+        "chart": {"title": "Demo"}, "_approved": True})
+    assert out["ok"] is True
+    wb = load_workbook(str(tmp_path / "c.xlsx"))
+    assert len(wb.active._charts) == 1
+    wb.close()
