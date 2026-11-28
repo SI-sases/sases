@@ -9,7 +9,7 @@ import json
 import sqlite3
 import time
 
-from . import agents, incidents
+from . import agent_trace, agents, incidents
 
 
 def apply(conn: sqlite3.Connection, incident: dict) -> dict:
@@ -52,6 +52,10 @@ def apply(conn: sqlite3.Connection, incident: dict) -> dict:
         except Exception as exc:  # noqa: BLE001
             incidents.set_status(conn, incident["id"], "escalated", attempts)
             return {"ok": False, "action": "escalate", "reason": str(exc)}
+    if failure == "selector":
+        changed = _change_target(conn, incident)
+        if changed:
+            return changed
     if failure in {"selector", "transient", "timeout", "quota", "platform_limit"}:
         ok = agents.requeue(conn, str(incident.get("agent_id") or ""))
         incidents.set_status(conn, incident["id"], "repairing" if ok else "escalated",
@@ -59,6 +63,62 @@ def apply(conn: sqlite3.Connection, incident: dict) -> dict:
         return {"ok": bool(ok), "action": "retry", "attempts": attempts + 1}
     incidents.set_status(conn, incident["id"], "escalated", attempts)
     return {"ok": False, "action": "escalate", "reason": "no repair rule"}
+
+
+def _change_target(conn: sqlite3.Connection, incident: dict) -> dict | None:
+    agent = agents.get_agent(conn, str(incident.get("agent_id") or ""))
+    if not agent:
+        return None
+    trace = agent_trace.list_for(conn, str(agent.get("agent_id") or ""))
+    if not trace:
+        return None
+    snapshot = None
+    failed = None
+    for row in trace:
+        result = json.loads(row.get("result_json") or "{}")
+        if result.get("elements"):
+            snapshot = result
+        failed = row
+    if not snapshot or not failed:
+        return None
+    elements = snapshot.get("elements") or []
+    args = json.loads(failed.get("args_json") or "{}")
+    target = args.get("target") if isinstance(args.get("target"), dict) else {}
+    wanted = str(target.get("text") or target.get("name") or "").lower()
+    candidate = None
+    for element in elements:
+        text = str(element.get("text") or "").lower()
+        name = str(element.get("name") or "").lower()
+        if wanted and wanted in (text, name):
+            candidate = element
+            break
+    if not candidate:
+        return None
+    new_target = {"role": candidate.get("role") or "button",
+                  "name": candidate.get("name") or candidate.get("text") or target.get("name") or target.get("text")}
+    if not new_target["name"]:
+        return None
+    try:
+        task = json.loads(agent.get("task_json") or "{}")
+        steps = task.get("steps") or []
+        index = int(failed.get("seq") or 1) - 1
+        if index >= len(steps):
+            return None
+        step = dict(steps[index])
+        step_args = dict(step.get("args") or {})
+        step_args["target"] = new_target
+        step["args"] = step_args
+        steps[index] = step
+        task["steps"] = steps
+        conn.execute("UPDATE agi_agents SET task_json=?,status='queued',lease_owner=NULL,"
+                     "lease_until=NULL,updated_at=? WHERE agent_id=?",
+                     (json.dumps(task, ensure_ascii=False), int(time.time()), agent["agent_id"]))
+        conn.commit()
+        incidents.set_status(conn, incident["id"], "repairing", int(incident.get("attempts") or 0) + 1)
+        return {"ok": True, "action": "change_target", "target": new_target,
+                "attempts": int(incident.get("attempts") or 0) + 1}
+    except Exception:
+        return None
 
 
 def verify(conn: sqlite3.Connection, incident: dict) -> dict:

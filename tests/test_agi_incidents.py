@@ -114,3 +114,23 @@ def test_supervisor_consumes_no_progress(tmp_path):
     conn.close()
     out = supervisor.run_once(str(tmp_path / "agi.db"))
     assert out["failure_type"] == "loop"
+
+
+def test_repair_change_target_from_snapshot(tmp_path):
+    from agi import agent_trace, repair
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    steps = [{"tool": "browser.snapshot", "args": {}},
+             {"tool": "browser.act", "args": {"action": "click", "target": {"text": "Publish"}}}]
+    aid = agents.spawn(conn, "local", {"steps": steps}, "sub", "", 60)
+    agent_trace.add(conn, aid, 1, "step", "browser.snapshot", {},
+                    {"ok": True, "elements": [{"role": "button", "name": "Publish", "text": "Publish"}]})
+    agent_trace.add(conn, aid, 2, "step", "browser.act",
+                    {"action": "click", "target": {"text": "Publish"}}, {"ok": False})
+    iid = incidents.create(conn, aid, "local", "publish", "selector: not found")
+    incident = incidents.get(conn, iid)
+    out = repair.apply(conn, incident)
+    assert out["action"] == "change_target"
+    row = agents.get_agent(conn, aid)
+    assert row["status"] == "queued"
+    assert "button" in row["task_json"]
+    conn.close()
