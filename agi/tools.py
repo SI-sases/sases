@@ -312,7 +312,7 @@ def _subagent_action(args: dict[str, Any]) -> dict[str, Any]:
 
 def build_default_registry() -> ToolRegistry:
     from .deploy import plan_promote, plan_rollback, plan_stage
-    from . import artifact_tools, capabilities, context_compaction, fs_tools, image_tools, local_bridge, ocr_tools, office_tools, pdf_tools, shell_tools, subagent_tools, web_tools
+    from . import artifact_tools, capabilities, context_compaction, document_tools, fs_tools, image_tools, local_bridge, ocr_tools, office_tools, pdf_tools, shell_tools, subagent_tools, web_tools
 
     registry = ToolRegistry()
     for tool_id, handler, description in (
@@ -329,7 +329,10 @@ def build_default_registry() -> ToolRegistry:
         ("ocr.image", ocr_tools.image, "Extract text from an image via vision model"),
         ("ocr.pdf", ocr_tools.pdf, "OCR rendered PDF pages via vision model"),
     ):
-        registry.register(ToolSpec(tool_id, handler, "read", frozenset({"main", "sub"}), description))
+        hidden = tool_id in {"office.read", "pdf.read", "image.read", "ocr.image", "ocr.pdf"}
+        registry.register(ToolSpec(tool_id, handler, "read", frozenset({"main", "sub"}), description, hidden=hidden))
+    registry.register(ToolSpec("document.read", document_tools.read, "read",
+                               frozenset({"main", "sub"}), "Read Office/PDF/image, optional OCR"))
     for tool_id, handler, description in (
         ("fs.write", fs_tools.write_file, "Write a workspace file (approval required)"),
         ("fs.edit", fs_tools.edit_file, "Edit a workspace file (approval required)"),
@@ -355,6 +358,7 @@ def build_default_registry() -> ToolRegistry:
         ("local.artifact.present", "artifact.present"),
         ("local.ocr.image", "ocr.image"),
         ("local.ocr.pdf", "ocr.pdf"),
+        ("local.document.read", "document.read"),
     ):
         registry.register(ToolSpec(tool_id, lambda a, t=local_tool: local_bridge.run_readonly(t, a),
                                    "read", frozenset({"main"}),

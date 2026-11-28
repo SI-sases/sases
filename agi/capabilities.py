@@ -17,7 +17,7 @@ LOCAL_ONLY = {
     "local.fs.list", "local.fs.read", "local.fs.grep", "local.fs.glob",
     "local.fs.write", "local.fs.edit", "local.fs.mkdir", "local.fs.copy",
     "local.fs.move", "local.fs.delete", "local.shell.run", "local.shell.write",
-    "local.office.read", "local.pdf.read", "local.image.read",
+ "local.image.read",
 }
 
 # Default main-AGI supervisor view: diagnostics and orchestration only.
@@ -27,11 +27,11 @@ SUPERVISOR_ALLOWED = {
     "skill.list", "skill.load", "skill.run",
     "fs.list", "fs.read", "fs.grep", "fs.glob",
     "web.fetch", "web.search", "browser.snapshot", "browser.extract",
-    "office.read", "pdf.read", "ocr.image", "ocr.pdf", "image.read",
-    "artifact.present", "optimize",
+
+    "artifact.present", "optimize", "document.read", "local.document.read",
     "local.fs.list", "local.fs.read", "local.fs.grep", "local.fs.glob",
-    "local.shell.run", "local.office.read", "local.pdf.read",
-    "local.ocr.image", "local.ocr.pdf", "local.image.read",
+    "local.shell.run", "local.document.read", "local.office.read", "local.pdf.read",
+
 }
 
 # Execution tools a sub AGI may use.  Anything not listed stays main-only.
