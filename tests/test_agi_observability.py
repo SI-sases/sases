@@ -34,3 +34,16 @@ def test_trace_signals_state_stall_and_oscillation():
         {"action_hash": "b", "state_hash": "4", "progress_hash": "4"},
     ]
     assert any(s["type"] == "oscillation" for s in analyze_trace(osc)["signals"])
+
+
+def test_summary_counts_incidents(tmp_path):
+    import sqlite3
+    from agi import incidents
+    from agi.observability import summary
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    incidents.create(conn, "a1", "local", "x", "selector")
+    out = summary(conn)
+    assert out["ok"] is True
+    assert out["incidents"].get("open") == 1
+    assert out["failures"].get("selector") == 1
+    conn.close()

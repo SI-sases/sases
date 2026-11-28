@@ -83,6 +83,7 @@ GET /incidents?status=all
 GET /incidents/{id}
 GET /agents/{id}/trace
 GET /agents/{id}/signals
+GET /observability
 ```
 
 `GET /agents/{id}/signals` returns observability-only loop signals:

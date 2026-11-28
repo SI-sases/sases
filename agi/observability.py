@@ -67,3 +67,18 @@ def _streak(values: list[str]) -> int:
         current = current + 1 if a and a == b else 1
         best = max(best, current)
     return best
+
+
+def summary(conn) -> dict:
+    """Read-only counts for the main AGI dashboard."""
+    from . import agents, incidents
+    incidents.ensure_schema(conn)
+    agents.ensure_schema(conn)
+    incident_counts = dict(conn.execute(
+        "SELECT status, COUNT(*) FROM agi_incidents GROUP BY status").fetchall())
+    failure_counts = dict(conn.execute(
+        "SELECT failure_type, COUNT(*) FROM agi_incidents GROUP BY failure_type").fetchall())
+    agent_counts = dict(conn.execute(
+        "SELECT status, COUNT(*) FROM agi_agents GROUP BY status").fetchall())
+    return {"ok": True, "incidents": incident_counts, "failures": failure_counts,
+            "agents": agent_counts}
