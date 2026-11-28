@@ -422,7 +422,10 @@ class Handler(BaseHTTPRequestHandler):
                         agent_trace.add(conn, parts[1], int(body.get("seq") or 0),
                                         str(body.get("event_type") or "tool"),
                                         str(body.get("tool") or ""),
-                                        body.get("args") or {}, body.get("result") or {})
+                                        body.get("args") or {}, body.get("result") or {},
+                                        str(body.get("action_hash") or ""),
+                                        str(body.get("state_hash") or ""),
+                                        str(body.get("progress_hash") or ""))
                         self._send(200, {"ok": True})
                         return
                     if len(parts) >= 3 and parts[2] in {"message", "cancel", "claim", "progress", "finish", "requeue"}:

@@ -82,3 +82,24 @@ GET /incidents?status=all
 GET /incidents/{id}
 GET /agents/{id}/trace
 ```
+
+
+## Trace observability fields
+
+```text
+GET /agents/{id}/trace
+```
+
+Each step may include:
+
+```json
+{
+  "tool": "fs.read",
+  "action_hash": "...",
+  "state_hash": "...",
+  "progress_hash": "...",
+  "step": 2
+}
+```
+
+These are observability fields only. They do not change execution decisions.

@@ -199,12 +199,18 @@ class LocalRuntime:
             def on_step(index: int, step: dict, result: dict) -> None:
                 local_store.step(agent_id, current + index + 1)
                 try:
+                    from . import observability
+                    seq = current + index + 1
+                    tool = str(step.get("tool") or "")
                     _call(self.server, self.token, "POST", f"/agents/{agent_id}/trace", {
-                        "seq": current + index + 1,
+                        "seq": seq,
                         "event_type": "step",
-                        "tool": str(step.get("tool") or ""),
+                        "tool": tool,
                         "args": step.get("args") or {},
                         "result": result,
+                        "action_hash": observability.action_hash(tool, step.get("args") or {}),
+                        "state_hash": observability.state_hash(result),
+                        "progress_hash": observability.progress_hash(seq, result),
                     })
                 except Exception:
                     pass
