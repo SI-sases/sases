@@ -21,6 +21,8 @@ def apply(conn: sqlite3.Connection, incident: dict) -> dict:
     if failure in {"login", "captcha", "policy", "data", "unknown"}:
         incidents.set_status(conn, incident["id"], "escalated", attempts)
         return {"ok": False, "action": "escalate", "reason": f"failure_type={failure}"}
+    if failure == "tool_bug":
+        return rollback(conn, incident)
     if failure == "loop":
         agent = agents.get_agent(conn, str(incident.get("agent_id") or ""))
         if not agent:

@@ -22,3 +22,13 @@ def test_repair_approval_creates_pending_incident(tmp_path):
     assert aid
     assert incidents.get(conn, iid)["status"] == "waiting_approval"
     conn.close()
+
+
+def test_cleanup_grants(tmp_path):
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    iid = incidents.create(conn, "a1", "local", "p", "tool_bug")
+    repair_grants.issue(conn, iid, "rollback", ttl=60)
+    assert repair_grants.cleanup(conn) == 0
+    repair_grants.consume(conn, iid, "rollback")
+    assert repair_grants.cleanup(conn) == 1
+    conn.close()

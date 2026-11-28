@@ -12,7 +12,7 @@ import sqlite3
 import threading
 import time
 
-from . import agents, incidents, observability, repair
+from . import agents, incidents, observability, repair, repair_grants
 from .guard import stop_requested
 
 PLANS = {
@@ -70,6 +70,7 @@ def run_once(db_path: str) -> dict:
         return {"ok": True, "stopped": True, "processed": 0}
     conn = sqlite3.connect(db_path)
     try:
+        repair_grants.cleanup(conn)
         with _SIGNAL_LOCK:
             signal_incident = detect_loop_signals(conn)
             if signal_incident:

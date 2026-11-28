@@ -78,3 +78,12 @@ def gate(incident_id, action: str) -> dict | None:
         return None
     return {"ok": False, "error": "repair_approval_required",
             "action": action, "incident_id": int(incident_id)}
+
+
+def cleanup(conn: sqlite3.Connection) -> int:
+    ensure_schema(conn)
+    now = int(time.time())
+    cur = conn.execute("DELETE FROM agi_repair_grants WHERE expires_at<=? OR used_at IS NOT NULL",
+                       (now,))
+    conn.commit()
+    return cur.rowcount
