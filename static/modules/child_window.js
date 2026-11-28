@@ -7,6 +7,7 @@ const state = {
   open: false,
   tab: 'agents',
   agents: [],
+  overview: [],
   tasks: [],
   approvals: [],
   localWorker: null,
@@ -145,6 +146,18 @@ function renderPanel() {
   document.querySelectorAll('.child-tab').forEach((b) => {
     b.classList.toggle('active', b.dataset.childTab === state.tab);
   });
+  if (state.tab === 'overview') {
+    const rows = state.overview || [];
+    body.innerHTML = rows.length ? rows.map((a) => {
+      const sig = (a.signals && a.signals.signals || []).map((s) => s.type).join(', ') || '无';
+      const inc = a.incident ? `${a.incident.failure_type} · ${a.incident.status}` : '无';
+      return `<div class="child-agent-card"><div class="child-agent-top"><b>${esc(a.agent_id || '')}</b><span>${esc(a.status || '')}</span></div>` +
+        `<div class="child-agent-desc">${esc(a.goal || '')}</div>` +
+        `<div class="child-agent-desc">信号：${esc(sig)}</div>` +
+        `<div class="child-agent-desc">Incident：${esc(inc)}</div></div>`;
+    }).join('') : '<div class="child-empty">没有 agent</div>';
+    return;
+  }
   if (state.tab === 'approvals') {
     body.innerHTML = state.approvals.length ? state.approvals.map((a) => {
       let preview = (a.args_json || '').slice(0, 600);
@@ -284,16 +297,18 @@ function renderPanel() {
 
 export async function refreshChildWindow() {
   try {
-    const [agents, tasks, approvals, local] = await Promise.all([
+    const [agents, tasks, approvals, local, overview] = await Promise.all([
       getJSON('/agi/agents'),
       getJSON('/agi/background-tasks'),
       getJSON('/agi/approvals'),
-      getJSON('/agi/local-worker/status').catch(() => ({ workers: [] }))
+      getJSON('/agi/local-worker/status').catch(() => ({ workers: [] })),
+      getJSON('/agi/observability/agents').catch(() => ({ agents: [] }))
     ]);
     state.agents = agents.agents || [];
     state.tasks = tasks.tasks || [];
     state.approvals = approvals.approvals || [];
     state.localWorker = (local.workers || [])[0] || null;
+    state.overview = overview.agents || [];
     renderChildWindow();
   } catch (e) {
     const body = $('child-window-body');
