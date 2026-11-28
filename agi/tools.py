@@ -410,29 +410,29 @@ def build_default_registry() -> ToolRegistry:
     registry.register(ToolSpec("task.receipt", task_receipt, "write", frozenset({"main", "sub"}),
                                "Submit a task receipt"))
     registry.register(ToolSpec("browser.open", lambda a: _browser(a, "open_page"), "read",
-                               frozenset({"main"}), "Open a URL in the CDP browser"))
+                               frozenset({"main", "sub"}), "Open a URL in the CDP browser"))
     registry.register(ToolSpec("browser.snapshot", lambda a: _browser(a, "snapshot"), "read",
                                frozenset({"main", "sub"}), "Read the current browser page snapshot"))
     registry.register(ToolSpec("browser.fill", lambda a: _browser(a, "fill_page"), "write",
-                               frozenset({"main"}), "Fill selectors and optionally click"))
+                               frozenset({"main", "sub"}), "Fill selectors and optionally click"))
     registry.register(ToolSpec("browser.wait_for", lambda a: _browser(a, "wait_for"), "read",
                                frozenset({"main", "sub"}), "Wait for a selector/role/text target"))
     registry.register(ToolSpec("browser.extract", lambda a: _browser(a, "extract"), "read",
                                frozenset({"main", "sub"}), "Extract text or value from a target"))
     registry.register(ToolSpec("browser.upload", lambda a: _browser(a, "upload"), "write",
-                               frozenset({"main"}), "Set a file on an upload input"))
+                               frozenset({"main", "sub"}), "Set a file on an upload input"))
     registry.register(ToolSpec("browser.click_target", lambda a: _browser(a, "click_target"), "write",
                                frozenset({"main", "sub"}), "Click by selector/role/name/text with fallback"))
     registry.register(ToolSpec("browser.fill_targets", lambda a: _browser(a, "fill_targets"), "write",
                                frozenset({"main", "sub"}), "Fill fields by selector/role/label/text with fallback"))
     registry.register(ToolSpec("browser.click_element", lambda a: _browser(a, "click_element"), "write",
-                               frozenset({"main"}), "Click the center of a snapshot element bbox"))
+                               frozenset({"main", "sub"}), "Click the center of a snapshot element bbox"))
     registry.register(ToolSpec("browser.visual_click", lambda a: _browser(a, "visual_click"), "write",
-                               frozenset({"main"}), "Locate a target with a vision model and click it"))
+                               frozenset({"main", "sub"}), "Locate a target with a vision model and click it"))
     registry.register(ToolSpec("browser.click_at", lambda a: _browser(a, "click_at"), "write",
-                               frozenset({"main"}), "Click viewport coordinates from a screenshot"))
+                               frozenset({"main", "sub"}), "Click viewport coordinates from a screenshot"))
     registry.register(ToolSpec("browser.click", lambda a: _browser(a, "click_page"), "write",
-                               frozenset({"main"}), "Click a selector and screenshot"))
+                               frozenset({"main", "sub"}), "Click a selector and screenshot"))
     registry.register(ToolSpec("browser.reddit_post", lambda a: _browser(a, "reddit_post"), "write",
                                frozenset({"main"}), "Fill and optionally submit a Reddit post"))
     registry.register(ToolSpec("browser.douyin_post", lambda a: _browser(a, "douyin_post"), "write",
