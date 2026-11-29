@@ -132,11 +132,15 @@ def list_by_status(conn: sqlite3.Connection, status: str, limit: int = 20) -> li
     ensure_schema(conn)
     rows = conn.execute(
         "SELECT id,agent_id,node_id,goal,failure_type,error,trace_id,status,attempts,"
-        "repair_plan,signal_json,created_at,updated_at FROM agi_incidents WHERE status=? "
+        "repair_plan,signal_json,correlation_id,parent_agent_id,conversation_id,"
+        "retry_budget,sub_attempts,main_attempts,optimize_attempts,terminal_reason,"
+        "created_at,updated_at FROM agi_incidents WHERE status=? "
         "ORDER BY id ASC LIMIT ?", (status, max(1, min(limit, 100))),
     ).fetchall()
     keys = ("id", "agent_id", "node_id", "goal", "failure_type", "error", "trace_id",
-            "status", "attempts", "repair_plan", "signal_json", "created_at", "updated_at")
+            "status", "attempts", "repair_plan", "signal_json", "correlation_id",
+            "parent_agent_id", "conversation_id", "retry_budget", "sub_attempts",
+            "main_attempts", "optimize_attempts", "terminal_reason", "created_at", "updated_at")
     return [dict(zip(keys, row)) for row in rows]
 
 
@@ -219,7 +223,9 @@ def list_all(conn: sqlite3.Connection, limit: int = 100) -> list[dict]:
         (max(1, min(limit, 500)),),
     ).fetchall()
     keys = ("id", "agent_id", "node_id", "goal", "failure_type", "error", "trace_id",
-            "status", "attempts", "repair_plan", "signal_json", "created_at", "updated_at")
+            "status", "attempts", "repair_plan", "signal_json", "correlation_id",
+            "parent_agent_id", "conversation_id", "retry_budget", "sub_attempts",
+            "main_attempts", "optimize_attempts", "terminal_reason", "created_at", "updated_at")
     return [dict(zip(keys, row)) for row in rows]
 
 
