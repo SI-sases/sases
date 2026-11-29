@@ -51,8 +51,6 @@ class ToolRegistry:
             raise KeyError(f"unknown tool: {tool_id}") from exc
 
     def for_profile(self, profile: str) -> list[ToolSpec]:
-        if profile == "main_supervisor":
-            return [t for t in self._tools.values() if profile in t.profiles]
         return [t for t in self._tools.values() if profile in t.profiles and not t.hidden]
 
     def invoke(self, profile: str, tool_id: str, args: dict[str, Any] | None = None) -> dict[str, Any]:

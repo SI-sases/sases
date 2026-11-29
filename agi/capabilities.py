@@ -24,9 +24,9 @@ LOCAL_ONLY = {
 
 # Default main-AGI supervisor view: diagnostics and orchestration only.
 SUPERVISOR_ALLOWED = {
-    "node.health", "node.version", "agent.trace", "capability.list",
-    "platform.policy", "context.compact", "planner.plan", "task.list",
-    "skill.list", "skill.load", "skill.run",
+    "node", "agent.trace", "capability.list",
+    "platform.policy", "context.compact", "planner.plan", "task",
+    "skill",
     "web.fetch", "web.search", "browser.snapshot", "browser.extract",
 
     "artifact.present", "optimize", "document.read", "fs", "shell.run",
