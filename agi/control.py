@@ -24,6 +24,8 @@ def issue(conn: sqlite3.Connection, command: str, scope: str = "", payload: dict
     ensure_schema(conn)
     if command not in COMMANDS:
         raise ValueError(f"invalid command: {command}")
+    if command in {"pause", "drain_node"} and not payload:
+        raise ValueError(f"{command} requires payload/reason")
     cur = conn.execute(
         "INSERT INTO agi_control_command(command,scope,payload_json,status,issued_by,issued_at) "
         "VALUES(?,?,?,'pending',?,?)",
