@@ -18,8 +18,8 @@ def enqueue(conn: sqlite3.Connection, limit: int = 3) -> list[int]:
             continue
         goal = f"优化: {item.get('failure_type')}: {item.get('suggestion')}"
         row = conn.execute(
-            "SELECT id FROM agi_backlog WHERE goal=? AND status IN ('queued','waiting_approval','running') LIMIT 1",
-            (goal,)).fetchone()
+            "SELECT id FROM agi_backlog WHERE goal=? AND created_at>=? LIMIT 1",
+            (goal, int(__import__("time").time()) - 86400)).fetchone()
         if row:
             continue
         tid = backlog.add(

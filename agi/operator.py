@@ -9,7 +9,7 @@ import os
 import sqlite3
 import threading
 
-from . import approvals, backlog, intent, operator_events, operator_store, optimization, optimizer, persona, scheduler, state_view
+from . import approvals, backlog, intent, operator_events, operator_loop, operator_store, optimization, optimizer, persona, scheduler, state_view
 from .local_bridge import _call
 
 
@@ -126,9 +126,21 @@ def chat(text: str, session_id: int = 0, user_id: int = 0,
         elif kind == "status":
             md = state_view.markdown(state)
         elif kind == "execute":
-            threading.Thread(target=_run_until_blocked, args=(5, sid), daemon=True).start()
-            md = state_view.markdown(state)
-            md += "\n\n## 已执行\n\n后台执行中"
+            key = {"intent": "execute", "task": text.strip().lower(),
+                   "agents": state.get("agents"), "backlog": state.get("backlog"),
+                   "approvals": len(state.get("pending_approvals") or [])}
+            count, looped = operator_loop.observe(conn, sid, key)
+            if looped:
+                kind = "loop"
+                md = state_view.markdown(state)
+                md += ("\n\n## 循环检测\n\n"
+                       f"同一状态已重复执行 {count} 次，未产生进展。已停止重复执行。\n"
+                       "请处理 pending approval、blocked 或提供新任务。")
+                operator_events.add(conn, sid, "loop_detected", {"count": count})
+            else:
+                threading.Thread(target=_run_until_blocked, args=(5, sid), daemon=True).start()
+                md = state_view.markdown(state)
+                md += "\n\n## 已执行\n\n后台执行中"
         else:
             md = state_view.markdown(state) + "\n\n" + _plan_markdown(conn)
             kind = "plan"

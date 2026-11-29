@@ -35,6 +35,10 @@ def snapshot(conn: sqlite3.Connection) -> dict:
             {"id": a["id"], "tool": a["tool"], "description": a.get("description") or ""}
             for a in approvals.list_pending(conn, 5)
         ],
+        "blocked_backlog": [
+            {"id": t["id"], "goal": t["goal"], "reason": t.get("blocked_reason")}
+            for t in backlog.list_status(conn, "blocked", 10)
+        ],
         "top_backlog": [
             {"id": t["id"], "goal": t["goal"], "score": backlog.score(t),
              "requires_account": bool(t.get("requires_account")),
@@ -86,6 +90,11 @@ def markdown(state: dict) -> str:
         f"backlog: {counts('backlog')}",
     ]
     top = state.get("top_backlog") or []
+    blocked = state.get("blocked_backlog") or []
+    if blocked:
+        lines += ["", "## 阻塞", ""]
+        for item in blocked:
+            lines.append(f"- #{item.get('id')} {item.get('goal')} ({item.get('reason')})")
     pending = state.get("pending_approvals") or []
     if pending:
         lines += ["", "## 待你处理", ""]
