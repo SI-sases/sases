@@ -946,6 +946,10 @@ async function loadMessages(conversationId, force = false) {
     chatState._seenMsgIds = new Set();
     messages.forEach(msg => {
       if (msg.id) chatState._seenMsgIds.add(msg.id);
+      if (msg.sender_avatar_url) {
+        window.__sasesSenderAvatars = window.__sasesSenderAvatars || {};
+        window.__sasesSenderAvatars[msg.sender_name] = msg.sender_avatar_url;
+      }
       appendMessage(msg.sender, msg.content, msg.sender_name, msg.id, msg.created_at, false, chatState);
     });
     chatState._bulkLoading = false;
@@ -1056,6 +1060,10 @@ window.addEventListener('sases_new_message', (e) => {
     }
   }
   if (typeof appendMessage === 'function') {
+    if (d.sender_avatar_url) {
+      window.__sasesSenderAvatars = window.__sasesSenderAvatars || {};
+      window.__sasesSenderAvatars[d.sender_agent_id || 'AI'] = d.sender_avatar_url;
+    }
     appendMessage(d.sender || 'assistant', _display, d.sender_agent_id || 'AI', d.message_id, d.created_at, false, chatState, d.msg_type || 'standard', d.attachments || null);
   }
 });

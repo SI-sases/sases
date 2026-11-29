@@ -56,9 +56,15 @@ def create_conversation(user_id: int, agent_id: str = None, title: str = "新会
 
 def get_messages(user_id: int, conversation_id: int, limit: int = 50, offset: int = 0, after_id: Optional[int] = None):
     with db_cursor() as cur:
-        cur.execute("SELECT id FROM conversations WHERE id=? AND user_id=?", (conversation_id, user_id))
-        if not cur.fetchone():
+        cur.execute("SELECT id,target_user_id FROM conversations WHERE id=? AND user_id=?", (conversation_id, user_id))
+        conv = cur.fetchone()
+        if not conv:
             return None
+        friend_avatar = ""
+        if conv["target_user_id"]:
+            cur.execute("SELECT url FROM user_avatars WHERE user_id=?", (conv["target_user_id"],))
+            av = cur.fetchone()
+            friend_avatar = av["url"] if av else ""
 
         query = """
             SELECT m.id, m.sender, m.content, m.sender_agent_id, m.created_at,
@@ -83,6 +89,9 @@ def get_messages(user_id: int, conversation_id: int, limit: int = 50, offset: in
         rows = cur.fetchall()
 
     messages = [dict(row) for row in rows]
+    for m in messages:
+        if m.get("sender") == "friend":
+            m["sender_avatar_url"] = friend_avatar
     messages.reverse()
     return messages
 

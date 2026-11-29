@@ -64,9 +64,12 @@ def list_friend_agents(user_id: int):
                 
             seen_uids.add(target_uid)
             
-            cur.execute("SELECT COALESCE(display_name, username) as username FROM users WHERE id=?", (target_uid,))
+            cur.execute("SELECT COALESCE(display_name, username) as username, "
+                        "(SELECT url FROM user_avatars a WHERE a.user_id=users.id) AS avatar_url "
+                        "FROM users WHERE id=?", (target_uid,))
             u_row = cur.fetchone()
             name = u_row["username"] if u_row else f"User{target_uid}"
+            avatar_url = (u_row["avatar_url"] if u_row else "") or ""
             
             cur.execute("SELECT id FROM conversations WHERE user_id=? AND target_user_id=? AND is_friend_chat=1", (user_id, target_uid))
             conv_row = cur.fetchone()
@@ -83,6 +86,7 @@ def list_friend_agents(user_id: int):
                 "description": "跨网节点好友" if str(name).startswith("remote_") else "普通用户",
                 "status": "online",
                 "conversation_id": conv_id,
+                "avatar_url": avatar_url,
                 "friend_mode": row["friend_mode"] or "normal",
                 "type": "friend"
             })

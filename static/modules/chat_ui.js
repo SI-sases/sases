@@ -38,7 +38,10 @@ function applyAvatar(el, role, senderName) {
   try {
     url = role === "user"
       ? localStorage.getItem("sases_user_avatar") || ""
-      : localStorage.getItem("sases_ai_avatar") || "";
+      : (localStorage.getItem("sases_ai_avatar") || "");
+    if (!url && senderName && window.__sasesSenderAvatars) {
+      url = window.__sasesSenderAvatars[senderName] || "";
+    }
   } catch (e) {}
   if (url) {
     el.style.backgroundImage = "url('" + url + "')";
