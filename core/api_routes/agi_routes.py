@@ -112,6 +112,7 @@ async def operator_chat(body: dict, user_id: int = Depends(get_current_user)):
         "text": str(body.get("text") or ""),
         "session_id": int(body.get("session_id") or 0),
         "user_id": user_id,
+        "conversation_id": int(body.get("conversation_id") or 0),
     })
 
 

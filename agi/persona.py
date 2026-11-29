@@ -55,3 +55,32 @@ def render(state: dict, markdown: str, mode: str = "work") -> str:
               f"{open_inc} 条卡鳃，"
               f"鱼食还剩 {sum(backlog.values())} 份。\n\n")
     return prefix + markdown
+
+
+def ensure_conversation_schema(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS agi_conversation_persona ("
+        "conversation_id INTEGER PRIMARY KEY, mode TEXT NOT NULL DEFAULT 'work', updated_at INTEGER)"
+    )
+    conn.commit()
+
+
+def set_conversation_mode(conn: sqlite3.Connection, conversation_id: int, mode: str) -> str:
+    ensure_conversation_schema(conn)
+    mode = mode if mode in MODES else "work"
+    conn.execute(
+        "INSERT INTO agi_conversation_persona(conversation_id,mode,updated_at) VALUES(?,?,?) "
+        "ON CONFLICT(conversation_id) DO UPDATE SET mode=excluded.mode,updated_at=excluded.updated_at",
+        (conversation_id, mode, int(time.time())))
+    conn.commit()
+    return mode
+
+
+def get_conversation_mode(conn: sqlite3.Connection, conversation_id: int, user_id: int = 0) -> str:
+    if conversation_id:
+        ensure_conversation_schema(conn)
+        row = conn.execute("SELECT mode FROM agi_conversation_persona WHERE conversation_id=?",
+                           (conversation_id,)).fetchone()
+        if row:
+            return str(row[0])
+    return get_mode(conn, user_id)

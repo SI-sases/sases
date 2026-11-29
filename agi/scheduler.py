@@ -70,8 +70,9 @@ def run_once(db_path: str, max_spawn: int = 5) -> dict:
             if not approval:
                 continue
             if (approval["status"] == "pending"
-                    and os.environ.get("SASES_AUTO_APPROVE_OPTIMIZE", "1") == "1"
+                    and os.environ.get("SASES_AUTO_APPROVE_OPTIMIZE", "low") in {"1", "low"}
                     and task.get("verify")
+                    and int(task.get("risk") or 0) <= 2
                     and str(task.get("goal") or "").startswith("优化代码")):
                 approvals.decide(conn, int(task["approval_id"]), "allow", "auto-optimizer")
                 approval = approvals.get(conn, int(task["approval_id"])) or approval

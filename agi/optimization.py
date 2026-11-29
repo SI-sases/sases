@@ -54,7 +54,7 @@ def tests_for_files(files: list[str]) -> list[str]:
 
 def enqueue_code_task(conn: sqlite3.Connection, goal: str, files: list[str],
                       steps: list[dict], tests: list[str] | None = None,
-                      health: str = "") -> int:
+                      health: str = "http://127.0.0.1:8001/health") -> int:
     backlog.ensure_schema(conn)
     return backlog.add(
         conn, goal, steps,

@@ -247,6 +247,10 @@ async function openPersonalInfo() {
         <span class="menu-arrow">›</span>
       </div>
       <input id="ai-avatar-upload" type="file" accept="image/*" style="display:none;">
+      <div class="me-menu-item" id="avatar-history">
+        <span class="menu-label">历史头像</span>
+        <span class="menu-arrow">›</span>
+      </div>
     </div>
   `;
   window.openSubpage(t('personal_info'), contentHtml);
@@ -316,6 +320,17 @@ async function openPersonalInfo() {
           } catch (e) {}
         };
       }
+    }
+    const historyItem = document.getElementById('avatar-history');
+    if (historyItem) {
+      historyItem.onclick = async () => {
+        try {
+          const data = await api.getAvatarHistory();
+          const rows = data.history || [];
+          const html = rows.length ? `<div class="me-menu">${rows.map((h) => `<div class="me-menu-item"><img src="${h.url}" alt="" style="width:44px;height:44px;border-radius:10px;object-fit:cover;margin-right:12px;"><span class="menu-label">${h.kind === 'ai' ? '主 AGI' : '用户'}</span><span class="menu-value">${h.created_at || ''}</span></div>`).join('')}</div>` : '<div class="subpage-placeholder">暂无历史头像</div>';
+          window.openSubpage('历史头像', html);
+        } catch (e) { alert('加载失败'); }
+      };
     }
     document.getElementById('edit-nickname').onclick = async () => {
       const newName = await _showWxEditModal(t('nickname'), username);

@@ -88,6 +88,7 @@ export const api = {
   updateUserProfile: (data) => request('/user/profile', { method: 'PUT', body: JSON.stringify(data) }),
   uploadAvatar: (data) => request('/user/avatar', { method: 'POST', body: JSON.stringify(data) }),
   uploadAiAvatar: (data) => request('/user/ai-avatar', { method: 'POST', body: JSON.stringify(data) }),
+  getAvatarHistory: () => request('/user/avatar/history'),
 
   // 模型管理
   listModels: () => request('/models/list'),

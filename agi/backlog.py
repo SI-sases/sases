@@ -169,3 +169,11 @@ def list_recent(conn: sqlite3.Connection, limit: int = 100) -> list[dict]:
                         (max(1, min(limit, 500)),)).fetchall()
     keys = [d[0] for d in conn.execute("SELECT * FROM agi_backlog LIMIT 0").description]
     return [dict(zip(keys, row)) for row in rows]
+
+
+def park(conn: sqlite3.Connection, task_id: int, reason: str = "parked") -> bool:
+    ensure_schema(conn)
+    cur = conn.execute("UPDATE agi_backlog SET status='blocked',blocked_reason=?,updated_at=? WHERE id=?",
+                       (reason, int(time.time()), task_id))
+    conn.commit()
+    return cur.rowcount > 0

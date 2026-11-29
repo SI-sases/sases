@@ -85,7 +85,8 @@ def _run_until_blocked(max_rounds: int = 5, session_id: int = 0) -> list:
     return spawned
 
 
-def chat(text: str, session_id: int = 0, user_id: int = 0) -> dict:
+def chat(text: str, session_id: int = 0, user_id: int = 0,
+         conversation_id: int = 0) -> dict:
     text = (text or "").strip()
     conn = sqlite3.connect(_db())
     try:
@@ -94,7 +95,8 @@ def chat(text: str, session_id: int = 0, user_id: int = 0) -> dict:
         operator_store.message(conn, sid, "user", text)
         command = text.strip().lower()
         if command in {"/fish", "/work", "/brief"}:
-            mode = persona.set_mode(conn, user_id, command[1:])
+            mode = (persona.set_conversation_mode(conn, conversation_id, command[1:])
+                    if conversation_id else persona.set_mode(conn, user_id, command[1:]))
             md = {"fish": "🐟 收到，切到大肥鱼模式",
                   "work": "已切换到工作模式",
                   "brief": "已切换到简洁模式"}[mode]
@@ -102,7 +104,7 @@ def chat(text: str, session_id: int = 0, user_id: int = 0) -> dict:
             return {"ok": True, "session_id": sid, "intent": "mode",
                     "markdown": md, "mode": mode, "history": history}
         state = state_view.snapshot(conn)
-        mode = persona.get_mode(conn, user_id)
+        mode = persona.get_conversation_mode(conn, conversation_id, user_id)
         kind = intent.classify_llm(text, history)
         if kind == "optimize":
             result = optimizer.analyze(conn)

@@ -157,7 +157,9 @@ function renderPanel() {
         (b.verification && b.verification.result ? `<details><summary>验证详情</summary><pre style="white-space:pre-wrap;font-size:10px;max-height:120px;overflow:auto;">${esc(String(b.verification.result).slice(0,2000))}</pre></details>` : '') +
         `<div><button data-bk="priority" data-id="${b.id}">+优先级</button> ` +
         `<button data-bk="skip" data-id="${b.id}">跳过</button> ` +
-        `<button data-bk="retry" data-id="${b.id}">重试</button></div></div>`;
+        `<button data-bk="retry" data-id="${b.id}">重试</button> ` +
+        `<button data-bk="park" data-id="${b.id}">暂停</button> ` +
+        `<button data-bk="cancel" data-id="${b.id}">取消</button></div></div>`;
     }).join('') : '<div class="child-empty">Backlog 为空</div>';
     body.querySelectorAll('[data-bk]').forEach((btn) => {
       btn.onclick = async () => {

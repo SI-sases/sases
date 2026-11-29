@@ -423,7 +423,8 @@ class Handler(BaseHTTPRequestHandler):
                 import sqlite3
                 result = operator.chat(str(body.get("text") or ""),
                                        int(body.get("session_id") or 0),
-                                       int(body.get("user_id") or 0))
+                                       int(body.get("user_id") or 0),
+                                       int(body.get("conversation_id") or 0))
                 self._send(200, result)
                 return
             if self.path.startswith("/backlog/"):
@@ -441,6 +442,10 @@ class Handler(BaseHTTPRequestHandler):
                             ok = backlog.skip(conn, int(parts[1]), str(body.get("reason") or "manual_skip"))
                         elif action == "retry":
                             ok = backlog.retry(conn, int(parts[1]))
+                        elif action == "park":
+                            ok = backlog.park(conn, int(parts[1]), str(body.get("reason") or "parked"))
+                        elif action == "cancel":
+                            ok = backlog.skip(conn, int(parts[1]), "cancelled")
                         self._send(200 if ok else 404, {"ok": ok})
                     finally:
                         conn.close()
