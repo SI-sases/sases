@@ -30,10 +30,17 @@ def handle_post(handler, path: str, body: dict) -> bool:
         try:
             conn.execute("CREATE TABLE IF NOT EXISTS agi_local_heartbeat ("
                          "node_id TEXT PRIMARY KEY,last_seen INTEGER,metrics_json TEXT)")
+            metrics = body.get("metrics") or {}
             conn.execute("INSERT INTO agi_local_heartbeat(node_id,last_seen,metrics_json) "
                          "VALUES('local',?,?) ON CONFLICT(node_id) DO UPDATE SET "
                          "last_seen=excluded.last_seen,metrics_json=excluded.metrics_json",
-                         (int(time.time()), json.dumps(body.get("metrics") or {}, ensure_ascii=False)))
+                         (int(time.time()), json.dumps(metrics, ensure_ascii=False)))
+            conn.execute(
+                "INSERT INTO agi_nodes(node_id,scope,kind,role,version,health,last_seen) "
+                "VALUES('local','local','client','sub',?,'ok',strftime('%s','now')) "
+                "ON CONFLICT(node_id) DO UPDATE SET version=excluded.version,"
+                "health='ok',last_seen=excluded.last_seen",
+                (str(metrics.get("version") or ""),))
             conn.commit()
             node_health.restore_offline_queued(conn)
         finally:
