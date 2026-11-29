@@ -32,6 +32,26 @@ def enqueue(conn: sqlite3.Connection, limit: int = 3) -> list[int]:
     return created
 
 
+TEST_BY_FILE = {
+    "agi/repair.py": ["tests/test_agi_incidents.py"],
+    "agi/operator.py": ["tests/test_agi_operator.py", "tests/test_agi_intent.py"],
+    "agi/verify.py": ["tests/test_agi_verify.py"],
+    "agi/scheduler.py": ["tests/test_agi_scheduler.py"],
+    "agi/backlog.py": ["tests/test_agi_scheduler.py"],
+    "agi/persona.py": ["tests/test_agi_persona.py"],
+    "agi/optimization.py": ["tests/test_agi_optimization.py"],
+}
+
+
+def tests_for_files(files: list[str]) -> list[str]:
+    out = []
+    for path in files:
+        for test in TEST_BY_FILE.get(path, []):
+            if test not in out:
+                out.append(test)
+    return out
+
+
 def enqueue_code_task(conn: sqlite3.Connection, goal: str, files: list[str],
                       steps: list[dict], tests: list[str] | None = None,
                       health: str = "") -> int:
@@ -40,7 +60,7 @@ def enqueue_code_task(conn: sqlite3.Connection, goal: str, files: list[str],
         conn, goal, steps,
         priority=8, urgency=5, impact=4, effort=4, risk=3,
         requires_approval=True, grant_action="optimize",
-        verify=True, verify_files=files, verify_tests=tests or [],
+        verify=True, verify_files=files, verify_tests=tests or tests_for_files(files),
         verify_health=health,
     )
 

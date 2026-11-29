@@ -154,6 +154,7 @@ function renderPanel() {
       return `<div class="child-agent-card"><div class="child-agent-top"><b>#${b.id}</b><span>${esc(b.status||'')}</span></div>` +
         `<div class="child-agent-desc">${esc(b.goal||'')}</div>` +
         `<div class="child-agent-desc">score=${score} · ${esc(b.blocked_reason||'')} · verify=${esc((b.verification&&b.verification.status)||'-')}</div>` +
+        (b.verification && b.verification.result ? `<details><summary>验证详情</summary><pre style="white-space:pre-wrap;font-size:10px;max-height:120px;overflow:auto;">${esc(String(b.verification.result).slice(0,2000))}</pre></details>` : '') +
         `<div><button data-bk="priority" data-id="${b.id}">+优先级</button> ` +
         `<button data-bk="skip" data-id="${b.id}">跳过</button> ` +
         `<button data-bk="retry" data-id="${b.id}">重试</button></div></div>`;
