@@ -63,7 +63,10 @@ def get_version():
 
 def _static_manifest() -> dict:
     from pathlib import Path
-    path = Path(os.environ.get("SASES_STATIC_MANIFEST", "/app/static_manifest.json"))
+    default_path = "/app/static_manifest.json"
+    if not Path(default_path).exists():
+        default_path = "data/static_manifest.json"
+    path = Path(os.environ.get("SASES_STATIC_MANIFEST", default_path))
     try:
         import json
         data = json.loads(path.read_text(encoding="utf-8"))
