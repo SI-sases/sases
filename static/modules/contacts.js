@@ -3,6 +3,7 @@ import { api } from './api.js';
 import { openChatWindow } from './chat.js';
 import { openGroupChat } from './group_chat.js';
 import { initPullToRefresh } from './utils.js';
+import { resolveAvatarUrl } from './avatar.js';
 import { t } from './i18n.js';
 
 let initialized = false;
@@ -72,8 +73,9 @@ function generateAgentRow(agent, type) {
   const aname = agent.name || agent.owner || t('contacts_unnamed');
   
   const bgColor = hashColor(aid);
-  const avatarStyle = agent.avatar_url
-    ? `background-image:url('${agent.avatar_url}');background-size:cover;background-position:center;`
+  const avatarUrl = resolveAvatarUrl('agent', aname, agent.avatar_url);
+  const avatarStyle = avatarUrl
+    ? `background-image:url('${avatarUrl}');background-size:cover;background-position:center;`
     : `background: ${bgColor};`;
   const statusClass = getStatusDotClass(agent);
   
@@ -92,7 +94,7 @@ function generateAgentRow(agent, type) {
     <div class="swipe-row" data-agent-id="${aid}" data-agent-name="${aname}" data-agent-type="${type}" ${type === 'friend' ? `data-conversation-id="${agent.conversation_id || ''}" data-target-user-id="${agent.target_user_id || ''}"` : ''}>
       <div class="agent-row">
         <div class="agent-avatar" style="${avatarStyle}">
-          ${agent.avatar_url ? '' : aname.charAt(0)}
+          ${avatarUrl ? '' : aname.charAt(0)}
           <span class="${statusClass}"></span>
         </div>
         <div class="agent-info">

@@ -4,6 +4,7 @@ import { showGroupToast } from './group_toast.js';
 import { openGroupFiles } from './group_file_ui.js';
 import './group_knowledge_ui.js';
 import { t } from './i18n.js';
+import { resolveAvatarUrl } from './avatar.js';
 import './group_task_ui.js';
 import './group_swarm_ui.js';
 import './group_manage_ui.js';
@@ -982,12 +983,13 @@ async function loadGroupMembers() {
     members.forEach(member => {
       const icon = member.member_type === 'agent' ? '🤖' : '👤';
       const displayName = member.display_name || t('gc_member');
-      const avatarStyle = member.avatar_url
-        ? `background-image:url('${member.avatar_url}');background-size:cover;background-position:center;`
+      const avatarUrl = resolveAvatarUrl('agent', displayName, member.avatar_url);
+      const avatarStyle = avatarUrl
+        ? `background-image:url('${avatarUrl}');background-size:cover;background-position:center;`
         : '';
       html += `
         <div class="member-grid-item" data-user-id="${member.user_id || ''}" data-agent-id="${member.agent_id || ''}">
-          <div class="member-grid-avatar" style="${avatarStyle}">${member.avatar_url ? '' : icon}</div>
+          <div class="member-grid-avatar" style="${avatarStyle}">${avatarUrl ? '' : icon}</div>
           <div class="member-grid-name">${displayName}</div>
         </div>
       `;

@@ -1,5 +1,6 @@
 // static/modules/child_window.js
 // One drawer for subagents, background tasks and approvals.
+import { resolveAvatarUrl } from './avatar.js';
 const $ = (id) => document.getElementById(id);
 const token = () => localStorage.getItem('sases_token') || '';
 
@@ -115,12 +116,13 @@ function agentCard(a, kind) {
   const st = statusText(a.status);
   const active = a.status === 'active';
   const canCancel = (active || a.status === 'queued') && kind === 'agents';
+  const avatarUrl = resolveAvatarUrl('agent', a.name || a.goal || '', a.avatar_url);
   const msgs = state.messages[id];
   let ctxId = '';
   try { ctxId = (JSON.parse(a.context_json || '{}') || {}).context_id || ''; } catch (e) {}
   return `<div class="child-agent-card" data-agent-card="${esc(id)}">
     <div class="child-agent-top">
-      <div class="child-agent-name">${a.avatar_url ? `<img src="${a.avatar_url}" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px;">` : (kind === 'tasks' ? '⚙ ' : '🤖 ')}${esc(a.name || a.goal || '未命名')}</div>
+      <div class="child-agent-name">${avatarUrl ? `<img src="${avatarUrl}" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px;">` : (kind === 'tasks' ? '⚙ ' : '🤖 ')}${esc(a.name || a.goal || '未命名')}</div>
       <div class="child-agent-status ${active ? 'active' : ''}">${esc(st)}</div>
     </div>
     <div class="child-agent-goal">${esc(a.goal || a.task_json || '')}</div>

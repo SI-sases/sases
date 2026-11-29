@@ -11,8 +11,13 @@ export function resolveAvatar(role, senderName) {
   return url;
 }
 
-export function applyAvatar(el, role, senderName) {
-  const url = resolveAvatar(role, senderName);
+export function resolveAvatarUrl(role, senderName, explicitUrl) {
+  if (explicitUrl) return explicitUrl;
+  return resolveAvatar(role, senderName);
+}
+
+export function applyAvatar(el, role, senderName, explicitUrl) {
+  const url = resolveAvatarUrl(role, senderName, explicitUrl);
   if (url) {
     el.style.backgroundImage = "url('" + url + "')";
     el.style.backgroundSize = "cover";
