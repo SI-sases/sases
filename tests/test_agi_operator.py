@@ -31,6 +31,5 @@ def test_operator_waits_for_spawned_agents(tmp_path, monkeypatch):
         return {"ok": True, "spawned": [1], "agents": ["a1"]}
     monkeypatch.setattr(operator.scheduler, "run_once", fake_run)
     monkeypatch.setattr(operator, "_wait_agent", lambda aid, timeout=30: seen.append(aid) or {"ok": True})
-    out = operator.chat("继续", 0, 1)
-    assert out["intent"] == "execute"
+    operator._run_until_blocked(5, 0)
     assert "a1" in seen

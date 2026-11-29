@@ -241,6 +241,17 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 conn.close()
             return
+        if self.path.startswith("/operator/events"):
+            from . import operator_events
+            from urllib.parse import parse_qs, urlparse
+            import sqlite3
+            sid = int(parse_qs(urlparse(self.path).query).get("session_id", ["0"])[0])
+            conn = sqlite3.connect(self.agi.db_path)
+            try:
+                self._send(200, {"events": operator_events.list_for(conn, sid)})
+            finally:
+                conn.close()
+            return
         if self.path.startswith("/backlog"):
             from . import backlog
             import sqlite3
@@ -338,6 +349,21 @@ class Handler(BaseHTTPRequestHandler):
                     conn.close()
                 self._send(200 if ok else 409, {"ok": ok, "leader": current})
                 return
+            if self.path == "/local/heartbeat":
+                import sqlite3, time
+                conn = sqlite3.connect(self.agi.db_path)
+                try:
+                    conn.execute("CREATE TABLE IF NOT EXISTS agi_local_heartbeat ("
+                                 "node_id TEXT PRIMARY KEY,last_seen INTEGER,metrics_json TEXT)")
+                    conn.execute("INSERT INTO agi_local_heartbeat(node_id,last_seen,metrics_json) "
+                                 "VALUES('local',?,?) ON CONFLICT(node_id) DO UPDATE SET "
+                                 "last_seen=excluded.last_seen,metrics_json=excluded.metrics_json",
+                                 (int(time.time()), json.dumps(body.get("metrics") or {}, ensure_ascii=False)))
+                    conn.commit()
+                finally:
+                    conn.close()
+                self._send(200, {"ok": True})
+                return
             if self.path == "/operator/chat":
                 from . import operator
                 import sqlite3
@@ -346,6 +372,25 @@ class Handler(BaseHTTPRequestHandler):
                                        int(body.get("user_id") or 0))
                 self._send(200, result)
                 return
+            if self.path.startswith("/backlog/"):
+                from . import backlog
+                import sqlite3
+                parts = self.path.strip("/").split("/")
+                if len(parts) >= 3 and parts[2] == "action":
+                    conn = sqlite3.connect(self.agi.db_path)
+                    try:
+                        action = str(body.get("action") or "")
+                        ok = False
+                        if action == "priority":
+                            ok = backlog.set_priority(conn, int(parts[1]), int(body.get("priority") or 0))
+                        elif action == "skip":
+                            ok = backlog.skip(conn, int(parts[1]), str(body.get("reason") or "manual_skip"))
+                        elif action == "retry":
+                            ok = backlog.retry(conn, int(parts[1]))
+                        self._send(200 if ok else 404, {"ok": ok})
+                    finally:
+                        conn.close()
+                    return
             if self.path == "/backlog":
                 from . import backlog
                 import sqlite3
@@ -533,7 +578,8 @@ class Handler(BaseHTTPRequestHandler):
                             self._send(400, {"error": "message is required"})
                             return
                         msg_id = agents.add_message(conn, agent_id, "parent_to_child", "steer",
-                                                   {"message": text})
+                                                   {"message": text,
+                                                    "action": str(body.get("action") or "")})
                         self._send(200, {"ok": True, "message_id": msg_id})
                         return
                     if action == "fork":

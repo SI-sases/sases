@@ -122,3 +122,28 @@ def reap_claims(conn: sqlite3.Connection, older_seconds: int = 300) -> int:
     )
     conn.commit()
     return cur.rowcount
+
+
+def set_priority(conn: sqlite3.Connection, task_id: int, value: int) -> bool:
+    ensure_schema(conn)
+    cur = conn.execute("UPDATE agi_backlog SET priority=?,updated_at=? WHERE id=?",
+                       (int(value), int(time.time()), task_id))
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def retry(conn: sqlite3.Connection, task_id: int) -> bool:
+    ensure_schema(conn)
+    cur = conn.execute(
+        "UPDATE agi_backlog SET status='queued',blocked_reason=NULL,updated_at=? WHERE id=?",
+        (int(time.time()), task_id))
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def skip(conn: sqlite3.Connection, task_id: int, reason: str = "manual_skip") -> bool:
+    ensure_schema(conn)
+    cur = conn.execute("UPDATE agi_backlog SET status='skipped',blocked_reason=?,updated_at=? WHERE id=?",
+                       (reason, int(time.time()), task_id))
+    conn.commit()
+    return cur.rowcount > 0

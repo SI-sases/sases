@@ -107,6 +107,7 @@ def run_once(conn: sqlite3.Connection, registry, owner: str = "worker",
         return result
     agent = agents.get_agent(conn, agent_id) or {}
     steer_notes = []
+    steer_actions = []
     for msg in agents.unread_messages(conn, agent_id):
         try:
             payload = json.loads(msg.get("payload_json") or "{}")
@@ -121,10 +122,32 @@ def run_once(conn: sqlite3.Connection, registry, owner: str = "worker",
             return out
         if text:
             steer_notes.append(text)
+        action = str(payload.get("action") or "")
+        if action:
+            steer_actions.append({"action": action, "payload": payload})
     try:
         task = json.loads(agent.get("task_json") or "{}")
     except json.JSONDecodeError:
         task = {}
+    for item in steer_actions:
+        action = item["action"]
+        payload = item["payload"]
+        if action == "retry":
+            try:
+                from . import local_store
+                local_store.rewind(agent_id)
+            except Exception:
+                pass
+        elif action == "skip":
+            steps = task.get("steps") or []
+            if steps:
+                task["steps"] = steps[1:]
+        elif action == "change_target":
+            target = str(payload.get("target") or "")
+            for step in task.get("steps") or []:
+                if target and str(step.get("tool") or "") in {"browser.click", "browser.act"}:
+                    args = step.setdefault("args", {})
+                    args["target"] = target
     goal = str(agent.get("goal") or task.get("goal") or agent.get("name") or "")
     ctx_id = ""
     parent_ctx = ""

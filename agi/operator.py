@@ -9,7 +9,7 @@ import os
 import sqlite3
 import threading
 
-from . import backlog, intent, operator_store, scheduler, state_view
+from . import backlog, intent, operator_events, operator_store, persona, scheduler, state_view
 from .local_bridge import _call
 
 
@@ -37,12 +37,12 @@ def _wait_agent(agent_id: str, timeout: int = 30) -> dict:
 def _steer_agent(agent_id: str, text: str = "请继续执行当前任务") -> None:
     try:
         _call("POST", f"/agents/{agent_id}/messages",
-              {"message": text})
+              {"message": text, "action": "retry"})
     except Exception:
         pass
 
 
-def _run_until_blocked(max_rounds: int = 5) -> list:
+def _run_until_blocked(max_rounds: int = 5, session_id: int = 0) -> list:
     spawned = []
     for _ in range(max(1, min(max_rounds, 20))):
         result = scheduler.run_once(_db())
@@ -51,6 +51,13 @@ def _run_until_blocked(max_rounds: int = 5) -> list:
         if not batch:
             break
         spawned.extend(batch)
+        if session_id:
+            conn = sqlite3.connect(_db())
+            try:
+                operator_events.add(conn, session_id, "spawned",
+                                    {"tasks": batch, "agents": agents})
+            finally:
+                conn.close()
         for agent_id in agents:
             waited = _wait_agent(agent_id)
             if waited.get("timed_out"):
@@ -76,19 +83,30 @@ def chat(text: str, session_id: int = 0, user_id: int = 0) -> dict:
         sid = operator_store.get_or_create(conn, session_id, user_id)
         history = operator_store.messages(conn, sid, 8)
         operator_store.message(conn, sid, "user", text)
+        command = text.strip().lower()
+        if command in {"/fish", "/work", "/brief"}:
+            mode = persona.set_mode(conn, user_id, command[1:])
+            md = {"fish": "🐟 收到，切到大肥鱼模式",
+                  "work": "已切换到工作模式",
+                  "brief": "已切换到简洁模式"}[mode]
+            operator_store.message(conn, sid, "assistant", md)
+            return {"ok": True, "session_id": sid, "intent": "mode",
+                    "markdown": md, "mode": mode, "history": history}
         state = state_view.snapshot(conn)
+        mode = persona.get_mode(conn, user_id)
         kind = intent.classify_llm(text, history)
         if kind == "status":
             md = state_view.markdown(state)
         elif kind == "execute":
-            threading.Thread(target=_run_until_blocked, daemon=True).start()
+            threading.Thread(target=_run_until_blocked, args=(5, sid), daemon=True).start()
             md = state_view.markdown(state)
             md += "\n\n## 已执行\n\n后台执行中"
         else:
             md = state_view.markdown(state) + "\n\n" + _plan_markdown(conn)
             kind = "plan"
+        md = persona.render(state, md, mode)
         operator_store.message(conn, sid, "assistant", md)
         return {"ok": True, "session_id": sid, "intent": kind, "markdown": md,
-                "state": state, "history": history}
+                "state": state, "history": history, "mode": mode}
     finally:
         conn.close()

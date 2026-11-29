@@ -500,6 +500,8 @@ class LocalRuntime:
     def poll(self) -> dict:
         try:
             heartbeat.touch("local")
+            _call(self.server, self.token, "POST", "/local/heartbeat",
+                  {"metrics": {"workers": self.workers, "active": len(self.active)}})
         except Exception:
             pass
         if stop_requested():

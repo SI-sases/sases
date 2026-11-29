@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+import time
 
 from . import agents, backlog, heartbeat, incidents
 
@@ -23,7 +24,7 @@ def snapshot(conn: sqlite3.Connection) -> dict:
             "agi": "active",
             "supervisor": _service("supervisor"),
             "scheduler": _service("scheduler"),
-            "local": _service("local"),
+            "local": _local_service(conn),
         },
         "agents": agent_counts,
         "incidents": incident_counts,
@@ -35,6 +36,17 @@ def snapshot(conn: sqlite3.Connection) -> dict:
             for t in top
         ],
     }
+
+
+def _local_service(conn: sqlite3.Connection) -> str:
+    try:
+        row = conn.execute("SELECT last_seen FROM agi_local_heartbeat WHERE node_id='local'").fetchone()
+        if not row:
+            return "unknown"
+        age = max(0, int(time.time()) - int(row[0]))
+        return "active" if age < 30 else f"stale({age}s)"
+    except Exception:
+        return "unknown"
 
 
 def _service(name: str) -> str:
