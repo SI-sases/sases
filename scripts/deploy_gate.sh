@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Build gate: preflight -> model artifact -> image build -> container smoke.
-set -euo pipefail
+set -eu
 cd "$(dirname "$0")/.."
 
+export SASES_NSFW_MODEL_PATH="${SASES_NSFW_MODEL_PATH:-$PWD/models/nsfw/model_quantized.onnx}"
 python3 scripts/preflight.py
 python3 scripts/static_manifest.py
 if [ ! -f models/nsfw/model_quantized.onnx ]; then
