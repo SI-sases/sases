@@ -52,8 +52,6 @@ function renderDiscoverEntries(container) {
         openWisdomMap();
       } else if (action === 'ai-circle') {
         openAiCircle(title);
-      } else if (action === 'fish') {
-        if (window.openChildWindow) window.openChildWindow('fish');
       } else if (action === 'leaderboard') {
         openLeaderboard(title);
       } else {
