@@ -367,6 +367,19 @@ class Handler(BaseHTTPRequestHandler):
                     conn.close()
                 self._send(200 if ok else 409, {"ok": ok, "leader": current})
                 return
+            if self.path == "/optimization/task":
+                from . import optimization
+                import sqlite3
+                conn = sqlite3.connect(self.agi.db_path)
+                try:
+                    tid = optimization.enqueue_code_task(
+                        conn, str(body.get("goal") or "code optimization"),
+                        body.get("files") or [], body.get("steps") or [],
+                        body.get("tests") or None)
+                    self._send(200, {"ok": True, "task_id": tid})
+                finally:
+                    conn.close()
+                return
             if self.path.startswith("/verify/"):
                 from . import verify
                 import sqlite3

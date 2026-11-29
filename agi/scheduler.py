@@ -67,7 +67,8 @@ def run_once(db_path: str, max_spawn: int = 5) -> dict:
             if status == "done":
                 if task.get("verify"):
                     files = json.loads(task.get("verify_files") or "[]")
-                    out = verify.verify(conn, int(task["id"]), None)
+                    tests = json.loads(task.get("verify_tests") or "[]") or None
+                    out = verify.verify(conn, int(task["id"]), tests)
                     if not out.get("ok") and files:
                         backlog.set_status(conn, task["id"], "failed",
                                            reason="verification_failed")
