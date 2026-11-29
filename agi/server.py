@@ -367,6 +367,22 @@ class Handler(BaseHTTPRequestHandler):
                     conn.close()
                 self._send(200 if ok else 409, {"ok": ok, "leader": current})
                 return
+            if self.path.startswith("/verify/"):
+                from . import verify
+                import sqlite3
+                parts = self.path.strip("/").split("/")
+                conn = sqlite3.connect(self.agi.db_path)
+                try:
+                    if len(parts) >= 3 and parts[2] == "begin":
+                        result = verify.begin(conn, int(parts[1]), body.get("files") or [])
+                    elif len(parts) >= 3 and parts[2] == "run":
+                        result = verify.verify(conn, int(parts[1]), body.get("tests") or None)
+                    else:
+                        result = {"ok": False, "error": "unknown verify action"}
+                    self._send(200, result)
+                finally:
+                    conn.close()
+                return
             if self.path == "/local/heartbeat":
                 import sqlite3, time
                 conn = sqlite3.connect(self.agi.db_path)

@@ -7,7 +7,7 @@ import os
 import sqlite3
 import time
 
-from . import approvals, backlog, incidents, repair_grants
+from . import approvals, backlog, incidents, repair_grants, verify
 from .guard import stop_requested
 from . import heartbeat
 from .local_bridge import _call
@@ -65,6 +65,13 @@ def run_once(db_path: str, max_spawn: int = 5) -> dict:
             agent = _agent(str(task.get("agent_id") or ""))
             status = str(agent.get("status") or "")
             if status == "done":
+                if task.get("verify"):
+                    files = json.loads(task.get("verify_files") or "[]")
+                    out = verify.verify(conn, int(task["id"]), None)
+                    if not out.get("ok") and files:
+                        backlog.set_status(conn, task["id"], "failed",
+                                           reason="verification_failed")
+                        continue
                 backlog.set_status(conn, task["id"], "done", agent_id=str(agent.get("agent_id") or ""))
             elif status in {"failed", "cancelled"}:
                 backlog.set_status(conn, task["id"], "failed", agent_id=str(agent.get("agent_id") or ""),
@@ -88,6 +95,9 @@ def run_once(db_path: str, max_spawn: int = 5) -> dict:
                 continue
             if not backlog.claim(conn, task["id"]):
                 continue
+            if task.get("verify"):
+                verify.begin(conn, int(task["id"]),
+                             json.loads(task.get("verify_files") or "[]"))
             agent_id = _spawn(task)
             if agent_id:
                 backlog.set_status(conn, task["id"], "running", agent_id=agent_id)
