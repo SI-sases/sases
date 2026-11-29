@@ -4,7 +4,7 @@ from __future__ import annotations
 import sqlite3
 from urllib.parse import parse_qs, urlparse
 
-from . import escalation, leader, notifications, platform_quota
+from . import escalation, feedback, leader, notifications, platform_quota
 
 
 def handle_get(handler, path: str) -> bool:
