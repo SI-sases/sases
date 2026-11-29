@@ -244,52 +244,6 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 conn.close()
             return
-        if self.path.startswith("/optimizer/enqueue"):
-            from . import optimization
-            import sqlite3
-            conn = sqlite3.connect(self.agi.db_path)
-            try:
-                self._send(200, {"ok": True, "created": optimization.enqueue(conn)})
-            finally:
-                conn.close()
-            return
-        if self.path.startswith("/optimizer/suggestions"):
-            from . import optimizer
-            import sqlite3
-            conn = sqlite3.connect(self.agi.db_path)
-            try:
-                self._send(200, optimizer.analyze(conn))
-            finally:
-                conn.close()
-            return
-        if self.path.startswith("/operator/events"):
-            from . import operator_events
-            from urllib.parse import parse_qs, urlparse
-            import sqlite3
-            sid = int(parse_qs(urlparse(self.path).query).get("session_id", ["0"])[0])
-            conn = sqlite3.connect(self.agi.db_path)
-            try:
-                self._send(200, {"events": operator_events.list_for(conn, sid)})
-            finally:
-                conn.close()
-            return
-        if self.path.startswith("/backlog"):
-            from . import backlog
-            import sqlite3
-            conn = sqlite3.connect(self.agi.db_path)
-            try:
-                rows = backlog.list_recent(conn, 100)
-                for row in rows:
-                    try:
-                        v = conn.execute("SELECT status,result_json FROM agi_verifications WHERE task_id=?",
-                                         (row["id"],)).fetchone()
-                        row["verification"] = {"status": v[0], "result": v[1]} if v else None
-                    except Exception:
-                        row["verification"] = None
-                self._send(200, {"backlog": rows})
-            finally:
-                conn.close()
-            return
         if self.path.startswith("/incidents"):
             from . import incidents
             import sqlite3
@@ -380,35 +334,6 @@ class Handler(BaseHTTPRequestHandler):
                     conn.close()
                 self._send(200 if ok else 409, {"ok": ok, "leader": current})
                 return
-            if self.path == "/optimization/task":
-                from . import optimization
-                import sqlite3
-                conn = sqlite3.connect(self.agi.db_path)
-                try:
-                    tid = optimization.enqueue_code_task(
-                        conn, str(body.get("goal") or "code optimization"),
-                        body.get("files") or [], body.get("steps") or [],
-                        body.get("tests") or None)
-                    self._send(200, {"ok": True, "task_id": tid})
-                finally:
-                    conn.close()
-                return
-            if self.path.startswith("/verify/"):
-                from . import verify
-                import sqlite3
-                parts = self.path.strip("/").split("/")
-                conn = sqlite3.connect(self.agi.db_path)
-                try:
-                    if len(parts) >= 3 and parts[2] == "begin":
-                        result = verify.begin(conn, int(parts[1]), body.get("files") or [])
-                    elif len(parts) >= 3 and parts[2] == "run":
-                        result = verify.verify(conn, int(parts[1]), body.get("tests") or None)
-                    else:
-                        result = {"ok": False, "error": "unknown verify action"}
-                    self._send(200, result)
-                finally:
-                    conn.close()
-                return
             if self.path == "/local/heartbeat":
                 import sqlite3, time
                 conn = sqlite3.connect(self.agi.db_path)
@@ -423,50 +348,6 @@ class Handler(BaseHTTPRequestHandler):
                 finally:
                     conn.close()
                 self._send(200, {"ok": True})
-                return
-            if self.path == "/operator/chat":
-                from . import operator
-                import sqlite3
-                result = operator.chat(str(body.get("text") or ""),
-                                       int(body.get("session_id") or 0),
-                                       int(body.get("user_id") or 0),
-                                       int(body.get("conversation_id") or 0))
-                self._send(200, result)
-                return
-            if self.path.startswith("/backlog/"):
-                from . import backlog
-                import sqlite3
-                parts = self.path.strip("/").split("/")
-                if len(parts) >= 3 and parts[2] == "action":
-                    conn = sqlite3.connect(self.agi.db_path)
-                    try:
-                        action = str(body.get("action") or "")
-                        ok = False
-                        if action == "priority":
-                            ok = backlog.set_priority(conn, int(parts[1]), int(body.get("priority") or 0))
-                        elif action == "skip":
-                            ok = backlog.skip(conn, int(parts[1]), str(body.get("reason") or "manual_skip"))
-                        elif action == "retry":
-                            ok = backlog.retry(conn, int(parts[1]))
-                        elif action == "park":
-                            ok = backlog.park(conn, int(parts[1]), str(body.get("reason") or "parked"))
-                        elif action == "cancel":
-                            ok = backlog.skip(conn, int(parts[1]), "cancelled")
-                        self._send(200 if ok else 404, {"ok": ok})
-                    finally:
-                        conn.close()
-                    return
-            if self.path == "/backlog":
-                from . import backlog
-                import sqlite3
-                conn = sqlite3.connect(self.agi.db_path)
-                try:
-                    kwargs = {k: v for k, v in body.items() if k not in {"goal", "steps"}}
-                    task_id = backlog.add(conn, str(body.get("goal") or ""),
-                                          body.get("steps") or [], **kwargs)
-                    self._send(200, {"ok": True, "task_id": task_id})
-                finally:
-                    conn.close()
                 return
             if self.path == "/incidents":
                 from . import incidents
