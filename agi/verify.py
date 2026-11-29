@@ -10,6 +10,7 @@ import json
 import os
 import shutil
 import sqlite3
+import sys
 import subprocess
 import time
 from pathlib import Path
@@ -94,7 +95,7 @@ def verify(conn: sqlite3.Connection, task_id: int, tests: list[str] | None = Non
 
     for rel in changed:
         if rel.endswith(".py"):
-            proc = subprocess.run(["python", "-m", "py_compile", str(root / rel)],
+            proc = subprocess.run([sys.executable, "-m", "py_compile", str(root / rel)],
                                   capture_output=True, text=True, timeout=60)
             checks.append({"name": "py_compile", "file": rel, "ok": proc.returncode == 0,
                            "stderr": proc.stderr[-1000:]})
@@ -113,7 +114,7 @@ def verify(conn: sqlite3.Connection, task_id: int, tests: list[str] | None = Non
         checks.append({"name": "diff_secret_scan", "ok": False, "error": str(exc)})
 
     if tests:
-        proc = subprocess.run(["python", "-m", "pytest", *tests, "-q"], cwd=root,
+        proc = subprocess.run([sys.executable, "-m", "pytest", *tests, "-q"], cwd=root,
                               capture_output=True, text=True, timeout=300)
         checks.append({"name": "pytest", "ok": proc.returncode == 0,
                        "tail": (proc.stdout or proc.stderr)[-2000:]})
