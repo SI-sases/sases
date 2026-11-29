@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import os
 import socket
 import sqlite3
 import time
@@ -80,11 +81,16 @@ def main() -> int:
     args = parser.parse_args()
     lock = None
     if not args.once:
-        lock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        Path("data").mkdir(exist_ok=True)
+        lock = open("data/local_handoff.lock", "a+")
         try:
-            lock.bind(("127.0.0.1", 8767))
-            lock.listen(1)
-        except OSError:
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except Exception:
             print(json.dumps({"ok": False, "error": "local handoff already running"}, ensure_ascii=False))
             return 0
     token = args.token
