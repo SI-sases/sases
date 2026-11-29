@@ -83,27 +83,6 @@ async def update_user_profile(body: UpdateProfileRequest, user_info = Depends(ge
 
 
 
-def _avatar_daily_limit() -> int:
-    try:
-        return max(0, int(os.environ.get("SASES_AVATAR_DAILY_LIMIT", "10")))
-    except ValueError:
-        return 10
-
-
-def _avatar_rate_ok(uid: int) -> bool:
-    limit = _avatar_daily_limit()
-    if limit <= 0:
-        return True
-    with db_cursor(commit=True) as cur:
-        cur.execute("CREATE TABLE IF NOT EXISTS avatar_upload_events (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, created_at INTEGER)")
-        cur.execute("SELECT COUNT(*) FROM avatar_upload_events WHERE user_id=? AND created_at>strftime('%s','now')-86400", (uid,))
-        used = int(cur.fetchone()[0])
-        if used >= limit:
-            return False
-        cur.execute("INSERT INTO avatar_upload_events(user_id,created_at) VALUES(?,strftime('%s','now'))", (uid,))
-    return True
-
-
 def _moderate_avatar(image, raw: bytes, uid: int = 0) -> None:
     from urllib.request import Request, urlopen
     if image.width < 64 or image.height < 64:
@@ -141,13 +120,6 @@ def _moderate_avatar(image, raw: bytes, uid: int = 0) -> None:
         raise HTTPException(status_code=503, detail="avatar moderation unavailable")
 
 
-def _remember_avatar(cur, uid: int, kind: str, old_url: str, new_url: str) -> None:
-    cur.execute("CREATE TABLE IF NOT EXISTS avatar_history (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, kind TEXT, url TEXT, created_at TEXT)")
-    if old_url:
-        cur.execute("INSERT INTO avatar_history(user_id,kind,url,created_at) VALUES(?,?,?,datetime('now'))",
-                    (uid, kind, old_url))
-
-
 class AvatarBody(BaseModel):
     original_name: str = "avatar.jpg"
     base64_data: str
@@ -177,9 +149,6 @@ async def upload_avatar(body: AvatarBody, user_info=Depends(get_current_user)):
     url = f"/uploads/avatars/{name}?v={digest}"
     with db_cursor(commit=True) as cur:
         cur.execute("CREATE TABLE IF NOT EXISTS user_avatars (user_id INTEGER PRIMARY KEY, url TEXT, hash TEXT, updated_at TEXT)")
-        cur.execute("SELECT url FROM user_avatars WHERE user_id=?", (_uid,))
-        old = cur.fetchone()
-        _remember_avatar(cur, _uid, "user", old["url"] if old else "", url)
         cur.execute("INSERT INTO user_avatars(user_id,url,hash,updated_at) VALUES(?,?,?,datetime('now')) "
                     "ON CONFLICT(user_id) DO UPDATE SET url=excluded.url,hash=excluded.hash,updated_at=excluded.updated_at",
                     (_uid, url, digest))
@@ -210,43 +179,9 @@ async def upload_ai_avatar(body: AvatarBody, user_info=Depends(get_current_user)
     url = f"/uploads/avatars/{name}?v={digest}"
     with db_cursor(commit=True) as cur:
         cur.execute("CREATE TABLE IF NOT EXISTS user_ai_avatars (user_id INTEGER PRIMARY KEY, url TEXT, hash TEXT, updated_at TEXT)")
-        cur.execute("SELECT url FROM user_ai_avatars WHERE user_id=?", (_uid,))
-        old = cur.fetchone()
-        _remember_avatar(cur, _uid, "ai", old["url"] if old else "", url)
         cur.execute("INSERT INTO user_ai_avatars(user_id,url,hash,updated_at) VALUES(?,?,?,datetime('now')) "
                     "ON CONFLICT(user_id) DO UPDATE SET url=excluded.url,hash=excluded.hash,updated_at=excluded.updated_at",
                     (_uid, url, digest))
     return {"status": "updated", "avatar_url": url, "hash": digest}
 
 
-@router.get("/user/avatar/history")
-async def avatar_history(user_info=Depends(get_current_user)):
-    _uid = user_info.get("id", user_info.get("user_id")) if isinstance(user_info, dict) else user_info
-    with db_cursor() as cur:
-        cur.execute("CREATE TABLE IF NOT EXISTS avatar_history (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, kind TEXT, url TEXT, created_at TEXT)")
-        cur.execute("SELECT kind,url,created_at FROM avatar_history WHERE user_id=? ORDER BY id DESC LIMIT 20",
-                    (_uid,))
-        rows = cur.fetchall()
-    return {"history": [dict(r) for r in rows]}
-
-
-@router.get("/user/avatar/moderation")
-async def get_avatar_moderation(user_info=Depends(get_current_user)):
-    from ..services import avatar_moderation
-    _uid = user_info.get("id", user_info.get("user_id")) if isinstance(user_info, dict) else user_info
-    with db_cursor() as cur:
-        threshold = avatar_moderation.user_threshold(cur, _uid)
-    return {"threshold": threshold, "status": avatar_moderation.status()}
-
-
-class ModerationBody(BaseModel):
-    threshold: float
-
-
-@router.put("/user/avatar/moderation")
-async def set_avatar_moderation(body: ModerationBody, user_info=Depends(get_current_user)):
-    from ..services import avatar_moderation
-    _uid = user_info.get("id", user_info.get("user_id")) if isinstance(user_info, dict) else user_info
-    with db_cursor(commit=True) as cur:
-        threshold = avatar_moderation.set_user_threshold(cur, _uid, body.threshold)
-    return {"ok": True, "threshold": threshold}

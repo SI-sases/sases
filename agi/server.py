@@ -154,7 +154,7 @@ class Handler(BaseHTTPRequestHandler):
                 conn.close()
             return
         if self.path.startswith("/agents"):
-            from . import agent_avatars, agents
+            from . import agents
             import sqlite3
             conn = sqlite3.connect(self.agi.db_path)
             conn.row_factory = sqlite3.Row
@@ -197,12 +197,9 @@ class Handler(BaseHTTPRequestHandler):
                         self._send(200, {"agent_id": agent_id, "status": agent.get("status"),
                                          "result": json.loads(agent.get("result_json") or "null")})
                     else:
-                        agent["avatar_url"] = agent_avatars.get_avatar(conn, agent_id)
                         self._send(200, {"agent": agent})
                     return
                 data = agents.list_agents(conn)
-                for item in data:
-                    item["avatar_url"] = agent_avatars.get_avatar(conn, str(item.get("agent_id") or ""))
                 self._send(200, {"agents": data,
                                  "active": sum(1 for a in data if a.get("status") == "active")})
             finally:
@@ -376,21 +373,6 @@ class Handler(BaseHTTPRequestHandler):
                 finally:
                     conn.close()
                 self._send(200 if ok else 409, {"ok": ok, "leader": current})
-                return
-            if self.path.startswith("/agents/") and self.path.endswith("/avatar"):
-                from . import agent_avatars, agents
-                import sqlite3
-                parts = self.path.strip("/").split("/")
-                agent_id = parts[1]
-                conn = sqlite3.connect(self.agi.db_path)
-                try:
-                    agents.ensure_schema(conn)
-                    if agent_avatars.set_avatar(conn, agent_id, str(body.get("data_url") or "")):
-                        self._send(200, {"ok": True, "avatar_url": agent_avatars.get_avatar(conn, agent_id)})
-                    else:
-                        self._send(400, {"ok": False, "error": "invalid avatar"})
-                finally:
-                    conn.close()
                 return
             if self.path == "/optimization/task":
                 from . import optimization
