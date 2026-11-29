@@ -241,6 +241,15 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 conn.close()
             return
+        if self.path.startswith("/optimizer/enqueue"):
+            from . import optimization
+            import sqlite3
+            conn = sqlite3.connect(self.agi.db_path)
+            try:
+                self._send(200, {"ok": True, "created": optimization.enqueue(conn)})
+            finally:
+                conn.close()
+            return
         if self.path.startswith("/optimizer/suggestions"):
             from . import optimizer
             import sqlite3

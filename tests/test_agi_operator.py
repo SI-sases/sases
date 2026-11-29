@@ -33,3 +33,14 @@ def test_operator_waits_for_spawned_agents(tmp_path, monkeypatch):
     monkeypatch.setattr(operator, "_wait_agent", lambda aid, timeout=30: seen.append(aid) or {"ok": True})
     operator._run_until_blocked(5, 0)
     assert "a1" in seen
+
+
+def test_optimization_enqueue_creates_approval_tasks(tmp_path, monkeypatch):
+    from agi import optimization
+    import sqlite3
+    db = str(tmp_path / "agi.db")
+    monkeypatch.setattr(optimization.optimizer, "analyze", lambda conn: {"suggestions": [{"failure_type": "loop", "suggestion": "fix"}]})
+    conn = sqlite3.connect(db)
+    ids = optimization.enqueue(conn)
+    assert len(ids) == 1
+    conn.close()
