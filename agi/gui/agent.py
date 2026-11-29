@@ -16,11 +16,15 @@ def _foreground() -> str:
     return buf.value
 
 
-def type_into(window: str, text: str, hint: str = "", check: bool = True) -> dict:
+def type_into(window: str, text: str, hint: str = "", check: bool = True,
+              visual_fallback: bool = True) -> dict:
     actor.activate(window)
     current = scene.observe(window)
     target = ground.find_editable(current, hint)
     if target is None:
+        if visual_fallback and hint:
+            from .visual import type_into_visual
+            return type_into_visual(window, text, hint)
         return {"ok": False, "status": "no_editable_element", "window": window}
     if _foreground().lower() != current.window.lower():
         return {"ok": False, "status": "window_not_active",

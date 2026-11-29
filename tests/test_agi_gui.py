@@ -23,3 +23,11 @@ def test_verify_text_received():
 def test_verify_text_wrong_target():
     result = verify_text(_scene("", True), Element("e1", "edit", "打开(O)", (10, 10, 50, 20)), "powershell")
     assert result["ok"] is False and result["status"] == "input_not_received"
+
+
+def test_ocr_find_text():
+    from agi.gui.ocr import TextBox
+    from agi.gui.visual import find_text
+    boxes = [TextBox("确定", (0, 0, 20, 20), 0.9), TextBox("打开(O)", (10, 10, 50, 20), 0.9)]
+    assert find_text(boxes, "打开").text == "打开(O)"
+    assert find_text(boxes, "取消") is None
