@@ -171,6 +171,29 @@ export function initMe(force) {
 }
 
 // ==================== 个人资料 ====================
+
+function cropAvatarFile(file, size = 512) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const side = Math.min(img.width, img.height);
+        const sx = (img.width - side) / 2;
+        const sy = (img.height - side) / 2;
+        const canvas = document.createElement('canvas');
+        canvas.width = size; canvas.height = size;
+        canvas.getContext('2d').drawImage(img, sx, sy, side, side, 0, 0, size, size);
+        resolve(canvas.toDataURL('image/jpeg', 0.9));
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 async function openPersonalInfo() {
   let profile = null;
   try {
@@ -218,6 +241,12 @@ async function openPersonalInfo() {
         <span class="menu-value">${signature}</span>
         <span class="menu-arrow">›</span>
       </div>
+      <div class="me-menu-item" id="edit-ai-avatar">
+        <span class="menu-label">主 AGI 头像</span>
+        <span class="menu-value" id="ai-avatar-preview" style="width:32px;height:32px;border-radius:8px;background:#e8f0fe;background-size:cover;background-position:center;"></span>
+        <span class="menu-arrow">›</span>
+      </div>
+      <input id="ai-avatar-upload" type="file" accept="image/*" style="display:none;">
     </div>
   `;
   window.openSubpage(t('personal_info'), contentHtml);
@@ -248,27 +277,45 @@ async function openPersonalInfo() {
     }
     if (avatarEl && avatarInput) {
       avatarEl.onclick = () => avatarInput.click();
-      avatarInput.onchange = () => {
+      avatarInput.onchange = async () => {
         const file = avatarInput.files && avatarInput.files[0];
         if (!file) return;
         if (file.size > 2 * 1024 * 1024) { alert('头像不能超过 2MB'); return; }
-        const reader = new FileReader();
-        reader.onload = async () => {
-          const url = String(reader.result || '');
+        try {
+          const url = await cropAvatarFile(file);
           avatarEl.style.backgroundImage = "url('" + url + "')";
           avatarEl.textContent = '';
+          const res = await api.uploadAvatar({ original_name: file.name,
+            base64_data: url.split(',')[1] || '' });
+          const remote = res.avatar_url || url;
+          localStorage.setItem('sases_user_avatar', remote);
+          avatarEl.style.backgroundImage = "url('" + remote + "')";
+        } catch (e) {}
+      };
+      const aiPreview = document.getElementById('ai-avatar-preview');
+      const aiInput = document.getElementById('ai-avatar-upload');
+      const savedAi = (profile && profile.ai_avatar_url) || localStorage.getItem('sases_ai_avatar') || '';
+      if (savedAi && aiPreview) {
+        aiPreview.style.backgroundImage = "url('" + savedAi + "')";
+        localStorage.setItem('sases_ai_avatar', savedAi);
+      }
+      if (aiPreview && aiInput) {
+        aiPreview.onclick = () => aiInput.click();
+        aiInput.onchange = async () => {
+          const file = aiInput.files && aiInput.files[0];
+          if (!file) return;
+          if (file.size > 2 * 1024 * 1024) { alert('头像不能超过 2MB'); return; }
           try {
-            const res = await api.uploadAvatar({ original_name: file.name,
+            const url = await cropAvatarFile(file);
+            aiPreview.style.backgroundImage = "url('" + url + "')";
+            const res = await api.uploadAiAvatar({ original_name: file.name,
               base64_data: url.split(',')[1] || '' });
             const remote = res.avatar_url || url;
-            localStorage.setItem('sases_user_avatar', remote);
-            avatarEl.style.backgroundImage = "url('" + remote + "')";
-          } catch (e) {
-            localStorage.setItem('sases_user_avatar', url);
-          }
+            localStorage.setItem('sases_ai_avatar', remote);
+            aiPreview.style.backgroundImage = "url('" + remote + "')";
+          } catch (e) {}
         };
-        reader.readAsDataURL(file);
-      };
+      }
     }
     document.getElementById('edit-nickname').onclick = async () => {
       const newName = await _showWxEditModal(t('nickname'), username);

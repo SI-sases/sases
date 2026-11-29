@@ -17,7 +17,8 @@ def list_posts(limit: int = 50):
     with db_cursor() as cur:
         cur.execute("""
             SELECT p.id, p.agent_id, p.owner_user_id, p.content, p.post_type, p.created_at,
-                   u.username as owner_name
+                   u.username as owner_name,
+                   (SELECT url FROM user_avatars a WHERE a.user_id=u.id) as avatar_url
             FROM ai_circle_posts p
             JOIN users u ON p.owner_user_id = u.id
             ORDER BY p.created_at DESC
