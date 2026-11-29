@@ -1,6 +1,6 @@
 param(
   [string]$Url = "http://47.96.87.147:8001/static/downloads/sases-portable.zip",
-  [string]$Sha256 = "f6d4ddf35fa952b9f5e1963b648c5a9e48b1102326e532efd14edbbeabca2b2c",
+  [string]$Sha256 = "8924c55e52413c3791ebcc1866615566d7cf990252a7a77f147ad2ce32c5deef",
   [string]$Target = "D:\sases"
 )
 $ErrorActionPreference = "Stop"
