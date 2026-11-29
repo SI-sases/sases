@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 import sqlite3
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -64,7 +65,18 @@ def main():
     Handler.token = token
     Handler.db = args.db
     Handler.server_url = args.server
-    Handler.token = args.token
+
+    def forward_loop():
+        while True:
+            if Handler.token:
+                conn = sqlite3.connect(Handler.db)
+                try:
+                    relay.forward(conn, Handler.server_url, Handler.token)
+                finally:
+                    conn.close()
+            time.sleep(30)
+
+    threading.Thread(target=forward_loop, daemon=True).start()
     ThreadingHTTPServer((args.host, args.port), Handler).serve_forever()
 
 

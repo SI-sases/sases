@@ -57,7 +57,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path == "/clients/enroll":
             return True
-        if path not in ("/feedback/report", "/clients/heartbeat"):
+        if path not in ("/feedback/report", "/clients/heartbeat", "/clients/rotate"):
             return False
         from . import clients
         conn = sqlite3.connect(self.agi.db_path)

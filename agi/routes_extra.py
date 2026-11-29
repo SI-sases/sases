@@ -117,6 +117,14 @@ def handle_post(handler, path: str, body: dict) -> bool:
         finally:
             conn.close()
         return True
+    if path == "/clients/rotate":
+        conn = sqlite3.connect(db)
+        try:
+            result = clients.rotate(conn, str(body.get("client_token") or ""))
+            handler._send(200 if result.get("ok") else 401, result)
+        finally:
+            conn.close()
+        return True
     if path == "/clients/heartbeat":
         conn = sqlite3.connect(db)
         try:

@@ -41,3 +41,24 @@ def test_client_rate_limit(tmp_path):
         clients.audit(conn, "c", "t", "report")
     assert clients.allow_report(conn, "c", limit=3) is False
     conn.close()
+
+
+def test_rotate_token(tmp_path):
+    from agi import clients
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    code = clients.create_enrollment(conn, "t")
+    token = clients.enroll(conn, code, "c", "n")["client_token"]
+    rotated = clients.rotate(conn, token)
+    assert rotated["ok"] is True
+    assert clients.verify(conn, token) is None
+    assert clients.verify(conn, rotated["client_token"])["client_id"] == "c"
+    conn.close()
+
+
+def test_audit_log_has_actions(tmp_path):
+    from agi import clients
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    code = clients.create_enrollment(conn, "t")
+    clients.enroll(conn, code, "c", "n")
+    assert any(item["action"] == "enroll" for item in clients.audit_log(conn, "c"))
+    conn.close()

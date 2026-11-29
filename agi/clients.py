@@ -36,13 +36,41 @@ def audit(conn: sqlite3.Connection, client_id: str, tenant_id: str,
     conn.commit()
 
 
+def rotate(conn: sqlite3.Connection, token: str) -> dict:
+    client = verify(conn, token)
+    if not client:
+        return {"ok": False, "error": "unauthorized"}
+    new_token = secrets.token_urlsafe(32)
+    conn.execute("UPDATE agi_clients SET token_hash=? WHERE client_id=?",
+                 (_hash(new_token), client["client_id"]))
+    conn.commit()
+    audit(conn, client["client_id"], client["tenant_id"], "rotate")
+    return {"ok": True, "client_token": new_token}
+
+
+def audit_log(conn: sqlite3.Connection, client_id: str = "", limit: int = 100) -> list[dict]:
+    ensure_schema(conn)
+    if client_id:
+        rows = conn.execute("SELECT client_id,tenant_id,action,detail,created_at "
+                            "FROM agi_client_audit WHERE client_id=? ORDER BY id DESC LIMIT ?",
+                            (client_id, limit)).fetchall()
+    else:
+        rows = conn.execute("SELECT client_id,tenant_id,action,detail,created_at "
+                            "FROM agi_client_audit ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+    keys = ("client_id", "tenant_id", "action", "detail", "created_at")
+    return [dict(zip(keys, row)) for row in rows]
+
+
 def allow_report(conn: sqlite3.Connection, client_id: str, limit: int = 60,
-                 window: int = 60) -> bool:
+                 window: int = 60, daily_limit: int = 2000) -> bool:
     ensure_schema(conn)
     count = conn.execute("SELECT COUNT(*) FROM agi_client_audit WHERE client_id=? "
                          "AND action='report' AND created_at>?",
                          (client_id, int(time.time()) - window)).fetchone()[0]
-    return int(count) < limit
+    day = conn.execute("SELECT COUNT(*) FROM agi_client_audit WHERE client_id=? "
+                       "AND action='report' AND created_at>?",
+                       (client_id, int(time.time()) - 86400)).fetchone()[0]
+    return int(count) < limit and int(day) < daily_limit
 
 
 def _hash(value: str) -> str:
