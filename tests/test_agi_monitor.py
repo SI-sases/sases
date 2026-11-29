@@ -40,3 +40,17 @@ def test_escalation_dedup_and_resolve(tmp_path):
     assert escalation.resolve_node_reason(conn, "node-B", "critical event") == 1
     assert escalation.list_open(conn) == []
     conn.close()
+
+
+def test_failure_creates_incident_even_with_old_approval_escalation(tmp_path):
+    from agi import incidents
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    conn.row_factory = sqlite3.Row
+    aid = agents.spawn(conn, "local", {"goal": "g"}, name="g", goal="g")
+    escalation.create(conn, "local", f"子智能体等待审批 `{aid}`", "medium")
+    agents.finish(conn, aid, "failed", {"ok": False, "error": "platform_limit"})
+    monitor.scan(conn)
+    assert incidents.list_open(conn)
+    reasons = [e["reason"] for e in escalation.list_open(conn)]
+    assert any("子智能体失败" in r for r in reasons)
+    conn.close()

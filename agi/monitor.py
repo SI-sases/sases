@@ -96,6 +96,7 @@ def _check_quota_recovery(conn: sqlite3.Connection) -> None:
 def scan(conn: sqlite3.Connection, stale_seconds: int = 600,
          recent_seconds: int = 3600) -> list[dict]:
     escalation.ensure_schema(conn)
+    notifications.ensure_schema(conn)
     _notify_open_escalations(conn)
     _check_quota_recovery(conn)
     created = []
@@ -149,9 +150,15 @@ def scan(conn: sqlite3.Connection, stale_seconds: int = 600,
                 severity = "high"
         if not reason:
             continue
-        existing = conn.execute(
-            "SELECT id FROM agi_escalations WHERE status='open' AND reason LIKE ? LIMIT 1",
-            (f"%{agent_id}%",)).fetchone()
+        if status == "failed":
+            existing = conn.execute(
+                "SELECT id FROM agi_escalations WHERE status='open' AND reason LIKE ? "
+                "AND reason LIKE '子智能体失败%' LIMIT 1",
+                (f"%{agent_id}%",)).fetchone()
+        else:
+            existing = conn.execute(
+                "SELECT id FROM agi_escalations WHERE status='open' AND reason LIKE ? LIMIT 1",
+                (f"%{agent_id}%",)).fetchone()
         if existing:
             if status == "failed" and incident_id:
                 incidents.set_escalation(conn, incident_id, int(existing[0]))
