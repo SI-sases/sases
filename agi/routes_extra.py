@@ -7,11 +7,18 @@ from __future__ import annotations
 
 import sqlite3
 
-from . import backlog, next_action, operator, operator_events, optimizer, scheduler, verify
+from . import backlog, control, next_action, operator, operator_events, optimizer, scheduler, verify
 
 
 def handle_get(handler, path: str) -> bool:
     db = handler.agi.db_path
+    if path == "/control/commands":
+        conn = sqlite3.connect(db)
+        try:
+            handler._send(200, {"items": control.pending(conn)})
+        finally:
+            conn.close()
+        return True
     if path == "/next-action":
         conn = sqlite3.connect(db)
         try:
@@ -63,6 +70,30 @@ def handle_get(handler, path: str) -> bool:
 
 def handle_post(handler, path: str, body: dict) -> bool:
     db = handler.agi.db_path
+    if path == "/control/command":
+        conn = sqlite3.connect(db)
+        try:
+            cid = control.issue(conn, str(body.get("command") or ""),
+                                str(body.get("scope") or ""), body.get("payload") or {},
+                                str(body.get("issued_by") or "dsh"))
+            handler._send(200, {"ok": True, "command_id": cid})
+        except ValueError as exc:
+            handler._send(400, {"ok": False, "error": str(exc)})
+        finally:
+            conn.close()
+        return True
+    if path.startswith("/control/commands/") and (path.endswith("/ack") or path.endswith("/result")):
+        parts = [p for p in path.split("/") if p]
+        conn = sqlite3.connect(db)
+        try:
+            if parts[-1] == "ack":
+                ok = control.ack(conn, int(parts[1]))
+            else:
+                ok = control.finish(conn, int(parts[1]), body)
+            handler._send(200 if ok else 404, {"ok": ok})
+        finally:
+            conn.close()
+        return True
     if path.startswith("/next-action/") and path.endswith("/dispatch"):
         parts = [p for p in path.split("/") if p]
         conn = sqlite3.connect(db)
