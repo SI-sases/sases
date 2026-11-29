@@ -17,10 +17,10 @@ def snapshot(conn: sqlite3.Connection) -> dict:
     approvals.ensure_schema(conn)
     escalation.ensure_schema(conn)
     notifications.ensure_schema(conn)
-    agent_counts = dict(conn.execute("SELECT status,COUNT(*) FROM agi_agents GROUP BY status").fetchall())
-    incident_counts = dict(conn.execute("SELECT status,COUNT(*) FROM agi_incidents GROUP BY status").fetchall())
-    backlog_counts = dict(conn.execute("SELECT status,COUNT(*) FROM agi_backlog GROUP BY status").fetchall())
-    escalation_counts = dict(conn.execute("SELECT status,COUNT(*) FROM agi_escalations GROUP BY status").fetchall())
+    agent_counts = {row[0]: row[1] for row in conn.execute("SELECT status,COUNT(*) FROM agi_agents GROUP BY status").fetchall()}
+    incident_counts = {row[0]: row[1] for row in conn.execute("SELECT status,COUNT(*) FROM agi_incidents GROUP BY status").fetchall()}
+    backlog_counts = {row[0]: row[1] for row in conn.execute("SELECT status,COUNT(*) FROM agi_backlog GROUP BY status").fetchall()}
+    escalation_counts = {row[0]: row[1] for row in conn.execute("SELECT status,COUNT(*) FROM agi_escalations GROUP BY status").fetchall()}
     unread = conn.execute("SELECT COUNT(*) FROM agi_notifications WHERE read_at IS NULL").fetchone()[0]
     failed_agents = [dict(row) for row in conn.execute(
         "SELECT agent_id,name,node_id,updated_at,substr(result_json,1,200) AS error "
