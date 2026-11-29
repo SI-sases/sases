@@ -1,6 +1,8 @@
 """POST /agents/* action routes."""
 from __future__ import annotations
 
+import sqlite3
+
 from . import agents, context_pack, node_health
 from .executor import execute
 from .package import TaskPackage
