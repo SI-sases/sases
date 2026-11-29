@@ -124,7 +124,7 @@ def _change_target(conn: sqlite3.Connection, incident: dict) -> dict | None:
     for element in elements:
         text = str(element.get("text") or "").lower()
         name = str(element.get("name") or "").lower()
-        if wanted and wanted in (text, name):
+        if wanted and (wanted in text or text in wanted or wanted in name or name in wanted):
             candidate = element
             break
     if not candidate:
