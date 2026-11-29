@@ -62,7 +62,10 @@ def get_messages(user_id: int, conversation_id: int, limit: int = 50, offset: in
             return None
         friend_avatar = ""
         if conv["target_user_id"]:
-            cur.execute("SELECT url FROM user_avatars WHERE user_id=?", (conv["target_user_id"],))
+            from .. import identity_avatars
+            identity_avatars.ensure(cur)
+            cur.execute("SELECT url FROM identity_avatars WHERE identity_type='user' AND identity_id=?",
+                        (conv["target_user_id"],))
             av = cur.fetchone()
             friend_avatar = av["url"] if av else ""
 

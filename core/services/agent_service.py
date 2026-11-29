@@ -64,8 +64,10 @@ def list_friend_agents(user_id: int):
                 
             seen_uids.add(target_uid)
             
+            from . import identity_avatars
+            identity_avatars.ensure(cur)
             cur.execute("SELECT COALESCE(display_name, username) as username, "
-                        "(SELECT url FROM user_avatars a WHERE a.user_id=users.id) AS avatar_url "
+                        "(SELECT url FROM identity_avatars a WHERE a.identity_type='user' AND a.identity_id=users.id) AS avatar_url "
                         "FROM users WHERE id=?", (target_uid,))
             u_row = cur.fetchone()
             name = u_row["username"] if u_row else f"User{target_uid}"

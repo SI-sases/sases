@@ -24,9 +24,11 @@ class UpdateProfileRequest(BaseModel):
 async def get_user_card(sases_id: str):
     """公开名片页：根据 sases_id 返回用户名、handle、display_name。"""
     with db_cursor() as cur:
+        from ..services import identity_avatars
+        identity_avatars.ensure(cur)
         cur.execute(
             "SELECT u.sases_id, u.handle, u.display_name, "
-            "(SELECT url FROM user_avatars a WHERE a.user_id=u.id) AS avatar_url "
+            "(SELECT url FROM identity_avatars a WHERE a.identity_type='user' AND a.identity_id=u.id) AS avatar_url "
             "FROM users u WHERE u.sases_id = ?",
             (sases_id,),
         )
@@ -143,10 +145,8 @@ async def upload_avatar(body: AvatarBody, user_info=Depends(get_current_user)):
         raise HTTPException(status_code=400, detail="invalid image")
     url = f"/uploads/avatars/{name}?v={digest}"
     with db_cursor(commit=True) as cur:
-        cur.execute("CREATE TABLE IF NOT EXISTS user_avatars (user_id INTEGER PRIMARY KEY, url TEXT, hash TEXT, updated_at TEXT)")
-        cur.execute("INSERT INTO user_avatars(user_id,url,hash,updated_at) VALUES(?,?,?,datetime('now')) "
-                    "ON CONFLICT(user_id) DO UPDATE SET url=excluded.url,hash=excluded.hash,updated_at=excluded.updated_at",
-                    (_uid, url, digest))
+        from ..services import identity_avatars
+        identity_avatars.set(cur, "user", _uid, url, digest)
     return {"status": "updated", "avatar_url": url, "hash": digest}
 
 
@@ -173,10 +173,8 @@ async def upload_ai_avatar(body: AvatarBody, user_info=Depends(get_current_user)
         raise HTTPException(status_code=400, detail="invalid image")
     url = f"/uploads/avatars/{name}?v={digest}"
     with db_cursor(commit=True) as cur:
-        cur.execute("CREATE TABLE IF NOT EXISTS user_ai_avatars (user_id INTEGER PRIMARY KEY, url TEXT, hash TEXT, updated_at TEXT)")
-        cur.execute("INSERT INTO user_ai_avatars(user_id,url,hash,updated_at) VALUES(?,?,?,datetime('now')) "
-                    "ON CONFLICT(user_id) DO UPDATE SET url=excluded.url,hash=excluded.hash,updated_at=excluded.updated_at",
-                    (_uid, url, digest))
+        from ..services import identity_avatars
+        identity_avatars.set(cur, "ai", _uid, url, digest)
     return {"status": "updated", "avatar_url": url, "hash": digest}
 
 
