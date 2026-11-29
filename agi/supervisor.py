@@ -95,7 +95,9 @@ def run_once(db_path: str) -> dict:
                 incidents.set_status(conn, row["id"], "escalated")
                 retry_ledger.record(conn, row["id"], "policy", "agent_circuit",
                                     0, result="escalated", error="agent failure circuit open")
-                feedback.publish(conn, row.get("conversation_id"))
+                feedback.publish(conn, row.get("conversation_id"),
+                                                 incident_id=int(row["id"]),
+                                                 correlation_id=str(row.get("correlation_id") or ""))
                 return {"ok": False, "processed": 1, "incident_id": row["id"],
                         "escalated": True, "reason": "agent_circuit"}
             if not incidents.claim(conn, row["id"]):
@@ -105,7 +107,9 @@ def run_once(db_path: str) -> dict:
                 incidents.set_status(conn, row["id"], "escalated")
                 retry_ledger.record(conn, row["id"], "policy", "blocked", 0,
                                     result="escalated", error="automatic retry not allowed")
-                feedback.publish(conn, row.get("conversation_id"))
+                feedback.publish(conn, row.get("conversation_id"),
+                                                 incident_id=int(row["id"]),
+                                                 correlation_id=str(row.get("correlation_id") or ""))
                 return {"ok": False, "processed": 1, "incident_id": row["id"],
                         "failure_type": failure_type, "escalated": True}
             plan = {"failure_type": failure_type, "actions": PLANS.get(failure_type, PLANS["unknown"])}
@@ -117,7 +121,9 @@ def run_once(db_path: str) -> dict:
                                 result="ok" if applied.get("ok") else "failed",
                                 error=str(applied.get("reason") or ""))
             if not applied.get("ok"):
-                feedback.publish(conn, row.get("conversation_id"))
+                feedback.publish(conn, row.get("conversation_id"),
+                                                 incident_id=int(row["id"]),
+                                                 correlation_id=str(row.get("correlation_id") or ""))
             return {"ok": True, "processed": 1, "incident_id": row["id"],
                     "failure_type": failure_type, "plan": plan, "repair": applied}
         repairing = incidents.list_by_status(conn, "repairing", 5)

@@ -15,6 +15,17 @@ def handle_get(handler, path: str) -> bool:
         finally:
             conn.close()
         return True
+    if path.startswith("/feedback/pending"):
+        from urllib.parse import parse_qs, urlparse
+        channel = parse_qs(urlparse(path).query).get("channel", ["dsh"])[0]
+        conn = sqlite3.connect(handler.agi.db_path)
+        try:
+            items = feedback.pending(conn, channel)
+            handler._send(200, {"items": items})
+            feedback.mark_delivered(conn, [int(i["id"]) for i in items], channel)
+        finally:
+            conn.close()
+        return True
     if path.startswith("/platform/quota"):
         platform = (parse_qs(urlparse(path).query).get("platform", [None])[0] or "").lower()
         conn = sqlite3.connect(handler.agi.db_path)
@@ -139,6 +150,14 @@ def handle_post(handler, path: str, body: dict) -> bool:
             finally:
                 conn.close()
             return True
+    if path == "/feedback/ack":
+        conn = sqlite3.connect(handler.agi.db_path)
+        try:
+            ids = [int(i) for i in (body.get("ids") or [])]
+            handler._send(200, {"ok": True, "acked": feedback.ack(conn, ids)})
+        finally:
+            conn.close()
+        return True
     if path == "/notifications/read":
         conn = sqlite3.connect(handler.agi.db_path)
         try:

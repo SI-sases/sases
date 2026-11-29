@@ -12,3 +12,18 @@ def test_feedback_groups_items(tmp_path):
     assert data["failed"] == 1
     assert "失败任务" in data["message"]
     conn.close()
+
+
+def test_feedback_outbox_idempotent_and_ack(tmp_path):
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    aid = agents.spawn(conn, "local", {"goal": "g"}, name="g", goal="g")
+    agents.finish(conn, aid, "failed", {"ok": False, "error": "selector"})
+    iid = incidents.create(conn, aid, "local", "g", "selector")
+    first = feedback.publish(conn, incident_id=iid)
+    second = feedback.publish(conn, incident_id=iid)
+    assert first == second
+    items = feedback.pending(conn, "dsh")
+    assert len(items) == 1
+    feedback.ack(conn, [items[0]["id"]])
+    assert feedback.pending(conn, "dsh") == []
+    conn.close()
