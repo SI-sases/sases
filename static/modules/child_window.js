@@ -153,7 +153,7 @@ function renderPanel() {
       const score = (b.urgency||0)*40 + (b.impact||0)*30 + (b.priority||0)*20 - (b.effort||0)*10 - (b.risk||0)*20;
       return `<div class="child-agent-card"><div class="child-agent-top"><b>#${b.id}</b><span>${esc(b.status||'')}</span></div>` +
         `<div class="child-agent-desc">${esc(b.goal||'')}</div>` +
-        `<div class="child-agent-desc">score=${score} · ${esc(b.blocked_reason||'')}</div>` +
+        `<div class="child-agent-desc">score=${score} · ${esc(b.blocked_reason||'')} · verify=${esc((b.verification&&b.verification.status)||'-')}</div>` +
         `<div><button data-bk="priority" data-id="${b.id}">+优先级</button> ` +
         `<button data-bk="skip" data-id="${b.id}">跳过</button> ` +
         `<button data-bk="retry" data-id="${b.id}">重试</button></div></div>`;

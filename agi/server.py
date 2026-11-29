@@ -275,7 +275,14 @@ class Handler(BaseHTTPRequestHandler):
             import sqlite3
             conn = sqlite3.connect(self.agi.db_path)
             try:
-                rows = backlog.list_status(conn, "queued", 100)
+                rows = backlog.list_recent(conn, 100)
+                for row in rows:
+                    try:
+                        v = conn.execute("SELECT status,result_json FROM agi_verifications WHERE task_id=?",
+                                         (row["id"],)).fetchone()
+                        row["verification"] = {"status": v[0], "result": v[1]} if v else None
+                    except Exception:
+                        row["verification"] = None
                 self._send(200, {"backlog": rows})
             finally:
                 conn.close()

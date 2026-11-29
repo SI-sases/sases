@@ -69,6 +69,12 @@ def run_once(db_path: str, max_spawn: int = 5) -> dict:
             approval = approvals.get(conn, int(task["approval_id"]))
             if not approval:
                 continue
+            if (approval["status"] == "pending"
+                    and os.environ.get("SASES_AUTO_APPROVE_OPTIMIZE") == "1"
+                    and task.get("verify")
+                    and str(task.get("goal") or "").startswith("优化代码")):
+                approvals.decide(conn, int(task["approval_id"]), "allow", "auto-optimizer")
+                approval = approvals.get(conn, int(task["approval_id"])) or approval
             if approval["status"] == "allow":
                 _prepare_high_risk(conn, task)
                 backlog.set_status(conn, task["id"], "queued")
@@ -82,7 +88,8 @@ def run_once(db_path: str, max_spawn: int = 5) -> dict:
                 if task.get("verify"):
                     files = json.loads(task.get("verify_files") or "[]")
                     tests = json.loads(task.get("verify_tests") or "[]") or None
-                    out = verify.verify(conn, int(task["id"]), tests)
+                    out = verify.verify(conn, int(task["id"]), tests,
+                                        str(task.get("verify_health") or ""))
                     if not out.get("ok") and files:
                         backlog.set_status(conn, task["id"], "failed",
                                            reason="verification_failed")

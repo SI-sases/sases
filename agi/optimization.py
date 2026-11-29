@@ -33,13 +33,15 @@ def enqueue(conn: sqlite3.Connection, limit: int = 3) -> list[int]:
 
 
 def enqueue_code_task(conn: sqlite3.Connection, goal: str, files: list[str],
-                      steps: list[dict], tests: list[str] | None = None) -> int:
+                      steps: list[dict], tests: list[str] | None = None,
+                      health: str = "") -> int:
     backlog.ensure_schema(conn)
     return backlog.add(
         conn, goal, steps,
         priority=8, urgency=5, impact=4, effort=4, risk=3,
         requires_approval=True, grant_action="optimize",
         verify=True, verify_files=files, verify_tests=tests or [],
+        verify_health=health,
     )
 
 

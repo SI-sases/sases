@@ -31,6 +31,7 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
             verify INTEGER NOT NULL DEFAULT 0,
             verify_files TEXT,
             verify_tests TEXT,
+            verify_health TEXT,
             created_at INTEGER NOT NULL,
             updated_at INTEGER NOT NULL
         )
@@ -40,7 +41,7 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
     for name, ddl in (("requires_approval", "INTEGER NOT NULL DEFAULT 0"),
                       ("approval_id", "INTEGER"), ("grant_action", "TEXT"),
                       ("verify", "INTEGER NOT NULL DEFAULT 0"), ("verify_files", "TEXT"),
-                      ("verify_tests", "TEXT")):
+                      ("verify_tests", "TEXT"), ("verify_health", "TEXT")):
         if name not in cols:
             conn.execute(f"ALTER TABLE agi_backlog ADD COLUMN {name} {ddl}")
     conn.commit()
@@ -58,8 +59,8 @@ def add(conn: sqlite3.Connection, goal: str, steps: list[dict], **kwargs) -> int
     cur = conn.execute(
         "INSERT INTO agi_backlog(goal,steps_json,priority,urgency,impact,effort,risk,"
         "requires_account,privacy_level,deadline,requires_approval,grant_action,"
-        "verify,verify_files,verify_tests,created_at,updated_at) "
-        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "verify,verify_files,verify_tests,verify_health,created_at,updated_at) "
+        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (goal, json.dumps(steps, ensure_ascii=False), int(kwargs.get("priority") or 0),
          int(kwargs.get("urgency") or 0), int(kwargs.get("impact") or 0),
          int(kwargs.get("effort") or 0), int(kwargs.get("risk") or 0),
@@ -70,7 +71,7 @@ def add(conn: sqlite3.Connection, goal: str, steps: list[dict], **kwargs) -> int
          1 if kwargs.get("verify") else 0,
          json.dumps(kwargs.get("verify_files") or [], ensure_ascii=False) if kwargs.get("verify_files") else "",
          json.dumps(kwargs.get("verify_tests") or [], ensure_ascii=False) if kwargs.get("verify_tests") else "",
-         now, now),
+         str(kwargs.get("verify_health") or ""), now, now),
     )
     conn.commit()
     return int(cur.lastrowid)
@@ -160,3 +161,11 @@ def skip(conn: sqlite3.Connection, task_id: int, reason: str = "manual_skip") ->
                        (reason, int(time.time()), task_id))
     conn.commit()
     return cur.rowcount > 0
+
+
+def list_recent(conn: sqlite3.Connection, limit: int = 100) -> list[dict]:
+    ensure_schema(conn)
+    rows = conn.execute("SELECT * FROM agi_backlog ORDER BY id DESC LIMIT ?",
+                        (max(1, min(limit, 500)),)).fetchall()
+    keys = [d[0] for d in conn.execute("SELECT * FROM agi_backlog LIMIT 0").description]
+    return [dict(zip(keys, row)) for row in rows]

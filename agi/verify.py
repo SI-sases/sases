@@ -75,7 +75,8 @@ def _secret_scan(diff: str) -> list[str]:
     return bad
 
 
-def verify(conn: sqlite3.Connection, task_id: int, tests: list[str] | None = None) -> dict:
+def verify(conn: sqlite3.Connection, task_id: int, tests: list[str] | None = None,
+           health_url: str = "") -> dict:
     ensure_schema(conn)
     row = conn.execute("SELECT manifest_json FROM agi_verifications WHERE task_id=?", (task_id,)).fetchone()
     if not row:
@@ -119,6 +120,15 @@ def verify(conn: sqlite3.Connection, task_id: int, tests: list[str] | None = Non
         checks.append({"name": "pytest", "ok": proc.returncode == 0,
                        "tail": (proc.stdout or proc.stderr)[-2000:]})
 
+    if health_url:
+        try:
+            import urllib.request
+            with urllib.request.urlopen(health_url, timeout=10) as resp:
+                payload = json.loads(resp.read().decode("utf-8", "replace"))
+            checks.append({"name": "health", "ok": bool(payload.get("ok")),
+                           "url": health_url})
+        except Exception as exc:
+            checks.append({"name": "health", "ok": False, "error": str(exc)})
     ok = all(c.get("ok") for c in checks)
     if not ok:
         _restore(task_id, manifest)
