@@ -16,6 +16,24 @@ from core.services import avatar_moderation
 
 def main() -> int:
     result = {"ok": True, "checks": []}
+    try:
+        import app_full  # noqa: F401
+        result["checks"].append({"name": "app_import", "ok": True})
+    except Exception as exc:
+        result["checks"].append({"name": "app_import", "ok": False, "error": str(exc)})
+    try:
+        import sqlite3
+        conn = sqlite3.connect("/tmp/smoke.db")
+        conn.execute("CREATE TABLE IF NOT EXISTS t (id INTEGER)")
+        conn.execute("INSERT INTO t DEFAULT VALUES")
+        conn.commit()
+        conn.close()
+        result["checks"].append({"name": "sqlite", "ok": True})
+    except Exception as exc:
+        result["checks"].append({"name": "sqlite", "ok": False, "error": str(exc)})
+    from pathlib import Path
+    result["checks"].append({"name": "static_manifest",
+                             "ok": Path("/app/static_manifest.json").is_file()})
     if os.environ.get("SASES_AVATAR_MODERATION", "none") == "local":
         status = avatar_moderation.status()
         result["checks"].append({"name": "model", "ok": bool(status.get("ready")),
