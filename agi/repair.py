@@ -21,9 +21,17 @@ def apply(conn: sqlite3.Connection, incident: dict) -> dict:
     if attempts >= 2:
         incidents.set_status(conn, incident["id"], "escalated", attempts)
         return {"ok": False, "action": "escalate", "reason": "repair attempts exhausted"}
-    if failure in {"login", "captcha", "policy", "data", "unknown"}:
+    if failure in {"login", "captcha", "policy", "data"}:
         incidents.set_status(conn, incident["id"], "escalated", attempts)
         return {"ok": False, "action": "escalate", "reason": f"failure_type={failure}"}
+    if failure == "unknown":
+        if attempts < 1:
+            ok = agents.requeue(conn, str(incident.get("agent_id") or ""))
+            incidents.set_status(conn, incident["id"], "repairing" if ok else "escalated",
+                                 attempts + 1)
+            return {"ok": bool(ok), "action": "optimize_retry", "attempts": attempts + 1}
+        incidents.set_status(conn, incident["id"], "escalated", attempts)
+        return {"ok": False, "action": "escalate", "reason": "unknown_exhausted"}
     if failure == "stalled":
         agent = agents.get_agent(conn, str(incident.get("agent_id") or ""))
         status = str((agent or {}).get("status") or "")

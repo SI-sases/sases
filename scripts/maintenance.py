@@ -69,9 +69,15 @@ def main() -> int:
     old_notifications = conn.execute(
         "SELECT COUNT(*) FROM agi_notifications WHERE read_at IS NULL AND created_at < ?",
         (cutoff,)).fetchone()[0]
+    old_duplicate_incidents = conn.execute(
+        "SELECT COUNT(*) FROM agi_incidents WHERE status='duplicate' AND updated_at < ?", (cutoff,)).fetchone()[0]
+    old_duplicate_escalations = conn.execute(
+        "SELECT COUNT(*) FROM agi_escalations WHERE status='duplicate' AND created_at < ?", (cutoff,)).fetchone()[0]
     old_cancelled = conn.execute(
         "SELECT COUNT(*) FROM agi_agents WHERE status='cancelled' AND updated_at < ?",
         (cutoff,)).fetchone()[0]
+    result["old_duplicate_incidents"] = int(old_duplicate_incidents)
+    result["old_duplicate_escalations"] = int(old_duplicate_escalations)
     result["old_notifications"] = int(old_notifications)
     result["old_cancelled_agents"] = int(old_cancelled)
     result["queued"] = int(conn.execute(
@@ -90,6 +96,10 @@ def main() -> int:
             conn.execute(
                 f"UPDATE agi_escalations SET status='duplicate',resolved_at=? "
                 f"WHERE id IN ({marks})", [now, *chunk])
+        conn.execute("UPDATE agi_incidents SET status='archived',updated_at=? "
+                     "WHERE status='duplicate' AND updated_at < ?", (now, cutoff))
+        conn.execute("UPDATE agi_escalations SET status='archived' "
+                     "WHERE status='duplicate' AND created_at < ?", (cutoff,))
         conn.execute("UPDATE agi_notifications SET read_at=? "
                      "WHERE read_at IS NULL AND created_at < ?", (now, cutoff))
         conn.execute("UPDATE agi_agents SET status='archived',updated_at=? "
