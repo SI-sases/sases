@@ -58,7 +58,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._auth():
             self._send(401, {"error": "unauthorized"})
             return
-        from . import routes_core, routes_extra, routes_misc, routes_worker
+        from . import routes_approvals, routes_core, routes_extra, routes_misc, routes_worker
         if routes_extra.handle_get(self, self.path):
             return
         if routes_core.handle_get(self, self.path):
@@ -67,21 +67,14 @@ class Handler(BaseHTTPRequestHandler):
             return
         if routes_worker.handle_get(self, self.path):
             return
+        if routes_approvals.handle_get(self, self.path):
+            return
         if self.path.startswith("/approvals/approved"):
             from . import approvals
             import sqlite3
             conn = sqlite3.connect(self.agi.db_path)
             try:
                 self._send(200, {"approvals": approvals.list_by_status(conn, "allow")})
-            finally:
-                conn.close()
-            return
-        if self.path.startswith("/approvals"):
-            from . import approvals
-            import sqlite3
-            conn = sqlite3.connect(self.agi.db_path)
-            try:
-                self._send(200, {"approvals": approvals.list_pending(conn)})
             finally:
                 conn.close()
             return
@@ -131,7 +124,7 @@ class Handler(BaseHTTPRequestHandler):
             from . import routes_extra
             if routes_extra.handle_post(self, self.path, body):
                 return
-            from . import routes_core, routes_events, routes_misc, routes_worker
+            from . import routes_approvals, routes_core, routes_events, routes_misc, routes_worker
             if routes_core.handle_post(self, self.path, body):
                 return
             if routes_misc.handle_post(self, self.path, body):
@@ -139,6 +132,8 @@ class Handler(BaseHTTPRequestHandler):
             if routes_worker.handle_post(self, self.path, body):
                 return
             if routes_events.handle_post(self, self.path, body):
+                return
+            if routes_approvals.handle_post(self, self.path, body):
                 return
             if self.path == "/incidents":
                 from . import incidents
@@ -150,44 +145,6 @@ class Handler(BaseHTTPRequestHandler):
                         str(body.get("goal") or ""), str(body.get("error") or ""),
                         str(body.get("trace_id") or ""), body.get("signal") or {})
                     self._send(200, {"ok": True, "incident_id": incident_id})
-                finally:
-                    conn.close()
-                return
-            if self.path.startswith("/approvals"):
-                from . import approvals
-                import sqlite3
-                conn = sqlite3.connect(self.agi.db_path)
-                try:
-                    if self.path == "/approvals":
-                        approval_id = approvals.create(
-                            conn, str(body.get("tool") or ""), body.get("args") or {},
-                            str(body.get("description") or ""), str(body.get("risk") or "high"),
-                            str(body.get("trace_id") or ""),
-                        )
-                        self._send(200, {"ok": True, "approval_id": approval_id})
-                    elif self.path == "/approvals/decide":
-                        approval_id = int(body.get("id") or 0)
-                        decision = str(body.get("decision") or "")
-                        row = conn.execute("SELECT tool,args_json FROM agi_approvals WHERE id=?",
-                                           (approval_id,)).fetchone()
-                        ok = approvals.decide(conn, approval_id, decision,
-                                              str(body.get("decided_by") or "commander"))
-                        write_result = None
-                        if ok and decision == "allow" and row and (str(row[0]).startswith("fs.") or str(row[0]) in {"shell.write", "office.write", "fs"}):
-                            try:
-                                args = json.loads(row[1] or "{}")
-                                args["_approved"] = True
-                                write_result = self.agi.registry.invoke("main", str(row[0]), args)
-                                if write_result.get("ok"):
-                                    approvals.mark_executed(conn, approval_id)
-                            except Exception as exc:  # noqa: BLE001
-                                write_result = {"ok": False, "error": str(exc)}
-                        self._send(200 if ok else 409, {"ok": ok, "write_result": write_result})
-                    elif self.path == "/approvals/executed":
-                        ok = approvals.mark_executed(conn, int(body.get("id") or 0))
-                        self._send(200 if ok else 409, {"ok": ok})
-                    else:
-                        self._send(404, {"error": "not found"})
                 finally:
                     conn.close()
                 return
