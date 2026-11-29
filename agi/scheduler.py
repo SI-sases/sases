@@ -15,11 +15,25 @@ from .local_bridge import _call
 
 def _spawn(task: dict) -> str:
     steps = json.loads(task.get("steps_json") or "[]")
-    body = {"node_id": "local", "role": "sub", "name": "backlog: " + str(task.get("goal") or "")[:60],
+    body = {"node_id": "server" if task.get("verify") else "local", "role": "sub", "name": "backlog: " + str(task.get("goal") or "")[:60],
             "goal": str(task.get("goal") or ""), "status": "queued", "ttl": 600,
             "task": {"steps": steps}}
     result = _call("POST", "/agents/spawn", body)
     return str(result.get("agent_id") or "")
+
+
+def _approve_steps(conn, task: dict) -> None:
+    if not task.get("requires_approval") or not task.get("approval_id"):
+        return
+    approval = approvals.get(conn, int(task["approval_id"]))
+    if not approval or approval.get("status") != "allow":
+        return
+    steps = json.loads(task.get("steps_json") or "[]")
+    for step in steps:
+        step.setdefault("args", {})["_approved"] = True
+    conn.execute("UPDATE agi_backlog SET steps_json=?,updated_at=? WHERE id=?",
+                 (json.dumps(steps, ensure_ascii=False), int(time.time()), task["id"]))
+    conn.commit()
 
 
 def _prepare_high_risk(conn, task: dict) -> None:
@@ -96,6 +110,7 @@ def run_once(db_path: str, max_spawn: int = 5) -> dict:
                 continue
             if not backlog.claim(conn, task["id"]):
                 continue
+            _approve_steps(conn, task)
             if task.get("verify"):
                 verify.begin(conn, int(task["id"]),
                              json.loads(task.get("verify_files") or "[]"))

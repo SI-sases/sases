@@ -15,6 +15,9 @@ from .planner import plan
 
 def _read_only(registry, steps: list[dict]) -> tuple[bool, str]:
     for step in steps:
+        args = step.get("args") or {}
+        if args.get("_approved") is True:
+            continue
         try:
             spec = registry.get(str(step.get("tool") or ""))
         except KeyError:
