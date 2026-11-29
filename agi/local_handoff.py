@@ -74,6 +74,7 @@ def main() -> int:
     parser.add_argument("--token", default=os.environ.get("SASES_AGI_TOKEN", ""))
     parser.add_argument("--owner", default="local-sases")
     parser.add_argument("--once", action="store_true")
+    parser.add_argument("--loop", action="store_true")
     parser.add_argument("--interval", type=int, default=30)
     args = parser.parse_args()
     token = args.token
