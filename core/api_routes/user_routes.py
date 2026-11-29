@@ -108,6 +108,18 @@ def _moderate_avatar(image, raw: bytes) -> None:
     from urllib.request import Request, urlopen
     if image.width < 64 or image.height < 64:
         raise HTTPException(status_code=400, detail="avatar too small")
+    mode = os.environ.get("SASES_AVATAR_MODERATION", "local").strip().lower()
+    if mode == "none":
+        return
+    if mode == "local":
+        from ..services import avatar_moderation
+        try:
+            result = avatar_moderation.check(raw)
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail=f"avatar moderation unavailable: {exc}")
+        if not result.get("ok"):
+            raise HTTPException(status_code=400, detail=f"avatar rejected by moderation ({result.get('label')})")
+        return
     endpoint = os.environ.get("SASES_AVATAR_MODERATION_URL", "").strip()
     if not endpoint:
         return
