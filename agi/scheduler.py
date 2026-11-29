@@ -111,6 +111,7 @@ def run_once(db_path: str, max_spawn: int = 5) -> dict:
             if not backlog.claim(conn, task["id"]):
                 continue
             _approve_steps(conn, task)
+            task = backlog.get(conn, int(task["id"])) or task
             if task.get("verify"):
                 verify.begin(conn, int(task["id"]),
                              json.loads(task.get("verify_files") or "[]"))
