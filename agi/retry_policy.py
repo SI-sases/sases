@@ -53,6 +53,17 @@ def automatic_allowed(incident: dict) -> bool:
     return used < MAX_AUTO_ACTIONS
 
 
+def agent_circuit_open(conn: sqlite3.Connection, agent_id: str) -> bool:
+    now = int(time.time())
+    try:
+        recent = conn.execute(
+            "SELECT COUNT(*) FROM agi_incidents WHERE agent_id=? AND created_at > ?",
+            (agent_id, now - AGENT_WINDOW)).fetchone()[0]
+        return int(recent) >= AGENT_FAILURES
+    except sqlite3.OperationalError:
+        return False
+
+
 def circuit_open(conn: sqlite3.Connection) -> bool:
     now = int(time.time())
     try:

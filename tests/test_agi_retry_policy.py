@@ -30,3 +30,15 @@ def test_circuit_open(tmp_path):
     conn.commit()
     assert retry_policy.circuit_open(conn) is True
     conn.close()
+
+
+def test_agent_circuit(tmp_path):
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    incidents.ensure_schema(conn)
+    now = int(time.time())
+    for status in ("open", "diagnosed", "escalated")[:retry_policy.AGENT_FAILURES]:
+        conn.execute("INSERT INTO agi_incidents(agent_id,status,created_at,updated_at) VALUES(?,?,?,?)",
+                     ("a1", status, now, now))
+    conn.commit()
+    assert retry_policy.agent_circuit_open(conn, "a1") is True
+    conn.close()

@@ -91,6 +91,12 @@ def run_once(db_path: str) -> dict:
         open_rows = incidents.list_open(conn)
         if open_rows:
             row = open_rows[0]
+            if retry_policy.agent_circuit_open(conn, str(row.get("agent_id") or "")):
+                incidents.set_status(conn, row["id"], "escalated")
+                retry_ledger.record(conn, row["id"], "policy", "agent_circuit",
+                                    0, result="escalated", error="agent failure circuit open")
+                return {"ok": False, "processed": 1, "incident_id": row["id"],
+                        "escalated": True, "reason": "agent_circuit"}
             if not incidents.claim(conn, row["id"]):
                 return {"ok": False, "processed": 0, "error": "claim failed"}
             failure_type = incidents.classify(str(row.get("error") or ""))
