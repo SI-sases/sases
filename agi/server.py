@@ -241,6 +241,15 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 conn.close()
             return
+        if self.path.startswith("/optimizer/suggestions"):
+            from . import optimizer
+            import sqlite3
+            conn = sqlite3.connect(self.agi.db_path)
+            try:
+                self._send(200, optimizer.analyze(conn))
+            finally:
+                conn.close()
+            return
         if self.path.startswith("/operator/events"):
             from . import operator_events
             from urllib.parse import parse_qs, urlparse

@@ -9,7 +9,7 @@ import os
 import sqlite3
 import threading
 
-from . import backlog, intent, operator_events, operator_store, persona, scheduler, state_view
+from . import backlog, intent, operator_events, operator_store, optimizer, persona, scheduler, state_view
 from .local_bridge import _call
 
 
@@ -104,7 +104,16 @@ def chat(text: str, session_id: int = 0, user_id: int = 0) -> dict:
         state = state_view.snapshot(conn)
         mode = persona.get_mode(conn, user_id)
         kind = intent.classify_llm(text, history)
-        if kind == "status":
+        if kind == "optimize":
+            result = optimizer.analyze(conn)
+            lines = ["## 优化建议", ""]
+            if not result.get("suggestions"):
+                lines.append("当前没有明确优化建议。")
+            for item in result.get("suggestions") or []:
+                lines.append(f"- {item.get('failure_type')}: {item.get('suggestion')}")
+            md = "\n".join(lines)
+            operator_events.add(conn, sid, "optimization", result)
+        elif kind == "status":
             md = state_view.markdown(state)
         elif kind == "execute":
             threading.Thread(target=_run_until_blocked, args=(5, sid), daemon=True).start()
