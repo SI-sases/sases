@@ -9,12 +9,15 @@ import json
 import sqlite3
 import time
 
-from . import agent_trace, agents, incidents, repair_grants
+from . import agent_trace, agents, incidents, repair_grants, retry_policy
 
 
 def apply(conn: sqlite3.Connection, incident: dict) -> dict:
     failure = str(incident.get("failure_type") or "unknown")
     attempts = int(incident.get("attempts") or 0)
+    if retry_policy.is_high_risk(incident):
+        incidents.set_status(conn, incident["id"], "escalated", attempts)
+        return {"ok": False, "action": "escalate", "reason": "high_risk"}
     if attempts >= 2:
         incidents.set_status(conn, incident["id"], "escalated", attempts)
         return {"ok": False, "action": "escalate", "reason": "repair attempts exhausted"}

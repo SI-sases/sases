@@ -43,6 +43,15 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE agi_incidents ADD COLUMN signal_json TEXT")
     if "escalation_id" not in cols:
         conn.execute("ALTER TABLE agi_incidents ADD COLUMN escalation_id INTEGER")
+    for name, ddl in (
+        ("correlation_id", "TEXT"), ("parent_agent_id", "TEXT"),
+        ("conversation_id", "INTEGER"), ("retry_budget", "INTEGER DEFAULT 4"),
+        ("sub_attempts", "INTEGER DEFAULT 0"), ("main_attempts", "INTEGER DEFAULT 0"),
+        ("optimize_attempts", "INTEGER DEFAULT 0"),
+        ("terminal_reason", "TEXT"),
+    ):
+        if name not in cols:
+            conn.execute(f"ALTER TABLE agi_incidents ADD COLUMN {name} {ddl}")
     try:
         conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS uniq_open_incident_agent "
                      "ON agi_incidents(agent_id) WHERE status='open'")

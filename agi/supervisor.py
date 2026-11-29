@@ -12,7 +12,7 @@ import sqlite3
 import threading
 import time
 
-from . import agents, incidents, node_health, observability, repair, repair_grants
+from . import agents, incidents, node_health, observability, repair, repair_grants, retry_ledger, retry_policy
 from .guard import stop_requested
 from . import heartbeat
 
@@ -78,6 +78,8 @@ def run_once(db_path: str) -> dict:
         heartbeat.touch("supervisor")
         repair_grants.cleanup(conn)
         node_health.park_offline_queued(conn)
+        if retry_policy.circuit_open(conn):
+            return {"ok": True, "circuit_open": True, "processed": 0}
         with _SIGNAL_LOCK:
             signal_incident = detect_loop_signals(conn)
             if signal_incident:
@@ -92,10 +94,20 @@ def run_once(db_path: str) -> dict:
             if not incidents.claim(conn, row["id"]):
                 return {"ok": False, "processed": 0, "error": "claim failed"}
             failure_type = incidents.classify(str(row.get("error") or ""))
+            if not retry_policy.automatic_allowed(row):
+                incidents.set_status(conn, row["id"], "escalated")
+                retry_ledger.record(conn, row["id"], "policy", "blocked", 0,
+                                    result="escalated", error="automatic retry not allowed")
+                return {"ok": False, "processed": 1, "incident_id": row["id"],
+                        "failure_type": failure_type, "escalated": True}
             plan = {"failure_type": failure_type, "actions": PLANS.get(failure_type, PLANS["unknown"])}
             incidents.diagnose(conn, row["id"], failure_type, plan)
             updated = incidents.get(conn, row["id"]) or row
             applied = repair.apply(conn, updated)
+            retry_ledger.record(conn, row["id"], "main", str(applied.get("action") or "unknown"),
+                                int(updated.get("attempts") or 0),
+                                result="ok" if applied.get("ok") else "failed",
+                                error=str(applied.get("reason") or ""))
             return {"ok": True, "processed": 1, "incident_id": row["id"],
                     "failure_type": failure_type, "plan": plan, "repair": applied}
         repairing = incidents.list_by_status(conn, "repairing", 5)
