@@ -62,3 +62,24 @@ def test_audit_log_has_actions(tmp_path):
     clients.enroll(conn, code, "c", "n")
     assert any(item["action"] == "enroll" for item in clients.audit_log(conn, "c"))
     conn.close()
+
+
+def test_client_command_queue(tmp_path):
+    from agi import client_commands
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    cid = client_commands.create(conn, "c", "status")
+    assert client_commands.pending(conn, "c")[0]["id"] == cid
+    assert client_commands.finish(conn, cid, {"ok": True}) is True
+    assert client_commands.pending(conn, "c") == []
+    conn.close()
+
+
+def test_expired_client_token(tmp_path):
+    from agi import clients
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    code = clients.create_enrollment(conn, "t")
+    token = clients.enroll(conn, code, "c", "n")["client_token"]
+    conn.execute("UPDATE agi_clients SET expires_at=1 WHERE client_id='c'")
+    conn.commit()
+    assert clients.verify(conn, token) is None
+    conn.close()

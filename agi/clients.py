@@ -12,8 +12,11 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
         "CREATE TABLE IF NOT EXISTS agi_clients ("
         "client_id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, node_id TEXT, "
         "token_hash TEXT NOT NULL, version TEXT, status TEXT NOT NULL DEFAULT 'active', "
-        "created_at INTEGER NOT NULL, last_seen INTEGER)"
+        "created_at INTEGER NOT NULL, last_seen INTEGER, expires_at INTEGER)"
     )
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(agi_clients)")}
+    if "expires_at" not in cols:
+        conn.execute("ALTER TABLE agi_clients ADD COLUMN expires_at INTEGER")
     conn.execute(
         "CREATE TABLE IF NOT EXISTS agi_client_audit ("
         "id INTEGER PRIMARY KEY AUTOINCREMENT, client_id TEXT, tenant_id TEXT, "
@@ -41,8 +44,8 @@ def rotate(conn: sqlite3.Connection, token: str) -> dict:
     if not client:
         return {"ok": False, "error": "unauthorized"}
     new_token = secrets.token_urlsafe(32)
-    conn.execute("UPDATE agi_clients SET token_hash=? WHERE client_id=?",
-                 (_hash(new_token), client["client_id"]))
+    conn.execute("UPDATE agi_clients SET token_hash=?,expires_at=? WHERE client_id=?",
+                 (_hash(new_token), int(time.time()) + 30 * 86400, client["client_id"]))
     conn.commit()
     audit(conn, client["client_id"], client["tenant_id"], "rotate")
     return {"ok": True, "client_token": new_token}
@@ -95,10 +98,10 @@ def enroll(conn: sqlite3.Connection, code: str, client_id: str,
     if not row:
         return {"ok": False, "error": "invalid_enrollment"}
     token = secrets.token_urlsafe(32)
-    conn.execute("INSERT INTO agi_clients(client_id,tenant_id,node_id,token_hash,version,created_at,last_seen) "
-                 "VALUES(?,?,?,?,?,?,?)",
+    conn.execute("INSERT INTO agi_clients(client_id,tenant_id,node_id,token_hash,version,created_at,last_seen,expires_at) "
+                 "VALUES(?,?,?,?,?,?,?,?)",
                  (client_id, row[1], node_id, _hash(token), version,
-                  int(time.time()), int(time.time())))
+                  int(time.time()), int(time.time()), int(time.time()) + 30 * 86400))
     conn.execute("UPDATE agi_enrollments SET used=1,client_id=?,used_at=? WHERE id=?",
                  (client_id, int(time.time()), row[0]))
     conn.commit()
@@ -110,9 +113,11 @@ def verify(conn: sqlite3.Connection, token: str) -> dict | None:
     ensure_schema(conn)
     if not token:
         return None
-    row = conn.execute("SELECT client_id,tenant_id,node_id,version,status "
+    row = conn.execute("SELECT client_id,tenant_id,node_id,version,status,expires_at "
                        "FROM agi_clients WHERE token_hash=?", (_hash(token),)).fetchone()
     if not row or row[4] != "active":
+        return None
+    if row[5] and int(row[5]) < int(time.time()):
         return None
     return {"client_id": row[0], "tenant_id": row[1], "node_id": row[2],
             "version": row[3], "status": row[4]}

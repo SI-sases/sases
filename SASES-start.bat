@@ -4,7 +4,7 @@ reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v SASES >nul 2>&
 if errorlevel 1 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v SASES /t REG_SZ /d "\"%~dp0SASES-start.bat\"" /f >nul 2>&1
 
 cd /d %~dp0
-if exist "python-embed\python.exe" if exist "data\client.json" start "" /min "python-embed\python.exe" -m agi.client_agent --interval 60
+if exist "python-embed\python.exe" if exist "data\client.json" start "" /min "python-embed\python.exe" -m agi.client_agent --auto --interval 60
 if exist "SASESÆô¶¯Æ÷.exe" (
   start "" "SASESÆô¶¯Æ÷.exe"
   exit /b

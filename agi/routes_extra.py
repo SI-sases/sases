@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from . import backlog, clients, control, next_action, operator, operator_events, optimizer, scheduler, verify
+from . import backlog, client_commands, clients, control, next_action, operator, operator_events, optimizer, scheduler, verify
 
 
 def handle_get(handler, path: str) -> bool:
@@ -114,6 +114,24 @@ def handle_post(handler, path: str, body: dict) -> bool:
                                     str(body.get("node_id") or ""),
                                     str(body.get("version") or ""))
             handler._send(200 if result.get("ok") else 400, result)
+        finally:
+            conn.close()
+        return True
+    if path.startswith("/clients/") and path.endswith("/commands"):
+        parts = [p for p in path.split("/") if p]
+        conn = sqlite3.connect(db)
+        try:
+            cid = client_commands.create(conn, parts[1], str(body.get("action") or ""), body.get("payload") or {})
+            handler._send(200, {"ok": True, "command_id": cid})
+        finally:
+            conn.close()
+        return True
+    if path.startswith("/clients/commands/") and path.endswith("/finish"):
+        parts = [p for p in path.split("/") if p]
+        conn = sqlite3.connect(db)
+        try:
+            ok = client_commands.finish(conn, int(parts[2]), body)
+            handler._send(200 if ok else 404, {"ok": ok})
         finally:
             conn.close()
         return True

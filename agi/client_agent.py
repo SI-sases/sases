@@ -64,14 +64,33 @@ def report(server: str, token: str, message: str, severity: str = "high",
                   "correlation_id": correlation_id}, token)
 
 
-def once(server: str = "", health_url: str = "") -> dict:
+def once(server: str = "", health_url: str = "", auto: bool = False) -> dict:
     config = load_config()
     server = server or config.get("server") or os.environ.get("SASES_AGI_URL", "http://10.0.0.3:8099")
     token = str(config.get("client_token") or "")
+    if not token and auto:
+        code_file = Path("data/enrollment_code.txt")
+        if code_file.exists():
+            code = code_file.read_text(encoding="utf-8").strip()
+            client_id = str(config.get("client_id") or os.environ.get("SASES_NODE_ID") or "client")
+            node_id = str(config.get("node_id") or os.environ.get("SASES_NODE_ID") or "")
+            enrolled = enroll(server, code, client_id, node_id, str(config.get("version") or ""))
+            if enrolled.get("ok"):
+                config = load_config()
+                token = str(config.get("client_token") or "")
     if not token:
         return {"ok": False, "status": "not_enrolled"}
     version = str(config.get("version") or "")
     result = {"ok": True, "heartbeat": heartbeat(server, token, version)}
+    try:
+        commands = _call(server, "GET", "/clients/commands", token=token).get("commands") or []
+    except Exception:
+        commands = []
+    for command in commands:
+        if str(command.get("action")) in ("status", "report"):
+            _call(server, "POST", f"/clients/commands/{command['id']}/finish",
+                  {"ok": True, "action": command.get("action")}, token)
+            result.setdefault("commands", []).append(command.get("action"))
     if health_url:
         try:
             with urllib.request.urlopen(health_url, timeout=10) as resp:
@@ -95,6 +114,7 @@ def main() -> int:
     parser.add_argument("--version", default="")
     parser.add_argument("--health-url", default="http://127.0.0.1:8001/health")
     parser.add_argument("--once", action="store_true")
+    parser.add_argument("--auto", action="store_true")
     parser.add_argument("--interval", type=int, default=60)
     args = parser.parse_args()
     if args.enroll_code:
@@ -104,7 +124,7 @@ def main() -> int:
         return 0 if result.get("ok") else 1
     while True:
         try:
-            print(json.dumps(once(args.server, args.health_url), ensure_ascii=False), flush=True)
+            print(json.dumps(once(args.server, args.health_url, args.auto), ensure_ascii=False), flush=True)
         except Exception as exc:  # noqa: BLE001
             print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False), flush=True)
         if args.once:
