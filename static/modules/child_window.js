@@ -120,7 +120,7 @@ function agentCard(a, kind) {
   try { ctxId = (JSON.parse(a.context_json || '{}') || {}).context_id || ''; } catch (e) {}
   return `<div class="child-agent-card" data-agent-card="${esc(id)}">
     <div class="child-agent-top">
-      <div class="child-agent-name">${kind === 'tasks' ? '⚙ ' : '🤖 '}${esc(a.name || a.goal || '未命名')}</div>
+      <div class="child-agent-name">${a.avatar_url ? `<img src="${a.avatar_url}" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px;">` : (kind === 'tasks' ? '⚙ ' : '🤖 ')}${esc(a.name || a.goal || '未命名')}</div>
       <div class="child-agent-status ${active ? 'active' : ''}">${esc(st)}</div>
     </div>
     <div class="child-agent-goal">${esc(a.goal || a.task_json || '')}</div>
@@ -129,6 +129,7 @@ function agentCard(a, kind) {
       <button data-act="messages" data-id="${esc(id)}">消息</button>
       ${ctxId ? `<button data-act="context" data-id="${esc(id)}" data-context-id="${esc(ctxId)}">上下文</button>` : ''}
       ${ctxId ? `<button data-act="fork" data-context-id="${esc(ctxId)}" data-parent-id="${esc(id)}">派生</button>` : ''}
+      <button data-act="avatar" data-id="${esc(id)}">头像</button>
       <button data-act="trace" data-id="${esc(id)}">轨迹</button>
       ${a.status === 'done' ? `<button data-act="result" data-id="${esc(id)}">结果</button>` : ''}
       ${a.status === 'queued' ? `<button data-act="run" data-id="${esc(id)}">执行</button>` : ''}
@@ -269,6 +270,30 @@ function renderPanel() {
           facts: c.facts, artifacts: c.artifacts, history: c.history_summary }, null, 2).slice(0, 4000);
         pre.style.cssText = 'white-space:pre-wrap;background:#f0f9ff;border-radius:8px;padding:8px;font-size:10px;color:#075985;max-height:220px;overflow:auto;';
       } catch (e) { btn.disabled = true; }
+    };
+  });
+  body.querySelectorAll('[data-act="avatar"]').forEach((btn) => {
+    btn.onclick = () => {
+      const input = document.createElement('input');
+      input.type = 'file'; input.accept = 'image/*';
+      input.onchange = () => {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        if (file.size > 700 * 1024) { alert('头像不能超过 700KB'); return; }
+        const reader = new FileReader();
+        reader.onload = async () => {
+          try {
+            await fetch(`/agi/agents/${encodeURIComponent(btn.dataset.id)}/avatar`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token() },
+              body: JSON.stringify({ data_url: String(reader.result || '') })
+            });
+            await refreshChildWindow();
+          } catch (e) {}
+        };
+        reader.readAsDataURL(file);
+      };
+      input.click();
     };
   });
   body.querySelectorAll('[data-act="trace"]').forEach((btn) => {

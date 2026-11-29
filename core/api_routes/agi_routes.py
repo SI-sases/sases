@@ -72,6 +72,11 @@ def _main_request(method: str, path: str, body: dict | None = None) -> dict:
         raise HTTPException(status_code=503, detail=f"main AGI unavailable: {exc}") from exc
 
 
+@router.post("/agents/{agent_id}/avatar")
+async def agent_avatar(agent_id: str, body: dict, user_id: int = Depends(get_current_user)):
+    return _main_request("POST", f"/agents/{agent_id}/avatar", body)
+
+
 @router.websocket("/ws/approvals")
 async def approvals_ws(websocket: WebSocket):
     import asyncio
