@@ -59,10 +59,28 @@ def classify(error: str) -> str:
     return "unknown"
 
 
+def active_for_agent(conn: sqlite3.Connection, agent_id: str) -> dict | None:
+    ensure_schema(conn)
+    row = conn.execute(
+        "SELECT id,status,escalation_id FROM agi_incidents "
+        "WHERE agent_id=? AND status != 'resolved' ORDER BY id DESC LIMIT 1",
+        (agent_id,)).fetchone()
+    if not row:
+        return None
+    return {"id": int(row[0]), "status": str(row[1]), "escalation_id": int(row[2] or 0)}
+
+
 def create(conn: sqlite3.Connection, agent_id: str, node_id: str = "",
            goal: str = "", error: str = "", trace_id: str = "",
            signal: dict | None = None, escalation_id: int = 0) -> int:
     ensure_schema(conn)
+    active = active_for_agent(conn, agent_id)
+    if active:
+        if escalation_id and not active.get("escalation_id"):
+            conn.execute("UPDATE agi_incidents SET escalation_id=?,updated_at=? WHERE id=?",
+                         (int(escalation_id), int(time.time()), active["id"]))
+            conn.commit()
+        return int(active["id"])
     now = int(time.time())
     try:
         cur = conn.execute(
