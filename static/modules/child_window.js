@@ -147,6 +147,12 @@ function renderPanel() {
   document.querySelectorAll('.child-tab').forEach((b) => {
     b.classList.toggle('active', b.dataset.childTab === state.tab);
   });
+  if (state.tab === 'fish') {
+    const fish = (state.overview || []).map((a) => `<div class="child-agent-card"><div class="child-agent-top"><b>🐟 ${esc(a.agent_id||'')}</b><span>${esc(a.status||'')}</span></div><div class="child-agent-desc">${esc(a.goal||'')}</div></div>`).join('');
+    const food = (state.backlog || []).map((b) => `<div class="child-agent-card"><div class="child-agent-top"><b>🫧 #${b.id}</b><span>${esc(b.status||'')}</span></div><div class="child-agent-desc">${esc(b.goal||'')}</div></div>`).join('');
+    body.innerHTML = `<div class="child-agent-desc">鱼缸</div>${fish || '<div class="child-empty">没有鱼</div>'}<div class="child-agent-desc">鱼食</div>${food || '<div class="child-empty">没有鱼食</div>'}`;
+    return;
+  }
   if (state.tab === 'backlog') {
     const rows = state.backlog || [];
     body.innerHTML = rows.length ? rows.map((b) => {

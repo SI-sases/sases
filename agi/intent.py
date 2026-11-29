@@ -22,7 +22,8 @@ def classify(text: str) -> str:
 
 def classify_llm(text: str, history: list | None = None) -> str:
     fallback = classify(text)
-    if not __import__("os").environ.get("SASES_OPERATOR_LLM") == "1":
+    import os as _os0
+    if _os0.environ.get("SASES_OPERATOR_LLM", "1") == "0" or not _os0.environ.get("DEEPSEEK_API_KEY"):
         return fallback
     try:
         import json as _json

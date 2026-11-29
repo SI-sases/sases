@@ -52,3 +52,26 @@ def test_scheduler_parks_and_resumes_approval(tmp_path, monkeypatch):
     conn = sqlite3.connect(db)
     assert backlog.get(conn, tid)["status"] == "running"
     conn.close()
+
+
+def test_high_risk_backlog_gets_incident_and_grant(tmp_path, monkeypatch):
+    import json
+    from agi import approvals, repair_grants
+    db = str(tmp_path / "agi.db")
+    conn = sqlite3.connect(db)
+    tid = backlog.add(conn, "publish", [{"tool": "platform.post", "args": {"platform": "reddit"}}],
+                      requires_approval=True, grant_action="publish")
+    conn.close()
+    monkeypatch.setattr(scheduler, "_spawn", lambda task: "agent_ok")
+    scheduler.run_once(db)
+    conn = sqlite3.connect(db)
+    row = backlog.get(conn, tid)
+    assert approvals.decide(conn, row["approval_id"], "allow")
+    conn.close()
+    scheduler.run_once(db)
+    conn = sqlite3.connect(db)
+    row = backlog.get(conn, tid)
+    steps = json.loads(row["steps_json"])
+    assert steps[0]["args"]["incident_id"] > 0
+    assert repair_grants.valid(conn, steps[0]["args"]["incident_id"], "publish")
+    conn.close()

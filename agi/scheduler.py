@@ -7,7 +7,7 @@ import os
 import sqlite3
 import time
 
-from . import approvals, backlog
+from . import approvals, backlog, incidents, repair_grants
 from .guard import stop_requested
 from . import heartbeat
 from .local_bridge import _call
@@ -20,6 +20,22 @@ def _spawn(task: dict) -> str:
             "task": {"steps": steps}}
     result = _call("POST", "/agents/spawn", body)
     return str(result.get("agent_id") or "")
+
+
+def _prepare_high_risk(conn, task: dict) -> None:
+    action = str(task.get("grant_action") or "")
+    if not action:
+        return
+    agent_id = "backlog:" + str(task["id"])
+    incident_id = incidents.create(conn, agent_id, "local", str(task.get("goal") or ""), "policy")
+    repair_grants.issue(conn, incident_id, action, ttl=3600)
+    steps = json.loads(task.get("steps_json") or "[]")
+    for step in steps:
+        args = step.setdefault("args", {})
+        args["incident_id"] = incident_id
+    conn.execute("UPDATE agi_backlog SET steps_json=?,updated_at=? WHERE id=?",
+                 (json.dumps(steps, ensure_ascii=False), int(time.time()), task["id"]))
+    conn.commit()
 
 
 def _agent(agent_id: str) -> dict:
@@ -40,6 +56,7 @@ def run_once(db_path: str, max_spawn: int = 5) -> dict:
             if not approval:
                 continue
             if approval["status"] == "allow":
+                _prepare_high_risk(conn, task)
                 backlog.set_status(conn, task["id"], "queued")
             elif approval["status"] == "deny":
                 backlog.set_status(conn, task["id"], "blocked", reason="approval_denied")

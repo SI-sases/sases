@@ -27,13 +27,15 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
             blocked_reason TEXT,
             requires_approval INTEGER NOT NULL DEFAULT 0,
             approval_id INTEGER,
+            grant_action TEXT,
             created_at INTEGER NOT NULL,
             updated_at INTEGER NOT NULL
         )
         """
     )
     cols = {row[1] for row in conn.execute("PRAGMA table_info(agi_backlog)")}
-    for name, ddl in (("requires_approval", "INTEGER NOT NULL DEFAULT 0"), ("approval_id", "INTEGER")):
+    for name, ddl in (("requires_approval", "INTEGER NOT NULL DEFAULT 0"),
+                      ("approval_id", "INTEGER"), ("grant_action", "TEXT")):
         if name not in cols:
             conn.execute(f"ALTER TABLE agi_backlog ADD COLUMN {name} {ddl}")
     conn.commit()
@@ -50,14 +52,15 @@ def add(conn: sqlite3.Connection, goal: str, steps: list[dict], **kwargs) -> int
     now = int(time.time())
     cur = conn.execute(
         "INSERT INTO agi_backlog(goal,steps_json,priority,urgency,impact,effort,risk,"
-        "requires_account,privacy_level,deadline,requires_approval,created_at,updated_at) "
-        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "requires_account,privacy_level,deadline,requires_approval,grant_action,created_at,updated_at) "
+        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (goal, json.dumps(steps, ensure_ascii=False), int(kwargs.get("priority") or 0),
          int(kwargs.get("urgency") or 0), int(kwargs.get("impact") or 0),
          int(kwargs.get("effort") or 0), int(kwargs.get("risk") or 0),
          1 if kwargs.get("requires_account") else 0,
          str(kwargs.get("privacy_level") or "normal"),
-         kwargs.get("deadline"), 1 if kwargs.get("requires_approval") else 0, now, now),
+         kwargs.get("deadline"), 1 if kwargs.get("requires_approval") else 0,
+         str(kwargs.get("grant_action") or ""), now, now),
     )
     conn.commit()
     return int(cur.lastrowid)
