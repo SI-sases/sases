@@ -21,6 +21,23 @@ def handle_get(handler, path: str) -> bool:
         finally:
             conn.close()
         return True
+    if path == "/clients/commands":
+        conn = sqlite3.connect(db)
+        try:
+            client = getattr(handler, "client", {}) or {}
+            handler._send(200, {"commands": client_commands.pending(conn, str(client.get("client_id") or ""))})
+        finally:
+            conn.close()
+        return True
+    if path == "/clients/audit" or path.startswith("/clients/audit?"):
+        conn = sqlite3.connect(db)
+        try:
+            from urllib.parse import parse_qs, urlparse
+            cid = parse_qs(urlparse(path).query).get("client_id", [""])[0]
+            handler._send(200, {"audit": clients.audit_log(conn, cid)})
+        finally:
+            conn.close()
+        return True
     if path == "/control/commands":
         conn = sqlite3.connect(db)
         try:
