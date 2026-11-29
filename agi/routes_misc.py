@@ -8,6 +8,13 @@ from . import escalation, leader, notifications, platform_quota
 
 
 def handle_get(handler, path: str) -> bool:
+    if path == "/feedback":
+        conn = sqlite3.connect(handler.agi.db_path)
+        try:
+            handler._send(200, feedback.summary(conn))
+        finally:
+            conn.close()
+        return True
     if path.startswith("/platform/quota"):
         platform = (parse_qs(urlparse(path).query).get("platform", [None])[0] or "").lower()
         conn = sqlite3.connect(handler.agi.db_path)
