@@ -4,7 +4,7 @@ import os
 import urllib.request
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel
 from typing import Optional
@@ -70,6 +70,26 @@ def _main_request(method: str, path: str, body: dict | None = None) -> dict:
             return json.loads(resp.read().decode("utf-8") or "{}")
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=503, detail=f"main AGI unavailable: {exc}") from exc
+
+
+@router.websocket("/ws/approvals")
+async def approvals_ws(websocket: WebSocket):
+    import asyncio
+    await websocket.accept()
+    last = ""
+    try:
+        while True:
+            try:
+                data = _main_request("GET", "/approvals")
+                payload = json.dumps(data, ensure_ascii=False, sort_keys=True)
+                if payload != last:
+                    await websocket.send_text(payload)
+                    last = payload
+            except Exception as exc:  # noqa: BLE001
+                await websocket.send_text(json.dumps({"error": str(exc)}))
+            await asyncio.sleep(5)
+    except WebSocketDisconnect:
+        return
 
 
 @router.get("/approvals")

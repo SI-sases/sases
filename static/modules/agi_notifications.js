@@ -31,26 +31,43 @@ async function poll() {
   } catch (e) {}
 }
 
+function processApprovals(rows, seed = false) {
+  (rows || []).forEach((a) => {
+    const id = String(a.id);
+    if (seenApprovals.has(id)) return;
+    seenApprovals.add(id);
+    if (seed) return;
+    window.dispatchEvent(new CustomEvent('sases_agi_notification', {
+      detail: {
+        id: 'approval-' + id,
+        message: '待审批 #' + id + '：' + (a.description || a.tool || ''),
+        source: 'approval'
+      }
+    }));
+  });
+}
+
+function connectApprovalSocket() {
+  try {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(proto + '//' + location.host + '/agi/ws/approvals');
+    ws.onmessage = (ev) => {
+      try {
+        const data = JSON.parse(ev.data || '{}');
+        if (data.approvals) processApprovals(data.approvals, false);
+      } catch (e) {}
+    };
+    ws.onclose = () => { setTimeout(connectApprovalSocket, 5000); };
+  } catch (e) {}
+}
+
 async function pollApprovals(seed = false) {
   if (!token() || document.hidden) return;
   try {
     const r = await fetch('/agi/approvals', { headers: { 'Authorization': 'Bearer ' + token() } });
     if (!r.ok) return;
     const data = await r.json();
-    const rows = data.approvals || [];
-    rows.forEach((a) => {
-      const id = String(a.id);
-      if (seenApprovals.has(id)) return;
-      seenApprovals.add(id);
-      if (seed) return;
-      window.dispatchEvent(new CustomEvent('sases_agi_notification', {
-        detail: {
-          id: 'approval-' + id,
-          message: '待审批 #' + id + '：' + (a.description || a.tool || ''),
-          source: 'approval'
-        }
-      }));
-    });
+    processApprovals(data.approvals || [], seed);
   } catch (e) {}
 }
 
@@ -60,6 +77,7 @@ export function initAgiNotifications() {
   poll();
   approvalTimer = setInterval(() => pollApprovals(false), 8000);
   pollApprovals(true);
+  connectApprovalSocket();
 }
 
 if (typeof window !== 'undefined') window.initAgiNotifications = initAgiNotifications;

@@ -7,7 +7,7 @@ import os
 import sqlite3
 import time
 
-from . import approvals, backlog, incidents, repair_grants, verify
+from . import approvals, backlog, incidents, repair_grants, sources, verify
 from .guard import stop_requested
 from . import heartbeat
 from .local_bridge import _call
@@ -63,6 +63,7 @@ def run_once(db_path: str, max_spawn: int = 5) -> dict:
     conn = sqlite3.connect(db_path)
     try:
         backlog.reap_claims(conn, 300)
+        sources.refill(conn)
         for task in backlog.list_status(conn, "waiting_approval", 50):
             if not task.get("approval_id"):
                 continue
