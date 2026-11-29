@@ -12,7 +12,7 @@ from . import backlog, clients, control, next_action, operator, operator_events,
 
 def handle_get(handler, path: str) -> bool:
     db = handler.agi.db_path
-    if path == "/clients":
+    if path == "/clients" or path.startswith("/clients?"):
         conn = sqlite3.connect(db)
         try:
             from urllib.parse import parse_qs, urlparse
