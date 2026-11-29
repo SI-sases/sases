@@ -10,6 +10,16 @@ from pathlib import Path
 from . import agents, approvals, backlog, escalation, heartbeat, incidents, notifications
 
 
+def _rows(rows):
+    out = []
+    for row in rows:
+        if hasattr(row, "keys"):
+            out.append({k: row[k] for k in row.keys()})
+        else:
+            out.append(dict(row))
+    return out
+
+
 def snapshot(conn: sqlite3.Connection) -> dict:
     agents.ensure_schema(conn)
     incidents.ensure_schema(conn)
@@ -22,14 +32,14 @@ def snapshot(conn: sqlite3.Connection) -> dict:
     backlog_counts = {row[0]: row[1] for row in conn.execute("SELECT status,COUNT(*) FROM agi_backlog GROUP BY status").fetchall()}
     escalation_counts = {row[0]: row[1] for row in conn.execute("SELECT status,COUNT(*) FROM agi_escalations GROUP BY status").fetchall()}
     unread = conn.execute("SELECT COUNT(*) FROM agi_notifications WHERE read_at IS NULL").fetchone()[0]
-    failed_agents = [dict(row) for row in conn.execute(
+    failed_agents = _rows(conn.execute(
         "SELECT agent_id,name,node_id,updated_at,substr(result_json,1,200) AS error "
-        "FROM agi_agents WHERE status='failed' ORDER BY updated_at DESC LIMIT 5")]
+        "FROM agi_agents WHERE status='failed' ORDER BY updated_at DESC LIMIT 5"))
     recent_escalations = escalation.list_open(conn, 5)
-    failure_stats = [dict(row) for row in conn.execute(
-        "SELECT failure_type,COUNT(*) AS count FROM agi_incidents GROUP BY failure_type ORDER BY count DESC LIMIT 8")]
-    node_failures = [dict(row) for row in conn.execute(
-        "SELECT node_id,COUNT(*) AS count FROM agi_agents WHERE status='failed' GROUP BY node_id")]
+    failure_stats = _rows(conn.execute(
+        "SELECT failure_type,COUNT(*) AS count FROM agi_incidents GROUP BY failure_type ORDER BY count DESC LIMIT 8"))
+    node_failures = _rows(conn.execute(
+        "SELECT node_id,COUNT(*) AS count FROM agi_agents WHERE status='failed' GROUP BY node_id"))
     top = backlog.list_ready(conn, 5)
     return {
         "health": "ok",
