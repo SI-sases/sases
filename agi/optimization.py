@@ -11,6 +11,11 @@ def enqueue(conn: sqlite3.Connection, limit: int = 3) -> list[int]:
     result = optimizer.analyze(conn)
     created = []
     for item in (result.get("suggestions") or [])[:limit]:
+        if item.get("failure_type") == "selector":
+            tid = propose_known_code_task(conn, "selector")
+            if tid:
+                created.append(tid)
+            continue
         goal = f"优化: {item.get('failure_type')}: {item.get('suggestion')}"
         row = conn.execute(
             "SELECT id FROM agi_backlog WHERE goal=? AND status IN ('queued','waiting_approval','running') LIMIT 1",
@@ -35,4 +40,37 @@ def enqueue_code_task(conn: sqlite3.Connection, goal: str, files: list[str],
         priority=8, urgency=5, impact=4, effort=4, risk=3,
         requires_approval=True, grant_action="optimize",
         verify=True, verify_files=files, verify_tests=tests or [],
+    )
+
+
+SELECTOR_OLD = """    for element in elements:
+        text = str(element.get("text") or "").lower()
+        name = str(element.get("name") or "").lower()
+        if wanted and wanted in (text, name):
+            candidate = element
+            break
+"""
+
+SELECTOR_NEW = """    for element in elements:
+        text = str(element.get("text") or "").lower()
+        name = str(element.get("name") or "").lower()
+        if wanted and (wanted in text or text in wanted or wanted in name or name in wanted):
+            candidate = element
+            break
+"""
+
+
+def propose_known_code_task(conn: sqlite3.Connection, failure_type: str) -> int | None:
+    if failure_type != "selector":
+        return None
+    return enqueue_code_task(
+        conn,
+        "优化代码: selector fallback partial match",
+        ["agi/repair.py"],
+        [
+            {"tool": "fs.read", "args": {"path": "agi/repair.py", "scope": "server"}},
+            {"tool": "fs.edit", "args": {"path": "agi/repair.py", "old": SELECTOR_OLD,
+                                        "new": SELECTOR_NEW, "scope": "server"}},
+        ],
+        ["tests/test_agi_incidents.py"],
     )
