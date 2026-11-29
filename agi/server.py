@@ -58,12 +58,14 @@ class Handler(BaseHTTPRequestHandler):
         if not self._auth():
             self._send(401, {"error": "unauthorized"})
             return
-        from . import routes_core, routes_extra, routes_misc
+        from . import routes_core, routes_extra, routes_misc, routes_worker
         if routes_extra.handle_get(self, self.path):
             return
         if routes_core.handle_get(self, self.path):
             return
         if routes_misc.handle_get(self, self.path):
+            return
+        if routes_worker.handle_get(self, self.path):
             return
         if self.path.startswith("/approvals/approved"):
             from . import approvals
@@ -129,25 +131,14 @@ class Handler(BaseHTTPRequestHandler):
             from . import routes_extra
             if routes_extra.handle_post(self, self.path, body):
                 return
-            from . import routes_core, routes_misc
+            from . import routes_core, routes_events, routes_misc, routes_worker
             if routes_core.handle_post(self, self.path, body):
                 return
             if routes_misc.handle_post(self, self.path, body):
                 return
-            if self.path == "/local/heartbeat":
-                import sqlite3, time
-                conn = sqlite3.connect(self.agi.db_path)
-                try:
-                    conn.execute("CREATE TABLE IF NOT EXISTS agi_local_heartbeat ("
-                                 "node_id TEXT PRIMARY KEY,last_seen INTEGER,metrics_json TEXT)")
-                    conn.execute("INSERT INTO agi_local_heartbeat(node_id,last_seen,metrics_json) "
-                                 "VALUES('local',?,?) ON CONFLICT(node_id) DO UPDATE SET "
-                                 "last_seen=excluded.last_seen,metrics_json=excluded.metrics_json",
-                                 (int(time.time()), json.dumps(body.get("metrics") or {}, ensure_ascii=False)))
-                    conn.commit()
-                finally:
-                    conn.close()
-                self._send(200, {"ok": True})
+            if routes_worker.handle_post(self, self.path, body):
+                return
+            if routes_events.handle_post(self, self.path, body):
                 return
             if self.path == "/incidents":
                 from . import incidents
@@ -159,32 +150,6 @@ class Handler(BaseHTTPRequestHandler):
                         str(body.get("goal") or ""), str(body.get("error") or ""),
                         str(body.get("trace_id") or ""), body.get("signal") or {})
                     self._send(200, {"ok": True, "incident_id": incident_id})
-                finally:
-                    conn.close()
-                return
-            if self.path == "/local-worker/status":
-                from . import worker
-                import sqlite3
-                conn = sqlite3.connect(self.agi.db_path)
-                try:
-                    worker.record_status(conn, str(body.get("owner") or "local-worker"), {
-                        "ok": True,
-                        "current_agent": body.get("current_agent"),
-                        "claimed": body.get("claimed"),
-                        "metrics": body.get("metrics") or {},
-                    })
-                    self._send(200, {"ok": True})
-                finally:
-                    conn.close()
-                return
-            if self.path == "/worker/run":
-                from .worker import run_once
-                import sqlite3
-                conn = sqlite3.connect(self.agi.db_path)
-                conn.row_factory = sqlite3.Row
-                try:
-                    result = run_once(conn, self.agi.registry, "server-worker", "", exclude_local=True)
-                    self._send(200, result)
                 finally:
                     conn.close()
                 return
@@ -345,38 +310,6 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 finally:
                     conn.close()
-            if self.path == "/events":
-                allowed = {k: body[k] for k in ("type", "node_id", "scope", "severity", "payload",
-                                                "evidence", "requires_approval", "idempotency_key",
-                                                "msg_id", "trace_id", "run_id", "parent_run_id",
-                                                "created_at") if k in body}
-                message = Message(**allowed)
-                message.validate()
-                self.agi.record_event(message)
-                import sqlite3
-                conn = sqlite3.connect(self.agi.db_path)
-                health = "error" if message.severity in ("error", "critical") else "ok"
-                version = str(message.payload.get("version") or "")
-                conn.execute(
-                    "INSERT INTO agi_nodes(node_id,scope,kind,role,version,health,last_seen) VALUES(?,?,?,?,?,?,?) "
-                    "ON CONFLICT(node_id) DO UPDATE SET scope=excluded.scope,kind=excluded.kind,role=excluded.role,"
-                    "version=excluded.version,health=excluded.health,last_seen=excluded.last_seen",
-                    (message.node_id, message.scope, message.kind, "sub" if message.scope == "fleet" else "main",
-                     version, health, message.created_at),
-                )
-                conn.commit()
-                from . import escalation
-                reason = str(message.payload.get("message") or "critical event")
-                if message.severity == "critical":
-                    escalation.create_dedup(
-                        conn, message.node_id, reason,
-                        evidence=json.dumps(message.evidence, ensure_ascii=False),
-                    )
-                elif message.severity not in ("error",):
-                    escalation.resolve_node_reason(conn, message.node_id, reason)
-                conn.close()
-                self._send(200, {"ok": True, "msg_id": message.msg_id})
-                return
             if self.path == "/observe":
                 self._send(200, self.agi.run_once())
                 return
