@@ -47,6 +47,7 @@ RUNTIME_PORT_FILE = os.path.join(ROOT, "runtime_port.json")
 def _port_free(port: int) -> bool:
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         sock.bind(("127.0.0.1", port))
         return True
     except OSError:
