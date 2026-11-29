@@ -81,6 +81,11 @@ def health():
         conn.close()
     except Exception as exc:
         error = str(exc)
+    try:
+        from ..services import avatar_moderation
+        moderation = avatar_moderation.status()
+    except Exception:
+        moderation = {"ready": False}
     return {
         "ok": db_ok,
         "db": "ok" if db_ok else "error",
@@ -89,6 +94,7 @@ def health():
         "node_id": os.environ.get("SASES_NODE_ID", "unknown"),
         "credit_protocol": credit_protocol.PROTOCOL,
         "error": error,
+        "avatar_moderation": moderation,
     }
 
 
