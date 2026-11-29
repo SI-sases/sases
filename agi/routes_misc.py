@@ -9,7 +9,6 @@ from . import escalation, leader, notifications, platform_quota
 
 def handle_get(handler, path: str) -> bool:
     if path.startswith("/platform/quota"):
-        from urllib.parse import parse_qs, urlparse
         platform = (parse_qs(urlparse(path).query).get("platform", [None])[0] or "").lower()
         conn = sqlite3.connect(handler.agi.db_path)
         try:
