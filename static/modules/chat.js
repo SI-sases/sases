@@ -456,6 +456,7 @@ async function sendMessage() {
       try { window.reportSasesEvent && window.reportSasesEvent('main_agi_ask_ok', ''); } catch (e) {}
       updateMessageStatus(tempId, 'sent');
       appendMessage('assistant', data.markdown || data.detail || t('chat.empty_reply'), '主 AGI', null, new Date().toISOString(), false, chatState);
+      maybeSpeak(data.markdown || data.detail || '');
       setTimeout(() => { try { window.loadAgiApprovals && window.loadAgiApprovals(); window.refreshChildWindow && window.refreshChildWindow(); } catch (e) {} }, 300);
     } catch (e) {
       try { window.reportSasesEvent && window.reportSasesEvent('main_agi_ask_failed', e.message || String(e)); } catch (err) {}
@@ -530,6 +531,7 @@ async function sendMessage() {
     const _is_swarm_task = !!(data.swarm && data.task_id);
     if (!_is_swarm_task && !_streamed && data.assistant_reply && String(data.assistant_reply).trim() !== String(text).trim()) {
       appendMessage('assistant', data.assistant_reply, 'AI', null, new Date().toISOString(), false, chatState);
+      maybeSpeak(data.assistant_reply);
     }
 
     if (data.proposed_run_id) {
@@ -645,6 +647,7 @@ function toggleVoiceMode() {
   chatState.voiceMode = !chatState.voiceMode;
   if (!chatState.voiceMode) {
     stopVoiceInput();
+    try { localStorage.removeItem('sases_voice_output'); } catch (e) {}
     toggleBtn.textContent = '🎤';
     updateInputPlaceholder();
     return;
@@ -654,6 +657,7 @@ function toggleVoiceMode() {
     alert('当前浏览器不支持语音识别');
     return;
   }
+  try { localStorage.setItem('sases_voice_output', '1'); } catch (e) {}
   toggleBtn.textContent = '⏹';
   input.placeholder = '正在听…';
   const started = startVoiceInput(
@@ -676,6 +680,14 @@ function toggleVoiceMode() {
     chatState.voiceMode = false;
     toggleBtn.textContent = '🎤';
   }
+}
+
+function maybeSpeak(text) {
+  try {
+    if (localStorage.getItem('sases_voice_output') !== '1') return;
+    const clean = String(text || '').replace(/[#>*`]/g, '').slice(0, 500);
+    if (clean.trim()) speakText(clean);
+  } catch (e) {}
 }
 
 function updateInputPlaceholder() {
