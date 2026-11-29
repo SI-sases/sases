@@ -131,33 +131,6 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 conn.close()
             return
-        if self.path.startswith("/context/by-conversation"):
-            from . import context_pack
-            from urllib.parse import parse_qs, urlparse
-            import sqlite3
-            conversation_id = int(parse_qs(urlparse(self.path).query).get("conversation_id", ["0"])[0])
-            conn = sqlite3.connect(self.agi.db_path)
-            try:
-                pack = context_pack.find_by_conversation(conn, conversation_id)
-                self._send(200, {"context": pack} if pack else {"context": None})
-            finally:
-                conn.close()
-            return
-        if self.path.startswith("/context/"):
-            from . import context_pack
-            import sqlite3
-            parts = [p for p in self.path.split("?")[0].split("/") if p]
-            ctx_id = parts[1] if len(parts) > 1 else ""
-            conn = sqlite3.connect(self.agi.db_path)
-            try:
-                if len(parts) > 2 and parts[2] == "render":
-                    self._send(200, context_pack.render(conn, ctx_id))
-                else:
-                    pack = context_pack.get(conn, ctx_id)
-                    self._send(200 if pack else 404, {"context": pack} if pack else {"error": "context not found"})
-            finally:
-                conn.close()
-            return
         if self.path.startswith("/escalations"):
             from . import escalation
             import sqlite3
@@ -209,6 +182,9 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
             from . import routes_extra
             if routes_extra.handle_post(self, self.path, body):
+                return
+            from . import routes_core
+            if routes_core.handle_post(self, self.path, body):
                 return
             if self.path.startswith("/leader/"):
                 from . import leader
@@ -288,26 +264,6 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     notifications.mark_read(conn, [int(i) for i in (body.get("ids") or [])])
                     self._send(200, {"ok": True})
-                finally:
-                    conn.close()
-                return
-            if self.path == "/context/build":
-                from . import context_builder
-                import sqlite3
-                conn = sqlite3.connect(self.agi.db_path)
-                try:
-                    built = context_builder.build(
-                        conn, str(body.get("goal") or ""),
-                        conversation_id=body.get("conversation_id"),
-                        facts=body.get("facts") or [],
-                        artifacts=body.get("artifacts") or [],
-                        constraints=body.get("constraints") or [],
-                        acceptance=body.get("acceptance") or [],
-                        history_summary=str(body.get("history_summary") or ""),
-                        parent_context_id=str(body.get("parent_context_id") or ""),
-                        budget=int(body.get("budget") or 4000),
-                    )
-                    self._send(200, built)
                 finally:
                     conn.close()
                 return

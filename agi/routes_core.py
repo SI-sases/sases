@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from . import agents, agent_trace, incidents, observability
+from . import agents, agent_trace, context_builder, context_pack, incidents, observability
 
 
 def handle_get(handler, path: str) -> bool:
@@ -85,10 +85,56 @@ def handle_get(handler, path: str) -> bool:
         finally:
             conn.close()
         return True
+    if path.startswith("/context/by-conversation"):
+        from urllib.parse import parse_qs, urlparse
+        conversation_id = int(parse_qs(urlparse(path).query).get("conversation_id", ["0"])[0])
+        conn = sqlite3.connect(handler.agi.db_path)
+        try:
+            pack = context_pack.find_by_conversation(conn, conversation_id)
+            handler._send(200, {"context": pack} if pack else {"context": None})
+        finally:
+            conn.close()
+        return True
+    if path.startswith("/context/"):
+        parts = [p for p in path.split("?")[0].split("/") if p]
+        ctx_id = parts[1] if len(parts) > 1 else ""
+        conn = sqlite3.connect(handler.agi.db_path)
+        try:
+            if len(parts) > 2 and parts[2] == "render":
+                handler._send(200, context_pack.render(conn, ctx_id))
+            else:
+                pack = context_pack.get(conn, ctx_id)
+                handler._send(200 if pack else 404,
+                              {"context": pack} if pack else {"error": "context not found"})
+        finally:
+            conn.close()
+        return True
     if path == "/observability/loops":
         conn = sqlite3.connect(handler.agi.db_path)
         try:
             handler._send(200, observability.loop_report(conn))
+        finally:
+            conn.close()
+        return True
+    return False
+
+
+def handle_post(handler, path: str, body: dict) -> bool:
+    if path == "/context/build":
+        conn = sqlite3.connect(handler.agi.db_path)
+        try:
+            built = context_builder.build(
+                conn, str(body.get("goal") or ""),
+                conversation_id=body.get("conversation_id"),
+                facts=body.get("facts") or [],
+                artifacts=body.get("artifacts") or [],
+                constraints=body.get("constraints") or [],
+                acceptance=body.get("acceptance") or [],
+                history_summary=str(body.get("history_summary") or ""),
+                parent_context_id=str(body.get("parent_context_id") or ""),
+                budget=int(body.get("budget") or 4000),
+            )
+            handler._send(200, built)
         finally:
             conn.close()
         return True
