@@ -48,6 +48,11 @@ def get_or_create(conn: sqlite3.Connection, session_id: int, user_id: int = 0) -
         row = conn.execute("SELECT id FROM agi_operator_sessions WHERE id=?", (session_id,)).fetchone()
         if row:
             return int(row[0])
+    if user_id:
+        row = conn.execute("SELECT id FROM agi_operator_sessions WHERE user_id=? ORDER BY id DESC LIMIT 1",
+                           (user_id,)).fetchone()
+        if row:
+            return int(row[0])
     return create(conn, user_id)
 
 

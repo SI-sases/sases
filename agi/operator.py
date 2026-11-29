@@ -127,8 +127,9 @@ def chat(text: str, session_id: int = 0, user_id: int = 0,
             md = state_view.markdown(state)
         elif kind == "execute":
             key = {"intent": "execute", "task": text.strip().lower(),
-                   "agents": state.get("agents"), "backlog": state.get("backlog"),
-                   "approvals": len(state.get("pending_approvals") or [])}
+                   "done": int((state.get("agents") or {}).get("done", 0)),
+                   "backlog_done": int((state.get("backlog") or {}).get("done", 0)),
+                   "resolved": int((state.get("incidents") or {}).get("resolved", 0))}
             count, looped = operator_loop.observe(conn, sid, key)
             if looped:
                 kind = "loop"
