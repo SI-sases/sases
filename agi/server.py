@@ -97,19 +97,6 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if routes_ask.handle_post(self, self.path, body):
                 return
-            if self.path == "/incidents":
-                from . import incidents
-                import sqlite3
-                conn = sqlite3.connect(self.agi.db_path)
-                try:
-                    incident_id = incidents.create(
-                        conn, str(body.get("agent_id") or ""), str(body.get("node_id") or "local"),
-                        str(body.get("goal") or ""), str(body.get("error") or ""),
-                        str(body.get("trace_id") or ""), body.get("signal") or {})
-                    self._send(200, {"ok": True, "incident_id": incident_id})
-                finally:
-                    conn.close()
-                return
             self._send(404, {"error": "not found"})
         except Exception as exc:  # noqa: BLE001
             self._send(400, {"error": f"{type(exc).__name__}: {exc}"})
