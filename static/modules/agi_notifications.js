@@ -3,6 +3,8 @@
 const token = () => localStorage.getItem('sases_token') || '';
 let lastId = 0;
 let timer = null;
+let approvalTimer = null;
+const seenApprovals = new Set();
 
 async function poll() {
   if (!token() || document.hidden) return;
@@ -29,10 +31,35 @@ async function poll() {
   } catch (e) {}
 }
 
+async function pollApprovals(seed = false) {
+  if (!token() || document.hidden) return;
+  try {
+    const r = await fetch('/agi/approvals', { headers: { 'Authorization': 'Bearer ' + token() } });
+    if (!r.ok) return;
+    const data = await r.json();
+    const rows = data.approvals || [];
+    rows.forEach((a) => {
+      const id = String(a.id);
+      if (seenApprovals.has(id)) return;
+      seenApprovals.add(id);
+      if (seed) return;
+      window.dispatchEvent(new CustomEvent('sases_agi_notification', {
+        detail: {
+          id: 'approval-' + id,
+          message: '待审批 #' + id + '：' + (a.description || a.tool || ''),
+          source: 'approval'
+        }
+      }));
+    });
+  } catch (e) {}
+}
+
 export function initAgiNotifications() {
   if (timer) return;
   timer = setInterval(poll, 8000);
   poll();
+  approvalTimer = setInterval(() => pollApprovals(false), 8000);
+  pollApprovals(true);
 }
 
 if (typeof window !== 'undefined') window.initAgiNotifications = initAgiNotifications;
