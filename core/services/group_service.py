@@ -292,6 +292,8 @@ def send_group_message(group_id: int, sender_id: int, content: str, sender_agent
 def list_group_members(group_id: int):
     """获取群成员列表，包括用户和智能体"""
     with db_cursor() as cur:
+        from . import identity_avatars
+        identity_avatars.ensure(cur)
         cur.execute("""
             SELECT gm.user_id, gm.agent_id, gm.role,
                    COALESCE(u.username, mc.name) as display_name,
@@ -300,7 +302,7 @@ def list_group_members(group_id: int):
             FROM group_members gm
             LEFT JOIN users u ON gm.user_id = u.id
             LEFT JOIN model_configs mc ON gm.agent_id = mc.id
-            LEFT JOIN user_avatars ua ON gm.user_id = ua.user_id
+            LEFT JOIN identity_avatars ua ON ua.identity_type='user' AND ua.identity_id=gm.user_id
             WHERE gm.group_id = ?
         """, (group_id,))
         rows = cur.fetchall()

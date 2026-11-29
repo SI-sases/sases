@@ -51,14 +51,9 @@ async def get_user_profile(user_info = Depends(get_current_user)):
             raise HTTPException(status_code=404, detail="用户不存在")
         data = dict(row)
         try:
-            cur.execute("CREATE TABLE IF NOT EXISTS user_avatars (user_id INTEGER PRIMARY KEY, url TEXT, hash TEXT, updated_at TEXT)")
-            cur.execute("SELECT url FROM user_avatars WHERE user_id=?", (_uid,))
-            av = cur.fetchone()
-            data["avatar_url"] = av["url"] if av else ""
-            cur.execute("CREATE TABLE IF NOT EXISTS user_ai_avatars (user_id INTEGER PRIMARY KEY, url TEXT, hash TEXT, updated_at TEXT)")
-            cur.execute("SELECT url FROM user_ai_avatars WHERE user_id=?", (_uid,))
-            aiv = cur.fetchone()
-            data["ai_avatar_url"] = aiv["url"] if aiv else ""
+            from ..services import identity_avatars
+            data["avatar_url"] = identity_avatars.get(cur, "user", _uid)
+            data["ai_avatar_url"] = identity_avatars.get(cur, "ai", _uid)
         except Exception:
             data["avatar_url"] = ""
             data["ai_avatar_url"] = ""

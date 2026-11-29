@@ -5,6 +5,9 @@ import json
 import sqlite3
 import time
 
+STATUSES = {"queued", "claiming", "running", "waiting_approval", "blocked",
+            "skipped", "done", "failed", "verifying"}
+
 
 def ensure_schema(conn: sqlite3.Connection) -> None:
     conn.execute(
@@ -90,6 +93,8 @@ def list_ready(conn: sqlite3.Connection, limit: int = 20) -> list[dict]:
 
 def set_status(conn: sqlite3.Connection, task_id: int, status: str,
                agent_id: str = "", reason: str = "", approval_id: int | None = None) -> None:
+    if status not in STATUSES:
+        raise ValueError(f"invalid backlog status: {status}")
     ensure_schema(conn)
     conn.execute(
         "UPDATE agi_backlog SET status=?,agent_id=COALESCE(NULLIF(?,''),agent_id),"
