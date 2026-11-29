@@ -42,3 +42,34 @@ def type_into(window: str, text: str, hint: str = "", check: bool = True,
             result["status"] = "wrong_target"
             result["foreground"] = foreground
     return result
+
+
+def type_into_resilient(window: str, text: str, hint: str = "",
+                        max_attempts: int = 3) -> dict:
+    """UIA/OCR first, then vision grounding; bounded attempts and abort."""
+    attempts = []
+    result = type_into(window, text, hint, visual_fallback=True)
+    attempts.append({"strategy": "uia_ocr", "result": result})
+    if result.get("ok"):
+        return {"ok": True, "strategy": "uia_ocr", "attempts": attempts}
+    if not hint:
+        return {"ok": False, "status": result.get("status"), "attempts": attempts}
+    from . import vision
+    from .visual import capture_window, read_window, find_text
+    from harness_modules.screen_click.main import run as click
+    from ..remote_gui import type_text
+    import time as _time
+    for index in range(max(0, max_attempts - 1)):
+        bbox, image = capture_window(window)
+        grounded = vision.ground(image, hint)
+        attempts.append({"strategy": "vision", "result": grounded})
+        if not grounded.get("ok"):
+            break
+        px, py = grounded["point"]
+        click({"x": bbox[0] + px, "y": bbox[1] + py, "confirm": True, "window_title": window})
+        type_text(text)
+        _time.sleep(0.6)
+        _, boxes = read_window(window)
+        if find_text(boxes, text):
+            return {"ok": True, "strategy": "vision", "attempts": attempts}
+    return {"ok": False, "status": "all_strategies_failed", "attempts": attempts}

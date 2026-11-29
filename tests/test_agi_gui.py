@@ -31,3 +31,10 @@ def test_ocr_find_text():
     boxes = [TextBox("确定", (0, 0, 20, 20), 0.9), TextBox("打开(O)", (10, 10, 50, 20), 0.9)]
     assert find_text(boxes, "打开").text == "打开(O)"
     assert find_text(boxes, "取消") is None
+
+
+def test_ocr_input_point_inside_window():
+    from agi.gui.ocr import TextBox
+    from agi.gui.visual import input_point
+    px, py = input_point(TextBox("打开", (10, 10, 40, 20), 0.9), (0, 0, 300, 200))
+    assert 0 <= px < 300 and 0 <= py < 200
