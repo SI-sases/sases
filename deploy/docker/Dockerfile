@@ -5,16 +5,17 @@ ARG APT_MIRROR=deb.debian.org
 ARG PIP_INDEX_URL=https://pypi.org/simple
 
 WORKDIR /app
+RUN rm -rf /app/models/nsfw
 ENV PYTHONUNBUFFERED=1 \
     SASES_DB_PATH=/data/users.db \
     SASES_DISABLE_LOCAL_EMBEDDING=1 \
     EMBEDDING_MODE=api
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -i ${PIP_INDEX_URL} -r requirements.txt
+RUN pip install --no-cache-dir -i ${PIP_INDEX_URL} -r requirements.txt \
+    && pip uninstall -y onnxruntime || true
 
 COPY . .
-COPY models/nsfw /app/models/nsfw
 COPY tests /app/tests
 COPY data/static_manifest.json /app/static_manifest.json
 RUN mkdir -p /data

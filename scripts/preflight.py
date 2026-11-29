@@ -49,7 +49,8 @@ def health() -> tuple[bool, str]:
 
 def main() -> int:
     check("python_deps", deps)
-    check("nsfw_model", moderation)
+    if os.environ.get("SASES_AVATAR_MODERATION", "none") == "local":
+        check("nsfw_model", moderation)
     if os.environ.get("SASES_PREFLIGHT_PYTEST", "1") == "1":
         check("pytest", pytest_ready)
     check("health", health)

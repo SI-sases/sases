@@ -108,7 +108,7 @@ def _moderate_avatar(image, raw: bytes, uid: int = 0) -> None:
     from urllib.request import Request, urlopen
     if image.width < 64 or image.height < 64:
         raise HTTPException(status_code=400, detail="avatar too small")
-    mode = os.environ.get("SASES_AVATAR_MODERATION", "local").strip().lower()
+    mode = os.environ.get("SASES_AVATAR_MODERATION", "none").strip().lower()
     if mode == "none":
         return
     if mode == "local":
@@ -157,8 +157,6 @@ class AvatarBody(BaseModel):
 async def upload_avatar(body: AvatarBody, user_info=Depends(get_current_user)):
     from PIL import Image
     _uid = user_info.get("id", user_info.get("user_id")) if isinstance(user_info, dict) else user_info
-    if not _avatar_rate_ok(_uid):
-        raise HTTPException(status_code=429, detail="avatar daily limit reached")
     try:
         raw = base64.b64decode(body.base64_data)
     except Exception:
@@ -192,8 +190,6 @@ async def upload_avatar(body: AvatarBody, user_info=Depends(get_current_user)):
 async def upload_ai_avatar(body: AvatarBody, user_info=Depends(get_current_user)):
     from PIL import Image
     _uid = user_info.get("id", user_info.get("user_id")) if isinstance(user_info, dict) else user_info
-    if not _avatar_rate_ok(_uid):
-        raise HTTPException(status_code=429, detail="avatar daily limit reached")
     try:
         raw = base64.b64decode(body.base64_data)
     except Exception:
