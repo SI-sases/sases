@@ -112,9 +112,11 @@ def chat(text: str, session_id: int = 0, user_id: int = 0) -> dict:
             for item in result.get("suggestions") or []:
                 lines.append(f"- {item.get('failure_type')}: {item.get('suggestion')}")
             created = optimization.enqueue(conn)
+            pending = approvals.list_pending(conn, 10)
             if created:
-                pending = approvals.list_pending(conn, 10)
                 lines += ["", "## 已安排", "", f"生成 {len(created)} 个待审批优化任务"]
+            if pending:
+                lines += ["", "## 待你处理", ""]
                 for a in pending:
                     lines.append(f"- approval #{a['id']} {a.get('description') or a.get('tool')}")
             md = "\n".join(lines)
