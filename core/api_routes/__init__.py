@@ -37,3 +37,5 @@ from . import yunchong_routes
 
 from . import hive_task_routes
 from . import license_routes
+
+from . import voice_routes

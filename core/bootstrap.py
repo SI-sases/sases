@@ -908,6 +908,8 @@ def create_app() -> FastAPI:
     app.include_router(credit_routes.router)
     app.include_router(harness_routes.router)
     app.include_router(agi_routes.router)
+    from .api_routes import voice_routes
+    app.include_router(voice_routes.router)
     app.include_router(space_routes.router)
     app.include_router(group_routes.router)
     from .api_routes import scheduled_routes, user_api_routes
