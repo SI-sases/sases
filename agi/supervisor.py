@@ -82,8 +82,17 @@ def run_once(db_path: str) -> dict:
             if stalled:
                 return {"ok": True, "processed": 1, "incident_id": stalled, "failure_type": "stalled"}
         open_rows = incidents.list_open(conn)
-        if not open_rows:
-            return {"ok": True, "processed": 0}
+        if open_rows:
+            row = open_rows[0]
+            if not incidents.claim(conn, row["id"]):
+                return {"ok": False, "processed": 0, "error": "claim failed"}
+            failure_type = incidents.classify(str(row.get("error") or ""))
+            plan = {"failure_type": failure_type, "actions": PLANS.get(failure_type, PLANS["unknown"])}
+            incidents.diagnose(conn, row["id"], failure_type, plan)
+            updated = incidents.get(conn, row["id"]) or row
+            applied = repair.apply(conn, updated)
+            return {"ok": True, "processed": 1, "incident_id": row["id"],
+                    "failure_type": failure_type, "plan": plan, "repair": applied}
         repairing = incidents.list_by_status(conn, "repairing", 5)
         if repairing and incidents.claim_repairing(conn, repairing[0]["id"]):
             result = repair.verify(conn, repairing[0])
@@ -91,16 +100,7 @@ def run_once(db_path: str) -> dict:
                 incidents.set_status(conn, repairing[0]["id"], "repairing")
             return {"ok": bool(result.get("ok")), "processed": 1,
                     "incident_id": repairing[0]["id"], "verify": result}
-        row = open_rows[0]
-        if not incidents.claim(conn, row["id"]):
-            return {"ok": False, "processed": 0, "error": "claim failed"}
-        failure_type = incidents.classify(str(row.get("error") or ""))
-        plan = {"failure_type": failure_type, "actions": PLANS.get(failure_type, PLANS["unknown"])}
-        incidents.diagnose(conn, row["id"], failure_type, plan)
-        updated = incidents.get(conn, row["id"]) or row
-        applied = repair.apply(conn, updated)
-        return {"ok": True, "processed": 1, "incident_id": row["id"],
-                "failure_type": failure_type, "plan": plan, "repair": applied}
+        return {"ok": True, "processed": 0}
     finally:
         conn.close()
 
