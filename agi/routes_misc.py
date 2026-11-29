@@ -4,10 +4,22 @@ from __future__ import annotations
 import sqlite3
 from urllib.parse import parse_qs, urlparse
 
-from . import escalation, leader, notifications
+from . import escalation, leader, notifications, platform_quota
 
 
 def handle_get(handler, path: str) -> bool:
+    if path.startswith("/platform/quota"):
+        from urllib.parse import parse_qs, urlparse
+        platform = (parse_qs(urlparse(path).query).get("platform", [None])[0] or "").lower()
+        conn = sqlite3.connect(handler.agi.db_path)
+        try:
+            rows = platform_quota.list_active(conn)
+            if platform:
+                rows = [r for r in rows if r["platform"] == platform]
+            handler._send(200, {"quota": rows})
+        finally:
+            conn.close()
+        return True
     if path.startswith("/notifications"):
         q = parse_qs(urlparse(path).query)
         conn = sqlite3.connect(handler.agi.db_path)
@@ -98,6 +110,9 @@ def handle_post(handler, path: str, body: dict) -> bool:
             handler._send(200, {"ok": True, "escalation_id": eid})
         finally:
             conn.close()
+        return True
+    if path == "/observe":
+        handler._send(200, handler.agi.run_once())
         return True
     if path == "/notifications/read":
         conn = sqlite3.connect(handler.agi.db_path)
