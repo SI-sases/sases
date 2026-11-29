@@ -12,8 +12,13 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
         "CREATE TABLE IF NOT EXISTS agi_feedback_outbox ("
         "id INTEGER PRIMARY KEY AUTOINCREMENT, correlation_id TEXT, incident_id INTEGER, "
         "severity TEXT, message TEXT, requires_approval INTEGER DEFAULT 0, approval_id INTEGER, "
+        "client_id TEXT, tenant_id TEXT, "
         "user_delivered_at INTEGER, dsh_delivered_at INTEGER, acked_at INTEGER, created_at INTEGER NOT NULL)"
     )
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(agi_feedback_outbox)")}
+    for name in ("client_id", "tenant_id"):
+        if name not in cols:
+            conn.execute(f"ALTER TABLE agi_feedback_outbox ADD COLUMN {name} TEXT")
     conn.execute(
         "CREATE UNIQUE INDEX IF NOT EXISTS uniq_feedback_correlation "
         "ON agi_feedback_outbox(correlation_id) WHERE correlation_id IS NOT NULL"
@@ -79,15 +84,17 @@ def publish(conn: sqlite3.Connection, conversation_id: int | None = None,
 
 
 def report(conn: sqlite3.Connection, node_id: str, message: str,
-           severity: str = "high", correlation_id: str = "") -> int:
+           severity: str = "high", correlation_id: str = "",
+           client_id: str = "", tenant_id: str = "") -> int:
     ensure_schema(conn)
     corr = correlation_id or f"node:{node_id}:{int(time.time())}"
     row = conn.execute("SELECT id FROM agi_feedback_outbox WHERE correlation_id=?", (corr,)).fetchone()
     if row:
         return int(row[0])
     cur = conn.execute(
-        "INSERT INTO agi_feedback_outbox(correlation_id,incident_id,severity,message,created_at) "
-        "VALUES(?,0,?,?,strftime('%s','now'))", (corr, severity, message))
+        "INSERT INTO agi_feedback_outbox(correlation_id,incident_id,severity,message,"
+        "client_id,tenant_id,created_at) VALUES(?,0,?,?,?,?,strftime('%s','now'))",
+        (corr, severity, message, client_id, tenant_id))
     conn.commit()
     notifications.create_dedup(conn, message, None, severity, cooldown=300)
     return int(cur.lastrowid)

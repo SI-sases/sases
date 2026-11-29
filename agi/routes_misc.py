@@ -193,10 +193,13 @@ def handle_post(handler, path: str, body: dict) -> bool:
     if path == "/feedback/report":
         conn = sqlite3.connect(handler.agi.db_path)
         try:
-            fid = feedback.report(conn, str(body.get("node_id") or "unknown"),
+            client = getattr(handler, "client", {}) or {}
+            fid = feedback.report(conn, str(body.get("node_id") or client.get("node_id") or "unknown"),
                                   str(body.get("message") or "node unhealthy"),
                                   str(body.get("severity") or "high"),
-                                  str(body.get("correlation_id") or ""))
+                                  str(body.get("correlation_id") or ""),
+                                  str(client.get("client_id") or body.get("client_id") or ""),
+                                  str(client.get("tenant_id") or body.get("tenant_id") or ""))
             handler._send(200, {"ok": True, "feedback_id": fid})
         finally:
             conn.close()

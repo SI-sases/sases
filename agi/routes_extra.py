@@ -7,11 +7,18 @@ from __future__ import annotations
 
 import sqlite3
 
-from . import backlog, control, next_action, operator, operator_events, optimizer, scheduler, verify
+from . import backlog, clients, control, next_action, operator, operator_events, optimizer, scheduler, verify
 
 
 def handle_get(handler, path: str) -> bool:
     db = handler.agi.db_path
+    if path == "/clients":
+        conn = sqlite3.connect(db)
+        try:
+            handler._send(200, {"clients": clients.list_clients(conn)})
+        finally:
+            conn.close()
+        return True
     if path == "/control/commands":
         conn = sqlite3.connect(db)
         try:
@@ -86,6 +93,34 @@ def handle_post(handler, path: str, body: dict) -> bool:
                 (node_id, version, health))
             conn.commit()
             handler._send(200, {"ok": True, "node_id": node_id})
+        finally:
+            conn.close()
+        return True
+    if path == "/clients/enrollment":
+        conn = sqlite3.connect(db)
+        try:
+            code = clients.create_enrollment(conn, str(body.get("tenant_id") or "default"))
+            handler._send(200, {"ok": True, "enrollment_code": code})
+        finally:
+            conn.close()
+        return True
+    if path == "/clients/enroll":
+        conn = sqlite3.connect(db)
+        try:
+            result = clients.enroll(conn, str(body.get("enrollment_code") or ""),
+                                    str(body.get("client_id") or ""),
+                                    str(body.get("node_id") or ""),
+                                    str(body.get("version") or ""))
+            handler._send(200 if result.get("ok") else 400, result)
+        finally:
+            conn.close()
+        return True
+    if path == "/clients/heartbeat":
+        conn = sqlite3.connect(db)
+        try:
+            result = clients.heartbeat(conn, str(body.get("client_token") or ""),
+                                       str(body.get("version") or ""))
+            handler._send(200 if result.get("ok") else 401, result)
         finally:
             conn.close()
         return True

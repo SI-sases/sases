@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import secrets
+import sqlite3
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -49,7 +50,25 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def _auth(self) -> bool:
-        return self.headers.get("X-SASES-AGI-Token", "") == self.token
+        token = self.headers.get("X-SASES-AGI-Token", "")
+        if token == self.token:
+            self.client = {}
+            return True
+        path = urlparse(self.path).path
+        if path == "/clients/enroll":
+            return True
+        if path not in ("/feedback/report", "/clients/heartbeat"):
+            return False
+        from . import clients
+        conn = sqlite3.connect(self.agi.db_path)
+        try:
+            client = clients.verify(conn, token)
+        finally:
+            conn.close()
+        if not client:
+            return False
+        self.client = client
+        return True
 
     def do_GET(self) -> None:  # noqa: N802
         if self.path == "/health":

@@ -1,0 +1,86 @@
+"""Client enrollment and scoped client tokens."""
+from __future__ import annotations
+
+import hashlib
+import secrets
+import sqlite3
+import time
+
+
+def ensure_schema(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS agi_clients ("
+        "client_id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, node_id TEXT, "
+        "token_hash TEXT NOT NULL, version TEXT, status TEXT NOT NULL DEFAULT 'active', "
+        "created_at INTEGER NOT NULL, last_seen INTEGER)"
+    )
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS agi_enrollments ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, code_hash TEXT UNIQUE NOT NULL, "
+        "tenant_id TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0, client_id TEXT, "
+        "created_at INTEGER NOT NULL, used_at INTEGER)"
+    )
+    conn.commit()
+
+
+def _hash(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def create_enrollment(conn: sqlite3.Connection, tenant_id: str,
+                      code: str = "") -> str:
+    ensure_schema(conn)
+    code = code or secrets.token_urlsafe(18)
+    conn.execute("INSERT INTO agi_enrollments(code_hash,tenant_id,created_at) VALUES(?,?,?)",
+                 (_hash(code), tenant_id, int(time.time())))
+    conn.commit()
+    return code
+
+
+def enroll(conn: sqlite3.Connection, code: str, client_id: str,
+           node_id: str = "", version: str = "") -> dict:
+    ensure_schema(conn)
+    row = conn.execute("SELECT id,tenant_id FROM agi_enrollments "
+                       "WHERE code_hash=? AND used=0", (_hash(code),)).fetchone()
+    if not row:
+        return {"ok": False, "error": "invalid_enrollment"}
+    token = secrets.token_urlsafe(32)
+    conn.execute("INSERT INTO agi_clients(client_id,tenant_id,node_id,token_hash,version,created_at,last_seen) "
+                 "VALUES(?,?,?,?,?,?,?)",
+                 (client_id, row[1], node_id, _hash(token), version,
+                  int(time.time()), int(time.time())))
+    conn.execute("UPDATE agi_enrollments SET used=1,client_id=?,used_at=? WHERE id=?",
+                 (client_id, int(time.time()), row[0]))
+    conn.commit()
+    return {"ok": True, "client_id": client_id, "tenant_id": row[1], "client_token": token}
+
+
+def verify(conn: sqlite3.Connection, token: str) -> dict | None:
+    ensure_schema(conn)
+    if not token:
+        return None
+    row = conn.execute("SELECT client_id,tenant_id,node_id,version,status "
+                       "FROM agi_clients WHERE token_hash=?", (_hash(token),)).fetchone()
+    if not row or row[4] != "active":
+        return None
+    return {"client_id": row[0], "tenant_id": row[1], "node_id": row[2],
+            "version": row[3], "status": row[4]}
+
+
+def heartbeat(conn: sqlite3.Connection, token: str, version: str = "") -> dict:
+    client = verify(conn, token)
+    if not client:
+        return {"ok": False, "error": "unauthorized"}
+    conn.execute("UPDATE agi_clients SET version=COALESCE(NULLIF(?,''),version),"
+                 "last_seen=? WHERE client_id=?",
+                 (version, int(time.time()), client["client_id"]))
+    conn.commit()
+    return {"ok": True, **client}
+
+
+def list_clients(conn: sqlite3.Connection) -> list[dict]:
+    ensure_schema(conn)
+    rows = conn.execute("SELECT client_id,tenant_id,node_id,version,status,last_seen "
+                        "FROM agi_clients ORDER BY client_id").fetchall()
+    keys = ("client_id", "tenant_id", "node_id", "version", "status", "last_seen")
+    return [dict(zip(keys, row)) for row in rows]
