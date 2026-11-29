@@ -104,7 +104,7 @@ def _avatar_rate_ok(uid: int) -> bool:
     return True
 
 
-def _moderate_avatar(image, raw: bytes) -> None:
+def _moderate_avatar(image, raw: bytes, uid: int = 0) -> None:
     from urllib.request import Request, urlopen
     if image.width < 64 or image.height < 64:
         raise HTTPException(status_code=400, detail="avatar too small")
@@ -114,7 +114,11 @@ def _moderate_avatar(image, raw: bytes) -> None:
     if mode == "local":
         from ..services import avatar_moderation
         try:
-            result = avatar_moderation.check(raw)
+            threshold = None
+            if uid:
+                with db_cursor() as cur:
+                    threshold = avatar_moderation.user_threshold(cur, uid)
+            result = avatar_moderation.check(raw, threshold)
         except Exception as exc:
             raise HTTPException(status_code=503, detail=f"avatar moderation unavailable: {exc}")
         if not result.get("ok"):
@@ -163,7 +167,7 @@ async def upload_avatar(body: AvatarBody, user_info=Depends(get_current_user)):
         raise HTTPException(status_code=400, detail="avatar too large")
     try:
         image = Image.open(io.BytesIO(raw)).convert("RGB")
-        _moderate_avatar(image, raw)
+        _moderate_avatar(image, raw, _uid)
         image.thumbnail((512, 512))
         digest = hashlib.sha256(raw).hexdigest()[:16]
         out_dir = _Path("uploads") / "avatars"
@@ -198,7 +202,7 @@ async def upload_ai_avatar(body: AvatarBody, user_info=Depends(get_current_user)
         raise HTTPException(status_code=400, detail="avatar too large")
     try:
         image = Image.open(io.BytesIO(raw)).convert("RGB")
-        _moderate_avatar(image, raw)
+        _moderate_avatar(image, raw, _uid)
         image.thumbnail((512, 512))
         digest = hashlib.sha256(raw).hexdigest()[:16]
         out_dir = _Path("uploads") / "avatars"
@@ -228,3 +232,25 @@ async def avatar_history(user_info=Depends(get_current_user)):
                     (_uid,))
         rows = cur.fetchall()
     return {"history": [dict(r) for r in rows]}
+
+
+@router.get("/user/avatar/moderation")
+async def get_avatar_moderation(user_info=Depends(get_current_user)):
+    from ..services import avatar_moderation
+    _uid = user_info.get("id", user_info.get("user_id")) if isinstance(user_info, dict) else user_info
+    with db_cursor() as cur:
+        threshold = avatar_moderation.user_threshold(cur, _uid)
+    return {"threshold": threshold, "status": avatar_moderation.status()}
+
+
+class ModerationBody(BaseModel):
+    threshold: float
+
+
+@router.put("/user/avatar/moderation")
+async def set_avatar_moderation(body: ModerationBody, user_info=Depends(get_current_user)):
+    from ..services import avatar_moderation
+    _uid = user_info.get("id", user_info.get("user_id")) if isinstance(user_info, dict) else user_info
+    with db_cursor(commit=True) as cur:
+        threshold = avatar_moderation.set_user_threshold(cur, _uid, body.threshold)
+    return {"ok": True, "threshold": threshold}
