@@ -87,9 +87,9 @@ def handle_post(handler, path: str, body: dict) -> bool:
         conn = sqlite3.connect(db)
         try:
             if parts[-1] == "ack":
-                ok = control.ack(conn, int(parts[1]))
+                ok = control.ack(conn, int(parts[2]))
             else:
-                ok = control.finish(conn, int(parts[1]), body)
+                ok = control.finish(conn, int(parts[2]), body)
             handler._send(200 if ok else 404, {"ok": ok})
         finally:
             conn.close()
