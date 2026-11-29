@@ -12,7 +12,8 @@ import core.space_service as space_module
 def temp_space(tmp_path, monkeypatch):
     """使用临时数据库，避免污染真实数据"""
     db_file = tmp_path / "test_users.db"
-    monkeypatch.setattr(db, "DB_FILE", str(db_file))
+    monkeypatch.setattr(db, "DB_PATH", str(db_file))
+    db._INIT_DONE = False
     db.init_db()
     # 清空空间节点表，保证隔离
     with db.get_db() as conn:

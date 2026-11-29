@@ -28,4 +28,4 @@ def test_invoke_tool_fahrenheit_to_celsius(runtime):
 def test_invoke_nonexistent_module(runtime):
     resp = runtime.invoke_tool("nonexistent", {})
     assert resp.success is False
-    assert "not found" in resp.error
+    assert "未找到模块" in resp.error

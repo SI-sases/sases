@@ -12,10 +12,13 @@ import core.db as db
 def temp_kb(tmp_path, monkeypatch):
     """使用临时数据库，避免污染真实数据"""
     db_file = tmp_path / "test_users.db"
-    monkeypatch.setattr(db, "DB_FILE", str(db_file))
+    monkeypatch.setattr(db, "DB_PATH", str(db_file))
+    db._INIT_DONE = False
     db.init_db()
     # 清空知识库和共享日志，保证测试隔离
     with db.get_db() as conn:
+        conn.execute("CREATE TABLE IF NOT EXISTS kb_entries (id TEXT PRIMARY KEY, task TEXT, branch_a TEXT, branch_b TEXT, solution TEXT, verified INTEGER DEFAULT 1, model_id TEXT, user_id TEXT, timestamp TEXT, backtrack_count INTEGER DEFAULT 0, test_cases TEXT)")
+        conn.execute("CREATE TABLE IF NOT EXISTS shared_pollinate_log (id INTEGER PRIMARY KEY AUTOINCREMENT, kb_id TEXT, timestamp TEXT)")
         conn.execute("DELETE FROM kb_entries")
         conn.execute("DELETE FROM shared_pollinate_log")
     return knowledge_base

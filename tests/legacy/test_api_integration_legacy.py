@@ -10,12 +10,13 @@ import core.db as db
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     db_file = tmp_path / "test_users.db"
-    monkeypatch.setattr(db, "DB_FILE", str(db_file))
+    monkeypatch.setattr(db, "DB_PATH", str(db_file))
+    db._INIT_DONE = False
     db.init_db()
 
     from core.auth_service import create_user
-    create_user("admin", "admin@example.com", "password123")
-    create_user("testuser", "test@example.com", "password123")
+    create_user("admin", "password123")
+    create_user("testuser", "password123")
 
     from app_full import app
     client = TestClient(app)
