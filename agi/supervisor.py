@@ -40,7 +40,7 @@ def detect_loop_signals(conn) -> int | None:
     incidents.ensure_schema(conn)
     report = observability.loop_report(conn)
     open_agents = {row[0] for row in conn.execute(
-        "SELECT agent_id FROM agi_incidents WHERE status != 'resolved'")}
+        "SELECT agent_id FROM agi_incidents WHERE status NOT IN ('resolved','duplicate')")}
     for item in report.get("agents") or []:
         agent_id = str(item.get("agent_id") or "")
         if not agent_id or agent_id in open_agents:
@@ -56,7 +56,7 @@ def detect_stalled(conn, threshold: int = 300) -> int | None:
     incidents.ensure_schema(conn)
     now = int(time.time())
     open_agents = {row[0] for row in conn.execute(
-        "SELECT agent_id FROM agi_incidents WHERE status != 'resolved'")}
+        "SELECT agent_id FROM agi_incidents WHERE status NOT IN ('resolved','duplicate')")}
     for agent in agents.list_agents(conn):
         if agent.get("status") not in {"active", "queued"}:
             continue

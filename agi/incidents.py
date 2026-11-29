@@ -63,7 +63,7 @@ def active_for_agent(conn: sqlite3.Connection, agent_id: str) -> dict | None:
     ensure_schema(conn)
     row = conn.execute(
         "SELECT id,status,escalation_id FROM agi_incidents "
-        "WHERE agent_id=? AND status != 'resolved' ORDER BY id DESC LIMIT 1",
+        "WHERE agent_id=? AND status NOT IN ('resolved','duplicate') ORDER BY id DESC LIMIT 1",
         (agent_id,)).fetchone()
     if not row:
         return None
