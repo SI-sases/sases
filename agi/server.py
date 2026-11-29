@@ -58,8 +58,10 @@ class Handler(BaseHTTPRequestHandler):
         if not self._auth():
             self._send(401, {"error": "unauthorized"})
             return
-        from . import routes_extra
+        from . import routes_core, routes_extra
         if routes_extra.handle_get(self, self.path):
+            return
+        if routes_core.handle_get(self, self.path):
             return
         if self.path.startswith("/approvals/approved"):
             from . import approvals
@@ -214,33 +216,6 @@ class Handler(BaseHTTPRequestHandler):
             conn = sqlite3.connect(self.agi.db_path)
             try:
                 self._send(200, {"escalations": escalation.list_open(conn)})
-            finally:
-                conn.close()
-            return
-        if self.path == "/observability":
-            from . import observability
-            import sqlite3
-            conn = sqlite3.connect(self.agi.db_path)
-            try:
-                self._send(200, observability.summary(conn))
-            finally:
-                conn.close()
-            return
-        if self.path == "/observability/agents":
-            from . import observability
-            import sqlite3
-            conn = sqlite3.connect(self.agi.db_path)
-            try:
-                self._send(200, observability.agent_dashboard(conn))
-            finally:
-                conn.close()
-            return
-        if self.path == "/observability/loops":
-            from . import observability
-            import sqlite3
-            conn = sqlite3.connect(self.agi.db_path)
-            try:
-                self._send(200, observability.loop_report(conn))
             finally:
                 conn.close()
             return
