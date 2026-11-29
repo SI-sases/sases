@@ -18,3 +18,11 @@ def test_handoff_claim_and_finish(tmp_path):
     assert handoff.finish(conn, hid, "succeeded") is True
     assert handoff.pending(conn) == []
     conn.close()
+
+
+def test_handoff_dedupe_steps():
+    from agi.local_handoff import _dedupe
+    steps = [{"tool": "fs.read", "args": {"path": "a"}},
+             {"tool": "fs.read", "args": {"path": "a"}},
+             {"tool": "fs.read", "args": {"path": "b"}}]
+    assert len(_dedupe(steps)) == 2

@@ -12,9 +12,13 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
         "CREATE TABLE IF NOT EXISTS agi_incident_handoff ("
         "id INTEGER PRIMARY KEY AUTOINCREMENT, correlation_id TEXT, incident_id INTEGER, "
         "agent_id TEXT, goal TEXT, failure_type TEXT, error TEXT, trace_id TEXT, "
-        "required_capability TEXT, status TEXT NOT NULL DEFAULT 'pending', "
+        "required_capability TEXT, task_json TEXT, context_json TEXT, status TEXT NOT NULL DEFAULT 'pending', "
         "claimed_by TEXT, lease_until INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)"
     )
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(agi_incident_handoff)")}
+    for name in ("task_json", "context_json"):
+        if name not in cols:
+            conn.execute(f"ALTER TABLE agi_incident_handoff ADD COLUMN {name} TEXT")
     conn.execute(
         "CREATE UNIQUE INDEX IF NOT EXISTS uniq_handoff_correlation "
         "ON agi_incident_handoff(correlation_id) WHERE correlation_id IS NOT NULL"
@@ -32,14 +36,18 @@ def create(conn: sqlite3.Connection, incident: dict) -> int:
     row = conn.execute("SELECT id FROM agi_incident_handoff WHERE correlation_id=?", (corr,)).fetchone()
     if row:
         return int(row[0])
+    from . import agents
+    agent = agents.get_agent(conn, str(incident.get("agent_id") or "")) or {}
     now = int(time.time())
     cur = conn.execute(
         "INSERT INTO agi_incident_handoff(correlation_id,incident_id,agent_id,goal,failure_type,"
-        "error,trace_id,required_capability,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+        "error,trace_id,required_capability,task_json,context_json,created_at,updated_at) "
+        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
         (corr, int(incident["id"]), str(incident.get("agent_id") or ""),
          str(incident.get("goal") or ""), str(incident.get("failure_type") or ""),
          str(incident.get("error") or ""), str(incident.get("trace_id") or ""),
-         "local_tools", now, now))
+         "local_tools", str(agent.get("task_json") or "{}"),
+         str(agent.get("context_json") or "{}"), now, now))
     conn.commit()
     return int(cur.lastrowid)
 
@@ -49,12 +57,12 @@ def pending(conn: sqlite3.Connection, limit: int = 20) -> list[dict]:
     now = int(time.time())
     rows = conn.execute(
         "SELECT id,correlation_id,incident_id,agent_id,goal,failure_type,error,trace_id,"
-        "required_capability,status,claimed_by,lease_until,created_at "
+        "required_capability,task_json,context_json,status,claimed_by,lease_until,created_at "
         "FROM agi_incident_handoff WHERE status='pending' OR (status='claimed' AND lease_until<?) "
         "ORDER BY id LIMIT ?", (now, max(1, min(limit, 100)))).fetchall()
     keys = ("id", "correlation_id", "incident_id", "agent_id", "goal", "failure_type",
-            "error", "trace_id", "required_capability", "status", "claimed_by",
-            "lease_until", "created_at")
+            "error", "trace_id", "required_capability", "task_json", "context_json",
+            "status", "claimed_by", "lease_until", "created_at")
     return [dict(zip(keys, row)) for row in rows]
 
 
