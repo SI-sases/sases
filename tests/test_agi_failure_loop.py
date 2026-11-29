@@ -31,3 +31,15 @@ def test_login_escalation_publishes_feedback(tmp_path):
     assert data["escalated"] >= 1
     assert incidents.get(conn, iid)["status"] == "escalated"
     conn.close()
+
+
+def test_login_feedback_reaches_dsh_pending(tmp_path):
+    db = tmp_path / "agi.db"
+    _failed(db, "login required")
+    supervisor.run_once(str(db))
+    conn = sqlite3.connect(str(db))
+    items = feedback.pending(conn, "dsh")
+    assert len(items) == 1
+    feedback.ack(conn, [items[0]["id"]])
+    assert feedback.pending(conn, "dsh") == []
+    conn.close()
