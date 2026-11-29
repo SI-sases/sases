@@ -6,13 +6,14 @@ import os
 import sqlite3
 import time
 
-from . import agents, backlog, heartbeat, incidents
+from . import agents, approvals, backlog, heartbeat, incidents
 
 
 def snapshot(conn: sqlite3.Connection) -> dict:
     agents.ensure_schema(conn)
     incidents.ensure_schema(conn)
     backlog.ensure_schema(conn)
+    approvals.ensure_schema(conn)
     agent_counts = dict(conn.execute("SELECT status,COUNT(*) FROM agi_agents GROUP BY status").fetchall())
     incident_counts = dict(conn.execute("SELECT status,COUNT(*) FROM agi_incidents GROUP BY status").fetchall())
     backlog_counts = dict(conn.execute("SELECT status,COUNT(*) FROM agi_backlog GROUP BY status").fetchall())
@@ -29,6 +30,10 @@ def snapshot(conn: sqlite3.Connection) -> dict:
         "agents": agent_counts,
         "incidents": incident_counts,
         "backlog": backlog_counts,
+        "pending_approvals": [
+            {"id": a["id"], "tool": a["tool"], "description": a.get("description") or ""}
+            for a in approvals.list_pending(conn, 5)
+        ],
         "top_backlog": [
             {"id": t["id"], "goal": t["goal"], "score": backlog.score(t),
              "requires_account": bool(t.get("requires_account")),
@@ -70,6 +75,11 @@ def markdown(state: dict) -> str:
         f"backlog: {counts('backlog')}",
     ]
     top = state.get("top_backlog") or []
+    pending = state.get("pending_approvals") or []
+    if pending:
+        lines += ["", "## 待你处理", ""]
+        for a in pending:
+            lines.append(f"- approval #{a.get('id')} {a.get('description') or a.get('tool')}")
     if top:
         lines += ["", "## 优先级", ""]
         for item in top:
