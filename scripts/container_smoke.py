@@ -20,12 +20,13 @@ def main() -> int:
         status = avatar_moderation.status()
         result["checks"].append({"name": "model", "ok": bool(status.get("ready")),
                                  "detail": status})
-    image = Image.new("RGB", (224, 224), (120, 160, 200))
-    buf = io.BytesIO()
-    image.save(buf, "JPEG")
-    verdict = avatar_moderation.check(buf.getvalue())
-    result["checks"].append({"name": "inference", "ok": bool(verdict.get("ok")),
-                             "label": verdict.get("label"), "score": verdict.get("score")})
+    if os.environ.get("SASES_AVATAR_MODERATION", "none") == "local":
+        image = Image.new("RGB", (224, 224), (120, 160, 200))
+        buf = io.BytesIO()
+        image.save(buf, "JPEG")
+        verdict = avatar_moderation.check(buf.getvalue())
+        result["checks"].append({"name": "inference", "ok": bool(verdict.get("ok")),
+                                 "label": verdict.get("label"), "score": verdict.get("score")})
     result["ok"] = all(c.get("ok") for c in result["checks"])
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0 if result["ok"] else 1
