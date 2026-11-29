@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sqlite3
+import time
 
 from . import agents, approvals, escalation, incidents, notifications
 
@@ -74,6 +75,21 @@ def publish(conn: sqlite3.Connection, conversation_id: int | None = None,
          int(approval_id or 0)))
     conn.commit()
     notifications.create_dedup(conn, message, conversation_id, severity, cooldown=300)
+    return int(cur.lastrowid)
+
+
+def report(conn: sqlite3.Connection, node_id: str, message: str,
+           severity: str = "high", correlation_id: str = "") -> int:
+    ensure_schema(conn)
+    corr = correlation_id or f"node:{node_id}:{int(time.time())}"
+    row = conn.execute("SELECT id FROM agi_feedback_outbox WHERE correlation_id=?", (corr,)).fetchone()
+    if row:
+        return int(row[0])
+    cur = conn.execute(
+        "INSERT INTO agi_feedback_outbox(correlation_id,incident_id,severity,message,created_at) "
+        "VALUES(?,0,?,?,strftime('%s','now'))", (corr, severity, message))
+    conn.commit()
+    notifications.create_dedup(conn, message, None, severity, cooldown=300)
     return int(cur.lastrowid)
 
 

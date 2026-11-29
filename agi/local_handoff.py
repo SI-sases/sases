@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import socket
 import sqlite3
 import time
 from pathlib import Path
@@ -77,6 +78,15 @@ def main() -> int:
     parser.add_argument("--loop", action="store_true")
     parser.add_argument("--interval", type=int, default=30)
     args = parser.parse_args()
+    lock = None
+    if not args.once:
+        lock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            lock.bind(("127.0.0.1", 8767))
+            lock.listen(1)
+        except OSError:
+            print(json.dumps({"ok": False, "error": "local handoff already running"}, ensure_ascii=False))
+            return 0
     token = args.token
     if not token:
         try:

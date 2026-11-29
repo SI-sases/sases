@@ -27,3 +27,13 @@ def test_feedback_outbox_idempotent_and_ack(tmp_path):
     feedback.ack(conn, [items[0]["id"]])
     assert feedback.pending(conn, "dsh") == []
     conn.close()
+
+
+def test_node_report_enters_dsh_pending(tmp_path):
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    fid = feedback.report(conn, "node-B", "node unhealthy", "critical", "node:node-B:health")
+    assert fid
+    assert feedback.report(conn, "node-B", "node unhealthy", "critical", "node:node-B:health") == fid
+    items = feedback.pending(conn, "dsh")
+    assert len(items) == 1 and items[0]["severity"] == "critical"
+    conn.close()
