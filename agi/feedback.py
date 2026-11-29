@@ -104,11 +104,11 @@ def pending(conn: sqlite3.Connection, channel: str = "dsh", limit: int = 20) -> 
     ensure_schema(conn)
     mark = "dsh_delivered_at" if channel == "dsh" else "user_delivered_at"
     rows = conn.execute(
-        f"SELECT id,correlation_id,incident_id,severity,message,requires_approval,approval_id,created_at "
+        f"SELECT id,correlation_id,incident_id,severity,message,requires_approval,approval_id,created_at,client_id,tenant_id "
         f"FROM agi_feedback_outbox WHERE acked_at IS NULL AND {mark} IS NULL "
         f"ORDER BY id LIMIT ?", (max(1, min(limit, 100)),)).fetchall()
     keys = ("id", "correlation_id", "incident_id", "severity", "message",
-            "requires_approval", "approval_id", "created_at")
+            "requires_approval", "approval_id", "created_at", "client_id", "tenant_id")
     return [dict(zip(keys, row)) for row in rows]
 
 
