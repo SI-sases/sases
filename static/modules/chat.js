@@ -643,14 +643,38 @@ function toggleVoiceMode() {
   if (!input || !toggleBtn) return;
 
   chatState.voiceMode = !chatState.voiceMode;
-  if (chatState.voiceMode) {
-    input.style.display = 'none';
-    toggleBtn.textContent = '⌨️';
-    input.placeholder = t('chat.placeholder.hold_to_talk');
-  } else {
-    input.style.display = 'block';
+  if (!chatState.voiceMode) {
+    stopVoiceInput();
     toggleBtn.textContent = '🎤';
     updateInputPlaceholder();
+    return;
+  }
+  if (!voiceSupported()) {
+    chatState.voiceMode = false;
+    alert('当前浏览器不支持语音识别');
+    return;
+  }
+  toggleBtn.textContent = '⏹';
+  input.placeholder = '正在听…';
+  const started = startVoiceInput(
+    (text) => { input.value = text; },
+    (text) => {
+      input.value = text;
+      chatState.voiceMode = false;
+      toggleBtn.textContent = '🎤';
+      updateInputPlaceholder();
+      sendMessage();
+    },
+    (err) => {
+      chatState.voiceMode = false;
+      toggleBtn.textContent = '🎤';
+      updateInputPlaceholder();
+      console.warn('[voice]', err);
+    },
+  );
+  if (!started) {
+    chatState.voiceMode = false;
+    toggleBtn.textContent = '🎤';
   }
 }
 
