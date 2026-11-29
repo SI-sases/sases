@@ -158,85 +158,12 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 conn.close()
             return
-        if self.path.startswith("/agents"):
-            from . import agents
-            import sqlite3
-            conn = sqlite3.connect(self.agi.db_path)
-            conn.row_factory = sqlite3.Row
-            try:
-                parts = [p for p in self.path.split("?")[0].split("/") if p]
-                if len(parts) >= 2 and not self.path.startswith("/agents?"):
-                    agent_id = parts[1]
-                    agent = agents.get_agent(conn, agent_id)
-                    if not agent:
-                        self._send(404, {"error": "agent not found"})
-                        return
-                    if len(parts) >= 3 and parts[2] == "trace":
-                        from . import agent_trace
-                        self._send(200, {"trace": agent_trace.list_for(conn, agent_id)})
-                    elif len(parts) >= 3 and parts[2] == "signals":
-                        from . import agent_trace, observability
-                        rows = agent_trace.list_for(conn, agent_id)
-                        self._send(200, {"signals": observability.analyze_trace(rows)})
-                    elif len(parts) >= 3 and parts[2] == "timeline":
-                        from . import agent_trace, incidents, observability
-                        rows = agent_trace.list_for(conn, agent_id)
-                        self._send(200, {
-                            "agent": agent,
-                            "trace": rows,
-                            "signals": observability.analyze_trace(rows),
-                            "incidents": incidents.list_for_agent(conn, agent_id),
-                        })
-                    elif len(parts) >= 3 and parts[2] == "messages":
-                        self._send(200, {"messages": agents.messages(conn, agent_id)})
-                    elif len(parts) >= 3 and parts[2] == "wait":
-                        from urllib.parse import parse_qs, urlparse
-                        timeout = min(60.0, max(0.0, float(parse_qs(urlparse(self.path).query).get("timeout", ["20"])[0])))
-                        import time
-                        deadline = time.time() + timeout
-                        while agent.get("status") in ("queued", "active", "needs_approval") and time.time() < deadline:
-                            time.sleep(0.25)
-                            agent = agents.get_agent(conn, agent_id) or agent
-                        self._send(200, {"agent": agent, "timed_out": agent.get("status") in ("queued", "active", "needs_approval")})
-                    elif len(parts) >= 3 and parts[2] == "result":
-                        self._send(200, {"agent_id": agent_id, "status": agent.get("status"),
-                                         "result": json.loads(agent.get("result_json") or "null")})
-                    else:
-                        self._send(200, {"agent": agent})
-                    return
-                data = agents.list_agents(conn)
-                self._send(200, {"agents": data,
-                                 "active": sum(1 for a in data if a.get("status") == "active")})
-            finally:
-                conn.close()
-            return
         if self.path.startswith("/escalations"):
             from . import escalation
             import sqlite3
             conn = sqlite3.connect(self.agi.db_path)
             try:
                 self._send(200, {"escalations": escalation.list_open(conn)})
-            finally:
-                conn.close()
-            return
-        if self.path.startswith("/incidents"):
-            from . import incidents
-            import sqlite3
-            from urllib.parse import parse_qs, urlparse
-            parts = [p for p in self.path.split("?")[0].split("/") if p]
-            query = parse_qs(urlparse(self.path).query)
-            conn = sqlite3.connect(self.agi.db_path)
-            try:
-                if len(parts) >= 2:
-                    row = incidents.get(conn, int(parts[1]))
-                    self._send(200 if row else 404, {"incident": row})
-                elif query.get("status", ["open"])[0] == "all":
-                    self._send(200, {"incidents": incidents.list_all(conn)})
-                elif query.get("status", ["open"])[0] != "open":
-                    self._send(200, {"incidents": incidents.list_by_status(
-                        conn, query["status"][0])})
-                else:
-                    self._send(200, {"incidents": incidents.list_open(conn)})
             finally:
                 conn.close()
             return
