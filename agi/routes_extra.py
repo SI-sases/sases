@@ -7,11 +7,18 @@ from __future__ import annotations
 
 import sqlite3
 
-from . import backlog, operator, operator_events, optimizer, scheduler, verify
+from . import backlog, next_action, operator, operator_events, optimizer, scheduler, verify
 
 
 def handle_get(handler, path: str) -> bool:
     db = handler.agi.db_path
+    if path == "/next-action":
+        conn = sqlite3.connect(db)
+        try:
+            handler._send(200, next_action.next_task(conn))
+        finally:
+            conn.close()
+        return True
     if path.startswith("/optimizer/enqueue"):
         conn = sqlite3.connect(db)
         try:
@@ -56,6 +63,26 @@ def handle_get(handler, path: str) -> bool:
 
 def handle_post(handler, path: str, body: dict) -> bool:
     db = handler.agi.db_path
+    if path.startswith("/next-action/") and path.endswith("/dispatch"):
+        parts = [p for p in path.split("/") if p]
+        conn = sqlite3.connect(db)
+        try:
+            task = backlog.get(conn, int(parts[1]))
+            if not task or task.get("status") != "queued":
+                handler._send(409, {"ok": False, "error": "not queued"})
+                return True
+            agent_id = scheduler._spawn(task)
+            if not agent_id:
+                backlog.set_status(conn, int(task["id"]), "blocked", reason="spawn_failed")
+                next_action.mark(conn, int(task["id"]), "", "failed")
+                handler._send(502, {"ok": False, "error": "spawn failed"})
+                return True
+            backlog.set_status(conn, int(task["id"]), "running", agent_id=agent_id)
+            next_action.mark(conn, int(task["id"]), agent_id, "dispatched")
+            handler._send(200, {"ok": True, "task_id": int(task["id"]), "agent_id": agent_id})
+        finally:
+            conn.close()
+        return True
     if path == "/operator/chat":
         result = operator.chat(str(body.get("text") or ""),
                                int(body.get("session_id") or 0),
