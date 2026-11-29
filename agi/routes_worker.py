@@ -5,7 +5,7 @@ import json
 import sqlite3
 import time
 
-from . import worker
+from . import node_health, worker
 
 
 def handle_get(handler, path: str) -> bool:
@@ -35,6 +35,7 @@ def handle_post(handler, path: str, body: dict) -> bool:
                          "last_seen=excluded.last_seen,metrics_json=excluded.metrics_json",
                          (int(time.time()), json.dumps(body.get("metrics") or {}, ensure_ascii=False)))
             conn.commit()
+            node_health.restore_offline_queued(conn)
         finally:
             conn.close()
         handler._send(200, {"ok": True})

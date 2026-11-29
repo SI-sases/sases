@@ -1,7 +1,7 @@
 """POST /agents/* action routes."""
 from __future__ import annotations
 
-from . import agents, context_pack
+from . import agents, context_pack, node_health
 from .executor import execute
 from .package import TaskPackage
 
@@ -96,6 +96,10 @@ def handle_post(handler, path: str, body: dict) -> bool:
             handler._send(200, result)
             return
         if action == "spawn":
+            node_id = str(body.get("node_id") or "local")
+            if node_id in {"local", "desktop"} and not node_health.local_online(conn):
+                handler._send(409, {"ok": False, "error": "local_offline"})
+                return
             agent_id = agents.spawn(
                 conn, str(body.get("node_id") or "local"),
                 body.get("task") or {}, str(body.get("role") or "sub"),

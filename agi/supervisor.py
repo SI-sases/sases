@@ -12,7 +12,7 @@ import sqlite3
 import threading
 import time
 
-from . import agents, incidents, observability, repair, repair_grants
+from . import agents, incidents, node_health, observability, repair, repair_grants
 from .guard import stop_requested
 from . import heartbeat
 
@@ -77,6 +77,7 @@ def run_once(db_path: str) -> dict:
     try:
         heartbeat.touch("supervisor")
         repair_grants.cleanup(conn)
+        node_health.park_offline_queued(conn)
         with _SIGNAL_LOCK:
             signal_incident = detect_loop_signals(conn)
             if signal_incident:
