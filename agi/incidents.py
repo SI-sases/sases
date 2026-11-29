@@ -41,6 +41,8 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
     cols = {row[1] for row in conn.execute("PRAGMA table_info(agi_incidents)")}
     if "signal_json" not in cols:
         conn.execute("ALTER TABLE agi_incidents ADD COLUMN signal_json TEXT")
+    if "escalation_id" not in cols:
+        conn.execute("ALTER TABLE agi_incidents ADD COLUMN escalation_id INTEGER")
     try:
         conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS uniq_open_incident_agent "
                      "ON agi_incidents(agent_id) WHERE status='open'")
@@ -59,15 +61,16 @@ def classify(error: str) -> str:
 
 def create(conn: sqlite3.Connection, agent_id: str, node_id: str = "",
            goal: str = "", error: str = "", trace_id: str = "",
-           signal: dict | None = None) -> int:
+           signal: dict | None = None, escalation_id: int = 0) -> int:
     ensure_schema(conn)
     now = int(time.time())
     try:
         cur = conn.execute(
             "INSERT INTO agi_incidents(agent_id,node_id,goal,failure_type,error,trace_id,"
-            "signal_json,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?, 'open', ?, ?)",
+            "signal_json,escalation_id,status,created_at,updated_at) "
+            "VALUES(?,?,?,?,?,?,?,?, 'open', ?, ?)",
             (agent_id, node_id, goal, classify(error), error[:2000], trace_id,
-             json.dumps(signal or {}, ensure_ascii=False), now, now),
+             json.dumps(signal or {}, ensure_ascii=False), int(escalation_id or 0), now, now),
         )
         conn.commit()
         incident_id = int(cur.lastrowid)
@@ -82,6 +85,10 @@ def create(conn: sqlite3.Connection, agent_id: str, node_id: str = "",
                            (agent_id,)).fetchone()
         if not row:
             return 0
+        if escalation_id:
+            conn.execute("UPDATE agi_incidents SET escalation_id=? WHERE id=?",
+                         (int(escalation_id), int(row[0])))
+            conn.commit()
         try:
             from . import agent_trace
             agent_trace.link_incident(conn, agent_id, int(row[0]))
@@ -130,14 +137,26 @@ def diagnose(conn: sqlite3.Connection, incident_id: int, failure_type: str,
     return cur.rowcount > 0
 
 
+def set_escalation(conn: sqlite3.Connection, incident_id: int, escalation_id: int) -> bool:
+    ensure_schema(conn)
+    cur = conn.execute("UPDATE agi_incidents SET escalation_id=?,updated_at=? WHERE id=?",
+                       (int(escalation_id), int(time.time()), int(incident_id)))
+    conn.commit()
+    return cur.rowcount > 0
+
+
 def close(conn: sqlite3.Connection, incident_id: int, status: str = "resolved",
           plan: dict | None = None) -> bool:
     ensure_schema(conn)
     now = int(time.time())
+    row = conn.execute("SELECT escalation_id FROM agi_incidents WHERE id=?", (incident_id,)).fetchone()
     cur = conn.execute(
         "UPDATE agi_incidents SET status=?,repair_plan=?,updated_at=?,closed_at=? WHERE id=?",
         (status, json.dumps(plan or {}, ensure_ascii=False), now, now, incident_id),
     )
+    if row and row[0]:
+        conn.execute("UPDATE agi_escalations SET status='resolved',resolved_at=? "
+                     "WHERE id=? AND status='open'", (now, int(row[0])))
     conn.commit()
     return cur.rowcount > 0
 

@@ -7,7 +7,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-from . import agents, approvals, backlog, heartbeat, incidents
+from . import agents, approvals, backlog, escalation, heartbeat, incidents, notifications
 
 
 def snapshot(conn: sqlite3.Connection) -> dict:
@@ -15,9 +15,21 @@ def snapshot(conn: sqlite3.Connection) -> dict:
     incidents.ensure_schema(conn)
     backlog.ensure_schema(conn)
     approvals.ensure_schema(conn)
+    escalation.ensure_schema(conn)
+    notifications.ensure_schema(conn)
     agent_counts = dict(conn.execute("SELECT status,COUNT(*) FROM agi_agents GROUP BY status").fetchall())
     incident_counts = dict(conn.execute("SELECT status,COUNT(*) FROM agi_incidents GROUP BY status").fetchall())
     backlog_counts = dict(conn.execute("SELECT status,COUNT(*) FROM agi_backlog GROUP BY status").fetchall())
+    escalation_counts = dict(conn.execute("SELECT status,COUNT(*) FROM agi_escalations GROUP BY status").fetchall())
+    unread = conn.execute("SELECT COUNT(*) FROM agi_notifications WHERE read_at IS NULL").fetchone()[0]
+    failed_agents = [dict(row) for row in conn.execute(
+        "SELECT agent_id,name,node_id,updated_at,substr(result_json,1,200) AS error "
+        "FROM agi_agents WHERE status='failed' ORDER BY updated_at DESC LIMIT 5")]
+    recent_escalations = escalation.list_open(conn, 5)
+    failure_stats = [dict(row) for row in conn.execute(
+        "SELECT failure_type,COUNT(*) AS count FROM agi_incidents GROUP BY failure_type ORDER BY count DESC LIMIT 8")]
+    node_failures = [dict(row) for row in conn.execute(
+        "SELECT node_id,COUNT(*) AS count FROM agi_agents WHERE status='failed' GROUP BY node_id")]
     top = backlog.list_ready(conn, 5)
     return {
         "health": "ok",
@@ -30,6 +42,12 @@ def snapshot(conn: sqlite3.Connection) -> dict:
         },
         "agents": agent_counts,
         "incidents": incident_counts,
+        "escalations": escalation_counts,
+        "unread_notifications": int(unread),
+        "failed_agents": failed_agents,
+        "recent_escalations": recent_escalations,
+        "failure_stats": failure_stats,
+        "node_failures": node_failures,
         "backlog": backlog_counts,
         "pending_approvals": [
             {"id": a["id"], "tool": a["tool"], "description": a.get("description") or ""}
@@ -87,8 +105,20 @@ def markdown(state: dict) -> str:
         f"version: `{state.get('version')}`",
         f"agents: {counts('agents')}",
         f"incidents: {counts('incidents')}",
+        f"escalations: {counts('escalations')}",
+        f"unread_notifications: {state.get('unread_notifications', 0)}",
         f"backlog: {counts('backlog')}",
     ]
+    failed = state.get("failed_agents") or []
+    if failed:
+        lines += ["", "## 最近失败", ""]
+        for item in failed:
+            lines.append(f"- `{item.get('name')}` ({item.get('agent_id')}) {item.get('error')}")
+    esc = state.get("recent_escalations") or []
+    if esc:
+        lines += ["", "## 未处理升级", ""]
+        for item in esc:
+            lines.append(f"- #{item.get('id')} [{item.get('severity')}] {item.get('reason')}")
     top = state.get("top_backlog") or []
     blocked = state.get("blocked_backlog") or []
     if blocked:

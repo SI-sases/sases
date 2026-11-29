@@ -5,7 +5,7 @@ import json
 import sqlite3
 import time
 
-from . import escalation, platform_quota, notifications, agents as agents_store
+from . import escalation, incidents, platform_quota, notifications, agents as agents_store
 
 PLATFORM_LIMIT = ("upload limit", "quota", "daily limit", "上传上限", "每日上传", "上传次数", "达到上限", "次数限制", "limit reached", "platform_limit")
 LOGIN = ("login", "logged out", "unauthorized", "登录", "掉线")
@@ -114,16 +114,24 @@ def scan(conn: sqlite3.Connection, stale_seconds: int = 600,
         severity = "high"
         if status == "failed":
             updated = int(agent.get("updated_at") or 0)
-            if updated and time.time() - updated > recent_seconds:
-                continue
+            old = bool(updated and time.time() - updated > recent_seconds)
             err = str(agent.get("result_json") or "")[:500]
             kind = classify(err)
-            reason = f"子智能体失败 [{kind}] `{agent.get('name') or agent_id}` ({agent_id}): {err}"
+            name = str(agent.get("name") or agent_id)
+            consecutive = conn.execute(
+                "SELECT COUNT(*) FROM agi_agents WHERE status='failed' AND name=?", (name,)).fetchone()[0]
+            reason = f"子智能体失败 [{kind}] `{name}` ({agent_id}): {err}"
+            incident_id = incidents.create(
+                conn, agent_id, str(agent.get("node_id") or "local"),
+                str(agent.get("goal") or ""), err, str(agent.get("trace_id") or ""),
+                signal={"source": "monitor", "consecutive": int(consecutive)})
             if kind == "platform_limit" and "quota exhausted" not in err.lower():
                 platform = next((p for p in ("youtube", "douyin", "bilibili", "reddit")
-                                 if p in str(agent.get("name") or "").lower() or p in err.lower()), "unknown")
+                                 if p in name.lower() or p in err.lower()), "unknown")
                 platform_quota.record(conn, platform, err[:300])
-            severity = "critical" if kind in ("platform_limit", "login", "permission") else "high"
+            severity = "critical" if (kind in ("platform_limit", "login", "permission") or consecutive >= 3) else "high"
+            if old:
+                continue
         elif status == "needs_approval":
             reason = f"子智能体等待审批 `{agent.get('name') or agent_id}` ({agent_id})"
             severity = "medium"
@@ -139,15 +147,25 @@ def scan(conn: sqlite3.Connection, stale_seconds: int = 600,
             if last and time.time() - last > stale_seconds:
                 reason = f"子智能体可能卡死 `{agent.get('name') or agent_id}` ({agent_id})"
                 severity = "high"
-        if reason and _already_open(conn, agent_id):
+        if not reason:
             continue
-        if reason:
-            eid = escalation.create(conn, str(agent.get("node_id") or "local"), reason,
-                                    severity, json.dumps({"agent_id": agent_id}, ensure_ascii=False))
-            kind = "platform_limit" if "platform_limit" in reason else (
-                "login" if "login" in reason else ("permission" if "permission" in reason else (
-                    "timeout" if "timeout" in reason else "execution")))
-            notifications.create(conn, "⚠️ " + reason + "\n建议：" + recommendation(kind),
-                                 _conversation_id(agent), severity)
-            created.append({"id": eid, "agent_id": agent_id, "reason": reason, "severity": severity})
+        existing = conn.execute(
+            "SELECT id FROM agi_escalations WHERE status='open' AND reason LIKE ? LIMIT 1",
+            (f"%{agent_id}%",)).fetchone()
+        if existing:
+            if status == "failed" and incident_id:
+                incidents.set_escalation(conn, incident_id, int(existing[0]))
+            continue
+        eid = escalation.create(conn, str(agent.get("node_id") or "local"), reason,
+                                severity, json.dumps({"agent_id": agent_id}, ensure_ascii=False))
+        if status == "failed" and incident_id:
+            incidents.set_escalation(conn, incident_id, eid)
+        kind = "platform_limit" if "platform_limit" in reason else (
+            "login" if "login" in reason else ("permission" if "permission" in reason else (
+                "timeout" if "timeout" in reason else "execution")))
+        suffix = "\n连续失败：{} 次".format(consecutive) if status == "failed" and consecutive >= 3 else ""
+        notifications.create(conn, "⚠️ " + reason + "\n建议：" + recommendation(kind) + suffix,
+                             _conversation_id(agent), severity)
+        created.append({"id": eid, "agent_id": agent_id, "reason": reason,
+                        "severity": severity, "incident_id": incident_id if status == "failed" else 0})
     return created
