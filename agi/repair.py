@@ -9,7 +9,15 @@ import json
 import sqlite3
 import time
 
-from . import agent_trace, agents, incidents, repair_grants, retry_policy
+from . import agent_trace, agents, incidents, repair_grants, retry_ledger, retry_policy
+
+
+def _sub_retry(conn, incident, action):
+    attempt = int(incident.get("sub_attempts") or 0) + 1
+    retry_ledger.record(conn, incident["id"], "sub", action, attempt, result="scheduled")
+    conn.execute("UPDATE agi_incidents SET sub_attempts=COALESCE(sub_attempts,0)+1 WHERE id=?",
+                 (incident["id"],))
+    conn.commit()
 
 
 def apply(conn: sqlite3.Connection, incident: dict) -> dict:
@@ -29,6 +37,8 @@ def apply(conn: sqlite3.Connection, incident: dict) -> dict:
             ok = agents.requeue(conn, str(incident.get("agent_id") or ""))
             incidents.set_status(conn, incident["id"], "repairing" if ok else "escalated",
                                  attempts + 1)
+            if ok:
+                _sub_retry(conn, incident, "optimize_retry")
             return {"ok": bool(ok), "action": "optimize_retry", "attempts": attempts + 1}
         incidents.set_status(conn, incident["id"], "escalated", attempts)
         return {"ok": False, "action": "escalate", "reason": "unknown_exhausted"}
@@ -39,11 +49,15 @@ def apply(conn: sqlite3.Connection, incident: dict) -> dict:
             ok = agents.nudge_queued(conn, str(agent.get("agent_id") or ""))
             incidents.set_status(conn, incident["id"], "repairing" if ok else "escalated",
                                  attempts + 1)
+            if ok:
+                _sub_retry(conn, incident, "nudge_queued")
             return {"ok": bool(ok), "action": "nudge_queued", "attempts": attempts + 1}
         if status in {"active", "failed"}:
             ok = agents.requeue(conn, str(agent.get("agent_id") or ""))
             incidents.set_status(conn, incident["id"], "repairing" if ok else "escalated",
                                  attempts + 1)
+            if ok:
+                _sub_retry(conn, incident, "requeue_stalled")
             return {"ok": bool(ok), "action": "requeue_stalled", "attempts": attempts + 1}
         incidents.set_status(conn, incident["id"], "escalated", attempts)
         return {"ok": False, "action": "escalate", "reason": f"stalled_agent_{status or 'missing'}"}
@@ -80,6 +94,7 @@ def apply(conn: sqlite3.Connection, incident: dict) -> dict:
                          (json.dumps(task, ensure_ascii=False), int(time.time()), agent["agent_id"]))
             conn.commit()
             incidents.set_status(conn, incident["id"], "repairing", attempts + 1)
+            _sub_retry(conn, incident, "change_strategy")
             return {"ok": True, "action": "change_strategy", "attempts": attempts + 1,
                     "steps_before": len(steps), "steps_after": len(unique)}
         except Exception as exc:  # noqa: BLE001
@@ -93,6 +108,8 @@ def apply(conn: sqlite3.Connection, incident: dict) -> dict:
         ok = agents.requeue(conn, str(incident.get("agent_id") or ""))
         incidents.set_status(conn, incident["id"], "repairing" if ok else "escalated",
                              attempts + 1)
+        if ok:
+            _sub_retry(conn, incident, "retry")
         return {"ok": bool(ok), "action": "retry", "attempts": attempts + 1}
     incidents.set_status(conn, incident["id"], "escalated", attempts)
     return {"ok": False, "action": "escalate", "reason": "no repair rule"}

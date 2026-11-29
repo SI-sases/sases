@@ -175,3 +175,16 @@ def test_loop_with_no_duplicate_steps_drops_last_step(tmp_path):
     task = json.loads(agents.get_agent(conn, aid)["task_json"])
     assert len(task["steps"]) == 1
     conn.close()
+
+
+def test_retry_writes_sub_ledger(tmp_path):
+    from agi import retry_ledger
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    aid = agents.spawn(conn, "local", {"steps": [{"tool": "fs.read", "args": {}}]}, "sub", "", 60)
+    agents.finish(conn, aid, "failed", {"ok": False, "error": "selector: not found"})
+    iid = incidents.create(conn, aid, "local", "selector", "selector not found")
+    out = repair.apply(conn, incidents.get(conn, iid))
+    assert out["ok"] is True
+    rows = retry_ledger.list_for(conn, iid)
+    assert rows and rows[0]["level"] == "sub"
+    conn.close()
