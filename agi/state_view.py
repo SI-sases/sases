@@ -10,13 +10,14 @@ from pathlib import Path
 from . import agents, approvals, backlog, escalation, heartbeat, incidents, notifications
 
 
-def _rows(rows):
+def _rows(cursor):
+    cols = [d[0] for d in cursor.description]
     out = []
-    for row in rows:
+    for row in cursor:
         if hasattr(row, "keys"):
             out.append({k: row[k] for k in row.keys()})
         else:
-            out.append(dict(row))
+            out.append(dict(zip(cols, row)))
     return out
 
 
