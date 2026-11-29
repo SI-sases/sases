@@ -5,6 +5,11 @@ from pydantic import BaseModel
 from typing import Optional
 from ..db import db_cursor
 from .auth_routes import get_current_user
+import base64
+import hashlib
+import io
+import os
+from pathlib import Path as _Path
 
 router = APIRouter(tags=["user"])
 
@@ -40,7 +45,15 @@ async def get_user_profile(user_info = Depends(get_current_user)):
         row = cur.fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="用户不存在")
-        return dict(row)
+        data = dict(row)
+        try:
+            cur.execute("CREATE TABLE IF NOT EXISTS user_avatars (user_id INTEGER PRIMARY KEY, url TEXT, hash TEXT, updated_at TEXT)")
+            cur.execute("SELECT url FROM user_avatars WHERE user_id=?", (_uid,))
+            av = cur.fetchone()
+            data["avatar_url"] = av["url"] if av else ""
+        except Exception:
+            data["avatar_url"] = ""
+        return data
 
 @router.put("/user/profile")
 async def update_user_profile(body: UpdateProfileRequest, user_info = Depends(get_current_user)):
@@ -57,3 +70,37 @@ async def update_user_profile(body: UpdateProfileRequest, user_info = Depends(ge
         if body.signature is not None:
             cur.execute("UPDATE users SET signature=? WHERE id=?", (body.signature, _uid))
     return {"status": "updated"}
+
+
+class AvatarBody(BaseModel):
+    original_name: str = "avatar.jpg"
+    base64_data: str
+
+
+@router.post("/user/avatar")
+async def upload_avatar(body: AvatarBody, user_info=Depends(get_current_user)):
+    from PIL import Image
+    _uid = user_info.get("id", user_info.get("user_id")) if isinstance(user_info, dict) else user_info
+    try:
+        raw = base64.b64decode(body.base64_data)
+    except Exception:
+        raise HTTPException(status_code=400, detail="invalid base64")
+    if len(raw) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="avatar too large")
+    try:
+        image = Image.open(io.BytesIO(raw)).convert("RGB")
+        image.thumbnail((512, 512))
+        digest = hashlib.sha256(raw).hexdigest()[:16]
+        out_dir = _Path("uploads") / "avatars"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        name = f"u{_uid}_{digest}.jpg"
+        image.save(out_dir / name, "JPEG", quality=88, optimize=True)
+    except Exception:
+        raise HTTPException(status_code=400, detail="invalid image")
+    url = f"/uploads/avatars/{name}"
+    with db_cursor(commit=True) as cur:
+        cur.execute("CREATE TABLE IF NOT EXISTS user_avatars (user_id INTEGER PRIMARY KEY, url TEXT, hash TEXT, updated_at TEXT)")
+        cur.execute("INSERT INTO user_avatars(user_id,url,hash,updated_at) VALUES(?,?,?,datetime('now')) "
+                    "ON CONFLICT(user_id) DO UPDATE SET url=excluded.url,hash=excluded.hash,updated_at=excluded.updated_at",
+                    (_uid, url, digest))
+    return {"status": "updated", "avatar_url": url, "hash": digest}

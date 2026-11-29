@@ -86,6 +86,7 @@ export const api = {
   // 用户资料
   getUserProfile: () => request('/user/profile'),
   updateUserProfile: (data) => request('/user/profile', { method: 'PUT', body: JSON.stringify(data) }),
+  uploadAvatar: (data) => request('/user/avatar', { method: 'POST', body: JSON.stringify(data) }),
 
   // 模型管理
   listModels: () => request('/models/list'),

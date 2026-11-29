@@ -225,7 +225,7 @@ async function openPersonalInfo() {
   setTimeout(() => {
     const avatarEl = document.getElementById('personal-avatar');
     const avatarInput = document.getElementById('avatar-upload');
-    const savedAvatar = localStorage.getItem('sases_user_avatar') || '';
+    const savedAvatar = (profile && profile.avatar_url) || localStorage.getItem('sases_user_avatar') || '';
     if (savedAvatar && avatarEl) {
       avatarEl.style.backgroundImage = "url('" + savedAvatar + "')";
       avatarEl.textContent = '';
@@ -237,11 +237,19 @@ async function openPersonalInfo() {
         if (!file) return;
         if (file.size > 2 * 1024 * 1024) { alert('头像不能超过 2MB'); return; }
         const reader = new FileReader();
-        reader.onload = () => {
+        reader.onload = async () => {
           const url = String(reader.result || '');
-          localStorage.setItem('sases_user_avatar', url);
           avatarEl.style.backgroundImage = "url('" + url + "')";
           avatarEl.textContent = '';
+          try {
+            const res = await api.uploadAvatar({ original_name: file.name,
+              base64_data: url.split(',')[1] || '' });
+            const remote = res.avatar_url || url;
+            localStorage.setItem('sases_user_avatar', remote);
+            avatarEl.style.backgroundImage = "url('" + remote + "')";
+          } catch (e) {
+            localStorage.setItem('sases_user_avatar', url);
+          }
         };
         reader.readAsDataURL(file);
       };
