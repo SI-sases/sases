@@ -187,7 +187,8 @@ async function openPersonalInfo() {
 
   const contentHtml = `
     <div class="personal-info-header">
-      <div class="personal-info-avatar">${username.charAt(0).toUpperCase()}</div>
+      <div class="personal-info-avatar" id="personal-avatar" title="更换头像" style="cursor:pointer;overflow:hidden;background-size:cover;background-position:center;">${username.charAt(0).toUpperCase()}</div>
+      <input id="avatar-upload" type="file" accept="image/*" style="display:none;">
       <div class="personal-info-name">${username}</div>
       <div class="personal-info-id">${t('sases_id')}: ${sasesId}</div>
     </div>
@@ -222,6 +223,29 @@ async function openPersonalInfo() {
   window.openSubpage(t('personal_info'), contentHtml);
 
   setTimeout(() => {
+    const avatarEl = document.getElementById('personal-avatar');
+    const avatarInput = document.getElementById('avatar-upload');
+    const savedAvatar = localStorage.getItem('sases_user_avatar') || '';
+    if (savedAvatar && avatarEl) {
+      avatarEl.style.backgroundImage = "url('" + savedAvatar + "')";
+      avatarEl.textContent = '';
+    }
+    if (avatarEl && avatarInput) {
+      avatarEl.onclick = () => avatarInput.click();
+      avatarInput.onchange = () => {
+        const file = avatarInput.files && avatarInput.files[0];
+        if (!file) return;
+        if (file.size > 2 * 1024 * 1024) { alert('头像不能超过 2MB'); return; }
+        const reader = new FileReader();
+        reader.onload = () => {
+          const url = String(reader.result || '');
+          localStorage.setItem('sases_user_avatar', url);
+          avatarEl.style.backgroundImage = "url('" + url + "')";
+          avatarEl.textContent = '';
+        };
+        reader.readAsDataURL(file);
+      };
+    }
     document.getElementById('edit-nickname').onclick = async () => {
       const newName = await _showWxEditModal(t('nickname'), username);
       if (newName && newName.trim()) {

@@ -34,9 +34,14 @@ function escapeHtml(str) {
 
 // ========== 指令消息渲染 ==========
 function applyAvatar(el, role, senderName) {
-  const name = String(senderName || "");
-  if (role !== "user" && /(主 AGI|蓝鱼|大肥鱼|SASES)/.test(name)) {
-    el.style.backgroundImage = "url('/static/assets/blue-fish-avatar.svg')";
+  let url = "";
+  try {
+    url = role === "user"
+      ? localStorage.getItem("sases_user_avatar") || ""
+      : localStorage.getItem("sases_ai_avatar") || "";
+  } catch (e) {}
+  if (url) {
+    el.style.backgroundImage = "url('" + url + "')";
     el.style.backgroundSize = "cover";
     el.style.backgroundPosition = "center";
     el.style.backgroundRepeat = "no-repeat";
