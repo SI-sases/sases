@@ -58,6 +58,9 @@ class Handler(BaseHTTPRequestHandler):
         if not self._auth():
             self._send(401, {"error": "unauthorized"})
             return
+        from . import routes_extra
+        if routes_extra.handle_get(self, self.path):
+            return
         if self.path.startswith("/approvals/approved"):
             from . import approvals
             import sqlite3
@@ -348,6 +351,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             length = int(self.headers.get("Content-Length", "0"))
             body = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+            from . import routes_extra
+            if routes_extra.handle_post(self, self.path, body):
+                return
             if self.path.startswith("/leader/"):
                 from . import leader
                 import sqlite3
