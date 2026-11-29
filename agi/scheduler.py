@@ -7,11 +7,39 @@ import os
 import sqlite3
 import time
 
-from . import approvals, backlog, incidents, repair_grants, retention, sources, verify
+from . import approvals, backlog, incidents, optimization, repair_grants, retention, verify
 from .guard import stop_requested
 from . import heartbeat
 from .local_bridge import _call
 
+
+
+
+def _refill(conn, interval: int = 3600) -> int:
+    if os.environ.get("SASES_AUTO_OPTIMIZE_SOURCE", "1") != "1":
+        return 0
+    conn.execute("CREATE TABLE IF NOT EXISTS agi_source_state (key TEXT PRIMARY KEY, last_run INTEGER)")
+    if backlog.list_status(conn, "queued", 1):
+        return 0
+    try:
+        limit = int(os.environ.get("SASES_DAILY_OPTIMIZE_LIMIT", "3"))
+    except ValueError:
+        limit = 3
+    day_start = int(time.time()) - int(time.time()) % 86400
+    used = conn.execute(
+        "SELECT COUNT(*) FROM agi_backlog WHERE goal LIKE '优化%' AND created_at>=?",
+        (day_start,)).fetchone()[0]
+    if limit > 0 and int(used) >= limit:
+        return 0
+    row = conn.execute("SELECT last_run FROM agi_source_state WHERE key='optimization'").fetchone()
+    now = int(time.time())
+    if row and now - int(row[0]) < max(60, interval):
+        return 0
+    created = optimization.enqueue(conn)
+    conn.execute("INSERT INTO agi_source_state(key,last_run) VALUES('optimization',?) "
+                 "ON CONFLICT(key) DO UPDATE SET last_run=excluded.last_run", (now,))
+    conn.commit()
+    return len(created)
 
 def _spawn(task: dict) -> str:
     steps = json.loads(task.get("steps_json") or "[]")
@@ -63,7 +91,7 @@ def run_once(db_path: str, max_spawn: int = 5) -> dict:
     conn = sqlite3.connect(db_path)
     try:
         backlog.reap_claims(conn, 300)
-        sources.refill(conn)
+        _refill(conn)
         retention.cleanup()
         for task in backlog.list_status(conn, "waiting_approval", 50):
             if not task.get("approval_id"):
