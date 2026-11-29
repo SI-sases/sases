@@ -46,3 +46,10 @@ def finish(conn: sqlite3.Connection, command_id: int, result: dict) -> bool:
                        (json.dumps(result, ensure_ascii=False), int(time.time()), int(command_id)))
     conn.commit()
     return cur.rowcount > 0
+
+
+def owner(conn: sqlite3.Connection, command_id: int) -> str:
+    ensure_schema(conn)
+    row = conn.execute("SELECT client_id FROM agi_client_commands WHERE id=?",
+                       (int(command_id),)).fetchone()
+    return str(row[0]) if row else ""

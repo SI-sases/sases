@@ -149,6 +149,11 @@ def handle_post(handler, path: str, body: dict) -> bool:
         parts = [p for p in path.split("/") if p]
         conn = sqlite3.connect(db)
         try:
+            client = getattr(handler, "client", {}) or {}
+            owner = client_commands.owner(conn, int(parts[2]))
+            if client.get("client_id") and owner != client.get("client_id"):
+                handler._send(403, {"ok": False, "error": "forbidden"})
+                return True
             ok = client_commands.finish(conn, int(parts[2]), body)
             handler._send(200 if ok else 404, {"ok": ok})
         finally:
