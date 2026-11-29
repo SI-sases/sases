@@ -982,9 +982,12 @@ async function loadGroupMembers() {
     members.forEach(member => {
       const icon = member.member_type === 'agent' ? '🤖' : '👤';
       const displayName = member.display_name || t('gc_member');
+      const avatarStyle = member.avatar_url
+        ? `background-image:url('${member.avatar_url}');background-size:cover;background-position:center;`
+        : '';
       html += `
         <div class="member-grid-item" data-user-id="${member.user_id || ''}" data-agent-id="${member.agent_id || ''}">
-          <div class="member-grid-avatar">${icon}</div>
+          <div class="member-grid-avatar" style="${avatarStyle}">${member.avatar_url ? '' : icon}</div>
           <div class="member-grid-name">${displayName}</div>
         </div>
       `;

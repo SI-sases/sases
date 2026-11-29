@@ -295,10 +295,12 @@ def list_group_members(group_id: int):
         cur.execute("""
             SELECT gm.user_id, gm.agent_id, gm.role,
                    COALESCE(u.username, mc.name) as display_name,
+                   ua.url as avatar_url,
                    CASE WHEN gm.agent_id IS NOT NULL THEN 'agent' ELSE 'user' END as member_type
             FROM group_members gm
             LEFT JOIN users u ON gm.user_id = u.id
             LEFT JOIN model_configs mc ON gm.agent_id = mc.id
+            LEFT JOIN user_avatars ua ON gm.user_id = ua.user_id
             WHERE gm.group_id = ?
         """, (group_id,))
         rows = cur.fetchall()

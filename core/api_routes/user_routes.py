@@ -24,7 +24,9 @@ async def get_user_card(sases_id: str):
     """公开名片页：根据 sases_id 返回用户名、handle、display_name。"""
     with db_cursor() as cur:
         cur.execute(
-            "SELECT sases_id, handle, display_name FROM users WHERE sases_id = ?",
+            "SELECT u.sases_id, u.handle, u.display_name, "
+            "(SELECT url FROM user_avatars a WHERE a.user_id=u.id) AS avatar_url "
+            "FROM users u WHERE u.sases_id = ?",
             (sases_id,),
         )
         row = cur.fetchone()
@@ -34,6 +36,7 @@ async def get_user_card(sases_id: str):
         "sases_id": row["sases_id"],
         "handle": row["handle"],
         "display_name": row["display_name"],
+        "avatar_url": row["avatar_url"] or "",
     }
 
 @router.get("/user/profile")
