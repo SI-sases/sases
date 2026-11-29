@@ -115,6 +115,11 @@ async def operator_chat(body: dict, user_id: int = Depends(get_current_user)):
     })
 
 
+@router.post("/backlog/{task_id}/action")
+async def backlog_action(task_id: int, body: dict, user_id: int = Depends(get_current_user)):
+    return _main_request("POST", f"/backlog/{task_id}/action", body)
+
+
 @router.get("/backlog")
 async def backlog(user_id: int = Depends(get_current_user)):
     return _main_request("GET", "/backlog")

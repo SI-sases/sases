@@ -34,12 +34,23 @@ def _wait_agent(agent_id: str, timeout: int = 30) -> dict:
         return {"ok": False, "error": str(exc)}
 
 
-def _steer_agent(agent_id: str, text: str = "请继续执行当前任务") -> None:
+def _steer_agent(agent_id: str, text: str = "请继续执行当前任务",
+                 action: str = "retry") -> None:
     try:
         _call("POST", f"/agents/{agent_id}/messages",
-              {"message": text, "action": "retry"})
+              {"message": text, "action": action})
     except Exception:
         pass
+
+
+def _wait_with_steer(agent_id: str) -> dict:
+    waited = _wait_agent(agent_id)
+    if waited.get("timed_out"):
+        _steer_agent(agent_id, "重试当前失败步骤", "retry")
+        waited = _wait_agent(agent_id)
+        if waited.get("timed_out"):
+            _steer_agent(agent_id, "停止当前任务", "cancel")
+    return waited
 
 
 def _run_until_blocked(max_rounds: int = 5, session_id: int = 0) -> list:
@@ -59,9 +70,7 @@ def _run_until_blocked(max_rounds: int = 5, session_id: int = 0) -> list:
             finally:
                 conn.close()
         for agent_id in agents:
-            waited = _wait_agent(agent_id)
-            if waited.get("timed_out"):
-                _steer_agent(agent_id)
+            _wait_with_steer(agent_id)
         if result.get("stopped") or result.get("budget_exhausted"):
             break
     conn = sqlite3.connect(_db())
@@ -69,7 +78,7 @@ def _run_until_blocked(max_rounds: int = 5, session_id: int = 0) -> list:
         for task in backlog.list_status(conn, "running", 50):
             agent_id = str(task.get("agent_id") or "")
             if agent_id:
-                _wait_agent(agent_id)
+                _wait_with_steer(agent_id)
         scheduler.run_once(_db())
     finally:
         conn.close()

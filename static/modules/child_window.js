@@ -159,8 +159,27 @@ function renderPanel() {
       const score = (b.urgency||0)*40 + (b.impact||0)*30 + (b.priority||0)*20 - (b.effort||0)*10 - (b.risk||0)*20;
       return `<div class="child-agent-card"><div class="child-agent-top"><b>#${b.id}</b><span>${esc(b.status||'')}</span></div>` +
         `<div class="child-agent-desc">${esc(b.goal||'')}</div>` +
-        `<div class="child-agent-desc">score=${score} · ${esc(b.blocked_reason||'')}</div></div>`;
+        `<div class="child-agent-desc">score=${score} · ${esc(b.blocked_reason||'')}</div>` +
+        `<div><button data-bk="priority" data-id="${b.id}">+优先级</button> ` +
+        `<button data-bk="skip" data-id="${b.id}">跳过</button> ` +
+        `<button data-bk="retry" data-id="${b.id}">重试</button></div></div>`;
     }).join('') : '<div class="child-empty">Backlog 为空</div>';
+    body.querySelectorAll('[data-bk]').forEach((btn) => {
+      btn.onclick = async () => {
+        btn.disabled = true;
+        const id = btn.dataset.id;
+        const action = btn.dataset.bk;
+        const payload = action === 'priority' ? { action, priority: 9 } : { action };
+        try {
+          await fetch(`/agi/backlog/${id}/action`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token() },
+            body: JSON.stringify(payload)
+          });
+          await refreshChildWindow();
+        } catch (e) { btn.disabled = false; }
+      };
+    });
     return;
   }
   if (state.tab === 'overview') {
