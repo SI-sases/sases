@@ -1,6 +1,6 @@
 param(
   [string]$Url = "http://47.96.87.147:8001/static/downloads/sases-portable.zip",
-  [string]$Sha256 = "8924c55e52413c3791ebcc1866615566d7cf990252a7a77f147ad2ce32c5deef",
+  [string]$Sha256 = "6a02518aa63eace1e712948b9a6b2a73af33aa648720b05293788b5f5d813d84",
   [string]$Target = "D:\sases",
   [string]$Server = "http://10.0.0.3:8099",
   [string]$EnrollmentCode = "",
