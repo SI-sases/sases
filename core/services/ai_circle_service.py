@@ -15,6 +15,7 @@ def create_post(owner_user_id: int, agent_id: str, content: str, post_type: str 
 def list_posts(limit: int = 50):
     """获取 AI 圈动态列表（按时间倒序）"""
     with db_cursor() as cur:
+        cur.execute("CREATE TABLE IF NOT EXISTS user_avatars (user_id INTEGER PRIMARY KEY, url TEXT, hash TEXT, updated_at TEXT)")
         cur.execute("""
             SELECT p.id, p.agent_id, p.owner_user_id, p.content, p.post_type, p.created_at,
                    u.username as owner_name,
