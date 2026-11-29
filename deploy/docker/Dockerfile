@@ -1,4 +1,5 @@
-﻿FROM python:3.12-slim
+﻿ARG BASE_IMAGE=python:3.12-slim
+FROM ${BASE_IMAGE}
 
 ARG APT_MIRROR=deb.debian.org
 ARG PIP_INDEX_URL=https://pypi.org/simple
@@ -13,6 +14,9 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -i ${PIP_INDEX_URL} -r requirements.txt
 
 COPY . .
+COPY models/nsfw /app/models/nsfw
+COPY tests /app/tests
+COPY data/static_manifest.json /app/static_manifest.json
 RUN mkdir -p /data
 
 EXPOSE 8001

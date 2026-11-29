@@ -45,7 +45,15 @@ def status() -> dict:
         ok = path.is_file() and _verify_hash(path)
     except Exception:
         ok = False
-    return {"ready": bool(ok), "path": str(path), "hash_ok": bool(_hash_ok)}
+    version = ""
+    meta = path.parent / "MODEL.json"
+    if meta.is_file():
+        try:
+            version = str(json.loads(meta.read_text(encoding="utf-8")).get("version") or "")
+        except Exception:
+            pass
+    return {"ready": bool(ok), "path": str(path), "hash_ok": bool(_hash_ok),
+            "version": version}
 
 
 def _load():

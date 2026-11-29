@@ -61,6 +61,17 @@ def get_version():
     }
 
 
+def _static_manifest() -> dict:
+    from pathlib import Path
+    path = Path(os.environ.get("SASES_STATIC_MANIFEST", "/app/static_manifest.json"))
+    try:
+        import json
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return {"ok": True, "files": len(data.get("files") or {})}
+    except Exception:
+        return {"ok": False, "files": 0}
+
+
 @router.get("/health")
 def health():
     """Lightweight liveness/readiness probe for cron and uptime checks."""
@@ -92,9 +103,11 @@ def health():
         "tables": tables,
         "schema_version": schema_version,
         "node_id": os.environ.get("SASES_NODE_ID", "unknown"),
+        "version": os.environ.get("SASES_VERSION", "unknown"),
         "credit_protocol": credit_protocol.PROTOCOL,
         "error": error,
         "avatar_moderation": moderation,
+        "static_manifest": _static_manifest(),
     }
 
 

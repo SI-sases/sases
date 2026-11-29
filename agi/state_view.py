@@ -5,6 +5,7 @@ import json
 import os
 import sqlite3
 import time
+from pathlib import Path
 
 from . import agents, approvals, backlog, heartbeat, incidents
 
@@ -20,7 +21,7 @@ def snapshot(conn: sqlite3.Connection) -> dict:
     top = backlog.list_ready(conn, 5)
     return {
         "health": "ok",
-        "version": os.environ.get("SASES_VERSION", "hq58"),
+        "version": _version(),
         "services": {
             "agi": "active",
             "supervisor": _service("supervisor"),
@@ -41,6 +42,16 @@ def snapshot(conn: sqlite3.Connection) -> dict:
             for t in top
         ],
     }
+
+
+def _version() -> str:
+    path = Path(os.environ.get("SASES_VERSION_FILE", "data/version.txt"))
+    try:
+        if path.is_file():
+            return path.read_text(encoding="utf-8").strip() or "unknown"
+    except Exception:
+        pass
+    return os.environ.get("SASES_VERSION", "unknown")
 
 
 def _local_service(conn: sqlite3.Connection) -> str:

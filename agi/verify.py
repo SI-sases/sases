@@ -115,6 +115,17 @@ def verify(conn: sqlite3.Connection, task_id: int, tests: list[str] | None = Non
         checks.append({"name": "diff_secret_scan", "ok": False, "error": str(exc)})
 
     if tests:
+        tool = subprocess.run([sys.executable, "-m", "pytest", "--version"],
+                              capture_output=True, text=True, timeout=20)
+        if tool.returncode != 0:
+            checks.append({"name": "pytest_toolchain", "ok": False,
+                           "error": (tool.stderr or tool.stdout)[-500:]})
+            _restore(task_id, manifest)
+            result = {"ok": False, "status": "blocked", "changed": changed, "checks": checks}
+            conn.execute("UPDATE agi_verifications SET status='blocked',result_json=?,updated_at=? WHERE task_id=?",
+                         (json.dumps(result, ensure_ascii=False), int(time.time()), task_id))
+            conn.commit()
+            return result
         proc = subprocess.run([sys.executable, "-m", "pytest", *tests, "-q"], cwd=root,
                               capture_output=True, text=True, timeout=300)
         checks.append({"name": "pytest", "ok": proc.returncode == 0,

@@ -103,3 +103,9 @@ data/*.txt
 data/browser_snapshots/
 data/*.mp4
 data/write_probe_result.json
+
+models/nsfw/*.onnx
+
+models/nsfw/model.sha256
+
+data/static_manifest.json
