@@ -1,11 +1,11 @@
 import sqlite3
 
-from agi import backlog, optimization
+from agi import backlog, scheduler
 
 
 def test_enqueue_code_task_has_verify_fields(tmp_path):
     conn = sqlite3.connect(str(tmp_path / "agi.db"))
-    tid = optimization.enqueue_code_task(conn, "code fix", ["agi/optimizer.py"],
+    tid = scheduler.enqueue_code_task(conn, "code fix", ["agi/optimizer.py"],
                                          [{"tool": "fs.read", "args": {"path": "agi/optimizer.py"}}],
                                          ["tests/test_agi_optimizer.py"])
     row = backlog.get(conn, tid)

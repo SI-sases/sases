@@ -9,7 +9,7 @@ import os
 import sqlite3
 import threading
 
-from . import approvals, backlog, intent, operator_events, operator_loop, operator_store, optimization, optimizer, persona, scheduler, state_view
+from . import approvals, backlog, intent, operator_events, operator_loop, operator_store, optimizer, persona, scheduler, state_view
 from .local_bridge import _call
 
 
@@ -116,7 +116,7 @@ def chat(text: str, session_id: int = 0, user_id: int = 0,
                 lines.append("当前没有明确优化建议。")
             for item in result.get("suggestions") or []:
                 lines.append(f"- {item.get('failure_type')}: {item.get('suggestion')}")
-            created = optimization.enqueue(conn)
+            created = scheduler.enqueue(conn)
             pending = approvals.list_pending(conn, 10)
             if created:
                 lines += ["", "## 已安排", "", f"生成 {len(created)} 个待审批优化任务"]

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from . import backlog, operator, operator_events, optimization, optimizer, verify
+from . import backlog, operator, operator_events, optimizer, scheduler, verify
 
 
 def handle_get(handler, path: str) -> bool:
@@ -15,7 +15,7 @@ def handle_get(handler, path: str) -> bool:
     if path.startswith("/optimizer/enqueue"):
         conn = sqlite3.connect(db)
         try:
-            handler._send(200, {"ok": True, "created": optimization.enqueue(conn)})
+            handler._send(200, {"ok": True, "created": scheduler.enqueue(conn)})
         finally:
             conn.close()
         return True
@@ -66,7 +66,7 @@ def handle_post(handler, path: str, body: dict) -> bool:
     if path == "/optimization/task":
         conn = sqlite3.connect(db)
         try:
-            tid = optimization.enqueue_code_task(
+            tid = scheduler.enqueue_code_task(
                 conn, str(body.get("goal") or "code optimization"),
                 body.get("files") or [], body.get("steps") or [],
                 body.get("tests") or None)

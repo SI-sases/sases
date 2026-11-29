@@ -1,6 +1,6 @@
 import sqlite3
 
-from agi import operator, operator_store
+from agi import operator, operator_store, scheduler
 
 
 def test_operator_status_and_execute(tmp_path, monkeypatch):
@@ -36,11 +36,10 @@ def test_operator_waits_for_spawned_agents(tmp_path, monkeypatch):
 
 
 def test_optimization_enqueue_creates_approval_tasks(tmp_path, monkeypatch):
-    from agi import optimization
     import sqlite3
     db = str(tmp_path / "agi.db")
-    monkeypatch.setattr(optimization.optimizer, "analyze", lambda conn: {"suggestions": [{"failure_type": "loop", "suggestion": "fix"}]})
+    monkeypatch.setattr(scheduler.optimizer, "analyze", lambda conn: {"suggestions": [{"failure_type": "loop", "suggestion": "fix"}]})
     conn = sqlite3.connect(db)
-    ids = optimization.enqueue(conn)
+    ids = scheduler.enqueue(conn)
     assert len(ids) == 1
     conn.close()
