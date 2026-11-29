@@ -36,7 +36,11 @@ class Handler(BaseHTTPRequestHandler):
             self._send(404, {"error": "not_found"})
             return
         length = int(self.headers.get("Content-Length", "0"))
-        body = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+        try:
+            body = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+        except json.JSONDecodeError:
+            self._send(400, {"error": "invalid_json"})
+            return
         conn = sqlite3.connect(self.db)
         try:
             result = relay.submit(conn, body)

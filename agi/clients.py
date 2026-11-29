@@ -51,12 +51,17 @@ def rotate(conn: sqlite3.Connection, token: str) -> dict:
     return {"ok": True, "client_token": new_token}
 
 
-def audit_log(conn: sqlite3.Connection, client_id: str = "", limit: int = 100) -> list[dict]:
+def audit_log(conn: sqlite3.Connection, client_id: str = "", limit: int = 100,
+              tenant_id: str = "") -> list[dict]:
     ensure_schema(conn)
     if client_id:
         rows = conn.execute("SELECT client_id,tenant_id,action,detail,created_at "
                             "FROM agi_client_audit WHERE client_id=? ORDER BY id DESC LIMIT ?",
                             (client_id, limit)).fetchall()
+    elif tenant_id:
+        rows = conn.execute("SELECT client_id,tenant_id,action,detail,created_at "
+                            "FROM agi_client_audit WHERE tenant_id=? ORDER BY id DESC LIMIT ?",
+                            (tenant_id, limit)).fetchall()
     else:
         rows = conn.execute("SELECT client_id,tenant_id,action,detail,created_at "
                             "FROM agi_client_audit ORDER BY id DESC LIMIT ?", (limit,)).fetchall()

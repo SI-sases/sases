@@ -33,8 +33,10 @@ def handle_get(handler, path: str) -> bool:
         conn = sqlite3.connect(db)
         try:
             from urllib.parse import parse_qs, urlparse
-            cid = parse_qs(urlparse(path).query).get("client_id", [""])[0]
-            handler._send(200, {"audit": clients.audit_log(conn, cid)})
+            query = parse_qs(urlparse(path).query)
+            cid = query.get("client_id", [""])[0]
+            tenant = query.get("tenant_id", [""])[0]
+            handler._send(200, {"audit": clients.audit_log(conn, cid, tenant_id=tenant)})
         finally:
             conn.close()
         return True

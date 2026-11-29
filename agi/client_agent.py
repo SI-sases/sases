@@ -9,6 +9,7 @@ import urllib.request
 from pathlib import Path
 
 CONFIG = Path(os.environ.get("SASES_CLIENT_CONFIG", "data/client.json"))
+RESULT_QUEUE = Path("data/client_command_results.jsonl")
 
 
 def _call(server: str, method: str, path: str, body: dict | None = None,
@@ -64,6 +65,69 @@ def report(server: str, token: str, message: str, severity: str = "high",
                   "correlation_id": correlation_id}, token)
 
 
+def _queue_result(command_id: int, result: dict) -> None:
+    RESULT_QUEUE.parent.mkdir(parents=True, exist_ok=True)
+    with RESULT_QUEUE.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps({"id": command_id, "result": result}, ensure_ascii=False) + "\n")
+
+
+def _flush_results(server: str, token: str) -> None:
+    if not RESULT_QUEUE.exists():
+        return
+    kept = []
+    for line in RESULT_QUEUE.read_text(encoding="utf-8").splitlines():
+        try:
+            item = json.loads(line)
+            _call(server, "POST", f"/clients/commands/{item['id']}/finish",
+                  item["result"], token)
+        except Exception:
+            kept.append(line)
+    RESULT_QUEUE.write_text("\n".join(kept) + ("\n" if kept else ""), encoding="utf-8")
+
+
+def _status() -> dict:
+    try:
+        return json.loads(Path("client_version.json").read_text(encoding="utf-8"))
+    except Exception:
+        return {"version": ""}
+
+
+def _restart_client() -> dict:
+    import subprocess
+    import sys
+    port_file = Path("runtime_port.json")
+    if port_file.exists():
+        try:
+            pid = int(json.loads(port_file.read_text(encoding="utf-8")).get("pid") or 0)
+            if pid:
+                subprocess.run(["taskkill", "/PID", str(pid), "/F"],
+                               capture_output=True, timeout=10)
+        except Exception:
+            pass
+    subprocess.Popen([sys.executable, str(Path("scripts/run_forever.py"))],
+                     cwd=str(Path.cwd()),
+                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    return {"ok": True, "action": "restart_client"}
+
+
+def _update_client() -> dict:
+    from scripts.client_updater import check_and_apply
+    return check_and_apply(str(Path.cwd()))
+
+
+def _execute(command: dict) -> dict:
+    action = str(command.get("action"))
+    if action == "status":
+        return {"ok": True, "status": _status()}
+    if action == "report":
+        return {"ok": True, "action": "report"}
+    if action == "restart_client":
+        return _restart_client()
+    if action == "update_client":
+        return _update_client()
+    return {"ok": False, "error": f"unsupported action: {action}"}
+
+
 def once(server: str = "", health_url: str = "", auto: bool = False) -> dict:
     config = load_config()
     server = server or config.get("server") or os.environ.get("SASES_AGI_URL", "http://10.0.0.3:8099")
@@ -81,16 +145,21 @@ def once(server: str = "", health_url: str = "", auto: bool = False) -> dict:
     if not token:
         return {"ok": False, "status": "not_enrolled"}
     version = str(config.get("version") or "")
+    _flush_results(server, token)
     result = {"ok": True, "heartbeat": heartbeat(server, token, version)}
     try:
         commands = _call(server, "GET", "/clients/commands", token=token).get("commands") or []
     except Exception:
         commands = []
     for command in commands:
-        if str(command.get("action")) in ("status", "report"):
+        executed = _execute(command)
+        try:
             _call(server, "POST", f"/clients/commands/{command['id']}/finish",
-                  {"ok": True, "action": command.get("action")}, token)
-            result.setdefault("commands", []).append(command.get("action"))
+                  executed, token)
+        except Exception:
+            _queue_result(int(command["id"]), executed)
+        result.setdefault("commands", []).append({"action": command.get("action"),
+                                                  "result": executed})
     if health_url:
         try:
             with urllib.request.urlopen(health_url, timeout=10) as resp:
