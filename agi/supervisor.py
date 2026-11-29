@@ -12,7 +12,7 @@ import sqlite3
 import threading
 import time
 
-from . import agents, feedback, incidents, node_health, observability, repair, repair_grants, retry_ledger, retry_policy
+from . import agents, feedback, handoff, incidents, node_health, observability, repair, repair_grants, retry_ledger, retry_policy
 from .guard import stop_requested
 from . import heartbeat
 
@@ -121,9 +121,12 @@ def run_once(db_path: str) -> dict:
                                 result="ok" if applied.get("ok") else "failed",
                                 error=str(applied.get("reason") or ""))
             if not applied.get("ok"):
-                feedback.publish(conn, row.get("conversation_id"),
-                                                 incident_id=int(row["id"]),
-                                                 correlation_id=str(row.get("correlation_id") or ""))
+                if handoff.should_offer(updated):
+                    handoff.create(conn, updated)
+                else:
+                    feedback.publish(conn, row.get("conversation_id"),
+                                                     incident_id=int(row["id"]),
+                                                     correlation_id=str(row.get("correlation_id") or ""))
             return {"ok": True, "processed": 1, "incident_id": row["id"],
                     "failure_type": failure_type, "plan": plan, "repair": applied}
         repairing = incidents.list_by_status(conn, "repairing", 5)

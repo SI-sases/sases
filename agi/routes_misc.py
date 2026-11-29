@@ -4,10 +4,17 @@ from __future__ import annotations
 import sqlite3
 from urllib.parse import parse_qs, urlparse
 
-from . import escalation, feedback, leader, notifications, platform_quota
+from . import escalation, feedback, handoff, incidents, leader, notifications, platform_quota
 
 
 def handle_get(handler, path: str) -> bool:
+    if path == "/handoff/pending":
+        conn = sqlite3.connect(handler.agi.db_path)
+        try:
+            handler._send(200, {"items": handoff.pending(conn)})
+        finally:
+            conn.close()
+        return True
     if path == "/feedback":
         conn = sqlite3.connect(handler.agi.db_path)
         try:
@@ -150,6 +157,39 @@ def handle_post(handler, path: str, body: dict) -> bool:
             finally:
                 conn.close()
             return True
+    if path.startswith("/handoff/") and path.endswith("/claim"):
+        parts = [p for p in path.split("/") if p]
+        conn = sqlite3.connect(handler.agi.db_path)
+        try:
+            ok = handoff.claim(conn, int(parts[1]), str(body.get("owner") or "local-sases"),
+                               int(body.get("ttl") or 300))
+            handler._send(200 if ok else 409, {"ok": ok})
+        finally:
+            conn.close()
+        return True
+    if path.startswith("/handoff/") and path.endswith(("/resolve", "/fail")):
+        parts = [p for p in path.split("/") if p]
+        conn = sqlite3.connect(handler.agi.db_path)
+        try:
+            status = "succeeded" if parts[-1] == "resolve" else "failed"
+            ok = handoff.finish(conn, int(parts[1]), status)
+            if status == "succeeded":
+                row = conn.execute("SELECT incident_id FROM agi_incident_handoff WHERE id=?",
+                                   (int(parts[1]),)).fetchone()
+                if row:
+                    incidents.close(conn, int(row[0]), "resolved")
+            else:
+                row = conn.execute("SELECT incident_id FROM agi_incident_handoff WHERE id=?",
+                                   (int(parts[1]),)).fetchone()
+                if row:
+                    inc = incidents.get(conn, int(row[0])) or {}
+                    feedback.publish(conn, inc.get("conversation_id"),
+                                     incident_id=int(row[0]),
+                                     correlation_id=str(inc.get("correlation_id") or ""))
+            handler._send(200, {"ok": ok})
+        finally:
+            conn.close()
+        return True
     if path == "/feedback/ack":
         conn = sqlite3.connect(handler.agi.db_path)
         try:
