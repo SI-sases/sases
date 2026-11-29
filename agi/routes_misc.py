@@ -1,0 +1,110 @@
+"""Misc read routes: notifications, escalations, leader, nodes, events."""
+from __future__ import annotations
+
+import sqlite3
+from urllib.parse import parse_qs, urlparse
+
+from . import escalation, leader, notifications
+
+
+def handle_get(handler, path: str) -> bool:
+    if path.startswith("/notifications"):
+        q = parse_qs(urlparse(path).query)
+        conn = sqlite3.connect(handler.agi.db_path)
+        try:
+            cid = q.get("conversation_id", [None])[0]
+            rows = notifications.list_after(
+                conn, int(q.get("after", ["0"])[0]),
+                int(cid) if cid not in (None, "") else None)
+            handler._send(200, {"notifications": rows})
+        finally:
+            conn.close()
+        return True
+    if path.startswith("/escalations"):
+        conn = sqlite3.connect(handler.agi.db_path)
+        try:
+            handler._send(200, {"escalations": escalation.list_open(conn)})
+        finally:
+            conn.close()
+        return True
+    if path.startswith("/leader"):
+        scope = parse_qs(urlparse(path).query).get("scope", ["local"])[0]
+        conn = sqlite3.connect(handler.agi.db_path)
+        try:
+            handler._send(200, {"leader": leader.status(conn, scope)})
+        finally:
+            conn.close()
+        return True
+    if path.startswith("/nodes"):
+        conn = sqlite3.connect(handler.agi.db_path)
+        conn.row_factory = sqlite3.Row
+        try:
+            rows = conn.execute("SELECT * FROM agi_nodes ORDER BY last_seen DESC").fetchall()
+            handler._send(200, {"nodes": [dict(r) for r in rows]})
+        finally:
+            conn.close()
+        return True
+    if path.startswith("/events"):
+        limit = int(parse_qs(urlparse(path).query).get("limit", ["50"])[0])
+        conn = sqlite3.connect(handler.agi.db_path)
+        conn.row_factory = sqlite3.Row
+        try:
+            rows = conn.execute(
+                "SELECT id,node_id,type,severity,message,created_at FROM agi_events ORDER BY id DESC LIMIT ?",
+                (max(1, min(limit, 500)),)).fetchall()
+            handler._send(200, {"events": [dict(r) for r in rows]})
+        finally:
+            conn.close()
+        return True
+    return False
+
+
+def handle_post(handler, path: str, body: dict) -> bool:
+    if path.startswith("/leader/"):
+        action = path.rsplit("/", 1)[-1]
+        scope = str(body.get("scope") or "local")
+        owner = str(body.get("owner") or "")
+        ttl = int(body.get("ttl") or 60)
+        if not owner:
+            handler._send(400, {"error": "owner is required"})
+            return True
+        conn = sqlite3.connect(handler.agi.db_path)
+        try:
+            if action == "acquire":
+                ok = leader.acquire(conn, scope, owner, ttl)
+            elif action == "renew":
+                ok = leader.renew(conn, scope, owner, ttl)
+            elif action == "release":
+                ok = leader.release(conn, scope, owner)
+            else:
+                handler._send(404, {"error": "not found"})
+                return True
+            current = leader.status(conn, scope)
+        finally:
+            conn.close()
+        handler._send(200 if ok else 409, {"ok": ok, "leader": current})
+        return True
+    if path == "/escalations":
+        import json
+        conn = sqlite3.connect(handler.agi.db_path)
+        try:
+            reason = str(body.get("reason") or "agent failure")
+            eid = escalation.create(conn, str(body.get("node_id") or "local"), reason,
+                                    str(body.get("severity") or "high"),
+                                    json.dumps(body.get("evidence") or {}, ensure_ascii=False))
+            notifications.create_dedup(conn, "⚠️ " + reason,
+                                       body.get("conversation_id"),
+                                       str(body.get("severity") or "high"))
+            handler._send(200, {"ok": True, "escalation_id": eid})
+        finally:
+            conn.close()
+        return True
+    if path == "/notifications/read":
+        conn = sqlite3.connect(handler.agi.db_path)
+        try:
+            notifications.mark_read(conn, [int(i) for i in (body.get("ids") or [])])
+            handler._send(200, {"ok": True})
+        finally:
+            conn.close()
+        return True
+    return False

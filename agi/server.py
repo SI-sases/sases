@@ -58,10 +58,12 @@ class Handler(BaseHTTPRequestHandler):
         if not self._auth():
             self._send(401, {"error": "unauthorized"})
             return
-        from . import routes_core, routes_extra
+        from . import routes_core, routes_extra, routes_misc
         if routes_extra.handle_get(self, self.path):
             return
         if routes_core.handle_get(self, self.path):
+            return
+        if routes_misc.handle_get(self, self.path):
             return
         if self.path.startswith("/approvals/approved"):
             from . import approvals
@@ -96,22 +98,6 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 conn.close()
             return
-        if self.path.startswith("/notifications"):
-            from . import notifications
-            from urllib.parse import parse_qs, urlparse
-            import sqlite3
-            q = parse_qs(urlparse(self.path).query)
-            conn = sqlite3.connect(self.agi.db_path)
-            try:
-                cid = q.get("conversation_id", [None])[0]
-                rows = notifications.list_after(
-                    conn, int(q.get("after", ["0"])[0]),
-                    int(cid) if cid not in (None, "") else None,
-                )
-                self._send(200, {"notifications": rows})
-            finally:
-                conn.close()
-            return
         if self.path.startswith("/local-worker/status"):
             from . import worker
             import sqlite3
@@ -131,46 +117,6 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 conn.close()
             return
-        if self.path.startswith("/escalations"):
-            from . import escalation
-            import sqlite3
-            conn = sqlite3.connect(self.agi.db_path)
-            try:
-                self._send(200, {"escalations": escalation.list_open(conn)})
-            finally:
-                conn.close()
-            return
-        if self.path.startswith("/leader"):
-            from urllib.parse import parse_qs, urlparse
-            from . import leader
-            scope = parse_qs(urlparse(self.path).query).get("scope", ["local"])[0]
-            import sqlite3
-            conn = sqlite3.connect(self.agi.db_path)
-            try:
-                self._send(200, {"leader": leader.status(conn, scope)})
-            finally:
-                conn.close()
-            return
-        if self.path.startswith("/nodes"):
-            import sqlite3
-            conn = sqlite3.connect(self.agi.db_path)
-            conn.row_factory = sqlite3.Row
-            rows = conn.execute("SELECT * FROM agi_nodes ORDER BY last_seen DESC").fetchall()
-            conn.close()
-            self._send(200, {"nodes": [dict(r) for r in rows]})
-            return
-        if self.path.startswith("/events"):
-            limit = int(parse_qs(urlparse(self.path).query).get("limit", ["50"])[0])
-            import sqlite3
-            conn = sqlite3.connect(self.agi.db_path)
-            conn.row_factory = sqlite3.Row
-            rows = conn.execute(
-                "SELECT id,node_id,type,severity,message,created_at FROM agi_events ORDER BY id DESC LIMIT ?",
-                (max(1, min(limit, 500)),),
-            ).fetchall()
-            conn.close()
-            self._send(200, {"events": [dict(r) for r in rows]})
-            return
         self._send(404, {"error": "not found"})
 
     def do_POST(self) -> None:  # noqa: N802
@@ -183,34 +129,10 @@ class Handler(BaseHTTPRequestHandler):
             from . import routes_extra
             if routes_extra.handle_post(self, self.path, body):
                 return
-            from . import routes_core
+            from . import routes_core, routes_misc
             if routes_core.handle_post(self, self.path, body):
                 return
-            if self.path.startswith("/leader/"):
-                from . import leader
-                import sqlite3
-                action = self.path.rsplit("/", 1)[-1]
-                scope = str(body.get("scope") or "local")
-                owner = str(body.get("owner") or "")
-                ttl = int(body.get("ttl") or 60)
-                if not owner:
-                    self._send(400, {"error": "owner is required"})
-                    return
-                conn = sqlite3.connect(self.agi.db_path)
-                try:
-                    if action == "acquire":
-                        ok = leader.acquire(conn, scope, owner, ttl)
-                    elif action == "renew":
-                        ok = leader.renew(conn, scope, owner, ttl)
-                    elif action == "release":
-                        ok = leader.release(conn, scope, owner)
-                    else:
-                        self._send(404, {"error": "not found"})
-                        return
-                    current = leader.status(conn, scope)
-                finally:
-                    conn.close()
-                self._send(200 if ok else 409, {"ok": ok, "leader": current})
+            if routes_misc.handle_post(self, self.path, body):
                 return
             if self.path == "/local/heartbeat":
                 import sqlite3, time
@@ -237,33 +159,6 @@ class Handler(BaseHTTPRequestHandler):
                         str(body.get("goal") or ""), str(body.get("error") or ""),
                         str(body.get("trace_id") or ""), body.get("signal") or {})
                     self._send(200, {"ok": True, "incident_id": incident_id})
-                finally:
-                    conn.close()
-                return
-            if self.path == "/escalations":
-                from . import escalation, notifications
-                import sqlite3
-                conn = sqlite3.connect(self.agi.db_path)
-                try:
-                    reason = str(body.get("reason") or "agent failure")
-                    eid = escalation.create(conn, str(body.get("node_id") or "local"),
-                                            reason,
-                                            str(body.get("severity") or "high"),
-                                            json.dumps(body.get("evidence") or {}, ensure_ascii=False))
-                    notifications.create_dedup(conn, "⚠️ " + reason,
-                                               body.get("conversation_id"),
-                                               str(body.get("severity") or "high"))
-                    self._send(200, {"ok": True, "escalation_id": eid})
-                finally:
-                    conn.close()
-                return
-            if self.path == "/notifications/read":
-                from . import notifications
-                import sqlite3
-                conn = sqlite3.connect(self.agi.db_path)
-                try:
-                    notifications.mark_read(conn, [int(i) for i in (body.get("ids") or [])])
-                    self._send(200, {"ok": True})
                 finally:
                     conn.close()
                 return
