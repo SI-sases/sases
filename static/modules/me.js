@@ -225,7 +225,23 @@ async function openPersonalInfo() {
   setTimeout(() => {
     const avatarEl = document.getElementById('personal-avatar');
     const avatarInput = document.getElementById('avatar-upload');
-    const savedAvatar = (profile && profile.avatar_url) || localStorage.getItem('sases_user_avatar') || '';
+    let savedAvatar = (profile && profile.avatar_url) || localStorage.getItem('sases_user_avatar') || '';
+    if (profile && profile.avatar_url) {
+      localStorage.setItem('sases_user_avatar', profile.avatar_url);
+    } else if (savedAvatar.startsWith('data:') && profile) {
+      // migrate an old localStorage avatar to the backend once
+      api.uploadAvatar({ original_name: 'avatar.jpg',
+        base64_data: savedAvatar.split(',')[1] || '' }).then((res) => {
+        if (res && res.avatar_url) {
+          savedAvatar = res.avatar_url;
+          localStorage.setItem('sases_user_avatar', res.avatar_url);
+          if (avatarEl) {
+            avatarEl.style.backgroundImage = "url('" + res.avatar_url + "')";
+            avatarEl.textContent = '';
+          }
+        }
+      }).catch(() => {});
+    }
     if (savedAvatar && avatarEl) {
       avatarEl.style.backgroundImage = "url('" + savedAvatar + "')";
       avatarEl.textContent = '';
