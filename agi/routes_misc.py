@@ -113,6 +113,16 @@ def handle_post(handler, path: str, body: dict) -> bool:
     if path == "/observe":
         handler._send(200, handler.agi.run_once())
         return True
+    if path.startswith("/escalations/") and path.endswith("/resolve"):
+        parts = [p for p in path.split("/") if p]
+        if len(parts) >= 2:
+            conn = sqlite3.connect(handler.agi.db_path)
+            try:
+                ok = escalation.resolve(conn, int(parts[1]))
+                handler._send(200 if ok else 404, {"ok": ok})
+            finally:
+                conn.close()
+            return True
     if path == "/notifications/read":
         conn = sqlite3.connect(handler.agi.db_path)
         try:
