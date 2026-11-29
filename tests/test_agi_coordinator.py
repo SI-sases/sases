@@ -18,7 +18,7 @@ def test_temperature_conversion_keyword_reverse():
     assert result["module_id"] == "unit-converter"
     assert result["result"]["celsius"] == 30.0
 
-def test_no_matching_tool():
-    # 这个任务没有对应工具，应返回失败
+def test_no_matching_tool(monkeypatch):
+    monkeypatch.setattr(agi_coordinator, "_llm_select_tool", lambda *a, **k: None)
     result = agi_coordinator.execute_task("帮我分析股票市场趋势")
     assert result["success"] is False
