@@ -105,7 +105,10 @@ def chat(text: str, session_id: int = 0, user_id: int = 0,
                     "markdown": md, "mode": mode, "history": history}
         state = state_view.snapshot(conn)
         mode = persona.get_conversation_mode(conn, conversation_id, user_id)
-        kind = intent.classify_llm(text, history)
+        if text.strip().lower() in {"继续", "执行", "下一个", "开始", "跑", "go", "continue"}:
+            kind = "execute"
+        else:
+            kind = intent.classify_llm(text, history)
         if kind == "optimize":
             result = optimizer.analyze(conn)
             lines = ["## 优化建议", ""]
