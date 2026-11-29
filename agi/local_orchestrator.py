@@ -26,7 +26,7 @@ def _apply(server: str, token: str, item: dict) -> dict:
     return {"ok": True, "ignored": command}
 
 
-def once(server: str, token: str, owner: str = "local-orchestrator") -> dict:
+def once(server: str, token: str, owner: str = "local-orchestrator", node_id: str = "") -> dict:
     result = {"commands": 0, "dispatched": None}
     pending = _call(server, token, "GET", "/control/commands").get("items") or []
     for item in pending:
@@ -40,7 +40,8 @@ def once(server: str, token: str, owner: str = "local-orchestrator") -> dict:
         result["commands"] += 1
     if PAUSE_FILE.exists():
         return result
-    item = _call(server, token, "GET", "/next-action")
+    query = ("?node_id=" + node_id) if node_id else ""
+    item = _call(server, token, "GET", "/next-action" + query)
     if item.get("kind") == "task":
         dispatched = _call(server, token, "POST",
                             f"/next-action/{item['id']}/dispatch",
@@ -55,6 +56,7 @@ def main() -> int:
     parser.add_argument("--server", default=os.environ.get("SASES_AGI_URL", "http://10.0.0.3:8099"))
     parser.add_argument("--token", default=os.environ.get("SASES_AGI_TOKEN", ""))
     parser.add_argument("--owner", default="local-orchestrator")
+    parser.add_argument("--node-id", default=os.environ.get("SASES_NODE_ID", ""))
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--loop", action="store_true")
     parser.add_argument("--interval", type=int, default=30)
@@ -81,7 +83,7 @@ def main() -> int:
             return 0
     while True:
         try:
-            print(json.dumps(once(args.server, token, args.owner), ensure_ascii=False), flush=True)
+            print(json.dumps(once(args.server, token, args.owner, args.node_id), ensure_ascii=False), flush=True)
         except Exception as exc:  # noqa: BLE001
             print(json.dumps({"error": f"{type(exc).__name__}: {exc}"}, ensure_ascii=False), flush=True)
         if args.once:

@@ -22,7 +22,9 @@ def handle_get(handler, path: str) -> bool:
     if path == "/next-action":
         conn = sqlite3.connect(db)
         try:
-            handler._send(200, next_action.next_task(conn))
+            from urllib.parse import parse_qs, urlparse
+            node_id = parse_qs(urlparse(path).query).get("node_id", [""])[0]
+            handler._send(200, next_action.next_task(conn, node_id))
         finally:
             conn.close()
         return True

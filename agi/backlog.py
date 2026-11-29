@@ -28,6 +28,7 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
             attempts INTEGER NOT NULL DEFAULT 0,
             agent_id TEXT,
             blocked_reason TEXT,
+            node_id TEXT NOT NULL DEFAULT 'local',
             requires_approval INTEGER NOT NULL DEFAULT 0,
             approval_id INTEGER,
             grant_action TEXT,
@@ -41,7 +42,8 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
         """
     )
     cols = {row[1] for row in conn.execute("PRAGMA table_info(agi_backlog)")}
-    for name, ddl in (("requires_approval", "INTEGER NOT NULL DEFAULT 0"),
+    for name, ddl in (("node_id", "TEXT NOT NULL DEFAULT 'local'"),
+                      ("requires_approval", "INTEGER NOT NULL DEFAULT 0"),
                       ("approval_id", "INTEGER"), ("grant_action", "TEXT"),
                       ("verify", "INTEGER NOT NULL DEFAULT 0"), ("verify_files", "TEXT"),
                       ("verify_tests", "TEXT"), ("verify_health", "TEXT")):
@@ -61,15 +63,16 @@ def add(conn: sqlite3.Connection, goal: str, steps: list[dict], **kwargs) -> int
     now = int(time.time())
     cur = conn.execute(
         "INSERT INTO agi_backlog(goal,steps_json,priority,urgency,impact,effort,risk,"
-        "requires_account,privacy_level,deadline,requires_approval,grant_action,"
+        "requires_account,privacy_level,deadline,node_id,requires_approval,grant_action,"
         "verify,verify_files,verify_tests,verify_health,created_at,updated_at) "
-        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (goal, json.dumps(steps, ensure_ascii=False), int(kwargs.get("priority") or 0),
          int(kwargs.get("urgency") or 0), int(kwargs.get("impact") or 0),
          int(kwargs.get("effort") or 0), int(kwargs.get("risk") or 0),
          1 if kwargs.get("requires_account") else 0,
          str(kwargs.get("privacy_level") or "normal"),
-         kwargs.get("deadline"), 1 if kwargs.get("requires_approval") else 0,
+         kwargs.get("deadline"), str(kwargs.get("node_id") or "local"),
+         1 if kwargs.get("requires_approval") else 0,
          str(kwargs.get("grant_action") or ""),
          1 if kwargs.get("verify") else 0,
          json.dumps(kwargs.get("verify_files") or [], ensure_ascii=False) if kwargs.get("verify_files") else "",

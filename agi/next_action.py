@@ -23,9 +23,11 @@ def _recent(conn: sqlite3.Connection, task_id: int, cooldown: int = 1800) -> boo
     return bool(row)
 
 
-def next_task(conn: sqlite3.Connection) -> dict:
+def next_task(conn: sqlite3.Connection, node_id: str = "") -> dict:
     ensure_schema(conn)
     for task in backlog.list_ready(conn, 100):
+        if node_id and str(task.get("node_id") or "local") != node_id:
+            continue
         if int(task.get("requires_account") or 0):
             continue
         if int(task.get("requires_approval") or 0):

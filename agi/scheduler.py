@@ -43,7 +43,8 @@ def _refill(conn, interval: int = 3600) -> int:
 
 def _spawn(task: dict) -> str:
     steps = json.loads(task.get("steps_json") or "[]")
-    body = {"node_id": "server" if task.get("verify") else "local", "role": "sub", "name": "backlog: " + str(task.get("goal") or "")[:60],
+    body = {"node_id": task.get("node_id") or ("server" if task.get("verify") else "local"),
+            "role": "sub", "name": "backlog: " + str(task.get("goal") or "")[:60],
             "goal": str(task.get("goal") or ""), "status": "queued", "ttl": 600,
             "task": {"steps": steps}}
     result = _call("POST", "/agents/spawn", body)
