@@ -36,7 +36,13 @@ SASES_AVATAR_MODERATION=none
 先备份：
 
 ```bash
-sqlite3 /data/users.db ".backup '/data/backups/users-pre-hq97.db'"
+python3 - <<'PY'
+import sqlite3
+src = sqlite3.connect("/data/users.db")
+dst = sqlite3.connect("/data/backups/users-pre-hq97.db")
+with dst:
+    src.backup(dst)
+PY
 ```
 
 迁移：

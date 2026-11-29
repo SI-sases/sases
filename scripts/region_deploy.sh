@@ -15,7 +15,15 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$DATA_DIR/backups"
 
 if [ -f "$DATA_DIR/users.db" ]; then
-  sqlite3 "$DATA_DIR/users.db" ".backup '$DATA_DIR/backups/users-pre-$VERSION-$STAMP.db'"
+  python3 - "$DATA_DIR/users.db" "$DATA_DIR/backups/users-pre-$VERSION-$STAMP.db" <<'PY'
+import sqlite3, sys
+src = sqlite3.connect(sys.argv[1])
+dst = sqlite3.connect(sys.argv[2])
+with dst:
+    src.backup(dst)
+dst.close()
+src.close()
+PY
   echo "backup: $DATA_DIR/backups/users-pre-$VERSION-$STAMP.db"
 fi
 
