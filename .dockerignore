@@ -1,2 +1,5 @@
 models/nsfw/*.onnx
 models/nsfw/model.sha256
+static/**/*.bak*
+static/downloads
+static/assets/blue-fish-avatar.svg
