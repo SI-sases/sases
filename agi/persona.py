@@ -51,8 +51,7 @@ def render(state: dict, markdown: str, mode: str = "work") -> str:
     backlog = state.get("backlog") or {}
     active = agents.get("active", 0)
     open_inc = incidents.get("open", 0)
-    return ("🐟 我先去鱼塘里看一眼\n\n"
-            f"现在 {active} 条鱼在游，"
-            f"{open_inc} 条卡鳃，"
-            f"鱼食还剩 {sum(backlog.values())} 份。\n\n"
-            "我先把能喂的喂了，卡鳃的送鱼医生。")
+    prefix = (f"🐟 现在 {active} 条鱼在游，"
+              f"{open_inc} 条卡鳃，"
+              f"鱼食还剩 {sum(backlog.values())} 份。\n\n")
+    return prefix + markdown
