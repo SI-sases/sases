@@ -147,38 +147,6 @@ function renderPanel() {
   document.querySelectorAll('.child-tab').forEach((b) => {
     b.classList.toggle('active', b.dataset.childTab === state.tab);
   });
-  if (state.tab === 'fish') {
-    if (!document.getElementById('fish-tank-style')) {
-      const st = document.createElement('style');
-      st.id = 'fish-tank-style';
-      st.textContent = `
-        .fish-tank{position:relative;height:280px;overflow:hidden;border-radius:14px;
-          background:linear-gradient(180deg,#dff3ff 0%,#89c9f0 60%,#3a7fb5 100%);margin:8px 0;}
-        .fish-tank .bubble{position:absolute;bottom:-20px;width:6px;height:6px;border-radius:50%;
-          background:rgba(255,255,255,.7);animation:bubble 6s linear infinite;}
-        @keyframes bubble{to{transform:translateY(-300px);opacity:0}}
-        .tank-fish{position:absolute;left:-60px;width:54px;height:26px;animation:swim linear infinite;}
-        .tank-fish .body{display:block;width:30px;height:20px;border-radius:50% 60% 60% 50%;
-          background:#2f6fa8;box-shadow:inset 0 0 0 2px rgba(255,255,255,.25);}
-        .tank-fish .tail{position:absolute;right:2px;top:6px;width:0;height:0;
-          border-top:9px solid transparent;border-bottom:9px solid transparent;border-left:14px solid #2f6fa8;}
-        .tank-fish[data-state="queued"]{opacity:.55;animation-duration:22s !important;}
-        .tank-fish[data-state="needs_approval"] .body{background:#d99b2b;}
-        .tank-fish[data-state="failed"] .body,.tank-fish[data-state="cancelled"] .body{background:#8b6f6f;opacity:.6;}
-        @keyframes swim{from{transform:translateX(0)}to{transform:translateX(calc(100% + 620px))}}
-        @media (prefers-reduced-motion: reduce){.tank-fish,.fish-tank .bubble{animation:none !important}}
-      `;
-      document.head.appendChild(st);
-    }
-    const fish = (state.overview || []).map((a, i) => {
-      const st = String(a.status || 'queued');
-      const top = 24 + (i % 5) * 42;
-      return `<div class="tank-fish" data-state="${esc(st)}" style="top:${top}px;animation-duration:${12 + (i % 4) * 3}s;animation-delay:-${i * 2}s" title="${esc(a.agent_id||'')}"><span class="body"></span><span class="tail"></span></div>`;
-    }).join('');
-    const food = (state.backlog || []).map((b) => `<span style="display:inline-block;margin:2px;padding:2px 6px;border-radius:10px;background:#fff;opacity:.85;font-size:11px">🫧 #${b.id}</span>`).join('');
-    body.innerHTML = `<div class="child-agent-desc">鱼缸 · ${state.overview.length} 条鱼 · ${state.backlog.length} 份鱼食</div><div class="fish-tank">${fish}<span class="bubble" style="left:20%"></span><span class="bubble" style="left:55%;animation-delay:2s"></span><span class="bubble" style="left:80%;animation-delay:4s"></span></div><div>${food || '<span class="child-empty">没有鱼食</span>'}</div>`;
-    return;
-  }
   if (state.tab === 'backlog') {
     const rows = state.backlog || [];
     body.innerHTML = rows.length ? rows.map((b) => {
