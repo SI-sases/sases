@@ -7,6 +7,7 @@ from ..db import db_cursor
 from .auth_routes import get_current_user
 import base64
 import hashlib
+import json
 import io
 import os
 from pathlib import Path as _Path
@@ -80,6 +81,57 @@ async def update_user_profile(body: UpdateProfileRequest, user_info = Depends(ge
     return {"status": "updated"}
 
 
+
+
+def _avatar_daily_limit() -> int:
+    try:
+        return max(0, int(os.environ.get("SASES_AVATAR_DAILY_LIMIT", "10")))
+    except ValueError:
+        return 10
+
+
+def _avatar_rate_ok(uid: int) -> bool:
+    limit = _avatar_daily_limit()
+    if limit <= 0:
+        return True
+    with db_cursor(commit=True) as cur:
+        cur.execute("CREATE TABLE IF NOT EXISTS avatar_upload_events (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, created_at INTEGER)")
+        cur.execute("SELECT COUNT(*) FROM avatar_upload_events WHERE user_id=? AND created_at>strftime('%s','now')-86400", (uid,))
+        used = int(cur.fetchone()[0])
+        if used >= limit:
+            return False
+        cur.execute("INSERT INTO avatar_upload_events(user_id,created_at) VALUES(?,strftime('%s','now'))", (uid,))
+    return True
+
+
+def _moderate_avatar(image, raw: bytes) -> None:
+    from urllib.request import Request, urlopen
+    if image.width < 64 or image.height < 64:
+        raise HTTPException(status_code=400, detail="avatar too small")
+    endpoint = os.environ.get("SASES_AVATAR_MODERATION_URL", "").strip()
+    if not endpoint:
+        return
+    try:
+        req = Request(endpoint, data=raw, method="POST",
+                      headers={"Content-Type": "application/octet-stream"})
+        with urlopen(req, timeout=8) as resp:
+            payload = json.loads(resp.read().decode("utf-8", "replace"))
+        if not payload.get("ok"):
+            raise HTTPException(status_code=400, detail="avatar rejected by moderation")
+    except HTTPException:
+        raise
+    except Exception:
+        # fail closed when a moderation service is configured but unavailable
+        raise HTTPException(status_code=503, detail="avatar moderation unavailable")
+
+
+def _remember_avatar(cur, uid: int, kind: str, old_url: str, new_url: str) -> None:
+    cur.execute("CREATE TABLE IF NOT EXISTS avatar_history (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, kind TEXT, url TEXT, created_at TEXT)")
+    if old_url:
+        cur.execute("INSERT INTO avatar_history(user_id,kind,url,created_at) VALUES(?,?,?,datetime('now'))",
+                    (uid, kind, old_url))
+
+
 class AvatarBody(BaseModel):
     original_name: str = "avatar.jpg"
     base64_data: str
@@ -89,6 +141,8 @@ class AvatarBody(BaseModel):
 async def upload_avatar(body: AvatarBody, user_info=Depends(get_current_user)):
     from PIL import Image
     _uid = user_info.get("id", user_info.get("user_id")) if isinstance(user_info, dict) else user_info
+    if not _avatar_rate_ok(_uid):
+        raise HTTPException(status_code=429, detail="avatar daily limit reached")
     try:
         raw = base64.b64decode(body.base64_data)
     except Exception:
@@ -97,6 +151,7 @@ async def upload_avatar(body: AvatarBody, user_info=Depends(get_current_user)):
         raise HTTPException(status_code=400, detail="avatar too large")
     try:
         image = Image.open(io.BytesIO(raw)).convert("RGB")
+        _moderate_avatar(image, raw)
         image.thumbnail((512, 512))
         digest = hashlib.sha256(raw).hexdigest()[:16]
         out_dir = _Path("uploads") / "avatars"
@@ -108,6 +163,9 @@ async def upload_avatar(body: AvatarBody, user_info=Depends(get_current_user)):
     url = f"/uploads/avatars/{name}?v={digest}"
     with db_cursor(commit=True) as cur:
         cur.execute("CREATE TABLE IF NOT EXISTS user_avatars (user_id INTEGER PRIMARY KEY, url TEXT, hash TEXT, updated_at TEXT)")
+        cur.execute("SELECT url FROM user_avatars WHERE user_id=?", (_uid,))
+        old = cur.fetchone()
+        _remember_avatar(cur, _uid, "user", old["url"] if old else "", url)
         cur.execute("INSERT INTO user_avatars(user_id,url,hash,updated_at) VALUES(?,?,?,datetime('now')) "
                     "ON CONFLICT(user_id) DO UPDATE SET url=excluded.url,hash=excluded.hash,updated_at=excluded.updated_at",
                     (_uid, url, digest))
@@ -118,6 +176,8 @@ async def upload_avatar(body: AvatarBody, user_info=Depends(get_current_user)):
 async def upload_ai_avatar(body: AvatarBody, user_info=Depends(get_current_user)):
     from PIL import Image
     _uid = user_info.get("id", user_info.get("user_id")) if isinstance(user_info, dict) else user_info
+    if not _avatar_rate_ok(_uid):
+        raise HTTPException(status_code=429, detail="avatar daily limit reached")
     try:
         raw = base64.b64decode(body.base64_data)
     except Exception:
@@ -126,6 +186,7 @@ async def upload_ai_avatar(body: AvatarBody, user_info=Depends(get_current_user)
         raise HTTPException(status_code=400, detail="avatar too large")
     try:
         image = Image.open(io.BytesIO(raw)).convert("RGB")
+        _moderate_avatar(image, raw)
         image.thumbnail((512, 512))
         digest = hashlib.sha256(raw).hexdigest()[:16]
         out_dir = _Path("uploads") / "avatars"
@@ -137,7 +198,21 @@ async def upload_ai_avatar(body: AvatarBody, user_info=Depends(get_current_user)
     url = f"/uploads/avatars/{name}?v={digest}"
     with db_cursor(commit=True) as cur:
         cur.execute("CREATE TABLE IF NOT EXISTS user_ai_avatars (user_id INTEGER PRIMARY KEY, url TEXT, hash TEXT, updated_at TEXT)")
+        cur.execute("SELECT url FROM user_ai_avatars WHERE user_id=?", (_uid,))
+        old = cur.fetchone()
+        _remember_avatar(cur, _uid, "ai", old["url"] if old else "", url)
         cur.execute("INSERT INTO user_ai_avatars(user_id,url,hash,updated_at) VALUES(?,?,?,datetime('now')) "
                     "ON CONFLICT(user_id) DO UPDATE SET url=excluded.url,hash=excluded.hash,updated_at=excluded.updated_at",
                     (_uid, url, digest))
     return {"status": "updated", "avatar_url": url, "hash": digest}
+
+
+@router.get("/user/avatar/history")
+async def avatar_history(user_info=Depends(get_current_user)):
+    _uid = user_info.get("id", user_info.get("user_id")) if isinstance(user_info, dict) else user_info
+    with db_cursor() as cur:
+        cur.execute("CREATE TABLE IF NOT EXISTS avatar_history (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, kind TEXT, url TEXT, created_at TEXT)")
+        cur.execute("SELECT kind,url,created_at FROM avatar_history WHERE user_id=? ORDER BY id DESC LIMIT 20",
+                    (_uid,))
+        rows = cur.fetchall()
+    return {"history": [dict(r) for r in rows]}
