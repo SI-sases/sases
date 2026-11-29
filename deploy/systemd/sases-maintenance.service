@@ -1,0 +1,9 @@
+[Unit]
+Description=SASES maintenance (offline queues, duplicates, retention)
+After=network.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/sases-agi
+ExecStart=/usr/bin/python3 scripts/maintenance.py --db data/agi.db --days 30 --offline-age 120 --apply --backup
+Nice=10
