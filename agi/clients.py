@@ -15,12 +15,34 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
         "created_at INTEGER NOT NULL, last_seen INTEGER)"
     )
     conn.execute(
+        "CREATE TABLE IF NOT EXISTS agi_client_audit ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, client_id TEXT, tenant_id TEXT, "
+        "action TEXT NOT NULL, detail TEXT, created_at INTEGER NOT NULL)"
+    )
+    conn.execute(
         "CREATE TABLE IF NOT EXISTS agi_enrollments ("
         "id INTEGER PRIMARY KEY AUTOINCREMENT, code_hash TEXT UNIQUE NOT NULL, "
         "tenant_id TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0, client_id TEXT, "
         "created_at INTEGER NOT NULL, used_at INTEGER)"
     )
     conn.commit()
+
+
+def audit(conn: sqlite3.Connection, client_id: str, tenant_id: str,
+          action: str, detail: str = "") -> None:
+    ensure_schema(conn)
+    conn.execute("INSERT INTO agi_client_audit(client_id,tenant_id,action,detail,created_at) "
+                 "VALUES(?,?,?,?,?)", (client_id, tenant_id, action, detail, int(time.time())))
+    conn.commit()
+
+
+def allow_report(conn: sqlite3.Connection, client_id: str, limit: int = 60,
+                 window: int = 60) -> bool:
+    ensure_schema(conn)
+    count = conn.execute("SELECT COUNT(*) FROM agi_client_audit WHERE client_id=? "
+                         "AND action='report' AND created_at>?",
+                         (client_id, int(time.time()) - window)).fetchone()[0]
+    return int(count) < limit
 
 
 def _hash(value: str) -> str:
@@ -52,6 +74,7 @@ def enroll(conn: sqlite3.Connection, code: str, client_id: str,
     conn.execute("UPDATE agi_enrollments SET used=1,client_id=?,used_at=? WHERE id=?",
                  (client_id, int(time.time()), row[0]))
     conn.commit()
+    audit(conn, client_id, row[1], "enroll")
     return {"ok": True, "client_id": client_id, "tenant_id": row[1], "client_token": token}
 
 
@@ -75,12 +98,18 @@ def heartbeat(conn: sqlite3.Connection, token: str, version: str = "") -> dict:
                  "last_seen=? WHERE client_id=?",
                  (version, int(time.time()), client["client_id"]))
     conn.commit()
+    audit(conn, client["client_id"], client["tenant_id"], "heartbeat")
     return {"ok": True, **client}
 
 
-def list_clients(conn: sqlite3.Connection) -> list[dict]:
+def list_clients(conn: sqlite3.Connection, tenant_id: str = "") -> list[dict]:
     ensure_schema(conn)
-    rows = conn.execute("SELECT client_id,tenant_id,node_id,version,status,last_seen "
-                        "FROM agi_clients ORDER BY client_id").fetchall()
+    if tenant_id:
+        rows = conn.execute("SELECT client_id,tenant_id,node_id,version,status,last_seen "
+                            "FROM agi_clients WHERE tenant_id=? ORDER BY client_id",
+                            (tenant_id,)).fetchall()
+    else:
+        rows = conn.execute("SELECT client_id,tenant_id,node_id,version,status,last_seen "
+                            "FROM agi_clients ORDER BY client_id").fetchall()
     keys = ("client_id", "tenant_id", "node_id", "version", "status", "last_seen")
     return [dict(zip(keys, row)) for row in rows]

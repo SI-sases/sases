@@ -15,7 +15,9 @@ def handle_get(handler, path: str) -> bool:
     if path == "/clients":
         conn = sqlite3.connect(db)
         try:
-            handler._send(200, {"clients": clients.list_clients(conn)})
+            from urllib.parse import parse_qs, urlparse
+            tenant = parse_qs(urlparse(path).query).get("tenant_id", [""])[0]
+            handler._send(200, {"clients": clients.list_clients(conn, tenant)})
         finally:
             conn.close()
         return True

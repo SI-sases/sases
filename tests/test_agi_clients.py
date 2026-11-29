@@ -21,3 +21,23 @@ def test_feedback_keeps_client_scope(tmp_path):
     row = conn.execute("SELECT client_id,tenant_id FROM agi_feedback_outbox WHERE id=?", (fid,)).fetchone()
     assert row == ("client-1", "tenant-a")
     conn.close()
+
+
+def test_relay_dedupe(tmp_path):
+    from agi import relay
+    conn = sqlite3.connect(str(tmp_path / "relay.db"))
+    body = {"correlation_id": "relay:1", "message": "x"}
+    assert relay.submit(conn, body)["ok"] is True
+    assert relay.submit(conn, body).get("duplicate") is True
+    conn.close()
+
+
+def test_client_rate_limit(tmp_path):
+    from agi import clients
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    code = clients.create_enrollment(conn, "t")
+    clients.enroll(conn, code, "c", "n")
+    for _ in range(3):
+        clients.audit(conn, "c", "t", "report")
+    assert clients.allow_report(conn, "c", limit=3) is False
+    conn.close()

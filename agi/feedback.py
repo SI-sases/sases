@@ -4,7 +4,7 @@ from __future__ import annotations
 import sqlite3
 import time
 
-from . import agents, approvals, escalation, incidents, notifications
+from . import agents, approvals, clients, escalation, incidents, notifications
 
 
 def ensure_schema(conn: sqlite3.Connection) -> None:
@@ -87,6 +87,8 @@ def report(conn: sqlite3.Connection, node_id: str, message: str,
            severity: str = "high", correlation_id: str = "",
            client_id: str = "", tenant_id: str = "") -> int:
     ensure_schema(conn)
+    if client_id and not clients.allow_report(conn, client_id):
+        return 0
     corr = correlation_id or f"node:{node_id}:{int(time.time())}"
     row = conn.execute("SELECT id FROM agi_feedback_outbox WHERE correlation_id=?", (corr,)).fetchone()
     if row:
@@ -96,6 +98,8 @@ def report(conn: sqlite3.Connection, node_id: str, message: str,
         "client_id,tenant_id,created_at) VALUES(?,0,?,?,?,?,strftime('%s','now'))",
         (corr, severity, message, client_id, tenant_id))
     conn.commit()
+    if client_id:
+        clients.audit(conn, client_id, tenant_id, "report")
     notifications.create_dedup(conn, message, None, severity, cooldown=300)
     return int(cur.lastrowid)
 
