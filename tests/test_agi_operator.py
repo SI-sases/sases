@@ -19,7 +19,7 @@ def test_operator_status_and_execute(tmp_path, monkeypatch):
     assert "现状" in status["markdown"]
     executed = operator.chat("根据建议和优先级执行", 1, 1)
     assert executed["intent"] == "execute"
-    assert "spawned=[1, 2]" in executed["markdown"]
+    assert "后台执行" in executed["markdown"]
 
 
 def test_operator_waits_for_spawned_agents(tmp_path, monkeypatch):

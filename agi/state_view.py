@@ -5,7 +5,7 @@ import json
 import os
 import sqlite3
 
-from . import agents, backlog, incidents
+from . import agents, backlog, heartbeat, incidents
 
 
 def snapshot(conn: sqlite3.Connection) -> dict:
@@ -18,12 +18,12 @@ def snapshot(conn: sqlite3.Connection) -> dict:
     top = backlog.list_ready(conn, 5)
     return {
         "health": "ok",
-        "version": os.environ.get("SASES_VERSION", "hq57"),
+        "version": os.environ.get("SASES_VERSION", "hq58"),
         "services": {
             "agi": "active",
-            "supervisor": "active",
-            "scheduler": "active",
-            "local": os.environ.get("SASES_LOCAL_STATUS", "running"),
+            "supervisor": _service("supervisor"),
+            "scheduler": _service("scheduler"),
+            "local": _service("local"),
         },
         "agents": agent_counts,
         "incidents": incident_counts,
@@ -35,6 +35,13 @@ def snapshot(conn: sqlite3.Connection) -> dict:
             for t in top
         ],
     }
+
+
+def _service(name: str) -> str:
+    age = heartbeat.age(name)
+    if age is None:
+        return "unknown"
+    return "active" if age < 30 else f"stale({int(age)}s)"
 
 
 def markdown(state: dict) -> str:

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import threading
 
 from . import backlog, intent, operator_store, scheduler, state_view
 from .local_bridge import _call
@@ -80,9 +81,9 @@ def chat(text: str, session_id: int = 0, user_id: int = 0) -> dict:
         if kind == "status":
             md = state_view.markdown(state)
         elif kind == "execute":
-            spawned = _run_until_blocked()
-            md = state_view.markdown(state_view.snapshot(conn))
-            md += "\n\n## 已执行\n\n" + f"spawned={spawned}"
+            threading.Thread(target=_run_until_blocked, daemon=True).start()
+            md = state_view.markdown(state)
+            md += "\n\n## 已执行\n\n后台执行中"
         else:
             md = state_view.markdown(state) + "\n\n" + _plan_markdown(conn)
             kind = "plan"

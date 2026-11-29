@@ -24,6 +24,7 @@ def test_browser_act_dispatches(monkeypatch):
 
 
 def test_platform_post_dispatches(monkeypatch):
+    monkeypatch.setenv("SASES_HIGH_RISK_ALLOW_NO_INCIDENT", "1")
     from agi import tools
     calls = []
     monkeypatch.setattr(tools, "_browser", lambda args, action: calls.append(action) or {"ok": True})

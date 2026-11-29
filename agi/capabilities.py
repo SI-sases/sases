@@ -30,7 +30,6 @@ SUPERVISOR_ALLOWED = {
     "web.fetch", "web.search", "browser.snapshot", "browser.extract",
 
     "artifact.present", "optimize", "document.read", "fs", "shell.run",
-    "local.shell.run", "local.document.read", "local.office.read", "local.pdf.read",
 
 }
 

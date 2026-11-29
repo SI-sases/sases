@@ -1,6 +1,7 @@
 """Time-bound grants for high-risk main-AGI repairs."""
 from __future__ import annotations
 
+import os
 import sqlite3
 import time
 
@@ -67,8 +68,10 @@ def request_approval(conn: sqlite3.Connection, incident_id: int, action: str,
 def gate(incident_id, action: str) -> dict | None:
     """Consume a grant when a high-risk repair carries an incident_id."""
     if not incident_id:
-        return None
-    import os
+        if os.environ.get("SASES_HIGH_RISK_ALLOW_NO_INCIDENT") == "1":
+            return None
+        return {"ok": False, "error": "repair_approval_required",
+                "action": action, "incident_id": 0}
     conn = sqlite3.connect(os.environ.get("SASES_AGI_DB", "data/agi.db"))
     try:
         ok = consume(conn, int(incident_id), action)

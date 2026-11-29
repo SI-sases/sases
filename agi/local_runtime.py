@@ -16,7 +16,7 @@ from contextlib import ExitStack
 from pathlib import Path
 
 from . import browser, browser_agent, browser_lease, browser_process, browser_profiles, browser_snapshot, browser_tab, capacity, disk_guard, fallback_policy, local_outbox, local_store, page_state
-from . import budget
+from . import budget, heartbeat
 from .guard import stop_requested
 from .local_worker import _call, _execute, _read_only
 from .tools import build_default_registry
@@ -498,6 +498,10 @@ class LocalRuntime:
                 local_outbox.bump(int(row["id"]))
 
     def poll(self) -> dict:
+        try:
+            heartbeat.touch("local")
+        except Exception:
+            pass
         if stop_requested():
             return {"ok": True, "stopped": True, "started": None, "started_agents": []}
         if not budget.allow("tasks", "SASES_DAILY_TASK_LIMIT"):

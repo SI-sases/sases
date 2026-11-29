@@ -111,3 +111,14 @@ def claim(conn: sqlite3.Connection, task_id: int) -> bool:
     )
     conn.commit()
     return cur.rowcount > 0
+
+
+def reap_claims(conn: sqlite3.Connection, older_seconds: int = 300) -> int:
+    ensure_schema(conn)
+    cur = conn.execute(
+        "UPDATE agi_backlog SET status='queued',updated_at=? "
+        "WHERE status='claiming' AND updated_at<?",
+        (int(time.time()), int(time.time()) - max(30, older_seconds)),
+    )
+    conn.commit()
+    return cur.rowcount

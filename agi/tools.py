@@ -258,8 +258,15 @@ def _platform_post(args: dict[str, Any]) -> dict[str, Any]:
                "bilibili": "bilibili_post", "youtube": "youtube_post"}
     if platform not in actions:
         return {"ok": False, "error": f"unknown platform: {platform}"}
+    from . import budget
+    key = "platform:" + platform
+    if not budget.allow(key, "SASES_PLATFORM_DAILY_LIMIT"):
+        return {"ok": False, "error": "platform_budget_exhausted", "platform": platform}
     payload = {k: v for k, v in args.items() if k != "platform"}
-    return _browser(payload, actions[platform])
+    result = _browser(payload, actions[platform])
+    if result.get("ok") is not False:
+        budget.spend(key)
+    return result
 
 
 def _browser_act(args: dict[str, Any]) -> dict[str, Any]:
