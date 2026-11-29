@@ -38,7 +38,8 @@ _SIGNAL_LOCK = threading.Lock()
 
 def detect_loop_signals(conn) -> int | None:
     report = observability.loop_report(conn)
-    open_agents = {row.get("agent_id") for row in incidents.list_open(conn, 100)}
+    open_agents = {row[0] for row in conn.execute(
+        "SELECT agent_id FROM agi_incidents WHERE status != 'resolved'")}
     for item in report.get("agents") or []:
         agent_id = str(item.get("agent_id") or "")
         if not agent_id or agent_id in open_agents:
@@ -52,7 +53,8 @@ def detect_loop_signals(conn) -> int | None:
 
 def detect_stalled(conn, threshold: int = 300) -> int | None:
     now = int(time.time())
-    open_agents = {row.get("agent_id") for row in incidents.list_open(conn, 100)}
+    open_agents = {row[0] for row in conn.execute(
+        "SELECT agent_id FROM agi_incidents WHERE status != 'resolved'")}
     for agent in agents.list_agents(conn):
         if agent.get("status") not in {"active", "queued"}:
             continue
