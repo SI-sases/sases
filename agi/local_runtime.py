@@ -22,6 +22,17 @@ from .local_worker import _call, _execute, _read_only
 from .tools import build_default_registry
 
 
+def _client_version() -> str:
+    for path in (Path("client_version.json"), Path(__file__).resolve().parents[1] / "client_version.json"):
+        try:
+            if path.is_file():
+                data = json.loads(path.read_text(encoding="utf-8"))
+                return str(data.get("version") or data.get("client_version") or "unknown")
+        except Exception:
+            pass
+    return "unknown"
+
+
 class LocalRuntime:
     def __init__(self, server: str, token: str, max_workers: int = 0, lock_port: int = 8765) -> None:
         self.server = server
@@ -501,7 +512,11 @@ class LocalRuntime:
         try:
             heartbeat.touch("local")
             _call(self.server, self.token, "POST", "/local/heartbeat",
-                  {"metrics": {"workers": self.workers, "active": len(self.active)}})
+                  {"metrics": {"workers": self.workers, "active": len(self.active),
+                               "version": os.environ.get("SASES_CLIENT_VERSION")
+                               or _client_version(),
+                               "capabilities": {"browser_workers": self.browser_workers,
+                                                "workers": self.workers}}})
         except Exception:
             pass
         if stop_requested():
