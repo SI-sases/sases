@@ -72,6 +72,23 @@ def handle_get(handler, path: str) -> bool:
 
 def handle_post(handler, path: str, body: dict) -> bool:
     db = handler.agi.db_path
+    if path == "/nodes/heartbeat":
+        conn = sqlite3.connect(db)
+        try:
+            node_id = str(body.get("node_id") or "unknown")
+            version = str(body.get("version") or "")
+            health = str(body.get("health") or "ok")
+            conn.execute(
+                "INSERT INTO agi_nodes(node_id,scope,kind,role,version,health,last_seen) "
+                "VALUES(?, 'fleet', 'cloud', 'sub', ?, ?, strftime('%s','now')) "
+                "ON CONFLICT(node_id) DO UPDATE SET version=excluded.version,"
+                "health=excluded.health,last_seen=excluded.last_seen",
+                (node_id, version, health))
+            conn.commit()
+            handler._send(200, {"ok": True, "node_id": node_id})
+        finally:
+            conn.close()
+        return True
     if path == "/control/command":
         conn = sqlite3.connect(db)
         try:

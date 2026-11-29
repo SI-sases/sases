@@ -28,7 +28,16 @@ def main() -> int:
         health = _get(LOCAL + "/health")
     except Exception as exc:
         health = {"ok": False, "error": str(exc)}
+    node = str(health.get("node_id") or os.environ.get("SASES_NODE_ID") or "unknown")
     if health.get("ok"):
+        body = json.dumps({"node_id": node, "version": health.get("version") or "",
+                           "health": "ok"}, ensure_ascii=False).encode()
+        req = urllib.request.Request(AGI + "/nodes/heartbeat", data=body, method="POST",
+                                     headers={"Content-Type": "application/json",
+                                              "X-SASES-AGI-Token": TOKEN})
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(req, timeout=10) as resp:
+            print(resp.read().decode("utf-8"))
         return 0
     node = str(health.get("node_id") or os.environ.get("SASES_NODE_ID") or "unknown")
     message = f"云端节点 {node} 健康异常: {health.get('error') or health}"
