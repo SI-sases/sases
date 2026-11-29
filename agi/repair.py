@@ -23,13 +23,19 @@ def apply(conn: sqlite3.Connection, incident: dict) -> dict:
         return {"ok": False, "action": "escalate", "reason": f"failure_type={failure}"}
     if failure == "stalled":
         agent = agents.get_agent(conn, str(incident.get("agent_id") or ""))
-        if agent and str(agent.get("status") or "") in {"queued", "active"}:
+        status = str((agent or {}).get("status") or "")
+        if status == "queued":
+            ok = agents.nudge_queued(conn, str(agent.get("agent_id") or ""))
+            incidents.set_status(conn, incident["id"], "repairing" if ok else "escalated",
+                                 attempts + 1)
+            return {"ok": bool(ok), "action": "nudge_queued", "attempts": attempts + 1}
+        if status in {"active", "failed"}:
             ok = agents.requeue(conn, str(agent.get("agent_id") or ""))
             incidents.set_status(conn, incident["id"], "repairing" if ok else "escalated",
                                  attempts + 1)
             return {"ok": bool(ok), "action": "requeue_stalled", "attempts": attempts + 1}
         incidents.set_status(conn, incident["id"], "escalated", attempts)
-        return {"ok": False, "action": "escalate", "reason": "stalled_agent_missing"}
+        return {"ok": False, "action": "escalate", "reason": f"stalled_agent_{status or 'missing'}"}
     if failure == "tool_bug":
         return rollback(conn, incident)
     if failure == "loop":
@@ -179,6 +185,13 @@ def verify(conn: sqlite3.Connection, incident: dict) -> dict:
     if status == "done":
         incidents.close(conn, incident["id"], "resolved")
         return {"ok": True, "state": "resolved", "agent_status": status}
+    if status == "queued":
+        updated = int(agent.get("updated_at") or 0)
+        if updated and time.time() - updated > 120:
+            incidents.set_status(conn, incident["id"], "escalated",
+                                 int(incident.get("attempts") or 0))
+            return {"ok": False, "state": "queue_timeout", "agent_status": status}
+        return {"ok": False, "state": "waiting", "agent_status": status}
     if status == "failed":
         attempts = int(incident.get("attempts") or 0)
         if attempts < 2:

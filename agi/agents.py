@@ -238,7 +238,18 @@ def requeue(conn: sqlite3.Connection, agent_id: str) -> bool:
     ensure_schema(conn)
     cur = conn.execute(
         "UPDATE agi_agents SET status='queued',lease_owner=NULL,lease_until=NULL,updated_at=? "
-        "WHERE agent_id=? AND status IN ('active','needs_approval','quota_blocked','failed')",
+        "WHERE agent_id=? AND status IN ('queued','active','needs_approval','quota_blocked','failed')",
+        (int(time.time()), agent_id),
+    )
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def nudge_queued(conn: sqlite3.Connection, agent_id: str) -> bool:
+    ensure_schema(conn)
+    cur = conn.execute(
+        "UPDATE agi_agents SET updated_at=?,lease_owner=NULL,lease_until=NULL "
+        "WHERE agent_id=? AND status='queued'",
         (int(time.time()), agent_id),
     )
     conn.commit()
