@@ -33,6 +33,17 @@ function escapeHtml(str) {
 }
 
 // ========== 指令消息渲染 ==========
+function applyAvatar(el, role, senderName) {
+  const name = String(senderName || "");
+  if (role !== "user" && /(主 AGI|蓝鱼|大肥鱼|SASES)/.test(name)) {
+    el.style.backgroundImage = "url('/static/assets/blue-fish-avatar.svg')";
+    el.style.backgroundSize = "cover";
+    el.style.backgroundPosition = "center";
+    el.style.backgroundRepeat = "no-repeat";
+    el.textContent = "";
+  }
+}
+
 export function appendWorkMessage(role, content, senderName = null) {
   const messages = document.getElementById('chat-messages');
   if (!messages) return;
@@ -60,6 +71,7 @@ export function appendWorkMessage(role, content, senderName = null) {
   avatar.style.flexShrink = '0';
   avatar.style.fontSize = '16px';
   avatar.textContent = (senderName || (role === 'user' ? t('chat_me') : 'AI')).charAt(0).toUpperCase();
+  applyAvatar(avatar, role, senderName);
 
   const bubble = document.createElement('div');
   bubble.className = 'message ' + role;
@@ -145,6 +157,7 @@ export function createMessageElement(role, content, senderName, messageId, timeI
   avatar.style.flexShrink = '0';
   avatar.style.fontSize = '16px';
   avatar.textContent = (senderName || (role === 'user' ? t('chat_me') : 'AI')).charAt(0).toUpperCase();
+  applyAvatar(avatar, role, senderName);
 
   const bubble = document.createElement('div');
   bubble.className = 'message ' + role;
@@ -420,6 +433,7 @@ export function renderImageBubble(content, role = 'user', senderName = null) {
   avatar.style.marginLeft = role === 'user' ? '8px' : '0';
   avatar.style.marginRight = role === 'user' ? '0' : '8px';
   avatar.textContent = (senderName || (role === 'user' ? t('chat_me') : 'AI')).charAt(0).toUpperCase();
+  applyAvatar(avatar, role, senderName);
   if (role === 'user') {
     wrapper.appendChild(imgBox);
     wrapper.appendChild(avatar);
