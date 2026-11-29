@@ -10,6 +10,11 @@ from pathlib import Path
 
 BASE = os.environ.get("SASES_AGI_URL", "http://10.0.0.3:8099").rstrip("/")
 TOKEN = os.environ.get("SASES_AGI_TOKEN", "")
+if not TOKEN:
+    try:
+        TOKEN = Path("data/agi.fleet.token").read_text(encoding="utf-8").strip()
+    except Exception:
+        TOKEN = ""
 
 
 def call(method: str, path: str, body: dict | None = None) -> dict:
