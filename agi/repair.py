@@ -41,8 +41,12 @@ def apply(conn: sqlite3.Connection, incident: dict) -> dict:
                 seen.add(key)
                 unique.append(step)
             if len(unique) >= len(steps):
-                incidents.set_status(conn, incident["id"], "escalated", attempts)
-                return {"ok": False, "action": "escalate", "reason": "no_strategy_change"}
+                if len(steps) <= 1:
+                    incidents.set_status(conn, incident["id"], "escalated", attempts)
+                    return {"ok": False, "action": "escalate", "reason": "no_strategy_change"}
+                # No duplicate step to collapse: drop the trailing step so the
+                # next attempt cannot replay the same terminal action.
+                unique = steps[:-1]
             _save_baseline(conn, incident["id"], agent)
             task["steps"] = unique
             conn.execute("UPDATE agi_agents SET task_json=?,status='queued',lease_owner=NULL,"

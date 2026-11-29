@@ -1,6 +1,7 @@
+import json
 import sqlite3
 
-from agi import agents, incidents, supervisor
+from agi import agents, incidents, repair, supervisor
 
 
 def test_incident_lifecycle_and_supervisor_diagnose(tmp_path):
@@ -160,4 +161,17 @@ def test_one_open_incident_per_agent(tmp_path):
     a = incidents.create(conn, "same", "local", "p", "selector")
     b = incidents.create(conn, "same", "local", "p", "selector")
     assert a == b
+    conn.close()
+
+
+def test_loop_with_no_duplicate_steps_drops_last_step(tmp_path):
+    conn = sqlite3.connect(str(tmp_path / "agi.db"))
+    steps = [{"tool": "browser.open", "args": {"url": "https://a"}},
+             {"tool": "browser.click", "args": {"target": {"text": "next"}}}]
+    aid = agents.spawn(conn, "local", {"steps": steps}, "sub", "", 60)
+    iid = incidents.create(conn, aid, "local", "loop", "duplicate_action_suppressed")
+    out = repair.apply(conn, incidents.get(conn, iid))
+    assert out["action"] == "change_strategy"
+    task = json.loads(agents.get_agent(conn, aid)["task_json"])
+    assert len(task["steps"]) == 1
     conn.close()
