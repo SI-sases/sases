@@ -69,34 +69,6 @@ class Handler(BaseHTTPRequestHandler):
             return
         if routes_approvals.handle_get(self, self.path):
             return
-        if self.path.startswith("/approvals/approved"):
-            from . import approvals
-            import sqlite3
-            conn = sqlite3.connect(self.agi.db_path)
-            try:
-                self._send(200, {"approvals": approvals.list_by_status(conn, "allow")})
-            finally:
-                conn.close()
-            return
-        if self.path.startswith("/local-worker/status"):
-            from . import worker
-            import sqlite3
-            conn = sqlite3.connect(self.agi.db_path)
-            try:
-                rows = [w for w in worker.status(conn) if str(w.get("owner") or "").startswith("local")]
-                self._send(200, {"workers": rows})
-            finally:
-                conn.close()
-            return
-        if self.path.startswith("/worker/status"):
-            from . import worker
-            import sqlite3
-            conn = sqlite3.connect(self.agi.db_path)
-            try:
-                self._send(200, {"workers": worker.status(conn)})
-            finally:
-                conn.close()
-            return
         self._send(404, {"error": "not found"})
 
     def do_POST(self) -> None:  # noqa: N802

@@ -12,7 +12,11 @@ def handle_get(handler, path: str) -> bool:
         return False
     conn = sqlite3.connect(handler.agi.db_path)
     try:
-        handler._send(200, {"approvals": approvals.list_pending(conn)})
+        if path.startswith("/approvals/approved"):
+            rows = approvals.list_by_status(conn, "allow")
+        else:
+            rows = approvals.list_pending(conn)
+        handler._send(200, {"approvals": rows})
     finally:
         conn.close()
     return True

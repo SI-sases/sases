@@ -120,6 +120,17 @@ def handle_get(handler, path: str) -> bool:
 
 
 def handle_post(handler, path: str, body: dict) -> bool:
+    if path == "/incidents":
+        conn = sqlite3.connect(handler.agi.db_path)
+        try:
+            incident_id = incidents.create(
+                conn, str(body.get("agent_id") or ""), str(body.get("node_id") or "local"),
+                str(body.get("goal") or ""), str(body.get("error") or ""),
+                str(body.get("trace_id") or ""), body.get("signal") or {})
+            handler._send(200, {"ok": True, "incident_id": incident_id})
+        finally:
+            conn.close()
+        return True
     if path == "/context/build":
         conn = sqlite3.connect(handler.agi.db_path)
         try:
