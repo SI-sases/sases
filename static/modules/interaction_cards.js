@@ -114,3 +114,10 @@ export function showWorkingCard(text) {
     remove() { box.remove(); },
   };
 }
+
+
+export function showSourceCard(sources) {
+  if (!sources || !sources.length) return null;
+  const rows = sources.map(s => `<div style="font-size:12px;color:#4b5563;margin:4px 0;">• ${s.source_file || ''}${s.section_path ? ' / ' + s.section_path : ''}${s.score ? ' · ' + Number(s.score).toFixed(3) : ''}</div>`).join('');
+  return _card(`<div style="font-weight:600;font-size:13px;color:#1f2937;margin-bottom:6px;">${t('source_title')}</div>${rows}`);
+}

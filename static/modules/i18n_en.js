@@ -1526,4 +1526,5 @@ export const en = {
   'working_step_understand': 'Understand request',
   'working_step_execute': 'Execute task',
   'working_step_verify': 'Verify result',
+  'source_title': 'Sources',
 };

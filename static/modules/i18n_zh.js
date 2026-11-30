@@ -1525,4 +1525,5 @@ export const zh = {
   'working_step_understand': '理解请求',
   'working_step_execute': '执行任务',
   'working_step_verify': '验证结果',
+  'source_title': '参考来源',
 };

@@ -563,6 +563,7 @@ async function sendMessage() {
     if (!_is_swarm_task && !_streamed && data.assistant_reply && String(data.assistant_reply).trim() !== String(text).trim()) {
       appendMessage('assistant', data.assistant_reply, 'AI', null, new Date().toISOString(), false, chatState);
       maybeSpeak(data.assistant_reply);
+      if (data.project_sources && data.project_sources.length) showSourceCard(data.project_sources);
     }
 
     if (data.proposed_run_id) {

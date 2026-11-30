@@ -1014,7 +1014,7 @@ async def send_message(
                                     _cur.execute('INSERT INTO messages (conversation_id, sender, content, msg_type, attachments) VALUES (?, ?, ?, ?, ?)', (conversation_id, 'assistant', _reply, msg_type, _att_str))
                                     _cur.execute('UPDATE conversations SET updated_at=? WHERE id=?', (datetime.now().isoformat(), conversation_id))
                                 print('[message] 项目库快速回答命中，相似度 ' + str(round(_chunks[0].get('score', 0), 3)))
-                                return {'conversation_id': conversation_id, 'user_message': content, 'assistant_reply': _reply, 'agent_id': agent_id, 'sender_agent_id': sender_agent_id, 'mode': mode, 'project_kb_hit': True}
+                                return {'conversation_id': conversation_id, 'user_message': content, 'assistant_reply': _reply, 'agent_id': agent_id, 'sender_agent_id': sender_agent_id, 'mode': mode, 'project_kb_hit': True, 'project_sources': [{'source_file': c.get('source_file') or '', 'section_path': c.get('section_path') or '', 'score': c.get('score') or 0} for c in _chunks[:3]]}
                 except Exception as _e:
                     print('[message] 项目库快速回答失败: ' + str(_e))
 
