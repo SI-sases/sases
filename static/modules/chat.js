@@ -7,7 +7,7 @@ import { closeGroupChat, sendGroupMessage } from './group_chat.js?v=20261133';
 import { appendMessage, createMessageElement, updateMessageStatus } from './chat_ui.js?v=20261133';
 import { renderMarkdown } from './markdown.js?v=20261133';
 import { showWorkWarning, sendWorkCommand, sendCommanderTask, showFreeModeGuide } from './chat_work.js?v=20261142';
-import { updateIdentityButton, openIdentitySwitch } from './chat_identity.js?v=20261149';
+import { updateIdentityButton, openIdentitySwitch } from './chat_identity.js?v=20261150';
 import { createContextMenu, showQuoteBar, hideQuoteBar, openChatInfo, toggleChatPlusPanel, closeChatPlusPanel } from './chat_menu.js';
 import { showProposedRunCard, showTaskDraftEditor, showSwarmActionButtons } from './chat_draft.js';
 

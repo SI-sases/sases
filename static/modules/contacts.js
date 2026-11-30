@@ -45,16 +45,17 @@ function getStatusDotClass(agent) {
 }
 
 async function fetchAgents() {
-  try {
-    const myData = await api.listMyAgents();
-    myAgents = myData.agents || [];
-  } catch (e) {
-    console.warn('获取智能体列表失败 to get agent list', e);
+  const [myResult, friendResult] = await Promise.allSettled([
+    api.listMyAgents(),
+    api.listFriendAgents()
+  ]);
+  if (myResult.status === 'fulfilled') {
+    myAgents = myResult.value.agents || [];
+  } else {
+    console.warn('get my agents failed', myResult.reason);
   }
-  try {
-    const friendData = await api.listFriendAgents();
-    const rawFriends = friendData.friends || [];
-    // [核心防弹衣] 前端兜底去重，防止后端返回重复项
+  if (friendResult.status === 'fulfilled') {
+    const rawFriends = friendResult.value.friends || [];
     const seen = new Set();
     friendAgents = rawFriends.filter(f => {
       if (!f.target_user_id) return false;
@@ -62,8 +63,8 @@ async function fetchAgents() {
       seen.add(f.target_user_id);
       return true;
     });
-  } catch (e) {
-    console.warn('获取好友智能体失败 to get friend agents', e);
+  } else {
+    console.warn('get friend agents failed', friendResult.reason);
   }
 }
 
