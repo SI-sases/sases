@@ -436,6 +436,15 @@ async function sendMessage() {
     return;
   }
 
+  if (!window.__sasesClarifyBypass && needsClarify(text)) {
+    showClarifyCard(text, (answer) => {
+      input.value = text + ' ' + answer;
+      window.__sasesClarifyBypass = true;
+      Promise.resolve(sendMessage()).finally(() => { window.__sasesClarifyBypass = false; });
+    });
+    return;
+  }
+
   if (!window.__sasesPlanBypass && shouldPlan(text)) {
     showPlanCard(text, () => {
       window.__sasesPlanBypass = true;

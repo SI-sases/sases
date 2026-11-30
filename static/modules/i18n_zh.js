@@ -1518,4 +1518,7 @@ export const zh = {
   'failure_retry': '重试',
   'failure_dismiss': '关闭',
   'plan_label': '计划',
+  'clarify_title': '请补充信息',
+  'clarify_placeholder': '请说明具体对象，例如窗口、页面、文件',
+  'clarify_submit': '提交',
 };

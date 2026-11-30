@@ -1519,4 +1519,7 @@ export const en = {
   'failure_retry': 'Retry',
   'failure_dismiss': 'Dismiss',
   'plan_label': 'Plan',
+  'clarify_title': 'More information needed',
+  'clarify_placeholder': 'Specify the target, e.g. window, page, or file',
+  'clarify_submit': 'Submit',
 };

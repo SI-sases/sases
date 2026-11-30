@@ -63,3 +63,33 @@ export function shouldPlan(text) {
     '上传', '下载', '发送', '根据前面', '能做到吗'];
   return verbs.some(v => s.includes(v));
 }
+
+
+export function needsClarify(text) {
+  const s = String(text || '').trim();
+  if (!s || s.length > 20) return false;
+  const action = /^(打开|执行|运行|删除|修改|发送|部署|安装|点击|关闭)/.test(s);
+  const pointer = /(那个|这个|它|那边|前面那个)$/.test(s);
+  return action && pointer;
+}
+
+export function showClarifyCard(text, onSubmit) {
+  const box = _card(`
+    <div style="font-weight:600;font-size:15px;color:#1f2937;margin-bottom:6px;">${t('clarify_title')}</div>
+    <div style="font-size:13px;color:#4b5563;margin-bottom:8px;">${String(text || '')}</div>
+    <input data-clarify-input placeholder="${t('clarify_placeholder')}" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #d1d5db;border-radius:8px;margin-bottom:10px;">
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button data-clarify-cancel style="padding:7px 14px;border:1px solid #d1d5db;border-radius:8px;background:#fff;color:#374151;">${t('plan_cancel')}</button>
+      <button data-clarify-submit style="padding:7px 16px;border:none;border-radius:8px;background:#007aff;color:#fff;">${t('clarify_submit')}</button>
+    </div>`);
+  const input = box.querySelector('[data-clarify-input]');
+  box.querySelector('[data-clarify-submit]').onclick = () => {
+    const answer = (input.value || '').trim();
+    if (!answer) return;
+    box.remove();
+    if (onSubmit) onSubmit(answer);
+  };
+  box.querySelector('[data-clarify-cancel]').onclick = () => box.remove();
+  setTimeout(() => input && input.focus(), 30);
+  return box;
+}
