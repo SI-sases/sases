@@ -1526,4 +1526,7 @@ export const zh = {
   'working_step_execute': '执行任务',
   'working_step_verify': '验证结果',
   'source_title': '参考来源',
+  'working_steer': '改方向',
+  'steer_prompt': '输入新的方向，下一步应用',
+  'steer_sent': '已提交，下一步应用',
 };

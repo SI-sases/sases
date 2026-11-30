@@ -1527,4 +1527,7 @@ export const en = {
   'working_step_execute': 'Execute task',
   'working_step_verify': 'Verify result',
   'source_title': 'Sources',
+  'working_steer': 'Change direction',
+  'steer_prompt': 'Enter the new direction for the next step',
+  'steer_sent': 'Submitted for the next step',
 };

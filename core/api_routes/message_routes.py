@@ -150,6 +150,20 @@ def _persist_skills(conversation_id, skill_ids):
         print("[skills] persist failed: " + str(e))
 
 
+class SteerBody(BaseModel):
+    conversation_id: int
+    content: str
+
+
+@router.post("/steer")
+async def steer_message(body: SteerBody, user_id: int = Depends(get_current_user)):
+    try:
+        from ..services import steering_service
+        return steering_service.set_steer(body.conversation_id, body.content)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
 @router.get("/progress")
 async def message_progress(conversation_id: int, user_id: int = Depends(get_current_user)):
     """Return the active/latest supervisor run's step history for the chat progress card."""

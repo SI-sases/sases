@@ -95,7 +95,7 @@ export function showClarifyCard(text, onSubmit) {
 }
 
 
-export function showWorkingCard(text) {
+export function showWorkingCard(text, onSteer) {
   const box = _card(`
     <div style="font-weight:600;font-size:14px;color:#1f2937;margin-bottom:6px;">${t('working_title')}</div>
     <div style="font-size:13px;color:#4b5563;margin-bottom:8px;">${String(text || '').slice(0, 180)}</div>
@@ -104,7 +104,13 @@ export function showWorkingCard(text) {
       <div data-step="1">○ ${t('working_step_execute')}</div>
       <div data-step="2">○ ${t('working_step_verify')}</div>
     </div>
-    <div data-working-detail style="font-size:12px;color:#6b7280;margin-top:6px;"></div>`);
+    <div data-working-detail style="font-size:12px;color:#6b7280;margin-top:6px;"></div>
+    <div style="text-align:right;margin-top:8px;"><button data-working-steer style="padding:5px 10px;border:1px solid #d1d5db;border-radius:7px;background:#fff;color:#374151;font-size:12px;">${t('working_steer')}</button></div>`);
+  const steerBtn = box.querySelector('[data-working-steer]');
+  if (steerBtn) steerBtn.onclick = () => {
+    const text = prompt(t('steer_prompt'));
+    if (text && text.trim() && onSteer) onSteer(text.trim());
+  };
   const set = (idx, mark) => {
     const el = box.querySelector(`[data-step="${idx}"]`);
     if (el) el.textContent = mark + ' ' + el.textContent.replace(/^[▶○✓✕]\s*/, '');

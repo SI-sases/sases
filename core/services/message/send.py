@@ -1678,6 +1678,14 @@ async def send_message(
                 print('[message] fallback agent_id=' + str(agent_id))
         except Exception as _fallback_exc:
             print('[message] fallback agent failed: ' + str(_fallback_exc))
+    if conversation_id:
+        try:
+            from .. import steering_service as _steer_svc
+            _steer = _steer_svc.pop_steer(conversation_id)
+            if _steer:
+                enriched_query = "【用户中途改方向】\n" + _steer + "\n\n" + enriched_query
+        except Exception as _steer_exc:
+            print("[message] steering failed: " + str(_steer_exc))
     # Long-conversation context: recent turns + relevant long-term memories.
     if conversation_id:
         try:

@@ -8,7 +8,7 @@ import { initAgiNotifications } from './agi_notifications.js?v=20261136';
 import { login, register, isLoggedIn } from './auth.js';
 import { api } from './api.js';
 import { initMessages } from './messages.js';
-import { initChat, openChatWindow, closeChatWindow } from './chat.js?v=20261208';
+import { initChat, openChatWindow, closeChatWindow } from './chat.js?v=20261209';
 import { initContacts } from './contacts.js?v=20261150';
 import { initDiscover } from './discover.js?v=20261144';
 import { initMe } from './me.js?v=20261205';

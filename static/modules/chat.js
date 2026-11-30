@@ -457,7 +457,17 @@ async function sendMessage() {
   appendMessage('user', text, chatState.senderAgentId ? t('chat.sender.agent') : t('chat.sender.me'), tempId, new Date().toISOString(), true, chatState);
   input.value = '';
   updateSendButtonVisibility();
-  const _workingCard = showWorkingCard(text);
+  const _workingCard = showWorkingCard(text, async (steerText) => {
+    if (!chatState.conversationId) return;
+    try {
+      const token = localStorage.getItem('sases_token') || '';
+      await fetch('/messages/steer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ conversation_id: chatState.conversationId, content: steerText })
+      });
+    } catch (e) {}
+  });
   let _workingFailed = false;
   const _progressTimer = setInterval(async () => {
     if (!chatState.conversationId) return;
