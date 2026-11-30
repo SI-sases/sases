@@ -364,3 +364,22 @@ def get_project_stats():
         metas = [dict(r) for r in cur.fetchall()]
     return {"total_chunks": total, "total_files": files, "files": metas}
     return count
+
+def archive_stale_documents(days: int = 180, freshness_max: float = 0.4,
+                            dry_run: bool = True, user_id: int | None = None) -> dict:
+    """Archive very old, low-freshness project chunks. Dry-run by default."""
+    from datetime import datetime, timedelta
+    cutoff = (datetime.now() - timedelta(days=max(1, int(days)))).isoformat()
+    where = "status='active' AND updated_at < ? AND COALESCE(freshness_score,1.0) <= ?"
+    args = [cutoff, float(freshness_max)]
+    if user_id is not None:
+        where += " AND user_id=?"
+        args.append(int(user_id))
+    with db_cursor() as cur:
+        cur.execute("SELECT COUNT(*) AS c FROM project_docs WHERE " + where, args)
+        count = int(cur.fetchone()["c"] or 0)
+    if not dry_run and count:
+        with db_cursor(commit=True) as cur:
+            cur.execute("UPDATE project_docs SET status='archived', updated_at=? WHERE " + where,
+                        [datetime.now().isoformat()] + args)
+    return {"count": count, "applied": not dry_run, "cutoff": cutoff}
