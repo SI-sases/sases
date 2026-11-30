@@ -11,6 +11,11 @@ const TITLE_ROUTES = {
   '能力设置': 'capabilities', 'Capability Settings': 'capabilities',
   '技能': 'skills', 'Skills': 'skills',
   'MCP': 'mcp',
+  '关于 SASES': 'about', 'About SASES': 'about',
+  '节点身份': 'node', 'Node identity': 'node',
+  '添加技能': 'add_skill', 'Add skill': 'add_skill',
+  '添加 MCP 服务': 'add_mcp', 'Add MCP server': 'add_mcp',
+  '添加 API': 'add_api', 'Add API': 'add_api',
 };
 let current = null;
 let previous = null;
@@ -125,6 +130,11 @@ export function restoreLastSubpage() {
       capabilities: () => window.openCapabilitySettings && window.openCapabilitySettings(),
       skills: () => window.openCapabilitySkillInfo && window.openCapabilitySkillInfo(),
       mcp: () => window.openCapabilityMcpInfo && window.openCapabilityMcpInfo(),
+      about: () => window.openAboutPage && window.openAboutPage(),
+      node: () => window.openNodeIdentity && window.openNodeIdentity(),
+      add_skill: () => window.__addSkillForm && window.__addSkillForm(),
+      add_mcp: () => window.__addMcpForm && window.__addMcpForm(),
+      add_api: () => window.__openAddApiModal && window.__openAddApiModal(),
     };
     if (route && byRoute[route]) {
       byRoute[route]();
