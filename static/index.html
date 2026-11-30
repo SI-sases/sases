@@ -92,6 +92,7 @@
     <div id="main-app" class="main-app" style="display:none;">
       <header class="top-bar">
         <div class="top-left" id="top-left" style="display:none;">
+          <button id="link-node-btn" class="top-action-btn" title="SASES Link 节点" aria-label="SASES Link 节点" style="font-size:18px;">🔗</button>
           <button id="hamburger-btn" class="hamburger-btn" aria-label="菜单">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="1.5" stroke-linecap="round">
               <path d="M3 6h18M3 12h18M3 18h18" />
@@ -129,10 +130,6 @@
 
         <section id="view-me" class="view">
           <div id="me-content" class="list-container"></div>
-        </section>
-
-        <section id="view-link" class="view">
-          <iframe src="/static/link.html" title="SASES Link 节点" style="width:100%;height:100%;border:0;background:#0f141b;"></iframe>
         </section>
 
         <!-- 聊天窗口 -->
@@ -211,7 +208,6 @@
         <button class="nav-btn active" data-view="messages">消息</button>
         <button class="nav-btn" data-view="contacts">智能体</button>
         <button class="nav-btn" data-view="discover">发现</button>
-        <button class="nav-btn" data-view="link">节点</button>
         <button class="nav-btn" data-view="me">我的</button>
       </nav>
     </div>
@@ -313,7 +309,7 @@
   </script>
 
   <!-- 版本号已提升至 20261031，强制清除 Edge 浏览器缓存 -->
-  <script type="module" src="/static/modules/main.js?v=20261136"></script>
+  <script type="module" src="/static/modules/main.js?v=20261137"></script>
 
   <script type="module" src="/static/modules/me_external_api.js"></script>
   <script src="/static/modules/api_pill.js?v=5"></script>
