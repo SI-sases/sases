@@ -104,7 +104,7 @@ function showOnboardingToast(data) {
   toast.innerHTML = `
     <div style="font-size:20px;margin-bottom:4px;">🎉</div>
     <div>${data.message}</div>
-    ${data.next_step ? `<div style="font-size:12px;margin-top:6px;opacity:0.9;">下个任务：${data.next_step.title}</div>` : ''}
+    ${data.next_step ? `<div style="font-size:12px;margin-top:6px;opacity:0.9;">${t('onboarding_next')}${data.next_step.title}</div>` : ''}
   `;
   document.body.appendChild(toast);
 
