@@ -25,7 +25,7 @@ import './onboarding.js';
 import { openSubpage, closeSubpage } from './subpage.js';
 import { openGroupChat, closeGroupChat } from './group_chat.js';
 import { openGlobalSearch } from './search.js';
-import { initSideDrawer } from './sidebar.js?v=4';
+import { initSideDrawer } from './sidebar.js?v=5';
 import { showPlusMenu } from './plus_menu.js';
 import { t, setLang, getLang } from './i18n.js';
 
@@ -271,11 +271,17 @@ function enterMainApp() {
   var dlBtn = document.getElementById('download-client-btn');
   if (dlBtn) dlBtn.style.display = 'none';
 
-  activateMainView('messages');
+  const savedView = (() => { try { return localStorage.getItem('sases_active_view'); } catch (e) { return ''; } })();
+  const allowedViews = ['messages', 'contacts', 'discover', 'me'];
+  activateMainView(allowedViews.includes(savedView) ? savedView : 'messages');
   import('./ws_client.js').then(m => m.connectUserWs()).catch(() => {});
 }
 
 window.activateMainView = function activateMainView(viewName) {
+  const allowedViews = ['messages', 'contacts', 'discover', 'me'];
+  if (allowedViews.includes(viewName)) {
+    try { localStorage.setItem('sases_active_view', viewName); } catch (e) {}
+  }
   closeChatWindow();
   window.__currentReturnAction = null;
   closeSubpage();

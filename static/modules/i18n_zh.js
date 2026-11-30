@@ -1460,4 +1460,7 @@ export const zh = {
   'gr2_answer_ph': '输入答案，将自动加入群知识库',
   'gr2_save': '保存答案',
   'gr2_note': '员工提问时，如果群知识库没有答案，会自动出现在这里。补充答案后，会自动进入群知识库。',
+  'side_child_window': '子窗口',
+  'side_nodes': '节点',
+  'side_external_api': '外部 API',
 };

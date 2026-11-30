@@ -79,6 +79,9 @@ function updateSidebarTexts() {
     }
   };
 
+  setLabel('#menu-child-window', 'side_child_window');
+  setLabel('#menu-link', 'side_nodes');
+  setLabel('#menu-external-api', 'side_external_api');
   setLabel('#menu-harness', 'harness_tools');
   setLabel('#menu-pollination-switch', 'pollination_switch');
   setLabel('#menu-market', 'market');
