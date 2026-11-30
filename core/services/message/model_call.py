@@ -37,7 +37,7 @@ async def call_model_with_config(model_config: dict, query: str, image_url: str 
                     json={"model": model_name, "messages": [{"role": "user", "content": (
                         [{"type": "text", "text": query},
                          {"type": "image_url", "image_url": {"url": image_url}}]
-                        if image_url and provider in ("openai", "moonshot") else query
+                        if image_url and provider != "deepseek" else query
                     )}], "temperature": 0.7}
                 )
                 if resp.status_code != 200:
