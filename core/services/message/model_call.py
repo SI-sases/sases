@@ -26,6 +26,9 @@ async def call_model_with_config(model_config: dict, query: str, image_url: str 
                 model_name = "gpt-3.5-turbo"
             else:
                 raise Exception(f"不支持的供应商: {provider}")
+            _custom_model = str(model_config.get("model_name") or "").strip()
+            if _custom_model:
+                model_name = _custom_model
 
             async with httpx.AsyncClient(timeout=60) as client:
                 resp = await client.post(
