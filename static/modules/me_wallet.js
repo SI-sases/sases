@@ -6,35 +6,6 @@ import { t } from './me_i18n.js';
 export async function openWallet() {
   let balance = 0;
   let computeBalance = 0;
-  let historyHtml = '';
-
-  try {
-    const balanceData = await api.getBalance();
-    balance = balanceData.balance;
-  } catch (e) {}
-
-  try {
-    const computeData = await api.getComputeBalance();
-    computeBalance = computeData.balance || 0;
-  } catch (e) {}
-
-  try {
-    const historyData = await api.getCreditHistory(20);
-    const history = historyData.history || [];
-    if (history.length === 0) {
-      historyHtml = `<div class="subpage-placeholder">${t('no_history')}</div>`;
-    } else {
-      historyHtml = '<div class="me-menu">';
-      history.forEach(item => {
-        const date = new Date(item.created_at).toLocaleString('zh-CN');
-        historyHtml += `<div class="me-menu-item"><span class="menu-label">${item.action || t('wallet')}</span><span class="menu-value">${item.points > 0 ? '+' : ''}${item.points}</span></div><div style="padding:0 12px 8px;font-size:12px;color:#999;">${date}</div>`;
-      });
-      historyHtml += '</div>';
-    }
-  } catch (e) {
-    historyHtml = `<div class="subpage-placeholder">${t('loading_failed')}</div>`;
-  }
-
   const contentHtml = `
     <div class="wallet-card" style="background: linear-gradient(135deg, #007aff, #00c6ff);">
       <div class="wallet-label">${t('seed_credits')}</div>
@@ -51,8 +22,6 @@ export async function openWallet() {
     <div class="me-menu">
       <div class="me-menu-item" id="menu-exchange"><span class="menu-label">${t('exchange')}</span><span class="menu-arrow">›</span></div>
     </div>
-    <div class="section-title">${t('recent_records')}</div>
-    ${historyHtml}
   `;
   window.openSubpage(t('wallet'), contentHtml);
 

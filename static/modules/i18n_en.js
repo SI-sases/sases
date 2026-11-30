@@ -1477,4 +1477,8 @@ export const en = {
   'onboarding_day': 'Day {day} / 7',
   'onboarding_next': 'Next task: ',
   'main_agi_avatar': 'Main AGI avatar',
+  'capability_settings': 'Capability Settings',
+  'cap_external_api': 'External API',
+  'cap_skills': 'Skills',
+  'cap_mcp': 'MCP',
 };

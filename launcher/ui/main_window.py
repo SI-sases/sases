@@ -792,6 +792,7 @@ class MainWindow(QMainWindow):
             "[API] GET /group/list",
             "[API] GET /tools/capsules",
             "[outbox] idle",
+            "[cleanup]",
             "[ws] user ",
             "INFO:     127.0.0.1",
             "INFO:     connection open",

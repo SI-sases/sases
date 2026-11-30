@@ -6,7 +6,7 @@ import { api } from './api.js';
 import { closeGroupChat, sendGroupMessage } from './group_chat.js?v=20261133';
 import { appendMessage, createMessageElement, updateMessageStatus } from './chat_ui.js?v=20261133';
 import { renderMarkdown } from './markdown.js?v=20261133';
-import { showWorkWarning, sendWorkCommand, sendCommanderTask, showFreeModeGuide } from './chat_work.js?v=20261142';
+import { showWorkWarning, sendWorkCommand, sendCommanderTask, showFreeModeGuide } from './chat_work.js?v=20261201';
 import { updateIdentityButton, openIdentitySwitch } from './chat_identity.js?v=20261150';
 import { createContextMenu, showQuoteBar, hideQuoteBar, openChatInfo, toggleChatPlusPanel, closeChatPlusPanel } from './chat_menu.js';
 import { showProposedRunCard, showTaskDraftEditor, showSwarmActionButtons } from './chat_draft.js';
@@ -855,6 +855,8 @@ export function openChatWindow(conversationId, chatName, agentId = null, agentTy
   const messagesContainer = document.getElementById('chat-messages');
   if (messagesContainer) {
     messagesContainer.innerHTML = '';
+    const guideSlot = document.getElementById('chat-guide-slot');
+    if (guideSlot) guideSlot.innerHTML = '';
     if (!localStorage.getItem('sases_free_mode_guide_dismissed')) {
       const _agentId = chatState.agentId || '';
       const _isSases = _agentId.startsWith('sases_assistant');

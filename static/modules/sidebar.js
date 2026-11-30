@@ -50,7 +50,8 @@ export function initSideDrawer() {
     menuExternalApi.addEventListener('click', () => {
       closeSideDrawer();
       setTimeout(() => {
-        if (window.openCapabilityPanel) window.openCapabilityPanel();
+        if (window.openCapabilitySettings) window.openCapabilitySettings();
+        else if (window.__openExternalApiPage) window.__openExternalApiPage();
       }, 50);
     });
   }

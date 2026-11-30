@@ -104,3 +104,50 @@ window.__saveApi = async function() {
     });
     window.__openExternalApiPage();
 };
+
+// Capability settings (configuration) is separate from chat capsule selection.
+window.openCapabilitySettings = function () {
+  const html = `
+    <div class="me-menu">
+      <div class="me-menu-item" id="cap-settings-api"><span class="menu-icon">🔌</span><span class="menu-label">${t('cap_external_api')}</span><span class="menu-arrow">›</span></div>
+      <div class="me-menu-item" id="cap-settings-skill"><span class="menu-icon">🧠</span><span class="menu-label">${t('cap_skills')}</span><span class="menu-arrow">›</span></div>
+      <div class="me-menu-item" id="cap-settings-mcp"><span class="menu-icon">🔗</span><span class="menu-label">${t('cap_mcp')}</span><span class="menu-arrow">›</span></div>
+    </div>`;
+  window.openSubpage(t('capability_settings'), html);
+  setTimeout(() => {
+    const apiEntry = document.getElementById('cap-settings-api');
+    if (apiEntry) apiEntry.onclick = () => window.__openExternalApiPage && window.__openExternalApiPage();
+    const skillEntry = document.getElementById('cap-settings-skill');
+    if (skillEntry) skillEntry.onclick = () => window.openCapabilitySkillInfo && window.openCapabilitySkillInfo();
+    const mcpEntry = document.getElementById('cap-settings-mcp');
+    if (mcpEntry) mcpEntry.onclick = () => window.openCapabilityMcpInfo && window.openCapabilityMcpInfo();
+  }, 50);
+};
+
+window.openCapabilitySkillInfo = async function () {
+  window.openSubpage(t('cap_skills'), '<div class="subpage-placeholder">加载中...</div>');
+  try {
+    const token = localStorage.getItem('sases_token');
+    const res = await fetch('/skills', { headers: { Authorization: 'Bearer ' + token } });
+    const data = await res.json();
+    const skills = data.skills || [];
+    const html = skills.length ? '<div class="me-menu">' + skills.map(s => `<div class="me-menu-item"><div class="menu-label">${s.name || s.id}</div><div class="menu-desc">${s.description || ''}</div></div>`).join('') + '</div>' : '<div class="subpage-placeholder">暂无技能，放入 data/skills/&lt;name&gt;/SKILL.md</div>';
+    window.openSubpage(t('cap_skills'), html);
+  } catch (e) {
+    window.openSubpage(t('cap_skills'), '<div class="subpage-placeholder">加载失败</div>');
+  }
+};
+
+window.openCapabilityMcpInfo = async function () {
+  window.openSubpage(t('cap_mcp'), '<div class="subpage-placeholder">加载中...</div>');
+  try {
+    const token = localStorage.getItem('sases_token');
+    const res = await fetch('/mcp/servers', { headers: { Authorization: 'Bearer ' + token } });
+    const data = await res.json();
+    const servers = data.servers || [];
+    const html = servers.length ? '<div class="me-menu">' + servers.map(s => `<div class="me-menu-item"><div class="menu-label">${s.name || s.id}</div><div class="menu-desc">${s.url || ''}</div></div>`).join('') + '</div>' : '<div class="subpage-placeholder">暂无 MCP 服务</div>';
+    window.openSubpage(t('cap_mcp'), html);
+  } catch (e) {
+    window.openSubpage(t('cap_mcp'), '<div class="subpage-placeholder">MCP 未启用或加载失败</div>');
+  }
+};

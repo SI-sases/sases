@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="/static/css/chat.css?v=84">
 <link rel="stylesheet" href="/static/css/child_window.css?v=1">
 <style>
+  .chat-guide-slot{flex:0 0 auto;position:sticky;top:0;z-index:6;background:#f7f9fc;}
   /* 会话胶囊顺序内联兜底，避免旧 chat.css 缓存导致顺序反转 */
   #api-pill { order: 1 !important; }
   #task-pill { order: 2 !important; }
@@ -162,6 +163,7 @@
           </div>
 
 
+          <div id="chat-guide-slot" class="chat-guide-slot"></div>
           <div id="chat-messages" class="chat-messages"></div>
 
           <div id="param-bar" class="param-bar">
@@ -307,9 +309,9 @@
   </script>
 
   <!-- 版本号已提升至 20261031，强制清除 Edge 浏览器缓存 -->
-  <script type="module" src="/static/modules/main.js?v=20261152"></script>
+  <script type="module" src="/static/modules/main.js?v=20261201"></script>
 
-  <script type="module" src="/static/modules/me_external_api.js"></script>
+  <script type="module" src="/static/modules/me_external_api.js?v=20261201"></script>
   <script src="/static/modules/api_pill.js?v=8"></script>
   <script src="/static/modules/chat_progress.js?v=1"></script>
   <script type="module" src="/static/modules/chat_approval.js?v=20261132"></script>

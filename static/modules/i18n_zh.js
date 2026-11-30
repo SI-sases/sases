@@ -1476,4 +1476,8 @@ export const zh = {
   'onboarding_day': '第 {day} 天 / 共 7 天',
   'onboarding_next': '下一个任务：',
   'main_agi_avatar': '主 AGI 头像',
+  'capability_settings': '能力设置',
+  'cap_external_api': '外部 API',
+  'cap_skills': '技能',
+  'cap_mcp': 'MCP',
 };

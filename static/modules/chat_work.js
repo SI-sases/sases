@@ -154,6 +154,9 @@ function appendCommanderHint(text) {
 // ========== 首次进入引导卡片 ==========
 export function showFreeModeGuide(container, isSases = false) {
   if (!container) return;
+  const slot = document.getElementById('chat-guide-slot');
+  const host = slot || container;
+  host.innerHTML = '';
   const guide = document.createElement('div');
   guide.style.background = '#f7f9fc';
   guide.style.border = '1px solid #d0d7de';
@@ -175,7 +178,7 @@ export function showFreeModeGuide(container, isSases = false) {
       <button id="dismiss-free-mode-guide" style="background:none; border:none; color:#007aff; cursor:pointer;">${t('work_guide_dismiss')}</button>
     </div>
   `;
-  container.appendChild(guide);
+  host.appendChild(guide);
   document.getElementById('dismiss-free-mode-guide').addEventListener('click', () => {
     localStorage.setItem('sases_free_mode_guide_dismissed', '1');
     guide.remove();
