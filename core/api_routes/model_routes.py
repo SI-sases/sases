@@ -67,6 +67,24 @@ async def add_local_model(body: AddLocalModelRequest, user_id: int = Depends(get
     )
     return {"model_id": model_id, "name": body.name, "model_name": body.model_name}
 
+@router.post("/{model_id}/test")
+async def test_model(model_id: str, user_id: int = Depends(get_current_user)):
+    try:
+        from ..services.message.model_call import call_model_with_config
+        from ..db import db_cursor
+        with db_cursor() as cur:
+            cur.execute("SELECT * FROM model_configs WHERE id=? AND user_id=?", (model_id, user_id))
+            row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="model not found")
+        reply = await call_model_with_config(dict(row), "Reply with exactly: OK")
+        return {"ok": True, "reply": str(reply)[:300]}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
 @router.get("/list")
 async def list_models(user_id: int = Depends(get_current_user)):
     models = model_service.get_user_models(user_id)

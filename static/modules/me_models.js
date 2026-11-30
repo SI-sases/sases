@@ -29,6 +29,7 @@ export async function openModelManagement(returnAction = null) {
               <div class="model-share-info" style="font-size:12px;color:#007aff;">${shareText} · ${m.visibility} · ${m.price}${t('price_unit')}</div>
             </div>
             <button class="edit-share-btn" data-model-id="${m.id}">${t('share_settings')}</button>
+            <button class="test-model-btn" data-model-id="${m.id}" style="margin-left:4px;">${t('cap_test')}</button>
             <button class="edit-model-btn" data-model-id="${m.id}" style="margin-left:4px;">${t('mm2_edit')}</button>
             <button class="delete-model-btn" data-model-id="${m.id}" style="margin-left:4px;color:#d93025;">${t('mm2_delete')}</button>
           </div>
@@ -75,6 +76,20 @@ export async function openModelManagement(returnAction = null) {
       };
     });
 
+    document.querySelectorAll('.test-model-btn').forEach(btn => {
+      btn.onclick = async (ev) => {
+        ev.stopPropagation();
+        const id = btn.dataset.modelId;
+        btn.disabled = true; btn.textContent = '...';
+        try {
+          const token = localStorage.getItem('sases_token') || '';
+          const res = await fetch('/models/' + encodeURIComponent(id) + '/test', { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+          const data = await res.json().catch(() => ({}));
+          alert(res.ok ? ('OK: ' + (data.reply || '')) : ('FAILED: ' + (data.detail || res.status)));
+        } catch (e) { alert('FAILED: ' + e.message); }
+        finally { btn.disabled = false; btn.textContent = t('cap_test'); }
+      };
+    });
     document.querySelectorAll('.edit-model-btn').forEach(btn => {
       btn.onclick = (e) => {
         e.stopPropagation();
