@@ -150,3 +150,28 @@ def try_handle_image_import(content, conversation_id, user_id):
         print('[image_import] 失败: ' + str(e))
         irep = '图片导入异常：' + str(e)
     return irep
+
+
+def image_data_uri(content: str) -> str:
+    """Return a data: URI for a stored [IMAGE]: message, or empty string."""
+    import os as _os, base64 as _b64
+    if not isinstance(content, str) or not content.startswith("[IMAGE]:"):
+        return ""
+    rel = content.split(":", 1)[1].split("|")[0].strip().lstrip("/")
+    root = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))))
+    path = _os.path.join(root, rel)
+    if not _os.path.isfile(path):
+        return ""
+    low = path.lower()
+    mime = "image/png"
+    if low.endswith(".jpg") or low.endswith(".jpeg"):
+        mime = "image/jpeg"
+    elif low.endswith(".gif"):
+        mime = "image/gif"
+    elif low.endswith(".webp"):
+        mime = "image/webp"
+    with open(path, "rb") as handle:
+        raw = handle.read()
+    if len(raw) > 4 * 1024 * 1024:
+        return ""
+    return "data:" + mime + ";base64," + _b64.b64encode(raw).decode()

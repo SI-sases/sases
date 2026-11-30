@@ -14,7 +14,7 @@ from .ingest import classify_task_type as _classify_task_type, fallback_conversa
 from .constants import REQUIRE_TASK_CONFIRMATION, COMMAND_PREFIX_MAP, DRAFT_PREFIXES
 from .conversations import create_conversation, get_messages, mark_conversation_read
 from .model_call import call_model_with_config
-from .attachments import _enrich_attachment
+from .attachments import _enrich_attachment, image_data_uri
 
 def _notify_schedule_created(user_id, task_id, task, cron):
     async def _go():
@@ -594,6 +594,7 @@ async def send_message(
 
     _supervisor_id = sender_agent_id or agent_id
     _raw_content = content if isinstance(content, str) else ''
+    _image_data = image_data_uri(_raw_content)
     # 不切换身份时，若会话默认是 SASES 助手，自动用 agent_id 当发送者
     if not sender_agent_id and agent_id == 'sases_assistant_2':
         sender_agent_id = agent_id
@@ -1714,9 +1715,15 @@ async def send_message(
                 except Exception as e:
                     print(f"[message] 上下文注入失败: {e}")
             try:
-                assistant_reply = await call_model_with_config(model_config, enriched_query)
+                assistant_reply = await call_model_with_config(model_config, enriched_query, image_url=_image_data)
             except Exception as e:
-                assistant_reply = f"模型调用失败：{str(e)}"
+                if _image_data:
+                    try:
+                        assistant_reply = await call_model_with_config(model_config, enriched_query)
+                    except Exception as e2:
+                        assistant_reply = f"模型调用失败：{str(e2)}"
+                else:
+                    assistant_reply = f"模型调用失败：{str(e)}"
     else:
         assistant_reply = "请先在“我的→模型管理”中配置模型，或从智能体页面发起对话"
 
