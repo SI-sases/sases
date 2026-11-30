@@ -42,3 +42,30 @@ def load_skill(name: str) -> dict:
     if not path.is_file():
         raise KeyError("skill not found")
     return {"name": name, "content": path.read_text(encoding="utf-8", errors="replace")}
+
+
+def save_skill(name: str, content: str) -> dict:
+    """Create/update a root-level SKILL.md package."""
+    safe = str(name or "").strip()
+    if not NAME_RE.match(safe):
+        raise KeyError("invalid skill name")
+    body = str(content or "").strip()
+    if not body:
+        raise ValueError("skill content is empty")
+    SKILLS.mkdir(parents=True, exist_ok=True)
+    path = SKILLS / safe / "SKILL.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(body + "\n", encoding="utf-8")
+    return {"ok": True, "name": safe, "path": str(path)}
+
+
+def delete_skill(name: str) -> dict:
+    safe = str(name or "").strip()
+    if not NAME_RE.match(safe):
+        raise KeyError("invalid skill name")
+    path = SKILLS / safe
+    if not path.is_dir():
+        raise KeyError("skill not found")
+    import shutil
+    shutil.rmtree(path)
+    return {"ok": True, "name": safe}

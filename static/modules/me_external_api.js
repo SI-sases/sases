@@ -125,17 +125,50 @@ window.openCapabilitySettings = function () {
 };
 
 window.openCapabilitySkillInfo = async function () {
-  window.openSubpage(t('cap_skills'), '<div class="subpage-placeholder">加载中...</div>');
+  const token = localStorage.getItem('sases_token');
   try {
-    const token = localStorage.getItem('sases_token');
     const res = await fetch('/skills', { headers: { Authorization: 'Bearer ' + token } });
     const data = await res.json();
     const skills = data.skills || [];
-    const html = skills.length ? '<div class="me-menu">' + skills.map(s => `<div class="me-menu-item"><div class="menu-label">${s.name || s.id}</div><div class="menu-desc">${s.description || ''}</div></div>`).join('') + '</div>' : '<div class="subpage-placeholder">暂无技能，放入 data/skills/&lt;name&gt;/SKILL.md</div>';
+    let html = '<div class="me-menu"><div class="me-menu-item" id="skill-add"><span class="menu-label">+ 添加技能</span></div></div>';
+    html += skills.length ? '<div class="me-menu">' + skills.map(s => `<div class="me-menu-item"><div class="menu-label">${s.name || s.title || s.id}<div class="menu-desc">${s.description || ''}</div></div><button class="save-btn" style="background:#ff3b30;padding:4px 8px;font-size:12px;" onclick="window.__deleteSkill('${s.name || s.id}')">删除</button></div>`).join('') + '</div>' : '<div class="subpage-placeholder">暂无技能，放入 data/skills/&lt;name&gt;/SKILL.md</div>';
     window.openSubpage(t('cap_skills'), html);
+    document.getElementById('skill-add').onclick = () => window.__addSkillForm();
   } catch (e) {
     window.openSubpage(t('cap_skills'), '<div class="subpage-placeholder">加载失败</div>');
   }
+};
+
+window.__addSkillForm = function () {
+  const html = `
+    <div style="padding:15px;">
+      <input id="skill-name" placeholder="技能名，例如 my-skill" style="width:100%;margin-bottom:10px;padding:8px;">
+      <textarea id="skill-content" placeholder="SKILL.md 内容，需包含 name / description frontmatter" style="width:100%;height:300px;padding:8px;font-family:monospace;"></textarea>
+      <button class="save-btn" id="skill-save" style="width:100%;margin-top:10px;">保存技能</button>
+    </div>`;
+  window.openSubpage('添加技能', html, { returnAction: () => window.openCapabilitySkillInfo() });
+  setTimeout(() => {
+    document.getElementById('skill-save').onclick = async () => {
+      const token = localStorage.getItem('sases_token');
+      const name = document.getElementById('skill-name').value.trim();
+      const content = document.getElementById('skill-content').value;
+      if (!name || !content.trim()) { alert('请填写技能名和内容'); return; }
+      try {
+        const res = await fetch('/skills', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ name, content }) });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || ('HTTP ' + res.status));
+        window.closeSubpage();
+        window.openCapabilitySkillInfo();
+      } catch (e) { alert('保存失败: ' + e.message); }
+    };
+  }, 50);
+};
+
+window.__deleteSkill = async function (name) {
+  if (!confirm('删除技能 ' + name + '？')) return;
+  const token = localStorage.getItem('sases_token');
+  await fetch('/skills/' + encodeURIComponent(name), { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+  window.openCapabilitySkillInfo();
 };
 
 window.openCapabilityMcpInfo = async function () {
@@ -149,7 +182,7 @@ window.openCapabilityMcpInfo = async function () {
     }
     const servers = data.servers || [];
     let html = '<div class="me-menu"><div class="me-menu-item" id="mcp-add"><span class="menu-label">+ 添加 MCP 服务</span></div></div>';
-    html += servers.length ? '<div class="me-menu">' + servers.map(s => `<div class="me-menu-item"><div class="menu-label">${s.name || s.id}<div class="menu-desc">${s.command || ''} ${(s.args || []).join(' ')}</div></div><button class="save-btn" style="background:#ff3b30;padding:4px 8px;font-size:12px;" onclick="window.__deleteMcp(${s.id})">删除</button></div>`).join('') + '</div>' : '<div class="subpage-placeholder">暂无 MCP 服务</div>';
+    html += servers.length ? '<div class="me-menu">' + servers.map(s => `<div class="me-menu-item"><div class="menu-label">${s.name || s.id}<div class="menu-desc">${s.command || ''} ${(s.args || []).join(' ')}</div></div><button class="save-btn" style="background:#34c759;padding:4px 8px;font-size:12px;margin-right:4px;" onclick="window.__testMcp(${s.id})">测试</button><button class="save-btn" style="background:#ff3b30;padding:4px 8px;font-size:12px;" onclick="window.__deleteMcp(${s.id})">删除</button></div>`).join('') + '</div>' : '<div class="subpage-placeholder">暂无 MCP 服务</div>';
     window.openSubpage(t('cap_mcp'), html);
     document.getElementById('mcp-add').onclick = () => window.__addMcpForm();
   } catch (e) {
@@ -189,4 +222,14 @@ window.__deleteMcp = async function (id) {
   const token = localStorage.getItem('sases_token');
   await fetch('/mcp/servers/' + id, { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
   window.openCapabilityMcpInfo();
+};
+
+
+window.__testMcp = async function (id) {
+  const token = localStorage.getItem('sases_token');
+  try {
+    const res = await fetch('/mcp/servers/' + id + '/test', { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+    const data = await res.json();
+    alert(res.ok ? ('测试成功: ' + JSON.stringify(data).slice(0, 300)) : ('测试失败: ' + (data.detail || res.status)));
+  } catch (e) { alert('测试失败: ' + e.message); }
 };

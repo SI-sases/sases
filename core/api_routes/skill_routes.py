@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
 
@@ -25,6 +26,27 @@ def _user(credentials: HTTPAuthorizationCredentials | None = Depends(security)) 
 @router.get("")
 def list_skills(_: int = Depends(_user)):
     return {"skills": skill_registry.list_skills()}
+
+
+class SkillBody(BaseModel):
+    name: str
+    content: str
+
+
+@router.post("")
+def save_skill(body: SkillBody, _: int = Depends(_user)):
+    try:
+        return skill_registry.save_skill(body.name, body.content)
+    except (KeyError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.delete("/{name}")
+def delete_skill(name: str, _: int = Depends(_user)):
+    try:
+        return skill_registry.delete_skill(name)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
 
 
 @router.get("/{name}")
