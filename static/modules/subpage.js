@@ -1,7 +1,13 @@
 // static/modules/subpage.js
 import { t } from './i18n.js';
 
+const SUBPAGE_KEY = 'sases_active_subpage';
+
 export function openSubpage(title, contentHtml, options = {}) {
+  try {
+    localStorage.setItem(SUBPAGE_KEY, JSON.stringify({ title: String(title || ''),
+      route: String(options.route || '') }));
+  } catch (e) {}
   const subpageTitle = document.getElementById('subpage-title');
   const subpageContent = document.getElementById('subpage-content');
   const viewSubpage = document.getElementById('view-subpage');
@@ -62,7 +68,30 @@ export function openSubpage(title, contentHtml, options = {}) {
   }
 }
 
+export function restoreLastSubpage() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(SUBPAGE_KEY) || 'null'); } catch (e) {}
+  if (!saved) return false;
+  const title = String(saved.title || '');
+  const route = String(saved.route || '');
+  const routes = window.__subpageRoutes || {};
+  if (route && typeof routes[route] === 'function') {
+    routes[route]();
+    return true;
+  }
+  const byTitle = {
+    '模型管理': () => window.openModelManagement && window.openModelManagement(),
+    '设置': () => window.openSettings && window.openSettings(),
+    '个人信息': () => window.openPersonalInfo && window.openPersonalInfo(),
+    '积分中心': () => window.openWallet && window.openWallet(),
+    '个人知识库': () => window.openKnowledgeBase && window.openKnowledgeBase(),
+  };
+  if (byTitle[title]) { byTitle[title](); return true; }
+  return false;
+}
+
 export function closeSubpage() {
+  try { localStorage.removeItem(SUBPAGE_KEY); } catch (e) {}
   const viewSubpage = document.getElementById('view-subpage');
   if (viewSubpage) {
     viewSubpage.classList.remove('active');

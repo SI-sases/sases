@@ -480,6 +480,7 @@ async function openContributions() {
 }
 
 // 导出全局（供其他模块调用或挂载）
+window.openPersonalInfo = openPersonalInfo;
 window.openKnowledgeBase = openKnowledgeBase;
 window.openContributions = openContributions;
 

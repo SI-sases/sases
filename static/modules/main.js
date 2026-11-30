@@ -22,7 +22,7 @@ import './base.js';
 import './chat_trace.js?v=2';
 import './chat_history_rail.js?v=20261132';
 import './onboarding.js';
-import { openSubpage, closeSubpage } from './subpage.js';
+import { openSubpage, closeSubpage, restoreLastSubpage } from './subpage.js?v=20261152';
 import { openGroupChat, closeGroupChat } from './group_chat.js';
 import { openGlobalSearch } from './search.js';
 import { initSideDrawer } from './sidebar.js?v=10';
@@ -273,10 +273,19 @@ function enterMainApp() {
 
   const savedView = (() => { try { return localStorage.getItem('sases_active_view'); } catch (e) { return ''; } })();
   const allowedViews = ['messages', 'contacts', 'discover', 'me'];
-  let _savedChat = null;
+  let _savedChat = null, _savedSub = null;
   try { _savedChat = localStorage.getItem('sases_active_chat'); } catch (e) {}
+  try { _savedSub = localStorage.getItem('sases_active_subpage'); } catch (e) {}
   activateMainView(allowedViews.includes(savedView) ? savedView : 'messages');
-  if (_savedChat) {
+  if (_savedSub) {
+    try { localStorage.setItem('sases_active_subpage', _savedSub); } catch (e) {}
+    if (restoreLastSubpage()) {
+      // subpage restored on top of the active main view
+    } else if (_savedChat) {
+      try { localStorage.setItem('sases_active_chat', _savedChat); } catch (e) {}
+      restoreActiveChat();
+    }
+  } else if (_savedChat) {
     try { localStorage.setItem('sases_active_chat', _savedChat); } catch (e) {}
     restoreActiveChat();
   }
