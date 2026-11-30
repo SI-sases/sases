@@ -23,7 +23,7 @@ export function initSideDrawer() {
   const menuLink = document.getElementById('menu-link');
   const menuHarness = document.getElementById('menu-harness');
   const menuMarket = document.getElementById('menu-market');
-  const menuMiniApps = document.getElementById('menu-mini-apps');
+  const menuExternalApi = document.getElementById('menu-external-api');
   const pollinationToggle = document.getElementById('pollination-toggle');
 
   if (menuLink) {
@@ -46,10 +46,16 @@ export function initSideDrawer() {
       openMarketPage();
     });
   }
-  if (menuMiniApps) {
-    menuMiniApps.addEventListener('click', () => {
+  if (menuExternalApi) {
+    menuExternalApi.addEventListener('click', () => {
       closeSideDrawer();
-      window.openSubpage(t('mini_apps'), `<div class="subpage-placeholder">${t('coming_soon')}</div>`);
+      const chat = document.getElementById('view-chat-window');
+      if (!chat || !chat.classList.contains('active')) {
+        if (window.openMainAgiChat) window.openMainAgiChat();
+      }
+      setTimeout(() => {
+        if (window.openCapabilityPanel) window.openCapabilityPanel();
+      }, 350);
     });
   }
   // v0.18.2: 授粉已自动化，移除手动开关

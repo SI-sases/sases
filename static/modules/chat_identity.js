@@ -70,6 +70,7 @@ export async function openIdentitySwitch(chatState, api) {
     container.querySelectorAll('.identity-option').forEach(opt => {
       opt.addEventListener('click', () => {
         const newAgentId = opt.dataset.agentId || null;
+        chatState.agentId = newAgentId || chatState.baseAgentId || null;
         chatState.senderAgentId = newAgentId;
         localStorage.setItem('sases_sender_agent_id', newAgentId || '');
         

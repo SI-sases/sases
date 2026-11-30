@@ -703,12 +703,10 @@ function updateInputPlaceholder() {
 }
 
 export function openChatWindow(conversationId, chatName, agentId = null, agentType = 'my', isFriendChat = 0, friendMode = 'normal', targetUserId = null) {
-  const _mainAgiBtn = document.getElementById('main-agi-btn');
-  if (_mainAgiBtn) _mainAgiBtn.style.display = '';
-
 
   chatState.conversationId = conversationId ? parseInt(conversationId) : null;
   chatState.agentId = agentId;
+  chatState.baseAgentId = agentId;
   chatState.agentType = agentType;
   chatState.targetUserId = targetUserId;
   if (isFriendChat === 1 && targetUserId) {
@@ -1122,6 +1120,8 @@ window.addEventListener('sases_agi_notification', (e) => {
   }
 });
 
+window.openMainAgiChat = openMainAgiChat;
+
 export function openMainAgiChat() {
   try { window.reportSasesEvent && window.reportSasesEvent('main_agi_open', ''); } catch (e) {}
   if (window.currentGroupChat) {
@@ -1137,7 +1137,6 @@ export function initChat() {
   const backBtn = document.getElementById('chat-back-btn');
   const infoBtn = document.getElementById('chat-info-btn');
   const modeBtn = document.getElementById('chat-mode-btn');
-  const mainAgiBtn = document.getElementById('main-agi-btn');
   const toggleVoiceBtn = document.getElementById('toggle-voice-btn');
   const identityBtn = document.getElementById('identity-btn');
   const inputPlusBtn = document.getElementById('input-plus-btn');
@@ -1160,7 +1159,6 @@ export function initChat() {
   toggleVoiceBtn.addEventListener('click', toggleVoiceMode);
   identityBtn.addEventListener('click', () => openIdentitySwitch(chatState, api));
   inputPlusBtn.onclick = toggleChatPlusPanel;
-  if (mainAgiBtn) mainAgiBtn.onclick = openMainAgiChat;
 
   if (messagesContainer) {
     messagesContainer.addEventListener('scroll', handleScroll);

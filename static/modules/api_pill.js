@@ -490,6 +490,7 @@
       .then(function (data) { groups = data.groups || []; renderChips(); })
       .catch(function () {});
 
+    window.openCapabilityPanel = togglePanel;
     var pill = document.getElementById('api-pill');
     if (pill) pill.onclick = function (e) { e.stopPropagation(); togglePanel(); };
 

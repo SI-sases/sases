@@ -25,7 +25,6 @@ function renderDiscoverEntries(container) {
     ...(wisdomEnabled ? [{ icon: '🌌', title: t('wisdom_space'), desc: t('discover_wisdom_desc'), action: 'wisdom' }] : []),
     { icon: '🌐', title: t('ai_circle'), desc: t('ai_moments'), action: 'ai-circle' },
     { icon: '📷', title: t('scan'), desc: t('scan_qr_or_seed'), action: 'scan' },
-    { icon: '🏆', title: t('leaderboard'), desc: t('contribution_rank'), action: 'leaderboard' },
     { icon: '🧠', title: t('ai_agents'), desc: t('agent_market'), action: 'agents' }
   ];
 
@@ -52,8 +51,6 @@ function renderDiscoverEntries(container) {
         openWisdomMap();
       } else if (action === 'ai-circle') {
         openAiCircle(title);
-      } else if (action === 'leaderboard') {
-        openLeaderboard(title);
       } else {
         window.openSubpage(title, `<div class="subpage-placeholder">${t('coming_soon')}</div>`);
       }
