@@ -126,6 +126,10 @@ function openAddApiKeyForm() {
         
       </div>
       <div class="me-menu-item">
+        <span class="menu-label">${t('mm2_model_name')}</span>
+        <input type="text" id="api-model-name-input" class="inline-input" placeholder="gpt-4o / deepseek-chat / moonshot-v1-vision">
+      </div>
+      <div class="me-menu-item">
         <span class="menu-label">${t('api_key')}</span>
         <input type="password" id="api-key-input" class="inline-input" placeholder="sk-...">
       </div>
@@ -151,9 +155,10 @@ function openAddApiKeyForm() {
         provider = document.getElementById('api-provider-custom-input').value.trim();
       }
       const api_key = document.getElementById('api-key-input').value.trim();
+      const model_name = (document.getElementById('api-model-name-input').value || '').trim();
       if (!name || !provider || !api_key) { alert(t('enter_all')); return; }
       try {
-        await api.addApiKey({ name, provider, api_key, priority: 1 });
+        await api.addApiKey({ name, provider, api_key, model_name, priority: 1 });
         alert(t('add_success'));
         // 上报新手引导动作：创建智能体（Day 2）
         if (typeof window.onboarding?.report === 'function') {
@@ -220,6 +225,8 @@ function openModelEditForm(modelId, m) {
       ` : `
       <div class="me-menu-item"><span class="menu-label">Provider</span>
         <input type="text" id="edit-provider" class="inline-input" value="${String(m.provider || '').replace(/"/g, '&quot;')}"></div>
+      <div class="me-menu-item"><span class="menu-label">${t('mm2_model_name')}</span>
+        <input type="text" id="edit-api-model-name" class="inline-input" value="${String(m.model_name || '').replace(/"/g, '&quot;')}" placeholder="gpt-4o / deepseek-chat"></div>
       <div class="me-menu-item"><span class="menu-label">API Key</span>
         <input type="password" id="edit-api-key" class="inline-input" placeholder="${t('mm2_key_ph')}"></div>
       `}
@@ -237,6 +244,7 @@ function openModelEditForm(modelId, m) {
         payload.model_name = (document.getElementById('edit-model-name-field').value || '').trim();
       } else {
         payload.provider = (document.getElementById('edit-provider').value || '').trim();
+        payload.model_name = (document.getElementById('edit-api-model-name').value || '').trim();
         const k = (document.getElementById('edit-api-key').value || '').trim();
         if (k) payload.api_key = k;
       }
