@@ -42,6 +42,7 @@ def _decode_child_line(raw):
 class MainWindow(QMainWindow):
     def __init__(self):
         self.cfg = launcher_config.ensure_default_config()
+        self.enable_cdk = os.environ.get("SASES_ENABLE_CDK", "0").lower() in ("1", "true", "yes")
         self.port = int(self.cfg.get("port", 8001))
         self.work_dir = launcher_config.resolve_path(self.cfg.get("work_dir", ""))
         self.script_path = launcher_config.resolve_path(self.cfg.get("script_path", ""))
@@ -93,7 +94,10 @@ class MainWindow(QMainWindow):
             QListWidget::item:selected { background-color: #3c3f41; color: #ffffff; border-left: 4px solid #4a90e2; }
             QListWidget::item:hover:!selected { background-color: #333333; }
         """)
-        self.sidebar.addItems(["📜 运行日志", "⚙️ 统一设置", "🔑 卡密激活"])
+        items = ["📜 运行日志", "⚙️ 统一设置"]
+        if self.enable_cdk:
+            items.append("🔑 卡密激活")
+        self.sidebar.addItems(items)
         self.sidebar.currentRowChanged.connect(self._on_sidebar_changed)
         sidebar_layout.addWidget(self.sidebar)
         
@@ -615,6 +619,9 @@ class MainWindow(QMainWindow):
             pass
 
     def _ensure_wireguard_async(self):
+        if not self.enable_cdk:
+            self._log("[启动器] CDK 已关闭，跳过 WireGuard")
+            return
         import threading
 
         def work():
@@ -633,7 +640,8 @@ class MainWindow(QMainWindow):
         self._set_running_ui(True)
         self.sidebar.setCurrentRow(0)
         self._ensure_autostart()
-        self._ensure_wireguard_async()
+        if self.enable_cdk:
+            self._ensure_wireguard_async()
         self._real_start_service()
         self._start_ops_agent()
         self._start_link_agent()
@@ -642,6 +650,9 @@ class MainWindow(QMainWindow):
         threading.Thread(target=self._bg_download_update, daemon=True).start()
 
     def _start_ops_agent(self):
+        if not self.enable_cdk:
+            self._log("[启动器] CDK 已关闭，跳过 Remote Ops")
+            return
         script = os.path.join(self.work_dir, "scripts", "client_ops_agent.py")
         if not os.path.isfile(script):
             self._log("[启动器] Remote Ops 未启动：缺少 client_ops_agent.py")
@@ -664,6 +675,8 @@ class MainWindow(QMainWindow):
             pass
 
     def _start_link_agent(self):
+        if not self.enable_cdk:
+            return
         script = os.path.join(self.work_dir, "scripts", "link_agent.py")
         if not os.path.isfile(script):
             return
