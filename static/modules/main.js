@@ -326,14 +326,7 @@ function initTopActions() {
   const plusBtn = document.getElementById('top-plus-btn');
   if (searchBtn) searchBtn.addEventListener('click', openGlobalSearch);
   if (plusBtn) plusBtn.addEventListener('click', showPlusMenu);
-  const linkBtn = document.getElementById('link-node-btn');
-  if (linkBtn) {
-    linkBtn.addEventListener('click', () => {
-      const html = '<iframe src="/static/link.html" title="SASES Link 节点" style="width:100%;height:75vh;border:0;background:#0f141b;border-radius:8px;"></iframe>';
-      if (window.openSubpage) window.openSubpage('SASES Link 节点', html);
-      else window.open('/static/link.html', '_blank');
-    });
-  }
+
 }
 
 
