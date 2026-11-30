@@ -73,3 +73,30 @@ def classify_session_intent(content: str, conversation_id=None):
     if any(k in text for k in ("进度", "状态", "做到哪", "progress", "status")):
         return "query"
     return None
+
+
+# Task/execution intent used by message/send.py.
+_TASK_VERBS = (
+    "打开", "执行", "运行", "启动", "停止", "重启", "部署", "安装", "创建",
+    "新建", "修改", "修复", "删除", "发送", "上传", "下载", "打开浏览器",
+    "实现", "重构", "迁移", "配置", "设置", "根据前面", "根据刚才", "继续上一步",
+)
+
+
+async def is_task_intent(content: str, conversation_id=None) -> bool:
+    text = str(content or "").strip()
+    if not text:
+        return False
+    if route_intent(text).get("intent") in ("task", "schedule"):
+        return True
+    return any(word in text for word in _TASK_VERBS)
+
+
+async def is_task_intent_with_history(content: str, conversation_id=None) -> bool:
+    text = str(content or "").strip()
+    if await is_task_intent(text, conversation_id):
+        return True
+    # Short follow-ups that refer to the previous turn are execution requests.
+    if any(k in text for k in ("能做到吗", "可以吗", "然后呢", "接着", "刚才", "前面", "这个")):
+        return True
+    return False

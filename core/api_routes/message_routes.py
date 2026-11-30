@@ -142,6 +142,7 @@ def _persist_skills(conversation_id, skill_ids):
     if not conversation_id or skill_ids is None:
         return
     try:
+        from ..db import db_cursor
         with db_cursor(commit=True) as cur:
             cur.execute("UPDATE conversations SET skill_ids=? WHERE id=?",
                         (json.dumps(list(skill_ids or []), ensure_ascii=False), int(conversation_id)))

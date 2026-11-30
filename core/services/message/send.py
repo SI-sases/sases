@@ -965,6 +965,11 @@ async def send_message(
                 _is_operation = True
 
             _is_greeting = intent_service._is_obvious_chat(content)
+            _task_hint = any(word in content for word in (
+                "打开", "执行", "运行", "启动", "停止", "重启", "部署", "安装",
+                "创建", "修改", "修复", "删除", "发送", "上传", "下载",
+                "根据前面", "根据刚才", "继续上一步", "能做到吗",
+            ))
             _is_sases_agent = False
             try:
                 # 判定用"切换后的身份"，不切换时才用会话默认
@@ -985,7 +990,9 @@ async def send_message(
                 or _raw_content.startswith('[IMAGE]:')
                 or _raw_content.startswith('[FILE]:')
             )
-            if not _skip_kb_qa and not _is_operation and not _numbered_prefix_matched and not _is_greeting and _is_sases_agent and not _is_import_intent:
+            if (not _skip_kb_qa and not _is_operation and not _task_hint
+                    and not _numbered_prefix_matched and not _is_greeting
+                    and _is_sases_agent and not _is_import_intent):
                 try:
                     _chunks = project_service.retrieve_project_chunks(content, top_k=3, user_id=user_id)
                     if _chunks and _chunks[0].get('score', 0) > 0.55:
@@ -1671,6 +1678,20 @@ async def send_message(
                 print('[message] fallback agent_id=' + str(agent_id))
         except Exception as _fallback_exc:
             print('[message] fallback agent failed: ' + str(_fallback_exc))
+    if (not _image_data and conversation_id and any(
+            word in _raw_content for word in ("前面", "刚才", "图片", "上图", "这张图"))):
+        try:
+            with db_cursor() as _img_ctx_cur:
+                _img_ctx_cur.execute(
+                    "SELECT content FROM messages WHERE conversation_id=? "
+                    "AND content LIKE '[IMAGE]:%' ORDER BY id DESC LIMIT 1",
+                    (conversation_id,))
+                _img_ctx_row = _img_ctx_cur.fetchone()
+            if _img_ctx_row:
+                _image_data = image_data_uri(_img_ctx_row[0])
+                print("[message] using previous image context")
+        except Exception as _img_ctx_exc:
+            print("[message] previous image context failed: " + str(_img_ctx_exc))
     if agent_id:
         with db_cursor() as cur:
             cur.execute("SELECT * FROM model_configs WHERE id=? AND user_id=?", (agent_id, user_id))
