@@ -328,9 +328,14 @@
     }
     if (_panel.classList.contains('show')) { _panel.classList.remove('show'); return; }
     var pill = document.getElementById('api-pill');
-    var r = pill.getBoundingClientRect();
-    _panel.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 330)) + 'px';
-    _panel.style.bottom = (window.innerHeight - r.top + 6) + 'px';
+    var r = pill ? pill.getBoundingClientRect() : { left: 0, top: 0, width: 0 };
+    if (!r.width) {
+      _panel.style.left = Math.max(8, Math.round((window.innerWidth - 320) / 2)) + 'px';
+      _panel.style.bottom = '80px';
+    } else {
+      _panel.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 330)) + 'px';
+      _panel.style.bottom = (window.innerHeight - r.top + 6) + 'px';
+    }
     _panel.classList.add('show');
     _panel.innerHTML = '<div class="cp-empty">' + t('cp_loading') + '</div>';
     fetch('/tools/capsules', { headers: { Authorization: 'Bearer ' + token() } })

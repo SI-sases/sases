@@ -49,13 +49,9 @@ export function initSideDrawer() {
   if (menuExternalApi) {
     menuExternalApi.addEventListener('click', () => {
       closeSideDrawer();
-      const chat = document.getElementById('view-chat-window');
-      if (!chat || !chat.classList.contains('active')) {
-        if (window.openMainAgiChat) window.openMainAgiChat();
-      }
       setTimeout(() => {
         if (window.openCapabilityPanel) window.openCapabilityPanel();
-      }, 350);
+      }, 50);
     });
   }
   // v0.18.2: 授粉已自动化，移除手动开关
