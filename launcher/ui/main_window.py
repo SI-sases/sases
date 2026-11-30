@@ -806,6 +806,9 @@ class MainWindow(QMainWindow):
             if any(w in line for w in ["fatal: not a git repository", "PyTorch was not found", "[hive-register] no peers"]): continue
             if self._hide_noise(line): continue
             self._log(line)
+            if (not self._start_success_logged) and ("扫描完成" in line or "除虫机制" in line or "Application startup complete" in line):
+                self._start_success_logged = True
+                self._log("[启动器] SASES 启动成功")
             if "Application startup complete" in line or "服务已就绪" in line:
                 self._set_running_ui(True)
                 self._load_version_info()
