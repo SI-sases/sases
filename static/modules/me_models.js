@@ -16,7 +16,7 @@ export async function openModelManagement(returnAction = null) {
       modelsHtml = '<div class="me-menu">';
       models.forEach(m => {
         const icon = m.model_type === 'local' ? '🖥️' : '🔑';
-        const detail = m.model_type === 'local' ? `${m.model_name} @ ${m.node_url}` : `${m.provider}`;
+        const detail = m.model_type === 'local' ? `${m.model_name} @ ${m.node_url}` : `${m.provider}${m.model_name ? ' · ' + m.model_name : ''}`;
         const bonusTag = m.model_type === 'local' ? ' <span style="color:green;font-size:12px;">' + t('mm_pollination_bonus') + '</span>' : '';
         const shareText = m.is_shared ? t('shared') : t('not_shared');
         modelsHtml += `
