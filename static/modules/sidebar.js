@@ -20,11 +20,20 @@ export function initSideDrawer() {
     setTimeout(() => drawer.style.display = 'none', 300);
   });
 
+  const menuLink = document.getElementById('menu-link');
   const menuHarness = document.getElementById('menu-harness');
   const menuMarket = document.getElementById('menu-market');
   const menuMiniApps = document.getElementById('menu-mini-apps');
   const pollinationToggle = document.getElementById('pollination-toggle');
 
+  if (menuLink) {
+    menuLink.addEventListener('click', () => {
+      closeSideDrawer();
+      const html = '<iframe src="/static/link.html" title="SASES Link 节点" style="width:100%;height:75vh;border:0;background:#0f141b;border-radius:8px;"></iframe>';
+      if (window.openSubpage) window.openSubpage('SASES Link 节点', html);
+      else window.open('/static/link.html', '_blank');
+    });
+  }
   if (menuHarness) {
     menuHarness.addEventListener('click', () => {
       closeSideDrawer();

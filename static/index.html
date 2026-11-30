@@ -92,7 +92,6 @@
     <div id="main-app" class="main-app" style="display:none;">
       <header class="top-bar">
         <div class="top-left" id="top-left" style="display:none;">
-          <button id="link-node-btn" class="top-action-btn" title="SASES Link 节点" aria-label="SASES Link 节点" style="font-size:18px;">🔗</button>
           <button id="hamburger-btn" class="hamburger-btn" aria-label="菜单">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="1.5" stroke-linecap="round">
               <path d="M3 6h18M3 12h18M3 18h18" />
@@ -250,6 +249,11 @@
             <span class="child-menu-badge" id="child-menu-badge" hidden>0</span>
             <span class="menu-arrow">›</span>
           </div>
+          <div class="side-menu-item" id="menu-link">
+            <span class="menu-icon">🔗</span>
+            <span>节点</span>
+            <span class="menu-arrow">›</span>
+          </div>
           <div class="side-menu-item" id="menu-harness">
             <span class="menu-icon">🔧</span>
             <span>Harness 工具</span>
@@ -309,7 +313,7 @@
   </script>
 
   <!-- 版本号已提升至 20261031，强制清除 Edge 浏览器缓存 -->
-  <script type="module" src="/static/modules/main.js?v=20261137"></script>
+  <script type="module" src="/static/modules/main.js?v=20261138"></script>
 
   <script type="module" src="/static/modules/me_external_api.js"></script>
   <script src="/static/modules/api_pill.js?v=5"></script>
