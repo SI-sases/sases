@@ -109,9 +109,9 @@ window.__saveApi = async function() {
 window.openCapabilitySettings = function () {
   const html = `
     <div class="me-menu">
-      <div class="me-menu-item" id="cap-settings-api"><span class="menu-icon">🔌</span><span class="menu-label">${t('cap_external_api')}</span><span class="menu-arrow">›</span></div>
-      <div class="me-menu-item" id="cap-settings-skill"><span class="menu-icon">🧠</span><span class="menu-label">${t('cap_skills')}</span><span class="menu-arrow">›</span></div>
-      <div class="me-menu-item" id="cap-settings-mcp"><span class="menu-icon">🔗</span><span class="menu-label">${t('cap_mcp')}</span><span class="menu-arrow">›</span></div>
+      <div class="me-menu-item" id="cap-settings-api" onclick="window.__openExternalApiPage && window.__openExternalApiPage()"><span class="menu-icon">🔌</span><span class="menu-label">${t('cap_external_api')}</span><span class="menu-arrow">›</span></div>
+      <div class="me-menu-item" id="cap-settings-skill" onclick="window.openCapabilitySkillInfo && window.openCapabilitySkillInfo()"><span class="menu-icon">🧠</span><span class="menu-label">${t('cap_skills')}</span><span class="menu-arrow">›</span></div>
+      <div class="me-menu-item" id="cap-settings-mcp" onclick="window.openCapabilityMcpInfo && window.openCapabilityMcpInfo()"><span class="menu-icon">🔗</span><span class="menu-label">${t('cap_mcp')}</span><span class="menu-arrow">›</span></div>
     </div>`;
   window.openSubpage(t('capability_settings'), html);
   setTimeout(() => {
