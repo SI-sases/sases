@@ -42,3 +42,34 @@ def route_intent(content: str) -> dict:
         return {"intent": "task", "mode": "auto", "confidence": 0.8, "reason": "task words"}
 
     return {"intent": "chat", "mode": "fast", "confidence": 0.6, "reason": "default"}
+
+
+# Compatibility helpers used by message/send.py.
+_OBVIOUS_CHAT = (
+    "你好", "您好", "嗨", "哈喽", "hello", "hi", "在吗", "谢谢", "感谢",
+    "好的", "收到", "嗯", "ok", "okay", "早上好", "晚上好", "早安", "晚安",
+)
+
+
+def _is_obvious_chat(content: str) -> bool:
+    text = (content or "").strip().lower()
+    if not text:
+        return False
+    if len(text) > 30:
+        return False
+    return any(text == word or text.startswith(word) for word in _OBVIOUS_CHAT)
+
+
+def classify_session_intent(content: str, conversation_id=None):
+    text = (content or "").strip().lower()
+    if not text:
+        return None
+    if any(k in text for k in ("取消任务", "停止任务", "cancel")):
+        return "cancel"
+    if any(k in text for k in ("暂停任务", "暂停", "pause")):
+        return "pause"
+    if any(k in text for k in ("继续任务", "继续", "恢复", "resume")):
+        return "resume"
+    if any(k in text for k in ("进度", "状态", "做到哪", "progress", "status")):
+        return "query"
+    return None

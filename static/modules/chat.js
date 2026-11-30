@@ -7,7 +7,7 @@ import { closeGroupChat, sendGroupMessage } from './group_chat.js?v=20261133';
 import { appendMessage, createMessageElement, updateMessageStatus } from './chat_ui.js?v=20261133';
 import { renderMarkdown } from './markdown.js?v=20261133';
 import { showWorkWarning, sendWorkCommand, sendCommanderTask, showFreeModeGuide } from './chat_work.js?v=20261142';
-import { updateIdentityButton, openIdentitySwitch } from './chat_identity.js?v=20261147';
+import { updateIdentityButton, openIdentitySwitch } from './chat_identity.js?v=20261149';
 import { createContextMenu, showQuoteBar, hideQuoteBar, openChatInfo, toggleChatPlusPanel, closeChatPlusPanel } from './chat_menu.js';
 import { showProposedRunCard, showTaskDraftEditor, showSwarmActionButtons } from './chat_draft.js';
 
@@ -470,6 +470,18 @@ async function sendMessage() {
     // [A2A 物理切除] 移除了强行调本地接口的死代码
 
 
+    if (!chatState.agentId) {
+      try {
+        const _d = await api.listMyAgents();
+        const _agents = (_d.agents || []).filter(a => !a.is_virtual);
+        const _pick = _agents[0] || (_d.agents || [])[0];
+        if (_pick && _pick.agent_id) {
+          chatState.agentId = _pick.agent_id;
+          chatState.baseAgentId = _pick.agent_id;
+          chatState.agentType = _pick.type || 'api';
+        }
+      } catch (e) {}
+    }
     let _maxSteps = null;
     try { _maxSteps = getParamMaxSteps(); } catch (e) {}
     const _payload = {
@@ -493,7 +505,7 @@ async function sendMessage() {
       quote_content: chatState.pendingQuote || null
     };
     let data = null, _streamed = false;
-    if (localStorage.getItem('sases_stream') !== '0') {
+    if (chatState.conversationId && localStorage.getItem('sases_stream') !== '0') {
       try {
         const _sr = await streamSendMessage(_payload, chatState);
         data = _sr.data;
@@ -723,6 +735,8 @@ export function openChatWindow(conversationId, chatName, agentId = null, agentTy
   // 强制清空 DOM，防止上一个会话残留
   const _msgBoxClear = document.getElementById('chat-messages');
   if (_msgBoxClear) _msgBoxClear.innerHTML = '';
+  chatState._lastMsgId = null;
+  chatState._seenMsgIds = new Set();
 
   updateModeText();
   updateInputPlaceholder();
@@ -848,6 +862,17 @@ export function openChatWindow(conversationId, chatName, agentId = null, agentTy
     }
   }
 
+  try {
+    localStorage.setItem('sases_active_chat', JSON.stringify({
+      conversationId: chatState.conversationId || null,
+      chatName: chatName || '',
+      agentId: chatState.baseAgentId || chatState.agentId || null,
+      agentType: chatState.agentType || 'my',
+      isFriendChat: isFriendChat || 0,
+      friendMode: friendMode || 'normal',
+      targetUserId: targetUserId || null
+    }));
+  } catch (e) {}
   if (chatState.conversationId) {
     loadMessages(chatState.conversationId);
   } else if (chatState.agentId) {
@@ -857,6 +882,7 @@ export function openChatWindow(conversationId, chatName, agentId = null, agentTy
 }
 
 export function closeChatWindow() {
+  try { localStorage.removeItem('sases_active_chat'); } catch (e) {}
   chatState.conversationId = null;
   chatState.agentId = null;
   chatState.agentType = 'my';
@@ -943,6 +969,7 @@ async function loadMessages(conversationId, force = false) {
     const _check = await api.getConversationMessages(conversationId, 1, 0);
     const _latest = (_check.messages && _check.messages[0]) ? _check.messages[0].id : null;
     if (!force && _latest && _latest === chatState._lastMsgId) {
+      container.style.visibility = 'visible';
       return;
     }
     chatState._lastMsgId = _latest;
@@ -1119,6 +1146,19 @@ window.addEventListener('sases_agi_notification', (e) => {
     (window.__pendingAgiNotifications = window.__pendingAgiNotifications || []).push(row);
   }
 });
+
+export function restoreActiveChat() {
+  try {
+    const raw = localStorage.getItem('sases_active_chat');
+    if (!raw) return false;
+    const s = JSON.parse(raw);
+    if (!s || (!s.conversationId && !s.agentId)) return false;
+    openChatWindow(s.conversationId || null, s.chatName || '', s.agentId || null,
+                   s.agentType || 'my', s.isFriendChat || 0, s.friendMode || 'normal',
+                   s.targetUserId || null);
+    return true;
+  } catch (e) { return false; }
+}
 
 window.openMainAgiChat = openMainAgiChat;
 

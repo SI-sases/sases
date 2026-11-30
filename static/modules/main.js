@@ -8,7 +8,7 @@ import { initAgiNotifications } from './agi_notifications.js?v=20261136';
 import { login, register, isLoggedIn } from './auth.js';
 import { api } from './api.js';
 import { initMessages } from './messages.js';
-import { initChat, openChatWindow, closeChatWindow } from './chat.js?v=20261147';
+import { initChat, openChatWindow, closeChatWindow } from './chat.js?v=20261149';
 import { initContacts } from './contacts.js';
 import { initDiscover } from './discover.js?v=20261144';
 import { initMe } from './me.js?v=20261147';
@@ -273,7 +273,13 @@ function enterMainApp() {
 
   const savedView = (() => { try { return localStorage.getItem('sases_active_view'); } catch (e) { return ''; } })();
   const allowedViews = ['messages', 'contacts', 'discover', 'me'];
+  let _savedChat = null;
+  try { _savedChat = localStorage.getItem('sases_active_chat'); } catch (e) {}
   activateMainView(allowedViews.includes(savedView) ? savedView : 'messages');
+  if (_savedChat) {
+    try { localStorage.setItem('sases_active_chat', _savedChat); } catch (e) {}
+    restoreActiveChat();
+  }
   import('./ws_client.js').then(m => m.connectUserWs()).catch(() => {});
 }
 
