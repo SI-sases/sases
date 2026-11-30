@@ -53,6 +53,8 @@ class MainWindow(QMainWindow):
         self._allow_close = False
         self._browser_opened = False
         self._ready_timer = None
+        self._startup_logged = False
+        self._start_success_logged = False
         
         self.setWindowTitle('SASES 启动器')
         self.resize(950, 650)
@@ -718,9 +720,14 @@ class MainWindow(QMainWindow):
 
     def _real_start_service(self):
         self._kill_port_process(self._chosen_port)
+        self._log("[启动器] 启动中，请稍后...")
         self._log(f"[启动器] 正在启动 SASES 服务 :{self._chosen_port}")
+        self._startup_logged = True
+        self._start_success_logged = False
         self._browser_opened = False
         self._ready_timer = None
+        self._startup_logged = False
+        self._start_success_logged = False
 
         env = QProcessEnvironment.systemEnvironment()
         env.insert("SASES_PORT", str(self._chosen_port))
@@ -772,6 +779,8 @@ class MainWindow(QMainWindow):
         if self._ready_timer is not None:
             self._ready_timer.stop()
             self._ready_timer = None
+        self._startup_logged = False
+        self._start_success_logged = False
         self.proc = None
         self._set_running_ui(False)
         self._log("[启动器] 服务已停止")

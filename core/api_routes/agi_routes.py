@@ -184,7 +184,11 @@ async def notifications(after: int = 0, conversation_id: int | None = None,
     q = f"/notifications?after={max(0, after)}"
     if conversation_id is not None:
         q += f"&conversation_id={conversation_id}"
-    return _main_request("GET", q)
+    try:
+        return _main_request("GET", q)
+    except HTTPException:
+        # Notifications are optional for standalone clients; never break the UI poll.
+        return {"notifications": []}
 
 
 @router.post("/notifications/read")
