@@ -436,6 +436,14 @@ async function sendMessage() {
     return;
   }
 
+  if (!window.__sasesPlanBypass && shouldPlan(text)) {
+    showPlanCard(text, () => {
+      window.__sasesPlanBypass = true;
+      Promise.resolve(sendMessage()).finally(() => { window.__sasesPlanBypass = false; });
+    });
+    return;
+  }
+
   const tempId = 'temp-' + Date.now();
   appendMessage('user', text, chatState.senderAgentId ? t('chat.sender.agent') : t('chat.sender.me'), tempId, new Date().toISOString(), true, chatState);
   input.value = '';
@@ -566,6 +574,11 @@ async function sendMessage() {
     }
   } catch (err) {
     updateMessageStatus(tempId, 'failed');
+    showFailureCard(text, () => {
+      input.value = text;
+      window.__sasesPlanBypass = true;
+      Promise.resolve(sendMessage()).finally(() => { window.__sasesPlanBypass = false; });
+    });
   }
 }
 

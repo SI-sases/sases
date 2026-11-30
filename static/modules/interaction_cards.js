@@ -1,0 +1,65 @@
+// static/modules/interaction_cards.js
+import { t } from './i18n.js';
+
+function _container() {
+  return document.getElementById('chat-messages');
+}
+
+function _card(html) {
+  const box = document.createElement('div');
+  box.style.cssText = 'margin:10px 12px;background:#fff;border:1px solid #d8e0ea;border-radius:12px;padding:14px;box-shadow:0 2px 8px rgba(0,0,0,.05);';
+  box.innerHTML = html;
+  const parent = _container();
+  if (parent) {
+    parent.appendChild(box);
+    parent.scrollTop = parent.scrollHeight;
+  }
+  return box;
+}
+
+export function showPlanCard(text, onConfirm, onCancel) {
+  const steps = [
+    t('plan_step_understand'),
+    t('plan_step_context'),
+    t('plan_step_execute'),
+    t('plan_step_verify'),
+  ];
+  const box = _card(`
+    <div style="font-weight:600;font-size:15px;color:#1f2937;margin-bottom:6px;">${t('plan_title')}</div>
+    <div style="font-size:13px;color:#4b5563;margin-bottom:8px;">${String(text || '').slice(0, 240)}</div>
+    <ol style="margin:0 0 10px 20px;padding:0;font-size:13px;color:#374151;line-height:1.8;">
+      ${steps.map(s => `<li>${s}</li>`).join('')}
+    </ol>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button data-plan-cancel style="padding:7px 14px;border:1px solid #d1d5db;border-radius:8px;background:#fff;color:#374151;">${t('plan_cancel')}</button>
+      <button data-plan-confirm style="padding:7px 16px;border:none;border-radius:8px;background:#007aff;color:#fff;">${t('plan_confirm')}</button>
+    </div>`);
+  const confirm = box.querySelector('[data-plan-confirm]');
+  const cancel = box.querySelector('[data-plan-cancel]');
+  if (confirm) confirm.onclick = () => { box.remove(); if (onConfirm) onConfirm(); };
+  if (cancel) cancel.onclick = () => { box.remove(); if (onCancel) onCancel(); };
+  return box;
+}
+
+export function showFailureCard(text, onRetry, onDismiss) {
+  const box = _card(`
+    <div style="font-weight:600;font-size:14px;color:#ff3b30;margin-bottom:6px;">${t('failure_title')}</div>
+    <div style="font-size:13px;color:#4b5563;margin-bottom:10px;">${String(text || '').slice(0, 240)}</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button data-failure-dismiss style="padding:7px 14px;border:1px solid #d1d5db;border-radius:8px;background:#fff;color:#374151;">${t('failure_dismiss')}</button>
+      <button data-failure-retry style="padding:7px 16px;border:none;border-radius:8px;background:#007aff;color:#fff;">${t('failure_retry')}</button>
+    </div>`);
+  const retry = box.querySelector('[data-failure-retry]');
+  const dismiss = box.querySelector('[data-failure-dismiss]');
+  if (retry) retry.onclick = () => { box.remove(); if (onRetry) onRetry(); };
+  if (dismiss) dismiss.onclick = () => { box.remove(); if (onDismiss) onDismiss(); };
+  return box;
+}
+
+export function shouldPlan(text) {
+  const s = String(text || '').trim();
+  if (!s || s.startsWith('#') || s.startsWith('执行：')) return false;
+  const verbs = ['打开', '执行', '运行', '启动', '部署', '安装', '创建', '修改', '修复', '删除',
+    '上传', '下载', '发送', '根据前面', '能做到吗'];
+  return verbs.some(v => s.includes(v));
+}
