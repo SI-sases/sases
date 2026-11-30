@@ -132,3 +132,47 @@ def prompt_for(user_id: int, session_id: int | None = None, max_chars: int = 200
         lines.append(line)
         used += len(line)
     return "\n".join(lines) if len(lines) > 2 else ""
+
+
+def recall(user_id: int, query: str, top_k: int = 3, memory_type: str | None = None) -> list[dict]:
+    """Retrieve relevant long-term memories through FTS, with recent fallback."""
+    query = str(query or "").strip()
+    if not query and not memory_type:
+        return []
+    try:
+        from . import fts_service
+        hits = fts_service.search_memory(user_id, query, top_k=top_k,
+                                         memory_type=memory_type) if query else []
+        if hits:
+            return hits
+    except Exception as exc:
+        print("[memory] fts recall failed: " + str(exc))
+    try:
+        with db_cursor() as cur:
+            sql = ("SELECT id,memory_type,content,tags,importance FROM safety_memory "
+                   "WHERE user_id=?")
+            args = [user_id]
+            if memory_type:
+                sql += " AND memory_type=?"
+                args.append(memory_type)
+            sql += " ORDER BY id DESC LIMIT ?"
+            args.append(max(1, int(top_k) * 4))
+            cur.execute(sql, args)
+            rows = cur.fetchall()
+        out = []
+        needle = query.lower()
+        for row in rows:
+            text = str(row["content"] or "")
+            score = 1.0 if needle in text.lower() else 0.2
+            out.append({"id": row["id"], "memory_type": row["memory_type"],
+                        "content": text, "tags": row["tags"],
+                        "importance": row["importance"], "score": score})
+        out.sort(key=lambda x: (x["score"], x["importance"] or 0), reverse=True)
+        return out[:top_k]
+    except Exception as exc:
+        print("[memory] fallback recall failed: " + str(exc))
+        return []
+
+
+def recall_by_type(user_id: int, memory_type: str, top_k: int = 3) -> list[dict]:
+    return recall(user_id, "", top_k=top_k, memory_type=memory_type)

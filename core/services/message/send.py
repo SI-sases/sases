@@ -1678,6 +1678,40 @@ async def send_message(
                 print('[message] fallback agent_id=' + str(agent_id))
         except Exception as _fallback_exc:
             print('[message] fallback agent failed: ' + str(_fallback_exc))
+    # Long-conversation context: recent turns + relevant long-term memories.
+    if conversation_id:
+        try:
+            from . import memory_service as _mem_ctx
+            with db_cursor() as _hist_cur:
+                _hist_cur.execute(
+                    "SELECT sender, content FROM messages WHERE conversation_id=? "
+                    "ORDER BY id DESC LIMIT 16", (conversation_id,))
+                _hist_rows = list(reversed(_hist_cur.fetchall()))
+            _hist_lines = []
+            _hist_chars = 0
+            for _hr in _hist_rows:
+                _line = ("用户: " if _hr["sender"] == "user" else "助手: ") + str(_hr["content"] or "")[:500]
+                if _hist_chars + len(_line) > 3000:
+                    break
+                _hist_lines.append(_line)
+                _hist_chars += len(_line)
+            _mem_lines = []
+            try:
+                for _m in _mem_ctx.recall(user_id, content, top_k=3):
+                    _text = str(_m.get("content") or "").strip()
+                    if _text:
+                        _mem_lines.append("- " + _text[:300])
+            except Exception as _mem_exc:
+                print("[message] memory recall failed: " + str(_mem_exc))
+            _ctx_parts = []
+            if _hist_lines:
+                _ctx_parts.append("【最近对话】\n" + "\n".join(_hist_lines))
+            if _mem_lines:
+                _ctx_parts.append("【相关记忆】\n" + "\n".join(_mem_lines))
+            if _ctx_parts:
+                enriched_query = "\n\n".join(_ctx_parts) + "\n\n" + enriched_query
+        except Exception as _hist_exc:
+            print("[message] conversation context failed: " + str(_hist_exc))
     if (not _image_data and conversation_id and any(
             word in _raw_content for word in ("前面", "刚才", "图片", "上图", "这张图"))):
         try:
