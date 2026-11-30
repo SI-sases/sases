@@ -2,6 +2,16 @@
 import { t } from './i18n.js';
 
 const SUBPAGE_KEY = 'sases_active_subpage';
+const TITLE_ROUTES = {
+  '设置': 'settings', 'Settings': 'settings',
+  '模型管理': 'models', 'Model management': 'models', 'Model Management': 'models',
+  '个人信息': 'personal', 'Personal info': 'personal', 'Personal Info': 'personal',
+  '积分中心': 'wallet', 'Credits Center': 'wallet', 'Credits': 'wallet',
+  '个人知识库': 'knowledge', 'Knowledge': 'knowledge',
+  '能力设置': 'capabilities', 'Capability Settings': 'capabilities',
+  '技能': 'skills', 'Skills': 'skills',
+  'MCP': 'mcp',
+};
 let current = null;
 let previous = null;
 let restoring = false;
@@ -11,7 +21,7 @@ function save(state) {
   try {
     localStorage.setItem(SUBPAGE_KEY, JSON.stringify({
       title: String(state.title || ''),
-      route: String((state.options || {}).route || '')
+      route: String((state.options || {}).route || TITLE_ROUTES[String(state.title || '')] || '')
     }));
   } catch (e) {}
 }
@@ -104,6 +114,20 @@ export function restoreLastSubpage() {
   try {
     if (route && typeof routes[route] === 'function') {
       routes[route]();
+      return true;
+    }
+    const byRoute = {
+      settings: () => window.openSettings && window.openSettings(),
+      models: () => window.openModelManagement && window.openModelManagement(),
+      personal: () => window.openPersonalInfo && window.openPersonalInfo(),
+      wallet: () => window.openWallet && window.openWallet(),
+      knowledge: () => window.openKnowledgeBase && window.openKnowledgeBase(),
+      capabilities: () => window.openCapabilitySettings && window.openCapabilitySettings(),
+      skills: () => window.openCapabilitySkillInfo && window.openCapabilitySkillInfo(),
+      mcp: () => window.openCapabilityMcpInfo && window.openCapabilityMcpInfo(),
+    };
+    if (route && byRoute[route]) {
+      byRoute[route]();
       return true;
     }
     const byTitle = {
