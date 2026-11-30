@@ -192,6 +192,15 @@ def retrieve_project_chunks(query, top_k=MAX_CHUNKS_PER_QUERY, threshold=None, u
         for r in cur.fetchall():
             d = dict(r)
             d['_origin'] = 'project'
+            try:
+                from datetime import datetime
+                age_days = max(0, (datetime.now() - datetime.fromisoformat(
+                    str(d.get('updated_at') or '')[:19])).days)
+                d['freshness_score'] = min(
+                    float(d.get('freshness_score') or 1.0),
+                    _freshness_from_age(age_days))
+            except Exception:
+                pass
             rows.append(d)
         cur.execute("SELECT id, task_id, user_input, summary, embedding, created_at FROM execution_notes WHERE status='active' AND (user_id=? OR user_id IS NULL)", (user_id,))
         for r in cur.fetchall():
