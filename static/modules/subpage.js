@@ -2,15 +2,16 @@
 import { t } from './i18n.js';
 
 const SUBPAGE_KEY = 'sases_active_subpage';
-const stack = [];
 let current = null;
+let previous = null;
 let restoring = false;
 
 function save(state) {
   if (!state) return;
   try {
     localStorage.setItem(SUBPAGE_KEY, JSON.stringify({
-      title: String(state.title || ''), route: String((state.options || {}).route || '')
+      title: String(state.title || ''),
+      route: String((state.options || {}).route || '')
     }));
   } catch (e) {}
 }
@@ -25,7 +26,6 @@ function render(state) {
   window.__currentReturnAction = (state.options || {}).returnAction || null;
   subpageTitle.textContent = state.title;
   subpageContent.innerHTML = state.html;
-
   if (viewSubpage) {
     viewSubpage.classList.add('active');
     viewSubpage.style.display = 'flex';
@@ -42,7 +42,7 @@ function render(state) {
 
   const avatarEl = document.getElementById('subpage-avatar');
   if (avatarEl) {
-    if (state.options.avatarHtml) {
+    if ((state.options || {}).avatarHtml) {
       avatarEl.innerHTML = state.options.avatarHtml;
       avatarEl.style.display = 'flex';
     } else {
@@ -52,7 +52,7 @@ function render(state) {
 
   const moreBtn = document.getElementById('subpage-more-btn');
   if (moreBtn) {
-    if (state.options.showMore) {
+    if ((state.options || {}).showMore) {
       moreBtn.style.display = 'block';
       moreBtn.onclick = state.options.onMore || (() => alert(t('sp_more_wip')));
     } else {
@@ -63,7 +63,7 @@ function render(state) {
 
   const rightBtn = document.getElementById('subpage-right-btn');
   if (rightBtn) {
-    if (state.options.rightBtn) {
+    if ((state.options || {}).rightBtn) {
       rightBtn.textContent = state.options.rightBtn.text;
       rightBtn.style.display = 'block';
       rightBtn.onclick = state.options.rightBtn.onclick;
@@ -77,14 +77,17 @@ function render(state) {
 export function openSubpage(title, contentHtml, options = {}) {
   const view = document.getElementById('view-subpage');
   const active = !!(view && (view.classList.contains('active') || view.style.display === 'flex'));
-  if (active && current && !restoring) stack.push(current);
-  render({ title, html: contentHtml, options });
+  if (active && current && !restoring && (current.title !== title || current.html !== contentHtml)) {
+    previous = current;
+  }
+  render({ title, contentHtml, html: contentHtml, options: options || {} });
 }
 
 export function goBackSubpage() {
-  if (stack.length) {
-    const previous = stack.pop();
-    render(previous);
+  if (previous) {
+    const state = previous;
+    previous = null;
+    render(state);
     return;
   }
   closeSubpage();
@@ -124,8 +127,8 @@ export function restoreLastSubpage() {
 }
 
 export function closeSubpage() {
-  stack.length = 0;
   current = null;
+  previous = null;
   try { localStorage.removeItem(SUBPAGE_KEY); } catch (e) {}
   const viewSubpage = document.getElementById('view-subpage');
   if (viewSubpage) {

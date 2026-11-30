@@ -22,7 +22,7 @@ import './base.js';
 import './chat_trace.js?v=2';
 import './chat_history_rail.js?v=20261132';
 import './onboarding.js';
-import { openSubpage, closeSubpage, restoreLastSubpage } from './subpage.js?v=20261203';
+import { openSubpage, closeSubpage, restoreLastSubpage } from './subpage.js?v=20261204';
 import { openGroupChat, closeGroupChat } from './group_chat.js';
 import { openGlobalSearch } from './search.js';
 import { initSideDrawer } from './sidebar.js?v=13';
