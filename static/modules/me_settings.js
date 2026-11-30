@@ -25,8 +25,8 @@ export function openSettings() {
       <div class="me-menu-item" id="set-notify"><span class="menu-label">${t('notification_settings')}</span><span class="menu-arrow">›</span></div>
       <div class="me-menu-item" id="set-privacy"><span class="menu-label">${t('privacy')}</span><span class="menu-arrow">›</span></div>
       <div class="me-menu-item" id="set-language"><span class="menu-label">${t('language_settings')}</span><span class="menu-arrow">›</span></div>
-      <div class="me-menu-item" id="set-node"><span class="menu-label">${t('node_identity')}</span><span class="menu-value">${getNodeProfile() || t('node_not_set')}</span><span class="menu-arrow">›</span></div>
-      <div class="me-menu-item" id="set-about"><span class="menu-label">${t('about_sases')}</span><span class="menu-arrow">›</span></div>
+      <div class="me-menu-item" id="set-node" onclick="window.openNodeIdentity && window.openNodeIdentity()"><span class="menu-label">${t('node_identity')}</span><span class="menu-value">${getNodeProfile() || t('node_not_set')}</span><span class="menu-arrow">›</span></div>
+      <div class="me-menu-item" id="set-about" onclick="window.openAboutPage && window.openAboutPage()"><span class="menu-label">${t('about_sases')}</span><span class="menu-arrow">›</span></div>
       <div class="me-menu-item" id="set-logout" style="justify-content:center;"><span class="menu-label" style="color:#ff3b30;">${t('logout')}</span></div>
     </div>
   `;
@@ -229,4 +229,6 @@ function openNodeIdentity() {
 }
 
 // 挂载到全局
+window.openNodeIdentity = openNodeIdentity;
+window.openAboutPage = openAboutPage;
 window.openSettings = openSettings;
