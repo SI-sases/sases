@@ -23,7 +23,6 @@ def handle_get(handler, path: str) -> bool:
             conn.close()
         return True
     if path.startswith("/feedback/pending"):
-        from urllib.parse import parse_qs, urlparse
         channel = parse_qs(urlparse(path).query).get("channel", ["dsh"])[0]
         conn = sqlite3.connect(handler.agi.db_path)
         try:
