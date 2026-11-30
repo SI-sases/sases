@@ -3,12 +3,12 @@
 import './session_pills.js?v=20261131';
 import './frontend_errors.js?v=20261133';
 import './agi_approval.js?v=20261134';
-import { initChildWindow } from './child_window.js?v=20261135';
+import { initChildWindow } from './child_window.js?v=20261141';
 import { initAgiNotifications } from './agi_notifications.js?v=20261136';
 import { login, register, isLoggedIn } from './auth.js';
 import { api } from './api.js';
 import { initMessages } from './messages.js';
-import { initChat, openChatWindow, closeChatWindow } from './chat.js?v=20261136';
+import { initChat, openChatWindow, closeChatWindow } from './chat.js?v=20261141';
 import { initContacts } from './contacts.js';
 import { initDiscover } from './discover.js';
 import { initMe } from './me.js';
@@ -25,7 +25,7 @@ import './onboarding.js';
 import { openSubpage, closeSubpage } from './subpage.js';
 import { openGroupChat, closeGroupChat } from './group_chat.js';
 import { openGlobalSearch } from './search.js';
-import { initSideDrawer } from './sidebar.js?v=5';
+import { initSideDrawer } from './sidebar.js?v=6';
 import { showPlusMenu } from './plus_menu.js';
 import { t, setLang, getLang } from './i18n.js';
 

@@ -52,6 +52,7 @@ class MainWindow(QMainWindow):
         self._chosen_port = self.port
         self._allow_close = False
         self._browser_opened = False
+        self._ready_timer = None
         
         self.setWindowTitle('SASES 启动器')
         self.resize(950, 650)
@@ -719,6 +720,7 @@ class MainWindow(QMainWindow):
         self._kill_port_process(self._chosen_port)
         self._log(f"[启动器] 正在启动 SASES 服务 :{self._chosen_port}")
         self._browser_opened = False
+        self._ready_timer = None
 
         env = QProcessEnvironment.systemEnvironment()
         env.insert("SASES_PORT", str(self._chosen_port))
@@ -732,6 +734,10 @@ class MainWindow(QMainWindow):
 
         self.proc.start(self.python_path, [self.script_path])
         QTimer.singleShot(5000, self._load_version_info)
+        self._ready_timer = QTimer(self)
+        self._ready_timer.setInterval(1000)
+        self._ready_timer.timeout.connect(self._poll_ready_and_open)
+        self._ready_timer.start()
 
     def _start_hidden_nodes(self):
         # Subtraction: Hive is disabled; hidden nodes only caused port 8101/8102
@@ -763,6 +769,9 @@ class MainWindow(QMainWindow):
         self._on_finished()
 
     def _on_finished(self):
+        if self._ready_timer is not None:
+            self._ready_timer.stop()
+            self._ready_timer = None
         self.proc = None
         self._set_running_ui(False)
         self._log("[启动器] 服务已停止")
@@ -792,6 +801,19 @@ class MainWindow(QMainWindow):
                 self._set_running_ui(True)
                 self._load_version_info()
                 self._open_browser()
+
+    def _poll_ready_and_open(self):
+        if self._browser_opened:
+            if self._ready_timer is not None:
+                self._ready_timer.stop()
+            return
+        try:
+            with urllib.request.urlopen(
+                    f"http://127.0.0.1:{self._chosen_port}/version", timeout=1) as resp:
+                if resp.status == 200:
+                    self._open_browser()
+        except Exception:
+            return
 
     def _open_browser(self):
         if not self._browser_opened:

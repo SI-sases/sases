@@ -1,6 +1,7 @@
 // static/modules/child_window.js
 // One drawer for subagents, background tasks and approvals.
 import { resolveAvatarUrl } from './avatar.js';
+import { t } from './i18n.js';
 const $ = (id) => document.getElementById(id);
 const token = () => localStorage.getItem('sases_token') || '';
 
@@ -17,6 +18,18 @@ const state = {
   selected: null,
   messages: {},
 };
+
+function applyChildI18n() {
+  const title = document.querySelector('.child-window-title');
+  if (title) title.textContent = t('child_window_title');
+  const labels = { agents: 'child_agents', backlog: 'child_backlog', overview: 'child_overview', tasks: 'child_tasks', approvals: 'child_approvals' };
+  document.querySelectorAll('.child-tab').forEach((btn) => {
+    const key = labels[btn.dataset.childTab];
+    if (!key) return;
+    const node = [...btn.childNodes].find((n) => n.nodeType === 3);
+    if (node) node.nodeValue = t(key) + ' ';
+  });
+}
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({
@@ -71,7 +84,7 @@ export function renderChildWindow() {
   if (sub) {
     const last = state.localWorker && state.localWorker.last_seen;
     const online = last && (Date.now() / 1000 - Number(last) < 15);
-    let text = '子智能体 · 后台任务 · 本地 worker ' + (online ? '在线' : '未上报');
+    let text = t('child_sub') + ' · ' + (online ? t('child_online') : t('child_offline'));
     try {
       const r = JSON.parse((state.localWorker && state.localWorker.last_result) || '{}');
       const m = r.metrics || {};
@@ -396,6 +409,8 @@ export function initChildWindow() {
   document.querySelectorAll('.child-tab').forEach((btn) => {
     btn.onclick = () => { state.tab = btn.dataset.childTab; renderPanel(); };
   });
+  applyChildI18n();
+  window.addEventListener('langchange', applyChildI18n);
   window.addEventListener('sases_child_update', () => refreshChildWindow());
   window.addEventListener('sases_new_message', () => {
     if (state.open) refreshChildWindow();

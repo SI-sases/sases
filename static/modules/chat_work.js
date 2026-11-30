@@ -164,14 +164,12 @@ export function showFreeModeGuide(container, isSases = false) {
   guide.style.color = '#333';
   guide.innerHTML = `
     <div style="font-weight:600; margin-bottom:8px;">${t('work_guide_title')}</div>
-    <div>· ${t('work_guide_direct')}</div>
     <div>· ${t('work_guide_0')}</div>
     <div>· ${t('work_guide_1')}</div>
     <div>· ${t('work_guide_2')}</div>
     <div>· ${t('work_guide_3')}</div>
     <div>· ${t('work_guide_4')}</div>
 
-    ${isSases ? '<div>· ' + t('work_guide_kb') + '</div>' : ''}
     <div>· ${t('work_guide_switch')}</div>
     <div style="margin-top:8px; text-align:right;">
       <button id="dismiss-free-mode-guide" style="background:none; border:none; color:#007aff; cursor:pointer;">${t('work_guide_dismiss')}</button>
