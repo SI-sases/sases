@@ -99,4 +99,46 @@ async def is_task_intent_with_history(content: str, conversation_id=None) -> boo
     # Short follow-ups that refer to the previous turn are execution requests.
     if any(k in text for k in ("能做到吗", "可以吗", "然后呢", "接着", "刚才", "前面", "这个")):
         return True
+    if not _is_obvious_chat(text) and len(text) >= 6:
+        llm = await _llm_task_intent(text, conversation_id)
+        if llm is not None:
+            return bool(llm)
     return False
+
+
+async def _llm_task_intent(content: str, conversation_id=None):
+    """Optional LLM JSON classifier, used only for ambiguous execution-like text."""
+    try:
+        from core.db import db_cursor
+        if not conversation_id:
+            return None
+        with db_cursor() as cur:
+            cur.execute("SELECT agent_id FROM conversations WHERE id=?", (conversation_id,))
+            row = cur.fetchone()
+        agent_id = row["agent_id"] if row else None
+        if not agent_id:
+            return None
+        with db_cursor() as cur:
+            cur.execute("SELECT * FROM model_configs WHERE id=?", (agent_id,))
+            model_row = cur.fetchone()
+        if not model_row:
+            return None
+        from .message.model_call import call_model_with_config
+        prompt = (
+            "Classify the user's message for an automation agent. Return JSON only: "
+            '{"intent":"task"|"chat","confidence":0.0}. '
+            "task means the user asks the agent to execute/change/control/open/deploy something. "
+            "chat means a question, explanation, or general conversation.\n"
+            "Message: " + str(content or "")[:2000]
+        )
+        reply = await call_model_with_config(dict(model_row), prompt)
+        import json, re
+        start, end = reply.find("{"), reply.rfind("}")
+        if start < 0 or end < start:
+            return None
+        data = json.loads(reply[start:end + 1])
+        if str(data.get("intent")) == "task" and float(data.get("confidence") or 0) >= 0.55:
+            return True
+        return False
+    except Exception:
+        return None
