@@ -1658,6 +1658,18 @@ async def send_message(
                         (conversation_id, content, msg_type, _att_str))
         cur.execute("UPDATE conversations SET updated_at=? WHERE id=?", (datetime.now().isoformat(), conversation_id))
 
+    if not agent_id:
+        try:
+            with db_cursor() as _fallback_cur:
+                _fallback_cur.execute("SELECT id FROM model_configs WHERE user_id=? ORDER BY id DESC LIMIT 1", (user_id,))
+                _fallback_row = _fallback_cur.fetchone()
+            if _fallback_row:
+                agent_id = _fallback_row["id"]
+                with db_cursor(commit=True) as _bind_cur:
+                    _bind_cur.execute("UPDATE conversations SET agent_id=? WHERE id=? AND (agent_id IS NULL OR agent_id='')", (agent_id, conversation_id))
+                print('[message] fallback agent_id=' + str(agent_id))
+        except Exception as _fallback_exc:
+            print('[message] fallback agent failed: ' + str(_fallback_exc))
     if agent_id:
         with db_cursor() as cur:
             cur.execute("SELECT * FROM model_configs WHERE id=? AND user_id=?", (agent_id, user_id))
