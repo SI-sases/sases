@@ -29,7 +29,7 @@ export function initSideDrawer() {
   if (menuLink) {
     menuLink.addEventListener('click', () => {
       closeSideDrawer();
-      const html = '<iframe src="/static/link.html" title="SASES Link 节点" style="width:100%;height:75vh;border:0;background:#0f141b;border-radius:8px;"></iframe>';
+      const html = '<div style="height:calc(100% + 32px);margin:-16px;overflow:hidden;"><iframe src="/static/link.html?embed=1" title="SASES Link 节点" style="width:100%;height:100%;border:0;display:block;background:#0f141b;"></iframe></div>';
       if (window.openSubpage) window.openSubpage('SASES Link 节点', html);
       else window.open('/static/link.html', '_blank');
     });

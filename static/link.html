@@ -17,9 +17,12 @@
   code{color:#8bd5ff;word-break:break-all}
   .muted{color:#7d8ea3}
   .ok{color:#56d364}.bad{color:#ff7b72}
+  body.embed header{display:none}
+  body.embed main{max-width:none;padding:10px 14px 30px}
 </style>
 </head>
 <body>
+<script>if (new URLSearchParams(location.search).get('embed') === '1') document.body.classList.add('embed');</script>
 <header><h1>SASES Link 节点</h1><span id="who" class="muted"></span><button onclick="refresh()">刷新</button></header>
 <main>
   <section>
