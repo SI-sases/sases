@@ -1472,4 +1472,7 @@ export const zh = {
   'child_sub': '子智能体 · 后台任务',
   'child_online': '在线',
   'child_offline': '未上报',
+  'onboarding_title': '新手指引',
+  'onboarding_day': '第 {day} 天 / 共 7 天',
+  'onboarding_next': '下一个任务：',
 };

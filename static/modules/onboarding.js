@@ -1,5 +1,6 @@
 // static/modules/onboarding.js
 import { api } from './api.js';
+import { t, getLang } from './i18n.js';
 
 let cachedStatus = null;
 
@@ -40,8 +41,20 @@ export async function renderOnboardingCard() {
   const existing = document.getElementById('onboarding-card');
   if (existing) existing.remove();
 
-  const step = status.current_step;
+  let step = status.current_step;
   if (!step) return;
+  if (getLang() === 'en') {
+    const en = {
+      send_message: { title: 'Send your first message', desc: 'Open any conversation and send a message.', hint: 'Try saying “hello”.' },
+      create_agent: { title: 'Create an agent', desc: 'Go to Me → Models and add an API key agent.', hint: 'DeepSeek is recommended.' },
+      execute_command: { title: 'Run a command', desc: 'In a free-mode chat, type “execute: dir”.', hint: 'Experience command mode.' },
+      open_wisdom: { title: 'Enter the wisdom space', desc: 'Open Discover and visit an official node.', hint: 'Your digital world entrance.' },
+      complete_rescue: { title: 'Complete a rescue task', desc: 'Claim and complete a rescue task in the wisdom space.', hint: 'Earn a pet after success.' },
+      feed_pet: { title: 'Raise a pet', desc: 'In the wisdom space, feed or evolve a pet.', hint: 'Pets explore with you.' },
+      upgrade_facility: { title: 'Upgrade a facility', desc: 'In the wisdom space, upgrade any facility.', hint: 'Facilities keep producing resources.' },
+    };
+    step = { ...step, ...(en[step.action] || {}) };
+  }
 
   const card = document.createElement('div');
   card.id = 'onboarding-card';
@@ -54,7 +67,7 @@ export async function renderOnboardingCard() {
     <div style="display:flex;align-items:center;gap:10px;">
       <div style="font-size:28px;">🎯</div>
       <div style="flex:1;">
-        <div style="font-size:12px;color:#666;">新手引导 · 第 ${status.current_day} 天 / 共 7 天</div>
+        <div style="font-size:12px;color:#666;">${t('onboarding_title')} · ${t('onboarding_day').replace('{day}', status.current_day)}</div>
         <div style="font-size:15px;font-weight:600;margin-top:2px;">${step.title}</div>
         <div style="font-size:13px;color:#555;margin-top:4px;">${step.desc}</div>
         <div style="font-size:12px;color:#007aff;margin-top:4px;">💡 ${step.hint}</div>

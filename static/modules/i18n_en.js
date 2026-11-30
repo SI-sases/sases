@@ -1473,4 +1473,7 @@ export const en = {
   'child_sub': 'Subagents · Background Tasks',
   'child_online': 'online',
   'child_offline': 'not reported',
+  'onboarding_title': 'Getting started',
+  'onboarding_day': 'Day {day} / 7',
+  'onboarding_next': 'Next task: ',
 };
