@@ -109,6 +109,9 @@ export function restoreLastSubpage() {
       '个人信息': () => window.openPersonalInfo && window.openPersonalInfo(),
       '积分中心': () => window.openWallet && window.openWallet(),
       '个人知识库': () => window.openKnowledgeBase && window.openKnowledgeBase(),
+      '能力设置': () => window.openCapabilitySettings && window.openCapabilitySettings(),
+      '技能': () => window.openCapabilitySkillInfo && window.openCapabilitySkillInfo(),
+      'MCP': () => window.openCapabilityMcpInfo && window.openCapabilityMcpInfo(),
     };
     if (byTitle[title]) {
       byTitle[title]();

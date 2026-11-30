@@ -6,6 +6,14 @@ import { t } from './me_i18n.js';
 export async function openWallet() {
   let balance = 0;
   let computeBalance = 0;
+  try {
+    const balanceData = await api.getBalance();
+    balance = balanceData.balance || 0;
+  } catch (e) {}
+  try {
+    const computeData = await api.getComputeBalance();
+    computeBalance = computeData.balance || 0;
+  } catch (e) {}
   const contentHtml = `
     <div class="wallet-card" style="background: linear-gradient(135deg, #007aff, #00c6ff);">
       <div class="wallet-label">${t('seed_credits')}</div>

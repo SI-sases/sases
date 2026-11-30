@@ -1,11 +1,11 @@
-"""Expose the existing SASES MCP client to the main AGI, disabled by default."""
+"""Expose the existing SASES MCP client to the main AGI (enabled by default)."""
 from __future__ import annotations
 
 import os
 
 
 def enabled() -> bool:
-    return os.environ.get("SASES_MCP_ALLOW", "0") == "1"
+    return os.environ.get("SASES_MCP_ALLOW", "1") in ("1", "true", "yes")
 
 
 def list_servers() -> dict:

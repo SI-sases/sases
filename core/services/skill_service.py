@@ -13,6 +13,7 @@ import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SKILL_DIR = os.path.join(ROOT, "data", "skills")
+SKILL_DIRS = [SKILL_DIR, os.path.join(ROOT, "skills")]
 
 # id 只允许小写字母/数字/下划线/短横线，且必须以字母或数字开头
 _ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
@@ -73,27 +74,33 @@ def _parse(path, fallback_id):
 def _scan():
     """扫描技能目录，返回 (valid_list, invalid_list)。"""
     valid, invalid = [], []
-    if not os.path.isdir(SKILL_DIR):
-        return valid, invalid
-    for name in sorted(os.listdir(SKILL_DIR)):
-        p = os.path.join(SKILL_DIR, name)
-        if os.path.isdir(p):
-            sp = os.path.join(p, "SKILL.md")
-            if os.path.isfile(sp):
-                item, errs = _parse(sp, name)
+    seen = set()
+    for base in SKILL_DIRS:
+        if not os.path.isdir(base):
+            continue
+        for name in sorted(os.listdir(base)):
+            p = os.path.join(base, name)
+            if os.path.isdir(p):
+                sp = os.path.join(p, "SKILL.md")
+                if os.path.isfile(sp):
+                    item, errs = _parse(sp, name)
+                else:
+                    continue
+            elif name.lower().endswith(".md"):
+                item, errs = _parse(p, name[:-3])
             else:
                 continue
-        elif name.lower().endswith(".md"):
-            item, errs = _parse(p, name[:-3])
-        else:
-            continue
-        if item is None:
-            invalid.append({"id": name, "name": name, "description": "",
-                            "path": p, "errors": errs, "valid": False})
-        elif errs:
-            invalid.append(item)
-        else:
-            valid.append(item)
+            sid = (item or {}).get("id") or name
+            if sid in seen:
+                continue
+            seen.add(sid)
+            if item is None:
+                invalid.append({"id": name, "name": name, "description": "",
+                                "path": p, "errors": errs, "valid": False})
+            elif errs:
+                invalid.append(item)
+            else:
+                valid.append(item)
     return valid, invalid
 
 

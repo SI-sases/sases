@@ -26,7 +26,7 @@ def _user(credentials: HTTPAuthorizationCredentials | None = Depends(security)) 
 
 
 def _require_enabled() -> None:
-    if os.environ.get("SASES_MCP_ALLOW", "0") not in ("1", "true", "yes"):
+    if os.environ.get("SASES_MCP_ALLOW", "1") not in ("1", "true", "yes"):
         raise HTTPException(status_code=403, detail="MCP client disabled; set SASES_MCP_ALLOW=1")
 
 

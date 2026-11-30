@@ -139,15 +139,54 @@ window.openCapabilitySkillInfo = async function () {
 };
 
 window.openCapabilityMcpInfo = async function () {
-  window.openSubpage(t('cap_mcp'), '<div class="subpage-placeholder">加载中...</div>');
+  const token = localStorage.getItem('sases_token');
   try {
-    const token = localStorage.getItem('sases_token');
     const res = await fetch('/mcp/servers', { headers: { Authorization: 'Bearer ' + token } });
     const data = await res.json();
+    if (!res.ok) {
+      window.openSubpage(t('cap_mcp'), `<div class="subpage-placeholder">${data.detail || 'MCP 未启用'}</div>`);
+      return;
+    }
     const servers = data.servers || [];
-    const html = servers.length ? '<div class="me-menu">' + servers.map(s => `<div class="me-menu-item"><div class="menu-label">${s.name || s.id}</div><div class="menu-desc">${s.url || ''}</div></div>`).join('') + '</div>' : '<div class="subpage-placeholder">暂无 MCP 服务</div>';
+    let html = '<div class="me-menu"><div class="me-menu-item" id="mcp-add"><span class="menu-label">+ 添加 MCP 服务</span></div></div>';
+    html += servers.length ? '<div class="me-menu">' + servers.map(s => `<div class="me-menu-item"><div class="menu-label">${s.name || s.id}<div class="menu-desc">${s.command || ''} ${(s.args || []).join(' ')}</div></div><button class="save-btn" style="background:#ff3b30;padding:4px 8px;font-size:12px;" onclick="window.__deleteMcp(${s.id})">删除</button></div>`).join('') + '</div>' : '<div class="subpage-placeholder">暂无 MCP 服务</div>';
     window.openSubpage(t('cap_mcp'), html);
+    document.getElementById('mcp-add').onclick = () => window.__addMcpForm();
   } catch (e) {
     window.openSubpage(t('cap_mcp'), '<div class="subpage-placeholder">MCP 未启用或加载失败</div>');
   }
+};
+
+window.__addMcpForm = function () {
+  const html = `
+    <div style="padding:15px;">
+      <input id="mcp-name" placeholder="名称，例如 filesystem" style="width:100%;margin-bottom:10px;padding:8px;">
+      <input id="mcp-command" placeholder="命令，例如 npx" style="width:100%;margin-bottom:10px;padding:8px;">
+      <input id="mcp-args" placeholder="参数，空格分隔，例如 -y @modelcontextprotocol/server-filesystem D:/" style="width:100%;margin-bottom:10px;padding:8px;">
+      <button class="save-btn" id="mcp-save" style="width:100%;">保存</button>
+    </div>`;
+  window.openSubpage('添加 MCP 服务', html, { returnAction: () => window.openCapabilityMcpInfo() });
+  setTimeout(() => {
+    document.getElementById('mcp-save').onclick = async () => {
+      const token = localStorage.getItem('sases_token');
+      const name = document.getElementById('mcp-name').value.trim();
+      const command = document.getElementById('mcp-command').value.trim();
+      const args = document.getElementById('mcp-args').value.trim().split(/\s+/).filter(Boolean);
+      if (!name || !command) { alert('请填写名称和命令'); return; }
+      try {
+        const res = await fetch('/mcp/servers', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ name, command, args, env: {} }) });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || ('HTTP ' + res.status));
+        window.closeSubpage();
+        window.openCapabilityMcpInfo();
+      } catch (e) { alert('添加失败: ' + e.message); }
+    };
+  }, 50);
+};
+
+window.__deleteMcp = async function (id) {
+  if (!confirm('删除这个 MCP 服务？')) return;
+  const token = localStorage.getItem('sases_token');
+  await fetch('/mcp/servers/' + id, { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+  window.openCapabilityMcpInfo();
 };
