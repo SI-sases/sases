@@ -1521,4 +1521,8 @@ export const zh = {
   'clarify_title': '请补充信息',
   'clarify_placeholder': '请说明具体对象，例如窗口、页面、文件',
   'clarify_submit': '提交',
+  'working_title': '执行进度',
+  'working_step_understand': '理解请求',
+  'working_step_execute': '执行任务',
+  'working_step_verify': '验证结果',
 };

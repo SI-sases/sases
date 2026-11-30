@@ -1522,4 +1522,8 @@ export const en = {
   'clarify_title': 'More information needed',
   'clarify_placeholder': 'Specify the target, e.g. window, page, or file',
   'clarify_submit': 'Submit',
+  'working_title': 'Progress',
+  'working_step_understand': 'Understand request',
+  'working_step_execute': 'Execute task',
+  'working_step_verify': 'Verify result',
 };

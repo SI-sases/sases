@@ -457,6 +457,8 @@ async function sendMessage() {
   appendMessage('user', text, chatState.senderAgentId ? t('chat.sender.agent') : t('chat.sender.me'), tempId, new Date().toISOString(), true, chatState);
   input.value = '';
   updateSendButtonVisibility();
+  const _workingCard = showWorkingCard(text);
+  let _workingFailed = false;
 
   if (chatState.agentId === '__main_agi__') {
     try {
@@ -583,11 +585,15 @@ async function sendMessage() {
     }
   } catch (err) {
     updateMessageStatus(tempId, 'failed');
+    _workingFailed = true;
+    if (_workingCard) _workingCard.fail();
     showFailureCard(text, () => {
       input.value = text;
       window.__sasesPlanBypass = true;
       Promise.resolve(sendMessage()).finally(() => { window.__sasesPlanBypass = false; });
     });
+  } finally {
+    if (!_workingFailed && _workingCard) _workingCard.done();
   }
 }
 

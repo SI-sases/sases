@@ -93,3 +93,24 @@ export function showClarifyCard(text, onSubmit) {
   setTimeout(() => input && input.focus(), 30);
   return box;
 }
+
+
+export function showWorkingCard(text) {
+  const box = _card(`
+    <div style="font-weight:600;font-size:14px;color:#1f2937;margin-bottom:6px;">${t('working_title')}</div>
+    <div style="font-size:13px;color:#4b5563;margin-bottom:8px;">${String(text || '').slice(0, 180)}</div>
+    <div id="working-steps" style="font-size:13px;color:#374151;line-height:1.8;">
+      <div data-step="0">▶ ${t('working_step_understand')}</div>
+      <div data-step="1">○ ${t('working_step_execute')}</div>
+      <div data-step="2">○ ${t('working_step_verify')}</div>
+    </div>`);
+  const set = (idx, mark) => {
+    const el = box.querySelector(`[data-step="${idx}"]`);
+    if (el) el.textContent = mark + ' ' + el.textContent.replace(/^[▶○✓✕]\s*/, '');
+  };
+  return {
+    done() { set(0, '✓'); set(1, '✓'); set(2, '✓'); setTimeout(() => box.remove(), 1200); },
+    fail() { set(1, '✕'); box.style.borderColor = '#ffb3ad'; },
+    remove() { box.remove(); },
+  };
+}
