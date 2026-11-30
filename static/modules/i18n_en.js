@@ -1476,4 +1476,5 @@ export const en = {
   'onboarding_title': 'Getting started',
   'onboarding_day': 'Day {day} / 7',
   'onboarding_next': 'Next task: ',
+  'main_agi_avatar': 'Main AGI avatar',
 };

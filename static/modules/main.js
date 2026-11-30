@@ -11,7 +11,7 @@ import { initMessages } from './messages.js';
 import { initChat, openChatWindow, closeChatWindow } from './chat.js?v=20261144';
 import { initContacts } from './contacts.js';
 import { initDiscover } from './discover.js?v=20261144';
-import { initMe } from './me.js';
+import { initMe } from './me.js?v=20261145';
 import './me_models.js';
 import './me_wallet.js';
 import './compute_wallet.js';
@@ -25,7 +25,7 @@ import './onboarding.js';
 import { openSubpage, closeSubpage } from './subpage.js';
 import { openGroupChat, closeGroupChat } from './group_chat.js';
 import { openGlobalSearch } from './search.js';
-import { initSideDrawer } from './sidebar.js?v=8';
+import { initSideDrawer } from './sidebar.js?v=9';
 import { showPlusMenu } from './plus_menu.js';
 import { t, setLang, getLang } from './i18n.js';
 

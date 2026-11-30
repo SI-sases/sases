@@ -1475,4 +1475,5 @@ export const zh = {
   'onboarding_title': '新手指引',
   'onboarding_day': '第 {day} 天 / 共 7 天',
   'onboarding_next': '下一个任务：',
+  'main_agi_avatar': '主 AGI 头像',
 };

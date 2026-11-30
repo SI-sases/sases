@@ -96,7 +96,7 @@ export function initMe(force) {
   container.innerHTML = `
     <div class="me-profile-card">
       <div class="me-profile-main" id="me-profile-main">
-        <div class="me-avatar">${username.charAt(0).toUpperCase()}</div>
+        <div class="me-avatar" id="me-avatar" style="background-size:cover;background-position:center;">${username.charAt(0).toUpperCase()}</div>
         <div class="me-info">
           <div class="me-name">${username}</div>
           <div class="me-id">${t('sases_id')}: ${sasesId}</div>
@@ -130,6 +130,12 @@ export function initMe(force) {
     </div>
   `;
 
+  const _meAvatar = localStorage.getItem('sases_user_avatar') || '';
+  const _meAvatarEl = document.getElementById('me-avatar');
+  if (_meAvatarEl && _meAvatar) {
+    _meAvatarEl.style.backgroundImage = "url('" + _meAvatar + "')";
+    _meAvatarEl.textContent = '';
+  }
   document.getElementById('me-profile-main').addEventListener('click', openPersonalInfo);
   document.getElementById('me-edit-profile').addEventListener('click', (e) => {
     e.stopPropagation();
@@ -242,7 +248,7 @@ async function openPersonalInfo() {
         <span class="menu-arrow">›</span>
       </div>
       <div class="me-menu-item" id="edit-ai-avatar">
-        <span class="menu-label">主 AGI 头像</span>
+        <span class="menu-label">${t('main_agi_avatar')}</span>
         <span class="menu-value" id="ai-avatar-preview" style="width:32px;height:32px;border-radius:8px;background:#e8f0fe;background-size:cover;background-position:center;"></span>
         <span class="menu-arrow">›</span>
       </div>
@@ -290,6 +296,8 @@ async function openPersonalInfo() {
           const remote = res.avatar_url || url;
           localStorage.setItem('sases_user_avatar', remote);
           avatarEl.style.backgroundImage = "url('" + remote + "')";
+          const meAvatarEl = document.getElementById('me-avatar');
+          if (meAvatarEl) { meAvatarEl.style.backgroundImage = "url('" + remote + "')"; meAvatarEl.textContent = ''; }
         } catch (e) {}
       };
       const aiPreview = document.getElementById('ai-avatar-preview');
