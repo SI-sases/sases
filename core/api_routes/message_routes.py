@@ -176,7 +176,28 @@ async def message_progress(conversation_id: int, user_id: int = Depends(get_curr
                 (conversation_id,))
             row = cur.fetchone()
         if not row:
-            return {"run": None}
+            # Fallback for normal chat: surface recent agent tool activity.
+            with db_cursor() as cur:
+                cur.execute(
+                    "SELECT role,content,tool_calls FROM agent_messages "
+                    "WHERE conversation_id=? ORDER BY id DESC LIMIT 12",
+                    (conversation_id,))
+                rows = list(reversed(cur.fetchall()))
+            events = []
+            for item in rows:
+                calls = item["tool_calls"]
+                if calls:
+                    try:
+                        parsed = json.loads(calls)
+                        for call in parsed:
+                            name = call.get("function", {}).get("name") if isinstance(call, dict) else ""
+                            if name:
+                                events.append({"text": "工具: " + str(name)})
+                    except Exception:
+                        pass
+                elif item["role"] == "tool" and item["content"]:
+                    events.append({"text": str(item["content"])[:300]})
+            return {"run": {"id": None, "status": "active", "events": events[-8:]}}
         data = dict(row)
         try:
             history = json.loads(data.get("history") or "[]")
