@@ -103,12 +103,26 @@ export function showWorkingCard(text) {
       <div data-step="0">▶ ${t('working_step_understand')}</div>
       <div data-step="1">○ ${t('working_step_execute')}</div>
       <div data-step="2">○ ${t('working_step_verify')}</div>
-    </div>`);
+    </div>
+    <div data-working-detail style="font-size:12px;color:#6b7280;margin-top:6px;"></div>`);
   const set = (idx, mark) => {
     const el = box.querySelector(`[data-step="${idx}"]`);
     if (el) el.textContent = mark + ' ' + el.textContent.replace(/^[▶○✓✕]\s*/, '');
   };
   return {
+    update(data) {
+      const run = data && data.run;
+      if (!run) return;
+      const detail = box.querySelector('[data-working-detail]');
+      if (detail) {
+        const lines = (run.events || []).slice(-3).map(e => e.text).filter(Boolean);
+        detail.textContent = lines.join(' • ');
+      }
+      if (run.current_round && run.max_rounds) {
+        const el = box.querySelector('[data-step="1"]');
+        if (el) el.textContent = '▶ ' + t('working_step_execute') + ' ' + run.current_round + '/' + run.max_rounds;
+      }
+    },
     done() { set(0, '✓'); set(1, '✓'); set(2, '✓'); setTimeout(() => box.remove(), 1200); },
     fail() { set(1, '✕'); box.style.borderColor = '#ffb3ad'; },
     remove() { box.remove(); },

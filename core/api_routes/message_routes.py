@@ -150,6 +150,39 @@ def _persist_skills(conversation_id, skill_ids):
         print("[skills] persist failed: " + str(e))
 
 
+@router.get("/progress")
+async def message_progress(conversation_id: int, user_id: int = Depends(get_current_user)):
+    """Return the active/latest supervisor run's step history for the chat progress card."""
+    try:
+        from ..db import db_cursor
+        with db_cursor() as cur:
+            cur.execute(
+                "SELECT id,status,current_round,max_rounds,history,updated_at "
+                "FROM supervisor_runs WHERE conversation_id=? ORDER BY id DESC LIMIT 1",
+                (conversation_id,))
+            row = cur.fetchone()
+        if not row:
+            return {"run": None}
+        data = dict(row)
+        try:
+            history = json.loads(data.get("history") or "[]")
+        except Exception:
+            history = []
+        events = []
+        for item in list(history)[-8:]:
+            if isinstance(item, dict):
+                text = (item.get("summary") or item.get("content") or
+                        item.get("tool") or item.get("action") or "")
+                events.append({"text": str(text)[:500], "step": item.get("step")})
+            else:
+                events.append({"text": str(item)[:500]})
+        return {"run": {"id": data.get("id"), "status": data.get("status"),
+                        "current_round": data.get("current_round"),
+                        "max_rounds": data.get("max_rounds"),
+                        "events": events}}
+    except Exception as exc:
+        return {"run": None, "error": str(exc)}
+
 @router.post("/stream")
 async def stream_message(body: StreamMessageRequest, user_id: int = Depends(get_current_user)):
     async def gen():

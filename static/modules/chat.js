@@ -459,6 +459,16 @@ async function sendMessage() {
   updateSendButtonVisibility();
   const _workingCard = showWorkingCard(text);
   let _workingFailed = false;
+  const _progressTimer = setInterval(async () => {
+    if (!chatState.conversationId) return;
+    try {
+      const token = localStorage.getItem('sases_token') || '';
+      const res = await fetch('/messages/progress?conversation_id=' + encodeURIComponent(chatState.conversationId), {
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      if (res.ok) _workingCard.update(await res.json());
+    } catch (e) {}
+  }, 1200);
 
   if (chatState.agentId === '__main_agi__') {
     try {
@@ -594,6 +604,7 @@ async function sendMessage() {
       Promise.resolve(sendMessage()).finally(() => { window.__sasesPlanBypass = false; });
     });
   } finally {
+    clearInterval(_progressTimer);
     if (!_workingFailed && _workingCard) _workingCard.done();
   }
 }
