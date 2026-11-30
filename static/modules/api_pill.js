@@ -241,6 +241,13 @@
     save();
   }
 
+  function switchTab(tab) {
+    _tab = tab;
+    if (_tab === 'mcp' && !_mcpLoaded) loadMCP();
+    render();
+  }
+  window.__sasesCapTab = switchTab;
+
   function render() {
     if (!_panel) return;
     var tabs = [
@@ -248,7 +255,7 @@
     ];
     var html = '<div class="cp-tabs">';
     tabs.forEach(function (t) {
-      html += '<div class="cp-tab ' + (_tab === t[0] ? 'active' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</div>';
+      html += '<div class="cp-tab ' + (_tab === t[0] ? 'active' : '') + '" data-tab="' + t[0] + '" onclick="window.__sasesCapTab && window.__sasesCapTab(\'' + t[0] + '\')">' + t[1] + '</div>';
     });
     html += '</div>';
     if (_notice) {
