@@ -379,8 +379,9 @@ def archive_stale_documents(days: int = 180, freshness_max: float = 0.4,
     """Archive very old, low-freshness project chunks. Dry-run by default."""
     from datetime import datetime, timedelta
     cutoff = (datetime.now() - timedelta(days=max(1, int(days)))).isoformat()
-    where = "status='active' AND updated_at < ? AND COALESCE(freshness_score,1.0) <= ?"
-    args = [cutoff, float(freshness_max)]
+    # Age is authoritative; stored freshness may be stale after import.
+    where = "status='active' AND updated_at < ?"
+    args = [cutoff]
     if user_id is not None:
         where += " AND user_id=?"
         args.append(int(user_id))
