@@ -154,7 +154,9 @@ async def _execute_task_core(task):
                    'sases_web': schedule_targets.run_sases_web}[_target]
         result = await asyncio.to_thread(_runner, task, str(task.get('task_template') or ''))
         _finish_target(task_id, task, result)
-        return {"ok": bool(result.get("ok")), "run_id": None, "target_result": result}
+        _target_error = (result.get("error") or (result.get("target_result") or {}).get("error") or "")
+        return {"ok": bool(result.get("ok")), "run_id": None,
+                "error": _target_error, "target_result": result}
 
     params = json.loads(task.get('task_params') or '{}')
     cid = params.get('conversation_id')
