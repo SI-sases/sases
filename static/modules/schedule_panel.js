@@ -2,6 +2,7 @@
 // 定时任务面板：#5 的可视化版本（每天 / 每周 / 每 N 小时），创建时保存胶囊快照
 import { openSubpage } from './subpage.js';
 import { t } from './i18n.js';
+import { api } from './api.js';
 
 let _root = null;
 
@@ -162,8 +163,8 @@ export async function openSchedule() {
           </select>
         </div>
         <div id="sched-web-fields" style="display:none">
-          <div class="sched-row"><input class="sched-input" id="sched-web-cid" placeholder="会话 ID（留空=新建）"></div>
-          <div class="sched-row"><input class="sched-input" id="sched-web-agent" placeholder="智能体 ID（留空=当前）"></div>
+          <div class="sched-row"><select class="sched-input" id="sched-web-cid"><option value="">新建会话</option></select></div>
+          <div class="sched-row"><select class="sched-input" id="sched-web-agent"><option value="">当前智能体</option></select></div>
         </div>
         <div id="sched-http-fields" style="display:none">
           <div class="sched-row"><input class="sched-input" id="sched-http-url" placeholder="https://example.com/webhook"></div>
@@ -196,6 +197,24 @@ export async function openSchedule() {
       const dl = document.getElementById('sched-windows');
       (d.windows || []).forEach(w => { const o = document.createElement('option'); o.value = w.title; dl.appendChild(o); });
     }).catch(() => {});
+  api.listConversations().then(d => {
+    const sel = document.getElementById('sched-web-cid');
+    (d.conversations || []).slice(0, 30).forEach(c => {
+      const o = document.createElement('option');
+      o.value = c.id;
+      o.textContent = (c.title || c.name || ('#' + c.id));
+      sel.appendChild(o);
+    });
+  }).catch(() => {});
+  api.listMyAgents().then(d => {
+    const sel = document.getElementById('sched-web-agent');
+    (d.agents || []).forEach(a => {
+      const o = document.createElement('option');
+      o.value = a.agent_id || a.id;
+      o.textContent = (a.name || a.agent_id || a.id);
+      sel.appendChild(o);
+    });
+  }).catch(() => {});
   const targetEl = document.getElementById('sched-target');
   const desktopFields = document.getElementById('sched-desktop-fields');
   const webFields = document.getElementById('sched-web-fields');
@@ -228,7 +247,7 @@ export async function openSchedule() {
     const targetConfig = {};
     let targetConfirmed = false;
     if (targetType === 'sases_web') {
-      const webCid = parseInt(document.getElementById('sched-web-cid').value, 10) || cid || 0;
+      const webCid = parseInt(document.getElementById('sched-web-cid').value, 10) || 0;
       const webAgent = (document.getElementById('sched-web-agent').value || '').trim() || sid || '';
       if (!webAgent) { err.textContent = t('sch_select_agent_required'); return; }
       targetConfig.conversation_id = webCid || 0;
