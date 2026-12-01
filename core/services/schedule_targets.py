@@ -222,7 +222,8 @@ def _parse_vision_json(answer: str) -> dict:
 
 def run_desktop_agent(task: dict, text: str) -> dict:
     """Tool-driven desktop target: locate the composer with screen vision, then type."""
-    from agi.remote_gui import focus, type_text
+    from agi.remote_gui import (focus, type_text, set_clipboard, _combo,
+                                VK_CONTROL, VK_V, VK_RETURN)
     from harness_modules.screen_capture.main import run as capture
     from harness_modules.screen_click.main import run as click
     from harness_modules.screen_vision.main import run as vision
@@ -242,20 +243,32 @@ def run_desktop_agent(task: dict, text: str) -> dict:
         shot = capture({"region": [left, top, right - left, bottom - top],
                         "save_path": str(_artifact_root() / f"{task.get('id') or 'task'}-agent.png")})
         answer = vision({"image_path": shot["path"], "user_id": task.get("user_id"),
-                         "prompt": "这张截图是一个桌面聊天应用。找出消息输入框，返回 JSON："
-                                   '{"elements":[{"label":"消息输入框","x":整数,"y":整数}]}。'
+                         "prompt": "这张截图是一个桌面聊天应用。找出消息输入框和发送按钮，返回 JSON："
+                                   '{"elements":[{"label":"消息输入框","x":整数,"y":整数},'
+                                   '{"label":"发送按钮","x":整数,"y":整数}]}。'
                                    "坐标必须是这张截图的像素坐标，只返回 JSON。"})
         data = _parse_vision_json(answer.get("answer") or "")
         elements = data.get("elements") or []
         if not elements:
             return {"ok": False, "target": "desktop_agent", "error": "vision could not locate input"}
-        el = elements[0]
-        x = left + int(el.get("x") or 0)
-        y = top + int(el.get("y") or 0)
+        input_el = next((e for e in elements if "输入" in str(e.get("label") or "")), elements[0])
+        send_el = next((e for e in elements if "发送" in str(e.get("label") or "")), None)
+        x = left + int(input_el.get("x") or 0)
+        y = top + int(input_el.get("y") or 0)
         click({"x": x, "y": y, "confirm": True, "window_title": window})
-        time.sleep(0.3)
-        type_text(text)
-        type_text("\n")
+        time.sleep(0.2)
+        # Replace any stale draft, then paste Unicode through the clipboard.
+        _combo(VK_CONTROL, 0x41)
+        time.sleep(0.1)
+        set_clipboard(text)
+        _combo(VK_CONTROL, VK_V)
+        time.sleep(0.4)
+        if send_el:
+            sx = left + int(send_el.get("x") or 0)
+            sy = top + int(send_el.get("y") or 0)
+            click({"x": sx, "y": sy, "confirm": True, "window_title": window})
+        else:
+            _combo(VK_RETURN)
         time.sleep(1.0)
         after = capture({"region": [left, top, right - left, bottom - top],
                          "save_path": str(_artifact_root() / f"{task.get('id') or 'task'}-agent-after.png")})
