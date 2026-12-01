@@ -38,4 +38,7 @@ if (typeof window !== 'undefined' && !window.__sasesFrontendErrors) {
   window.addEventListener('unhandledrejection', (e) => {
     reportSasesEvent('unhandled_rejection', String(e.reason || ''));
   });
+  // Healthy heartbeat clears stale frontend error state on the main AGI.
+  setTimeout(() => reportSasesEvent('frontend_healthy', ''), 1500);
+  setInterval(() => reportSasesEvent('frontend_healthy', ''), 60000);
 }
