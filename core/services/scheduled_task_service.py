@@ -249,12 +249,36 @@ def _compute_next_run(cron_expr, timezone='Asia/Shanghai'):
         print('[scheduled] _compute_next_run 失败: ' + str(e))
     return _local_iso(now + timedelta(days=1))
 
+async def _notify_failure(task, result):
+    try:
+        from ..api_routes.ws_routes import broadcast_to_user
+        user_id = int(task.get('user_id') or 0)
+        params = json.loads(task.get('task_params') or '{}')
+        cid = params.get('conversation_id')
+        error = str((result or {}).get('error') or 'scheduled task failed')
+        text = '⚠️ 定时任务失败：' + str(task.get('name') or task.get('id') or '') + '\n' + error[:500]
+        if cid:
+            from ..db import db_cursor as _dbc
+            with _dbc(commit=True) as cur:
+                cur.execute("INSERT INTO messages(conversation_id,sender,content) VALUES(?, 'assistant', ?)",
+                            (int(cid), text))
+            await broadcast_to_user(user_id, {"type": "sases_new_message", "conversation_id": int(cid),
+                                               "sender": "assistant", "content": text})
+        else:
+            await broadcast_to_user(user_id, {"type": "sases_schedule_failed",
+                                               "task_id": str(task.get('id') or ''), "message": text})
+    except Exception as exc:
+        print('[sched] failure notify failed: ' + str(exc))
+
+
 async def execute_task(task):
     run_id = _start_run(task)
     try:
         result = await _execute_task_core(task)
         _finish_run(run_id, 'ok' if result.get('ok') else 'failed', result,
                     error=str(result.get('error') or ''))
+        if not result.get('ok'):
+            await _notify_failure(task, result)
         return result
     except Exception as exc:
         _finish_run(run_id, 'failed', {}, error=str(exc))

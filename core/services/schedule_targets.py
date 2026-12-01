@@ -40,8 +40,23 @@ def _save_result(task_id: str, payload: dict, before=None, after=None) -> dict:
     return saved
 
 
+def _input_desktop_locked() -> bool:
+    try:
+        import ctypes
+        user32 = ctypes.windll.user32
+        h = user32.OpenInputDesktop(0, False, 0x0001)
+        if not h:
+            return True
+        user32.CloseDesktop(h)
+        return False
+    except Exception:
+        return False
+
+
 def run_desktop_window(task: dict, text: str) -> dict:
     """Focus a named window, click the configured input, paste, send, verify."""
+    if _input_desktop_locked():
+        return {"ok": False, "target": "desktop_window", "error": "desktop_locked"}
     from agi.remote_gui import focus, type_text
     from harness_modules.screen_click.main import run as click
     from PIL import ImageGrab, ImageChops

@@ -33,6 +33,7 @@ class CreateTaskRequest(BaseModel):
     one_time_at: Optional[str] = None
     target_type: Optional[str] = "conversation"
     target_config: Optional[dict] = None
+    target_confirmed: Optional[bool] = False
 
 
 class ToggleTaskRequest(BaseModel):
@@ -41,6 +42,8 @@ class ToggleTaskRequest(BaseModel):
 
 @router.post("/create")
 async def create_task(body: CreateTaskRequest, user_id: int = Depends(get_current_user)):
+    if (body.target_type or "conversation") == "desktop_window" and not body.target_confirmed:
+        raise HTTPException(status_code=428, detail="desktop target requires confirmation")
     try:
         task_id = scheduled_task_service.create_task(
             user_id=user_id,

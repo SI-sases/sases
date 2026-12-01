@@ -201,11 +201,14 @@ export async function openSchedule() {
     if (!template) { err.textContent = t('sch_task_required'); return; }
     const targetType = targetEl.value;
     const targetConfig = {};
+    let targetConfirmed = false;
     if (targetType === 'desktop_window') {
       targetConfig.window = (document.getElementById('sched-window').value || '').trim();
       targetConfig.x = parseInt(document.getElementById('sched-x').value, 10) || 0;
       targetConfig.y = parseInt(document.getElementById('sched-y').value, 10) || 0;
       if (!targetConfig.window) { err.textContent = '请填写窗口标题'; return; }
+      if (!confirm('允许 SASES 控制这个桌面窗口吗？')) return;
+      targetConfirmed = true;
     } else {
       if (!cid) { err.textContent = t('sch_open_chat_required'); return; }
       if (!sid) { err.textContent = t('sch_select_agent_required'); return; }
@@ -231,6 +234,7 @@ export async function openSchedule() {
           supervisor_id: sid || '',
           target_type: targetType,
           target_config: targetConfig,
+          target_confirmed: targetConfirmed,
           timezone: 'Asia/Shanghai',
           capsule_snapshot: _snapshot(),
           one_time_at: oneTimeAt,
