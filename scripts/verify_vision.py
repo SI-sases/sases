@@ -26,7 +26,7 @@ async def main() -> int:
             cur.execute("SELECT * FROM model_configs WHERE id=?", (args.model_id,))
         else:
             cur.execute("SELECT * FROM model_configs WHERE model_type='api' "
-                        "AND provider IN ('openai','moonshot') ORDER BY id DESC LIMIT 1")
+                        "AND provider IN ('deepseek','openai','moonshot','zhipu') ORDER BY id DESC LIMIT 1")
         row = cur.fetchone()
     if not row:
         print({"ok": False, "reason": "no openai/moonshot api model configured"})

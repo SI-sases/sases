@@ -29,6 +29,10 @@ async def call_model_with_config(model_config: dict, query: str, image_url: str 
             _custom_model = str(model_config.get("model_name") or "").strip()
             if _custom_model:
                 model_name = _custom_model
+            elif image_url:
+                from ... import config as _cfg
+                _vm = (_cfg.VISION_MODEL_BY_PROVIDER.get(provider) or {}).get("model")
+                model_name = _vm or _cfg.VISION_MODEL_NAME or model_name
 
             async with httpx.AsyncClient(timeout=60) as client:
                 resp = await client.post(
@@ -37,7 +41,7 @@ async def call_model_with_config(model_config: dict, query: str, image_url: str 
                     json={"model": model_name, "messages": [{"role": "user", "content": (
                         [{"type": "text", "text": query},
                          {"type": "image_url", "image_url": {"url": image_url}}]
-                        if image_url and provider != "deepseek" else query
+                        if image_url else query
                     )}], "temperature": 0.7}
                 )
                 if resp.status_code != 200:
