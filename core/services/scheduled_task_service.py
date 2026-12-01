@@ -291,6 +291,20 @@ async def _notify_failure(task, result):
         else:
             await broadcast_to_user(user_id, {"type": "sases_schedule_failed",
                                                "task_id": str(task.get('id') or ''), "message": text})
+        # Sub-AGI -> main AGI feedback path (existing /feedback/report endpoint).
+        try:
+            import os
+            from pathlib import Path
+            from agi.client_agent import report
+            server = os.environ.get("SASES_AGI_URL", "http://10.0.0.3:8099").rstrip("/")
+            token = os.environ.get("SASES_AGI_TOKEN", "").strip()
+            if not token:
+                token = Path("data/agi.fleet.token").read_text(encoding="utf-8").strip()
+            if token:
+                report(server, token, text[:500], severity="high",
+                       correlation_id="schedule:" + str(task.get("id") or ""))
+        except Exception as _rep_exc:
+            print("[sched] main AGI feedback failed: " + str(_rep_exc))
     except Exception as exc:
         print('[sched] failure notify failed: ' + str(exc))
 
