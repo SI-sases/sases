@@ -32,7 +32,7 @@ def options() -> list[dict]:
 def get(user_id: int) -> dict:
     try:
         with db_cursor() as cur:
-            cur.execute("SELECT personality, personality_custom FROM users WHERE id=?", (int(user_id),))
+            cur.execute("SELECT personality, personality_custom, personality_avatar FROM users WHERE id=?", (int(user_id),))
             row = cur.fetchone()
     except Exception:
         row = None
@@ -40,17 +40,22 @@ def get(user_id: int) -> dict:
     custom = str(row["personality_custom"] if row else "") or ""
     if mode not in PRESETS and mode != "custom":
         mode = "default"
-    return {"mode": mode, "custom": custom, "label": PRESETS.get(mode, ("自定义", ""))[0]}
+    avatar = str(row["personality_avatar"] if row else "") or ""
+    return {"mode": mode, "custom": custom, "avatar": avatar,
+            "label": PRESETS.get(mode, ("自定义", ""))[0]}
 
 
-def set(user_id: int, mode: str, custom: str = "") -> dict:
+def set(user_id: int, mode: str, custom: str = "", avatar: str = "") -> dict:
     mode = str(mode or "default").strip()
     if mode not in PRESETS and mode != "custom":
         raise ValueError("invalid personality")
     custom = _sanitize_custom(custom) if mode == "custom" else ""
+    avatar = str(avatar or "").strip()[:700000]
+    if avatar and not avatar.startswith(("data:image/", "/static/")):
+        raise ValueError("invalid avatar")
     with db_cursor(commit=True) as cur:
-        cur.execute("UPDATE users SET personality=?, personality_custom=? WHERE id=?",
-                    (mode, custom, int(user_id)))
+        cur.execute("UPDATE users SET personality=?, personality_custom=?, personality_avatar=? WHERE id=?",
+                    (mode, custom, avatar, int(user_id)))
     return get(user_id)
 
 

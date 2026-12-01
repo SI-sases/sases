@@ -12,6 +12,7 @@ router = APIRouter(prefix="/user", tags=["personality"])
 class PersonalityBody(BaseModel):
     mode: str
     custom: str = ""
+    avatar: str = ""
 
 
 @router.get("/personality")
@@ -24,7 +25,7 @@ async def get_personality(user=Depends(get_current_user)):
 @router.put("/personality")
 async def put_personality(body: PersonalityBody, user=Depends(get_current_user)):
     try:
-        state = personality_service.set(user["id"], body.mode, body.custom)
+        state = personality_service.set(user["id"], body.mode, body.custom, body.avatar)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     state["options"] = personality_service.options()

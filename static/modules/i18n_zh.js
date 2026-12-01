@@ -1554,4 +1554,7 @@ export const zh = {
   'personality_opt_direct': '直接高效',
   'personality_opt_professional': '专业理性',
   'personality_opt_custom': '自定义',
+  'personality_avatar': '更换头像',
+  'personality_avatar_reset': '恢复默认头像',
+  'personality_avatar_too_large': '头像不能超过 500KB',
 };

@@ -8,7 +8,8 @@ const FALLBACK = [
   ['humor', '幽默搭子'], ['direct', '直接高效'], ['professional', '专业理性'],
 ];
 
-let state = { mode: 'default', custom: '', options: FALLBACK.map(([id, label]) => ({ id, label })) };
+let state = { mode: 'default', custom: '', avatar: '', options: FALLBACK.map(([id, label]) => ({ id, label })) };
+const DEFAULT_AVATAR = '/static/assets/personality/fish.jpg';
 
 function token() { return localStorage.getItem('sases_token') || ''; }
 
@@ -27,7 +28,7 @@ export function personalityLabel() {
 }
 
 function saveLocal() {
-  try { localStorage.setItem(KEY, JSON.stringify({ mode: state.mode, custom: state.custom })); } catch (e) {}
+  try { localStorage.setItem(KEY, JSON.stringify({ mode: state.mode, custom: state.custom, avatar: state.avatar })); } catch (e) {}
 }
 
 function updateChip() {
@@ -39,7 +40,7 @@ function updateChip() {
   x.style.marginLeft = '2px';
   x.onclick = (e) => {
     e.stopPropagation();
-    savePersonality('default', '').catch(() => {});
+    savePersonality('default', '', '').catch(() => {});
   };
   chip.appendChild(x);
   chip.title = t('personality_change') || '选择性格';
@@ -49,6 +50,7 @@ export function applyPersonality(data) {
   if (!data) return;
   state.mode = data.mode || 'default';
   state.custom = data.custom || '';
+  state.avatar = data.avatar || '';
   if (Array.isArray(data.options) && data.options.length) state.options = data.options;
   saveLocal();
   updateChip();
@@ -58,7 +60,7 @@ export function applyPersonality(data) {
 export async function loadPersonality() {
   try {
     const old = localStorage.getItem(KEY);
-    if (old) { const d = JSON.parse(old); if (d && d.mode) state.mode = d.mode; if (d && d.custom) state.custom = d.custom; }
+    if (old) { const d = JSON.parse(old); if (d && d.mode) state.mode = d.mode; if (d && d.custom) state.custom = d.custom; if (d && d.avatar) state.avatar = d.avatar; }
   } catch (e) {}
   if (!token()) { updateChip(); return; }
   try {
@@ -67,8 +69,8 @@ export async function loadPersonality() {
   } catch (e) { updateChip(); }
 }
 
-export async function savePersonality(mode, custom) {
-  const body = { mode, custom: custom || '' };
+export async function savePersonality(mode, custom, avatar) {
+  const body = { mode, custom: custom || '', avatar: avatar == null ? state.avatar : avatar };
   const r = await fetch('/user/personality', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() },
@@ -80,6 +82,8 @@ export async function savePersonality(mode, custom) {
   return data;
 }
 
+export function personalityAvatar() { return state.avatar || DEFAULT_AVATAR; }
+
 export function openPersonalityPanel() {
   const rows = (state.options || []).map(x => `
     <div class="me-menu-item personality-option" data-mode="${x.id}" style="cursor:pointer;">
@@ -87,6 +91,15 @@ export function openPersonalityPanel() {
     </div>`).join('');
   const custom = state.mode === 'custom' ? state.custom : '';
   const html = `
+    <div style="display:flex;align-items:center;gap:12px;padding:6px 2px 10px;">
+      <img id="personality-avatar" src="${personalityAvatar()}" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:1px solid #eee;background:#fafafa;">
+      <div>
+        <label class="sched-btn" style="display:inline-block;cursor:pointer;">${t('personality_avatar') || '更换头像'}
+          <input id="personality-avatar-file" type="file" accept="image/*" style="display:none;">
+        </label>
+        <button class="sched-btn" id="personality-avatar-reset" style="margin-left:6px;">${t('personality_avatar_reset') || '恢复默认'}</button>
+      </div>
+    </div>
     <div style="padding:4px 2px;color:#888;font-size:12px;line-height:1.6;">
       ${t('personality_hint') || '只影响说话方式，不影响工具、审批和安全策略。默认保持现在的交互。'}
     </div>
@@ -115,15 +128,28 @@ export function openPersonalityPanel() {
         if (wrap) wrap.style.display = selected === 'custom' ? 'block' : 'none';
       };
     });
+    let pendingAvatar = state.avatar;
+    const avatarImg = document.getElementById('personality-avatar');
+    const file = document.getElementById('personality-avatar-file');
+    if (file) file.onchange = () => {
+      const f = file.files && file.files[0];
+      if (!f) return;
+      if (f.size > 500000) { alert(t('personality_avatar_too_large') || '头像不能超过 500KB'); return; }
+      const reader = new FileReader();
+      reader.onload = () => { pendingAvatar = String(reader.result || ''); if (avatarImg) avatarImg.src = pendingAvatar || DEFAULT_AVATAR; };
+      reader.readAsDataURL(f);
+    };
+    const avatarReset = document.getElementById('personality-avatar-reset');
+    if (avatarReset) avatarReset.onclick = () => { pendingAvatar = ''; if (avatarImg) avatarImg.src = DEFAULT_AVATAR; };
     const save = document.getElementById('personality-save');
     if (save) save.onclick = async () => {
       const custom = (document.getElementById('personality-custom-input') || {}).value || '';
-      try { await savePersonality(selected, custom); window.closeSubpage(); updateChip(); }
+      try { await savePersonality(selected, custom, pendingAvatar); window.closeSubpage(); updateChip(); }
       catch (e) { alert(e.message); }
     };
     const reset = document.getElementById('personality-reset');
     if (reset) reset.onclick = async () => {
-      try { await savePersonality('default', ''); window.closeSubpage(); updateChip(); }
+      try { await savePersonality('default', '', ''); window.closeSubpage(); updateChip(); }
       catch (e) { alert(e.message); }
     };
   }, 50);
@@ -137,5 +163,5 @@ export function initPersonality() {
 if (typeof window !== 'undefined') {
   window.getPersonality = getPersonality;
   window.openPersonalityPanel = openPersonalityPanel;
-  window.personalityApi = { getPersonality, personalityLabel, openPersonalityPanel, savePersonality };
+  window.personalityApi = { getPersonality, personalityLabel, openPersonalityPanel, savePersonality, personalityAvatar };
 }

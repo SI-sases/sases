@@ -1555,4 +1555,7 @@ export const en = {
   'personality_opt_direct': 'Direct',
   'personality_opt_professional': 'Professional',
   'personality_opt_custom': 'Custom',
+  'personality_avatar': 'Change avatar',
+  'personality_avatar_reset': 'Reset avatar',
+  'personality_avatar_too_large': 'Avatar must be under 500KB',
 };

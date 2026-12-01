@@ -1,7 +1,7 @@
 """数据库迁移框架：按版本号顺序应用 schema 变更。"""
 import datetime
 
-SCHEMA_VERSION = 23
+SCHEMA_VERSION = 24
 
 
 def _now_iso():
@@ -360,6 +360,10 @@ def _migrate_v23_personality(cur):
     _ensure_col(cur, "users", "personality_custom", "TEXT DEFAULT ''")
 
 
+def _migrate_v24_personality_avatar(cur):
+    _ensure_col(cur, "users", "personality_avatar", "TEXT DEFAULT ''")
+
+
 MIGRATIONS = {1: _migrate_v1_outbox, 2: _migrate_v2_hmac, 3: _migrate_v3_reconcile,
               4: _migrate_v4_transfer_fields, 5: _migrate_v5_credit_type,
               6: _migrate_v6_group_columns, 7: _migrate_v7_api_registry,
@@ -370,7 +374,8 @@ MIGRATIONS = {1: _migrate_v1_outbox, 2: _migrate_v2_hmac, 3: _migrate_v3_reconci
               16: _migrate_v16_creator_portfolio, 17: _migrate_v17_client_ops,
               18: _migrate_v18_client_ops_lease, 19: _migrate_v19_schedule_targets,
               20: _migrate_v20_scheduled_runs, 21: _migrate_v21_schedule_run_lock,
-              22: _migrate_v22_memory_embeddings, 23: _migrate_v23_personality}
+              22: _migrate_v22_memory_embeddings, 23: _migrate_v23_personality,
+              24: _migrate_v24_personality_avatar}
 
 
 def ensure_schema():
