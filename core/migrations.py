@@ -1,7 +1,7 @@
 """数据库迁移框架：按版本号顺序应用 schema 变更。"""
 import datetime
 
-SCHEMA_VERSION = 20
+SCHEMA_VERSION = 21
 
 
 def _now_iso():
@@ -341,6 +341,12 @@ def _migrate_v20_scheduled_runs(cur):
     cur.execute("CREATE INDEX IF NOT EXISTS idx_sched_runs_task ON scheduled_task_runs(task_id, id)")
 
 
+def _migrate_v21_schedule_run_lock(cur):
+    # One running row per task; makes concurrent run-now idempotent.
+    cur.execute("CREATE UNIQUE INDEX IF NOT EXISTS uniq_sched_run_running "
+                "ON scheduled_task_runs(task_id) WHERE status='running'")
+
+
 MIGRATIONS = {1: _migrate_v1_outbox, 2: _migrate_v2_hmac, 3: _migrate_v3_reconcile,
               4: _migrate_v4_transfer_fields, 5: _migrate_v5_credit_type,
               6: _migrate_v6_group_columns, 7: _migrate_v7_api_registry,
@@ -350,7 +356,7 @@ MIGRATIONS = {1: _migrate_v1_outbox, 2: _migrate_v2_hmac, 3: _migrate_v3_reconci
               14: _migrate_v14_missing_tables, 15: _migrate_v15_creator_review,
               16: _migrate_v16_creator_portfolio, 17: _migrate_v17_client_ops,
               18: _migrate_v18_client_ops_lease, 19: _migrate_v19_schedule_targets,
-              20: _migrate_v20_scheduled_runs}
+              20: _migrate_v20_scheduled_runs, 21: _migrate_v21_schedule_run_lock}
 
 
 def ensure_schema():

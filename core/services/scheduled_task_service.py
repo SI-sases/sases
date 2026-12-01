@@ -75,12 +75,18 @@ def pause_task(task_id, reason):
 
 
 def _start_run(task):
-    with db_cursor(commit=True) as cur:
-        cur.execute(
-            "INSERT INTO scheduled_task_runs(task_id,user_id,status,created_at) VALUES(?,?,?,?)",
-            (str(task.get('id') or ''), int(task.get('user_id') or 0), 'running',
-             datetime.now().isoformat()))
-        return int(cur.lastrowid)
+    try:
+        with db_cursor(commit=True) as cur:
+            cur.execute(
+                "INSERT INTO scheduled_task_runs(task_id,user_id,status,created_at) VALUES(?,?,?,?)",
+                (str(task.get('id') or ''), int(task.get('user_id') or 0), 'running',
+                 datetime.now().isoformat()))
+            return int(cur.lastrowid)
+    except Exception as exc:
+        # Unique partial index on running rows is the real concurrency guard.
+        if "UNIQUE" in str(exc).upper() or "unique" in str(exc):
+            return None
+        raise
 
 
 def _finish_run(run_id, status, result=None, error=''):
@@ -355,6 +361,8 @@ async def execute_task(task):
     except Exception:
         pass
     run_id = _start_run(task)
+    if run_id is None:
+        return {"ok": False, "error": "already_running"}
     try:
         result = await _execute_task_core(task)
         _finish_run(run_id, 'ok' if result.get('ok') else 'failed', result,
