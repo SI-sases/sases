@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import ctypes
 import time
 from pathlib import Path
 
@@ -14,6 +15,15 @@ from PIL import Image, ImageChops, ImageGrab
 
 from harness_modules.screen_click.main import run as click
 from .remote_gui import focus, type_text
+
+
+def _foreground_title() -> str:
+    user32 = ctypes.windll.user32
+    hwnd = user32.GetForegroundWindow()
+    length = user32.GetWindowTextLengthW(hwnd)
+    buf = ctypes.create_unicode_buffer(length + 1)
+    user32.GetWindowTextW(hwnd, buf, length + 1)
+    return buf.value
 
 
 def _grab(region: tuple[int, int, int, int]) -> Image.Image:
@@ -41,6 +51,15 @@ def attempt(window: str, x: int, y: int, text: str,
     before = _grab(region)
     click({"x": x, "y": y, "confirm": True, "window_title": window})
     time.sleep(0.5)
+    foreground = _foreground_title()
+    if window.lower() not in foreground.lower():
+        result = {"window": window, "foreground": foreground, "x": x, "y": y,
+                  "text": text, "input_received": False,
+                  "status": "remote_not_capturing"}
+        Path("data").mkdir(exist_ok=True)
+        Path("data/desktop_agent.last.json").write_text(
+            json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+        return result
     type_text(text)
     time.sleep(0.8)
     after = _grab(region)

@@ -66,6 +66,21 @@ def search(args: dict) -> dict:
             links.append({"title": title[:200], "url": href})
             if len(links) >= count:
                 break
+        if not links:
+            try:
+                bing = "https://www.bing.com/search?q=" + urllib.parse.quote(query)
+                req = urllib.request.Request(bing, headers={"User-Agent": "Mozilla/5.0 SASES-AGI"})
+                with urllib.request.urlopen(req, timeout=20, context=_ssl_context()) as resp:
+                    html = resp.read(500_000).decode("utf-8", errors="replace")
+                for block in re.findall(r'<li class="b_algo".*?</li>', html, re.S):
+                    m = re.search(r'<h2><a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', block, re.S)
+                    if m:
+                        links.append({"title": re.sub(r"<[^>]+>", "", m.group(2))[:200],
+                                      "url": m.group(1)})
+                    if len(links) >= count:
+                        break
+            except Exception:
+                pass
         return {"ok": True, "query": query, "results": links}
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
