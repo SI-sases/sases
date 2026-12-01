@@ -47,7 +47,8 @@ function save(state) {
   try {
     localStorage.setItem(SUBPAGE_KEY, JSON.stringify({
       title: String(state.title || ''),
-      route: _routeForState(state)
+      route: _routeForState(state),
+      args: (state.options && state.options.routeArgs) || {}
     }));
   } catch (e) {}
 }
@@ -135,12 +136,13 @@ export function restoreLastSubpage() {
   if (!saved) return false;
   const title = String(saved.title || '');
   const route = String(saved.route || '');
+  const savedArgs = saved.args && typeof saved.args === 'object' ? saved.args : {};
   const routes = window.__subpageRoutes || {};
   restoring = true;
   try {
     const registered = route && routeRegistry.get(route);
     if (registered) {
-      registered.opener();
+      registered.opener(savedArgs);
       return true;
     }
     if (route && typeof routes[route] === 'function') {

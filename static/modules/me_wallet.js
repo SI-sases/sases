@@ -118,7 +118,7 @@ const render=arr=>arr.length===0?'<div class="subpage-placeholder" style="paddin
 const cats=isSeed?[{k:'all',l:t('cat_all')},{k:'income',l:t('cat_income')},{k:'expense',l:t('cat_expense')},{k:'stake',l:t('stake')}]:[{k:'all',l:t('cat_all')},{k:'income',l:t('cat_income')},{k:'expense',l:t('cat_expense')}];
 const tabs=cats.map(c=>'<div class="credit-tab credit-tab-'+c.k+'" style="flex:1;text-align:center;padding:8px 0;font-size:14px;color:#666;cursor:pointer;">'+c.l+'</div>').join('');
 let html='<div style="display:flex;border-bottom:1px solid #eee;">'+tabs+'</div><div id="credit-list" style="padding:8px 12px;"></div>';
-window.openSubpage(title,html,{showMore:false,returnAction:()=>openWallet()});
+window.openSubpage(title,html,{showMore:false,returnAction:()=>openWallet(),route:'wallet-detail',routeArgs:{kind}});
 const list=document.getElementById('credit-list');
 const applyFilter=k=>{
 list.innerHTML=render(k==='all'?items:items.filter(it=>it.cat===k));
@@ -158,3 +158,4 @@ function openCreditRiskPage() {
   window.openSubpage(t('credit_risk_title'), html, { showMore: false, returnAction: () => openWallet() });
 }
 if (typeof window !== 'undefined' && typeof openWallet === 'function') registerSubpageRoute('wallet', openWallet, { title: t('wallet') });
+if (typeof window !== 'undefined') registerSubpageRoute('wallet-detail', (args) => openCreditDetail((args && args.kind) || 'seed'), { title: 'wallet-detail' });
