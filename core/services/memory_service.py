@@ -111,11 +111,6 @@ def summarize_work_logs(user_id: int, hours: int = 6) -> int:
     return int(set_memory(user_id, "work_summary", value)["id"])
 
 
-def backfill_embeddings(limit: int = 200) -> int:
-    """Embedding backfill is optional; FTS/keyword search is the active path."""
-    return 0
-
-
 def prompt_for(user_id: int, session_id: int | None = None, max_chars: int = 2000) -> str:
     """Bounded prompt block for global and current-session memory."""
     items = list_memory(user_id, "global")
@@ -135,22 +130,82 @@ def prompt_for(user_id: int, session_id: int | None = None, max_chars: int = 200
 
 
 def recall(user_id: int, query: str, top_k: int = 3, memory_type: str | None = None) -> list[dict]:
-    """Retrieve relevant long-term memories through FTS, with recent fallback."""
+    """Hybrid recall: FTS candidates + optional embedding rerank, with fallback."""
     query = str(query or "").strip()
     if not query and not memory_type:
         return []
+    fts_scores = {}
+    fts_rows = []
     try:
         from . import fts_service
-        hits = fts_service.search_memory(user_id, query, top_k=top_k,
+        hits = fts_service.search_memory(user_id, query, top_k=max(10, top_k * 3),
                                          memory_type=memory_type) if query else []
-        if hits:
-            return hits
+        for rank, hit in enumerate(hits):
+            mid = int(hit.get("id") or 0)
+            if mid:
+                fts_scores[mid] = 1.0 / (1.0 + rank)
+                fts_rows.append(hit)
     except Exception as exc:
         print("[memory] fts recall failed: " + str(exc))
+
+    vec_scores = {}
+    query_vec = _embed_text(query) if query else None
+    if query_vec is not None:
+        try:
+            import numpy as np
+            from . import project_service
+            sql = ("SELECT id,memory_type,content,tags,importance,embedding FROM safety_memory "
+                   "WHERE user_id=? AND embedding IS NOT NULL")
+            args = [user_id]
+            if memory_type:
+                sql += " AND memory_type=?"
+                args.append(memory_type)
+            sql += " ORDER BY id DESC LIMIT 1000"
+            with db_cursor() as cur:
+                cur.execute(sql, args)
+                rows = cur.fetchall()
+            for row in rows:
+                emb = project_service._blob_to_embed(row["embedding"])
+                sim = project_service._cosine_sim(query_vec, emb)
+                if sim >= 0.28:
+                    vec_scores[int(row["id"])] = float(sim)
+        except Exception as exc:
+            print("[memory] vector recall failed: " + str(exc))
+
+    if vec_scores:
+        all_ids = set(vec_scores) | set(fts_scores)
+        out = []
+        for mid in all_ids:
+            v = vec_scores.get(mid, 0.0)
+            f = fts_scores.get(mid, 0.0)
+            score = 0.7 * v + 0.3 * f
+            row = None
+            for item in fts_rows:
+                if int(item.get("id") or 0) == mid:
+                    row = dict(item)
+                    break
+            if row is None:
+                try:
+                    with db_cursor() as cur:
+                        cur.execute("SELECT id,memory_type,content,tags,importance FROM safety_memory WHERE id=? AND user_id=?",
+                                    (mid, user_id))
+                        rr = cur.fetchone()
+                    row = dict(rr) if rr else None
+                except Exception:
+                    row = None
+            if row:
+                row["score"] = round(score, 4)
+                row["vector_score"] = round(v, 4)
+                out.append(row)
+        out.sort(key=lambda x: x.get("score", 0), reverse=True)
+        return out[:top_k]
+
+    if fts_rows:
+        return fts_rows[:top_k]
+
     try:
         with db_cursor() as cur:
-            sql = ("SELECT id,memory_type,content,tags,importance FROM safety_memory "
-                   "WHERE user_id=?")
+            sql = ("SELECT id,memory_type,content,tags,importance FROM safety_memory WHERE user_id=?")
             args = [user_id]
             if memory_type:
                 sql += " AND memory_type=?"
@@ -174,8 +229,51 @@ def recall(user_id: int, query: str, top_k: int = 3, memory_type: str | None = N
         return []
 
 
+def backfill_embeddings(user_id: int | None = None, limit: int = 200) -> int:
+    with db_cursor() as cur:
+        if user_id is None:
+            cur.execute("SELECT id,content FROM safety_memory WHERE embedding IS NULL ORDER BY id LIMIT ?", (int(limit),))
+        else:
+            cur.execute("SELECT id,content FROM safety_memory WHERE embedding IS NULL AND user_id=? ORDER BY id LIMIT ?", (int(user_id), int(limit)))
+        rows = cur.fetchall()
+    done = 0
+    for row in rows:
+        if _set_embedding(int(row["id"]), str(row["content"] or "")):
+            done += 1
+    return done
+
+
 def recall_by_type(user_id: int, memory_type: str, top_k: int = 3) -> list[dict]:
     return recall(user_id, "", top_k=top_k, memory_type=memory_type)
+
+
+def _embed_text(text: str):
+    try:
+        from . import project_service
+        vec = project_service._get_embedder().get_embedding(str(text or "")[:2000])
+        return vec[0] if hasattr(vec, "__len__") else vec
+    except Exception:
+        pass
+    try:
+        from . import knowledge_service
+        return knowledge_service._api_embed(str(text or "")[:2000])
+    except Exception:
+        return None
+
+
+def _set_embedding(memory_id: int, text: str) -> bool:
+    try:
+        from . import project_service
+        vec = _embed_text(text)
+        if vec is None:
+            return False
+        blob = project_service._embed_to_blob(vec)
+        with db_cursor(commit=True) as cur:
+            cur.execute("UPDATE safety_memory SET embedding=?, embedding_model=?, embedding_at=? WHERE id=?",
+                        (blob, "local-or-api", _now(), int(memory_id)))
+        return True
+    except Exception:
+        return False
 
 
 def remember(user_id: int, memory_type: str, content: str, task_id=None,
@@ -195,4 +293,6 @@ def remember(user_id: int, memory_type: str, content: str, task_id=None,
              json.dumps(payload, ensure_ascii=False), str(agent_id or ""), int(user_id),
              group_id, float(importance or 0.5), str(tags or "")),
         )
-        return int(cur.lastrowid)
+        memory_id = int(cur.lastrowid)
+    _set_embedding(memory_id, text)
+    return memory_id
