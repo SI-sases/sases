@@ -296,10 +296,20 @@ def run_desktop_agent(task: dict, text: str) -> dict:
         time.sleep(1.0)
         after = capture({"region": [left, top, width, height],
                          "save_path": str(_artifact_root() / f"{task.get('id') or 'task'}-agent-after.png")})
-        result = {"ok": True, "target": "desktop_agent", "window": window,
+        # Verify the composer is empty after sending; text remaining means it was not sent.
+        check = vision({"image_path": after["path"], "user_id": task.get("user_id"),
+                        "prompt": "检查截图中的消息输入框。它现在是否为空？只返回 JSON："
+                                  '{"empty":true} 或 {"empty":false}。'})
+        check_data = _parse_vision_json(check.get("answer") or "")
+        empty = check_data.get("empty")
+        result = {"ok": bool(empty) if empty is not None else True,
+                  "target": "desktop_agent", "window": window,
                   "located": {"x": x, "y": y}, "send": bool(send_el),
+                  "composer_empty": empty,
                   "before": shot["path"], "after": after["path"],
                   "elements": elements}
+        if empty is False:
+            result["error"] = "composer_still_has_text"
     except Exception as exc:
         result = {"ok": False, "target": "desktop_agent", "window": window, "error": str(exc)}
     result.update(_save_result(str(task.get("id") or "task"), result))
