@@ -1,0 +1,18 @@
+{
+  "id": "screen_type",
+  "name": "键盘输入",
+  "description": "把 Unicode 文本粘贴到当前焦点或指定窗口，可选择点击输入框并按 Enter。",
+  "version": "1.0.0",
+  "capabilities": ["computer_use", "input"],
+  "permissions": ["screen", "input"],
+  "entrypoint": "main.py",
+  "node_type": "harness",
+  "params": {
+    "text": {"type": "string", "desc": "要输入的 Unicode 文本"},
+    "window": {"type": "string", "desc": "可选，先聚焦的窗口标题"},
+    "x": {"type": "integer", "desc": "可选，输入框 X"},
+    "y": {"type": "integer", "desc": "可选，输入框 Y"},
+    "confirm": {"type": "boolean", "desc": "点击坐标时必须为 true"},
+    "send": {"type": "boolean", "desc": "粘贴后按 Enter"}
+  }
+}

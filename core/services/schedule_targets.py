@@ -222,7 +222,7 @@ def _parse_vision_json(answer: str) -> dict:
 
 def run_desktop_agent(task: dict, text: str) -> dict:
     """Tool-driven desktop target: locate the composer with screen vision, then type."""
-    from agi.remote_gui import (focus, _combo,
+    from agi.remote_gui import (focus, set_clipboard, _combo,
                                 VK_CONTROL, VK_V, VK_RETURN)
     from harness_modules.screen_capture.main import run as capture
     from harness_modules.screen_click.main import run as click
@@ -284,7 +284,7 @@ def run_desktop_agent(task: dict, text: str) -> dict:
         time.sleep(0.2)
         _combo(VK_CONTROL, 0x41)
         time.sleep(0.1)
-        _set_clipboard_text(text)
+        set_clipboard(text)
         focus(window)
         click({"x": x, "y": y, "confirm": True, "window_title": window})
         _combo(VK_CONTROL, VK_V)
@@ -316,40 +316,3 @@ def run_desktop_agent(task: dict, text: str) -> dict:
         result = {"ok": False, "target": "desktop_agent", "window": window, "error": str(exc)}
     result.update(_save_result(str(task.get("id") or "task"), result))
     return result
-
-
-def _set_clipboard_text(text: str) -> None:
-    """Copy Unicode text without spawning PowerShell (which steals focus)."""
-    import ctypes
-    from ctypes import wintypes
-    user32 = ctypes.WinDLL("user32", use_last_error=True)
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    CF_UNICODETEXT = 13
-    GMEM_MOVEABLE = 0x0002
-    kernel32.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]
-    kernel32.GlobalAlloc.restype = wintypes.HGLOBAL
-    kernel32.GlobalLock.argtypes = [wintypes.HGLOBAL]
-    kernel32.GlobalLock.restype = ctypes.c_void_p
-    kernel32.GlobalUnlock.argtypes = [wintypes.HGLOBAL]
-    kernel32.GlobalUnlock.restype = wintypes.BOOL
-    user32.OpenClipboard.argtypes = [wintypes.HWND]
-    user32.OpenClipboard.restype = wintypes.BOOL
-    user32.SetClipboardData.argtypes = [wintypes.UINT, wintypes.HANDLE]
-    user32.SetClipboardData.restype = wintypes.HANDLE
-    data = str(text).encode("utf-16le") + b"\x00\x00"
-    if not user32.OpenClipboard(None):
-        raise RuntimeError("OpenClipboard failed")
-    try:
-        user32.EmptyClipboard()
-        handle = kernel32.GlobalAlloc(GMEM_MOVEABLE, len(data))
-        if not handle:
-            raise RuntimeError("GlobalAlloc failed")
-        ptr = kernel32.GlobalLock(handle)
-        if not ptr:
-            raise RuntimeError("GlobalLock failed")
-        ctypes.memmove(ptr, data, len(data))
-        kernel32.GlobalUnlock(handle)
-        if not user32.SetClipboardData(CF_UNICODETEXT, handle):
-            raise RuntimeError("SetClipboardData failed")
-    finally:
-        user32.CloseClipboard()

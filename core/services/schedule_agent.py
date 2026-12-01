@@ -27,14 +27,15 @@ async def run_agent_goal(task: dict, goal: str) -> dict:
         cid = create_conversation(user_id, params.get("supervisor_id") or "sases_assistant",
                                   "定时任务")
     allowed = cfg.get("allowed_tools") or [
-        "screen_capture", "screen_vision", "screen_click", "desktop_agent",
+        "screen_capture", "screen_vision", "screen_click", "screen_type", "screen_agent",
     ]
     prompt = (
         "你在执行一个定时桌面任务。\n"
         f"目标窗口：{window or '(未指定)'}\n"
         f"任务：{goal}\n"
         "只操作目标窗口；先用 screen_capture 截屏，再用 screen_vision 定位输入框和发送按钮，"
-        "然后点击、输入、发送，最后截图验证。找不到控件时重试并报告，不要点击无关区域。"
+        "用 screen_click 点击、screen_type 粘贴文本并发送，最后截图验证输入框为空且出现新消息。"
+        "找不到控件时重试并报告，不要点击无关区域。"
     )
     result = await run_service.run_once(
         user_id, int(cid), prompt, source="schedule",

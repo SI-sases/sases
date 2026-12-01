@@ -105,13 +105,40 @@ def type_text(text: str) -> None:
 
 
 def set_clipboard(text: str) -> None:
-    encoded = text.encode("utf-16le")
-    import base64
-    script = "Set-Clipboard -Value ([Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('" + \
-             base64.b64encode(encoded).decode("ascii") + "')))"
-    subprocess.run(["powershell", "-NoProfile", "-EncodedCommand",
-                    base64.b64encode(script.encode("utf-16le")).decode("ascii")],
-                   check=True, timeout=15)
+    """Set the Windows clipboard without spawning PowerShell or stealing focus."""
+    import ctypes
+    from ctypes import wintypes
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    CF_UNICODETEXT = 13
+    GMEM_MOVEABLE = 0x0002
+    kernel32.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]
+    kernel32.GlobalAlloc.restype = wintypes.HGLOBAL
+    kernel32.GlobalLock.argtypes = [wintypes.HGLOBAL]
+    kernel32.GlobalLock.restype = ctypes.c_void_p
+    kernel32.GlobalUnlock.argtypes = [wintypes.HGLOBAL]
+    kernel32.GlobalUnlock.restype = wintypes.BOOL
+    user32.OpenClipboard.argtypes = [wintypes.HWND]
+    user32.OpenClipboard.restype = wintypes.BOOL
+    user32.SetClipboardData.argtypes = [wintypes.UINT, wintypes.HANDLE]
+    user32.SetClipboardData.restype = wintypes.HANDLE
+    data = str(text).encode("utf-16le") + b"\x00\x00"
+    if not user32.OpenClipboard(None):
+        raise RuntimeError("OpenClipboard failed")
+    try:
+        user32.EmptyClipboard()
+        handle = kernel32.GlobalAlloc(GMEM_MOVEABLE, len(data))
+        if not handle:
+            raise RuntimeError("GlobalAlloc failed")
+        ptr = kernel32.GlobalLock(handle)
+        if not ptr:
+            raise RuntimeError("GlobalLock failed")
+        ctypes.memmove(ptr, data, len(data))
+        kernel32.GlobalUnlock(handle)
+        if not user32.SetClipboardData(CF_UNICODETEXT, handle):
+            raise RuntimeError("SetClipboardData failed")
+    finally:
+        user32.CloseClipboard()
 
 
 def send_bootstrap(title: str, command: str) -> None:
