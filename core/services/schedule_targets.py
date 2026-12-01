@@ -77,8 +77,9 @@ def run_desktop_window(task: dict, text: str) -> dict:
         if region and len(region) == 4:
             before = ImageGrab.grab(bbox=tuple(int(v) for v in region))
         focus(window)
-        click({"x": x, "y": y, "confirm": True, "window_title": window})
-        time.sleep(0.3)
+        if x > 0 or y > 0:
+            click({"x": x, "y": y, "confirm": True, "window_title": window})
+            time.sleep(0.3)
         type_text(text)
         type_text("\n")
         time.sleep(1.0)
@@ -193,3 +194,74 @@ def list_windows() -> list[dict]:
         return out
     except Exception:
         return []
+
+
+def _window_rect(window: str):
+    import ctypes
+    from ctypes import wintypes
+    from agi.remote_gui import _find
+    hwnd, title = _find(window)
+    if not hwnd:
+        raise RuntimeError("window not found: " + window)
+    r = wintypes.RECT()
+    ctypes.windll.user32.GetWindowRect(hwnd, ctypes.byref(r))
+    return hwnd, title, (r.left, r.top, r.right, r.bottom)
+
+
+def _parse_vision_json(answer: str) -> dict:
+    import re
+    text = str(answer or "")
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end < start:
+        return {}
+    try:
+        return json.loads(text[start:end + 1])
+    except Exception:
+        return {}
+
+
+def run_desktop_agent(task: dict, text: str) -> dict:
+    """Tool-driven desktop target: locate the composer with screen vision, then type."""
+    from agi.remote_gui import focus, type_text
+    from harness_modules.screen_capture.main import run as capture
+    from harness_modules.screen_click.main import run as click
+    from harness_modules.screen_vision.main import run as vision
+
+    cfg = task.get("target_config") or {}
+    if isinstance(cfg, str):
+        try:
+            cfg = json.loads(cfg)
+        except Exception:
+            cfg = {}
+    window = str(cfg.get("window") or "").strip()
+    if not window:
+        return {"ok": False, "target": "desktop_agent", "error": "target window is required"}
+    try:
+        focus(window)
+        _hwnd, _title, (left, top, right, bottom) = _window_rect(window)
+        shot = capture({"region": [left, top, right - left, bottom - top],
+                        "save_path": str(_artifact_root() / f"{task.get('id') or 'task'}-agent.png")})
+        answer = vision({"image_path": shot["path"], "user_id": task.get("user_id"),
+                         "prompt": "这张截图是一个桌面聊天应用。找出消息输入框，返回 JSON："
+                                   '{"elements":[{"label":"消息输入框","x":整数,"y":整数}]}。'
+                                   "坐标必须是这张截图的像素坐标，只返回 JSON。"})
+        data = _parse_vision_json(answer.get("answer") or "")
+        elements = data.get("elements") or []
+        if not elements:
+            return {"ok": False, "target": "desktop_agent", "error": "vision could not locate input"}
+        el = elements[0]
+        x = left + int(el.get("x") or 0)
+        y = top + int(el.get("y") or 0)
+        click({"x": x, "y": y, "confirm": True, "window_title": window})
+        time.sleep(0.3)
+        type_text(text)
+        type_text("\n")
+        time.sleep(1.0)
+        after = capture({"region": [left, top, right - left, bottom - top],
+                         "save_path": str(_artifact_root() / f"{task.get('id') or 'task'}-agent-after.png")})
+        result = {"ok": True, "target": "desktop_agent", "window": window,
+                  "located": {"x": x, "y": y}, "before": shot["path"], "after": after["path"]}
+    except Exception as exc:
+        result = {"ok": False, "target": "desktop_agent", "window": window, "error": str(exc)}
+    result.update(_save_result(str(task.get("id") or "task"), result))
+    return result

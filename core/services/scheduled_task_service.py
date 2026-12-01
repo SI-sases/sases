@@ -123,9 +123,10 @@ async def _execute_task_core(task):
         return {'ok': False, 'error': 'credit_check_error: ' + str(e)}
 
     _target = str(task.get('target_type') or 'conversation')
-    if _target in ('desktop_window', 'http', 'browser_page'):
+    if _target in ('desktop_window', 'desktop_agent', 'http', 'browser_page'):
         from . import schedule_targets
         _runner = {'desktop_window': schedule_targets.run_desktop_window,
+                   'desktop_agent': schedule_targets.run_desktop_agent,
                    'http': schedule_targets.run_http_target,
                    'browser_page': schedule_targets.run_browser_page}[_target]
         result = await asyncio.to_thread(_runner, task, str(task.get('task_template') or ''))
