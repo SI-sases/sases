@@ -35,10 +35,14 @@ async def restart(_: int = Depends(_user)):
     flags = 0
     if os.name == "nt":
         flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-    subprocess.Popen(
-        [sys.executable, str(root / "scripts" / "self_restart.py")],
-        cwd=str(root), close_fds=True, creationflags=flags,
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
+    if os.environ.get("SASES_SUPERVISED") == "1":
+        # run_forever owns the process and will restart on the signal.
+        pass
+    else:
+        subprocess.Popen(
+            [sys.executable, str(root / "scripts" / "self_restart.py")],
+            cwd=str(root), close_fds=True, creationflags=flags,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
     asyncio.get_running_loop().call_later(1.5, os._exit, 0)
     return {"ok": True, "restarting": True}

@@ -99,7 +99,7 @@ if __name__ == "__main__":
             proc = subprocess.Popen(
                 [sys.executable, "-m", "uvicorn", "app_full:app", "--host", HOST, "--port", str(PORT), "--log-level", "warning", "--no-access-log"],
                 cwd=ROOT,
-                env=os.environ.copy()
+                env={**os.environ, "SASES_SUPERVISED": "1"}
             )
             returncode = proc.wait()
         except KeyboardInterrupt:
