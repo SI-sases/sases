@@ -172,6 +172,55 @@ async def send_message(
             _snap = {"apis": enabled_api_ids or [], "tools": enabled_tool_ids or [], "skills": enabled_skill_ids or [], "mcp": enabled_mcp_ids or []}
             if _ir.get("normalized"):
                 content = "#5: " + _ir["normalized"]
+            elif _ir.get("invalid") == "time_passed":
+                return {
+                    "conversation_id": conversation_id, "user_message": content,
+                    "assistant_reply": "这个时间今天已经过了，无法再创建“仅今天”的任务。请改成明天或每天。",
+                    "agent_id": agent_id, "sender_agent_id": sender_agent_id, "mode": mode,
+                }
+            elif _ir.get("weekly") or _ir.get("daily") or _ir.get("one_time_at"):
+                from .. import scheduled_task_service
+                from .conversations import create_conversation as _create_sched_conv
+                if not conversation_id:
+                    conversation_id = _create_sched_conv(
+                        user_id, agent_id or "sases_assistant_2", "定时任务")
+                _task_text = str(_ir.get("task") or content).strip()
+                if any(k in _task_text.lower() for k in ("dsh", "四角色", "四角色聊天窗")):
+                    return {
+                        "conversation_id": conversation_id, "user_message": content,
+                        "assistant_reply": "我不能直接操作 DSH 的聊天窗口。SASES 只能在本机/本会话执行定时任务；如果要定时向 DSH 发送，请在 DSH 里创建自己的定时任务，或先给我一个 SASES 可调用的接口。",
+                        "agent_id": agent_id, "sender_agent_id": sender_agent_id, "mode": mode,
+                    }
+                if _ir.get("weekly"):
+                    _wk = _ir["weekly"]
+                    _cron = "%d %d * * %d" % (_wk["minute"], _wk["hour"], _wk["weekday"])
+                    _one_time = None
+                elif _ir.get("daily"):
+                    _dy = _ir["daily"]
+                    _cron = "%d %d * * *" % (_dy["minute"], _dy["hour"])
+                    _one_time = None
+                else:
+                    _one_time = _ir["one_time_at"]
+                    _cron = "once"
+                _tid = scheduled_task_service.create_task(
+                    user_id=user_id, name=_task_text[:20], cron_expr=_cron,
+                    task_template=_task_text, conversation_id=conversation_id,
+                    supervisor_id=sender_agent_id or agent_id or "", capsule_snapshot=_snap,
+                    one_time_at=_one_time)
+                _t = scheduled_task_service.get_task(_tid) or {}
+                try:
+                    _notify_schedule_created(user_id, _tid, _t, _cron)
+                except Exception:
+                    pass
+                _when = str(_t.get("next_run_at") or "")[:16]
+                _kind = "一次性" if _one_time else ("每周" if _ir.get("weekly") else "每天")
+                return {
+                    "conversation_id": conversation_id, "user_message": content,
+                    "assistant_reply": "✅ %s任务已创建：%s\n下次执行：%s" % (
+                        _kind, _task_text, _when),
+                    "agent_id": agent_id, "sender_agent_id": sender_agent_id, "mode": mode,
+                    "scheduled_task_id": _tid,
+                }
             elif _ir.get("weekly") and conversation_id:
                 from .. import scheduled_task_service
                 _wk = _ir["weekly"]

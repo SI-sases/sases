@@ -7,10 +7,15 @@ from . import credit_service
 from . import license_service
 
 
-def create_task(user_id, name, cron_expr, task_template, conversation_id, supervisor_id, timezone='Asia/Shanghai', capsule_snapshot=None):
+def create_task(user_id, name, cron_expr, task_template, conversation_id, supervisor_id,
+                timezone='Asia/Shanghai', capsule_snapshot=None, one_time_at=None):
     task_id = 'sched_' + uuid.uuid4().hex[:16]
     now = datetime.now().isoformat()
-    next_run = _compute_next_run(cron_expr)
+    if one_time_at:
+        cron_expr = 'once|' + str(one_time_at)
+        next_run = str(one_time_at)
+    else:
+        next_run = _compute_next_run(cron_expr)
     params = json.dumps({
         'conversation_id': conversation_id,
         'supervisor_id': supervisor_id,
@@ -128,9 +133,13 @@ async def execute_task(task):
 
         next_run = _compute_next_run(task['cron_expr'])
         now = datetime.now().isoformat()
+        if str(task.get('cron_expr') or '').startswith('once|'):
+            next_run = None
         with db_cursor(commit=True) as cur:
-            cur.execute("UPDATE scheduled_tasks SET last_run_at=?, next_run_at=?, failure_count=0, updated_at=? WHERE id=?",
-                        (now, next_run, now, task_id))
+            cur.execute("UPDATE scheduled_tasks SET last_run_at=?, next_run_at=?, failure_count=0, "
+                        "enabled=CASE WHEN ? THEN 0 ELSE enabled END, updated_at=? WHERE id=?",
+                        (now, next_run, 1 if str(task.get('cron_expr') or '').startswith('once|') else 0,
+                         now, task_id))
         return {'ok': True, 'run_id': run_id}
     except Exception as e:
         with db_cursor(commit=True) as cur:
@@ -157,7 +166,10 @@ def _backoff_next(failure_count):
 
 def _compute_next_run(cron_expr):
     """极简 cron：支持 'M H * * *'（每天）、'M H * * D'（每周，0=周一）、'M */N * * *'（每 N 小时）。"""
-    parts = (cron_expr or '').split()
+    text = str(cron_expr or "")
+    if text.startswith("once|"):
+        return text.split("|", 1)[1]
+    parts = text.split()
     now = datetime.now()
     try:
         if len(parts) >= 5 and parts[1].startswith('*/') and parts[1][2:].isdigit():
