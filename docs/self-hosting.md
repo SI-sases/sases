@@ -87,7 +87,7 @@ tar czf ../sases-backup-$(date +%F-%H%M).tgz data .env
 # 2. Fetch the release you want to run
 cd /opt/sases
 git fetch --tags
-git checkout v1.0.0
+git checkout "$(git describe --tags --abbrev=0)"
 
 # 3. Review configuration changes
 cd deploy/docker
@@ -102,7 +102,7 @@ docker compose ps
 docker compose logs --tail=100 sases
 ```
 
-Replace `v1.0.0` with the tag you intend to run. If the server cannot reach
+`git describe --tags --abbrev=0` selects the latest release tag; replace it with the tag you intend to run if needed. If the server cannot reach
 Docker Hub or PyPI, set a build mirror before rebuilding:
 
 ```bash

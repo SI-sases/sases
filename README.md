@@ -97,6 +97,7 @@ SASES instances:
 
 ## Docs
 
+- [Local runtime (Windows)](docs/local-runtime.md)
 - [Quick start](docs/quickstart.md)
 - [Self-hosting](docs/self-hosting.md)
 - [Architecture](docs/architecture.md)

@@ -2,7 +2,7 @@
 
 ## Status
 
-P0 shadow mode is implemented in `agi/`:
+The main AGI components are implemented in `agi/`:
 
 ```text
 agi/protocol.py   structured messages

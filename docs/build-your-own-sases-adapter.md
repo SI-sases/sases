@@ -180,7 +180,7 @@ platform posts that require login.
 - HQ routes: `core/api_routes/hq_routes.py`
 - Local executor: `scripts/hq_executor.py`
 - Cloud browser: `deploy/browser/Dockerfile`
-- Release: https://github.com/SI-sases/sases/releases/tag/v1.0.0
+- Release: https://github.com/SI-sases/sases/releases
 
 The adapter is intentionally small: one login check, one publish action, one
 receipt. If a platform changes, only that adapter needs to change.

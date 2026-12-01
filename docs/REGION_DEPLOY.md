@@ -1,3 +1,7 @@
+> **Legacy region runbook.**
+> For the current local runtime and main AGI monitoring, see
+> [architecture.md](architecture.md) and [local-runtime.md](local-runtime.md).
+
 # SASES hq97 区域部署
 
 本文件是 hq97 的区域部署手册。服务器上只执行命令，不手工改源码或静态文件。
