@@ -336,6 +336,20 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
             pass
 
     for step in range(1, max_steps + 1):
+        # Apply any user steering before the next model call.
+        try:
+            from . import steering_service
+            _steer = steering_service.pop_steer(conversation_id)
+            if _steer:
+                _steer_msg = "[用户改方向] " + _steer
+                messages.append({"role": "user", "content": _steer_msg})
+                try:
+                    agent_memory.append(conversation_id, "user", _steer_msg, run_id=run_id)
+                except Exception:
+                    pass
+                print("[steer] applied at step " + str(step))
+        except Exception as _e_steer:
+            print("[steer] apply failed: " + str(_e_steer))
         if _deadline:
             try:
                 from datetime import datetime as _dt
