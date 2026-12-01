@@ -112,7 +112,7 @@
     var personality = document.createElement('span');
     personality.id = 'personality-pill';
     personality.className = 'param-pill';
-    personality.textContent = '🧠 性格：' + (window.personalityApi ? window.personalityApi.personalityLabel() : '默认');
+    personality.textContent = '🎭 性格：' + (window.personalityApi ? window.personalityApi.personalityLabel() : '默认');
     personality.title = t('personality_change') || '选择性格';
     personality.onclick = function () { if (window.personalityApi) window.personalityApi.openPersonalityPanel(); };
     if (settings) bar.insertBefore(personality, settings); else bar.appendChild(personality);

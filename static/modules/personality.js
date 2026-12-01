@@ -27,7 +27,7 @@ function saveLocal() {
 function updateChip() {
   const chip = document.getElementById('personality-pill');
   if (!chip) return;
-  chip.textContent = '🧠 ' + (t('personality_short') || '性格') + '：' + personalityLabel();
+  chip.textContent = '🎭 ' + (t('personality_short') || '性格') + '：' + personalityLabel();
   const x = document.createElement('span');
   x.textContent = ' ×';
   x.style.marginLeft = '2px';
