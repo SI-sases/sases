@@ -133,12 +133,13 @@ async def _execute_task_core(task):
                          now, task_id))
         return {"ok": bool(result.get("ok")), "run_id": result.get("run_id"),
                 "target_result": result}
-    if _target in ('desktop_window', 'desktop_agent', 'http', 'browser_page'):
+    if _target in ('desktop_window', 'desktop_agent', 'http', 'browser_page', 'sases_web'):
         from . import schedule_targets
         _runner = {'desktop_window': schedule_targets.run_desktop_window,
                    'desktop_agent': schedule_targets.run_desktop_agent,
                    'http': schedule_targets.run_http_target,
-                   'browser_page': schedule_targets.run_browser_page}[_target]
+                   'browser_page': schedule_targets.run_browser_page,
+                   'sases_web': schedule_targets.run_sases_web}[_target]
         result = await asyncio.to_thread(_runner, task, str(task.get('task_template') or ''))
         now = datetime.now().isoformat()
         with db_cursor(commit=True) as cur:

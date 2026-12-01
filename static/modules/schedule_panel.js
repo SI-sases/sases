@@ -154,6 +154,7 @@ export async function openSchedule() {
         </div>
         <div class="sched-row">
           <select class="sched-input" id="sched-target" style="flex:0 0 190px">
+            <option value="sases_web">当前 SASES 网页</option>
             <option value="conversation">当前 SASES 会话</option>
             <option value="agent_goal">Agent 目标（复用 Agent 循环）</option>
             <option value="http">HTTP Webhook</option>
@@ -220,7 +221,9 @@ export async function openSchedule() {
     const targetType = targetEl.value;
     const targetConfig = {};
     let targetConfirmed = false;
-    if (targetType === 'agent_goal') {
+    if (targetType === 'sases_web') {
+      if (!sid) { err.textContent = t('sch_select_agent_required'); return; }
+    } else if (targetType === 'agent_goal') {
       targetConfig.window = (document.getElementById('sched-window').value || '').trim();
       if (!targetConfig.window) { err.textContent = '请填写窗口标题'; return; }
       if (!confirm('允许 SASES 用 Agent 工具操作这个桌面窗口吗？')) return;

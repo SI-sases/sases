@@ -316,3 +316,63 @@ def run_desktop_agent(task: dict, text: str) -> dict:
         result = {"ok": False, "target": "desktop_agent", "window": window, "error": str(exc)}
     result.update(_save_result(str(task.get("id") or "task"), result))
     return result
+
+
+def run_sases_web(task: dict, text: str) -> dict:
+    """Drive the SASES web UI itself: open chat, fill composer, send, verify."""
+    from pathlib import Path as _Path
+    cfg = task.get("target_config") or {}
+    if isinstance(cfg, str):
+        try:
+            cfg = json.loads(cfg)
+        except Exception:
+            cfg = {}
+    url = str(cfg.get("url") or "http://127.0.0.1:8001/static/index.html")
+    params = json.loads(task.get("task_params") or "{}")
+    cid = cfg.get("conversation_id") or params.get("conversation_id")
+    agent = cfg.get("agent_id") or params.get("supervisor_id") or ""
+    timeout = int(cfg.get("timeout_sec") or 30)
+    headless = bool(cfg.get("headless", False))
+    try:
+        from jose import jwt
+        from core.auth_service import SECRET_KEY
+        token = jwt.encode({"sub": str(int(task.get("user_id") or 0))}, SECRET_KEY,
+                           algorithm="HS256")
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(channel=str(cfg.get("channel") or "msedge"),
+                                         headless=headless)
+            context = browser.new_context(viewport={"width": 1440, "height": 960})
+            page = context.new_page()
+            page.add_init_script("localStorage.setItem('sases_token', %s);" % json.dumps(token))
+            page.goto(url, wait_until="domcontentloaded", timeout=timeout * 1000)
+            page.wait_for_function("typeof window.openChatWindow === 'function'",
+                                   timeout=timeout * 1000)
+            page.evaluate("""([cid, agent]) => window.openChatWindow(
+                cid || null, '定时任务', agent || null, 'my')""",
+                          [int(cid) if cid else None, agent])
+            page.wait_for_selector(str(cfg.get("input_selector") or "#chat-input"),
+                                   timeout=timeout * 1000)
+            # Scheduled input is already confirmed; do not stop at the plan card.
+            page.evaluate("window.__sasesPlanBypass = true; window.__sasesClarifyBypass = true;")
+            page.fill(str(cfg.get("input_selector") or "#chat-input"), text)
+            page.click(str(cfg.get("send_selector") or "#send-btn"))
+            page.wait_for_timeout(1200)
+            page.wait_for_function(
+                """(text) => (document.querySelector('#chat-messages')?.innerText || '').includes(text)""",
+                arg=text, timeout=timeout * 1000)
+            page.wait_for_timeout(1500)
+            body = page.locator(str(cfg.get("message_selector") or "#chat-messages")).inner_text()
+            shot = _artifact_root() / f"{task.get('id') or 'task'}-sases-web.png"
+            shot.parent.mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=str(shot), full_page=False)
+            browser.close()
+        result = {"ok": True, "target": "sases_web", "url": url,
+                  "conversation_id": int(cid) if cid else None,
+                  "user_message_seen": text in body,
+                  "assistant_seen": len(body) > len(text),
+                  "screenshot": str(shot)}
+    except Exception as exc:
+        result = {"ok": False, "target": "sases_web", "url": url, "error": str(exc)}
+    result.update(_save_result(str(task.get("id") or "task"), result))
+    return result

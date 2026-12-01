@@ -30,6 +30,8 @@ import { showPlusMenu } from './plus_menu.js';
 import { t, setLang, getLang } from './i18n.js';
 
 window.initMe = initMe;
+window.openChatWindow = openChatWindow;
+window.closeChatWindow = closeChatWindow;
 
 document.addEventListener('DOMContentLoaded', function () {
   var dlBtn = document.getElementById('download-client-btn');
