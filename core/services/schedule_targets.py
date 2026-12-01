@@ -331,7 +331,7 @@ def run_sases_web(task: dict, text: str) -> dict:
     params = json.loads(task.get("task_params") or "{}")
     cid = cfg.get("conversation_id") or params.get("conversation_id")
     agent = cfg.get("agent_id") or params.get("supervisor_id") or ""
-    timeout = int(cfg.get("timeout_sec") or 30)
+    timeout = int(cfg.get("timeout_sec") or 120)
     headless = bool(cfg.get("headless", False))
     try:
         from jose import jwt
@@ -353,6 +353,7 @@ def run_sases_web(task: dict, text: str) -> dict:
                           [int(cid) if cid else None, agent])
             page.wait_for_selector(str(cfg.get("input_selector") or "#chat-input"),
                                    timeout=timeout * 1000)
+            before_assistant = page.locator("#chat-messages .message.assistant").count()
             # Scheduled input is already confirmed; do not stop at the plan card.
             page.evaluate("window.__sasesPlanBypass = true; window.__sasesClarifyBypass = true;")
             page.fill(str(cfg.get("input_selector") or "#chat-input"), text)
@@ -361,7 +362,10 @@ def run_sases_web(task: dict, text: str) -> dict:
             page.wait_for_function(
                 """(text) => (document.querySelector('#chat-messages')?.innerText || '').includes(text)""",
                 arg=text, timeout=timeout * 1000)
-            page.wait_for_timeout(1500)
+            page.wait_for_function(
+                """(before) => document.querySelectorAll('#chat-messages .message.assistant').length > before""",
+                arg=before_assistant, timeout=timeout * 1000)
+            page.wait_for_timeout(500)
             body = page.locator(str(cfg.get("message_selector") or "#chat-messages")).inner_text()
             shot = _artifact_root() / f"{task.get('id') or 'task'}-sases-web.png"
             shot.parent.mkdir(parents=True, exist_ok=True)

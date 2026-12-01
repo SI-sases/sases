@@ -161,6 +161,10 @@ export async function openSchedule() {
             <option value="browser_page">浏览器页面</option>
           </select>
         </div>
+        <div id="sched-web-fields" style="display:none">
+          <div class="sched-row"><input class="sched-input" id="sched-web-cid" placeholder="会话 ID（留空=新建）"></div>
+          <div class="sched-row"><input class="sched-input" id="sched-web-agent" placeholder="智能体 ID（留空=当前）"></div>
+        </div>
         <div id="sched-http-fields" style="display:none">
           <div class="sched-row"><input class="sched-input" id="sched-http-url" placeholder="https://example.com/webhook"></div>
         </div>
@@ -194,10 +198,12 @@ export async function openSchedule() {
     }).catch(() => {});
   const targetEl = document.getElementById('sched-target');
   const desktopFields = document.getElementById('sched-desktop-fields');
+  const webFields = document.getElementById('sched-web-fields');
   const httpFields = document.getElementById('sched-http-fields');
   const browserFields = document.getElementById('sched-browser-fields');
   targetEl.onchange = () => {
     desktopFields.style.display = ['desktop_window', 'desktop_agent', 'agent_goal'].includes(targetEl.value) ? 'block' : 'none';
+    webFields.style.display = targetEl.value === 'sases_web' ? 'block' : 'none';
     httpFields.style.display = targetEl.value === 'http' ? 'block' : 'none';
     browserFields.style.display = targetEl.value === 'browser_page' ? 'block' : 'none';
   };
@@ -222,7 +228,11 @@ export async function openSchedule() {
     const targetConfig = {};
     let targetConfirmed = false;
     if (targetType === 'sases_web') {
-      if (!sid) { err.textContent = t('sch_select_agent_required'); return; }
+      const webCid = parseInt(document.getElementById('sched-web-cid').value, 10) || cid || 0;
+      const webAgent = (document.getElementById('sched-web-agent').value || '').trim() || sid || '';
+      if (!webAgent) { err.textContent = t('sch_select_agent_required'); return; }
+      targetConfig.conversation_id = webCid || 0;
+      targetConfig.agent_id = webAgent;
     } else if (targetType === 'agent_goal') {
       targetConfig.window = (document.getElementById('sched-window').value || '').trim();
       if (!targetConfig.window) { err.textContent = '请填写窗口标题'; return; }
