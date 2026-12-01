@@ -176,3 +176,23 @@ def recall(user_id: int, query: str, top_k: int = 3, memory_type: str | None = N
 
 def recall_by_type(user_id: int, memory_type: str, top_k: int = 3) -> list[dict]:
     return recall(user_id, "", top_k=top_k, memory_type=memory_type)
+
+
+def remember(user_id: int, memory_type: str, content: str, task_id=None,
+             importance: float = 0.5, tags: str = "", agent_id: str = "",
+             group_id: int | None = None, **kwargs) -> int:
+    """Write a safety_memory row; compatible with legacy callers."""
+    import json
+    text = str(content or "").strip()
+    if not text:
+        return 0
+    payload = {"task_id": task_id} if task_id else {}
+    with db_cursor(commit=True) as cur:
+        cur.execute(
+            "INSERT INTO safety_memory(memory_type,content,full_data,agent_id,user_id,"
+            "group_id,importance,tags) VALUES(?,?,?,?,?,?,?,?)",
+            (str(memory_type or "note"), text[:20000],
+             json.dumps(payload, ensure_ascii=False), str(agent_id or ""), int(user_id),
+             group_id, float(importance or 0.5), str(tags or "")),
+        )
+        return int(cur.lastrowid)
