@@ -42,6 +42,14 @@ Put HTTPS in front with Caddy or Nginx. Do not expose `8001` publicly.
 
 Full guide: [docs/self-hosting.md](docs/self-hosting.md)
 
+## Current local runtime
+
+- FastAPI on `127.0.0.1:8001`, SQLite storage, static web UI.
+- Scheduled tasks can target a conversation, the SASES web page, an agent goal, HTTP, or a browser page.
+- `sases_web` is the canonical visible path: open the page, send, execute, verify the assistant reply, save a screenshot.
+- Main AGI exposes `/nodes`, `/events`, `/incidents`, `/escalations`, and `/feedback` for fleet monitoring.
+- Memory recall uses FTS plus optional embeddings; it falls back to FTS when no embedding is available.
+
 ## Architecture
 
 ```text
@@ -107,7 +115,7 @@ SASES instances:
 - [Theme](docs/theme.md)
 - [Marketplace](docs/marketplace.md)
 - [Wisdom Space switch](docs/wisdom-space.md)
-- [Roadmap](docs/roadmap.md)
+- [Roadmap (archived)](docs/archive/roadmap.md)
 - [Security](SECURITY.md)
 - [Contributing](CONTRIBUTING.md)
 
@@ -115,7 +123,7 @@ SASES instances:
 
 - [Discussions](https://github.com/SI-sases/sases/discussions)
 - [Issues](https://github.com/SI-sases/sases/issues)
-- [Release v1.0.1](https://github.com/SI-sases/sases/releases/tag/v1.0.1)
+- [Releases](https://github.com/SI-sases/sases/releases)
 
 If you deploy SASES, open a Showcase discussion with your setup and what you
 built.

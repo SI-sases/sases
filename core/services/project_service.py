@@ -96,7 +96,7 @@ def _split_markdown(text):
     return chunks
 
 
-def import_document(source_file, source_version, raw_text, auto_replace=True, user_id=0, allow_system=False):
+def import_document(source_file, source_version, raw_text, auto_replace=True, user_id=0, allow_system=False, force=False):
     """导入一份文档。auto_replace=True 时先删除同 source_file 的旧分片。
     user_id=0 表示系统文档，需 allow_system=True 才能写入（默认只允许脚本/管理员）。"""
     if user_id == 0 and not allow_system:
@@ -116,12 +116,14 @@ def import_document(source_file, source_version, raw_text, auto_replace=True, us
     with db_cursor() as _cur_h:
         _cur_h.execute("SELECT id, source_file FROM project_docs WHERE content_hash=? AND status='active' LIMIT 1", (file_hash,))
         _ex = _cur_h.fetchone()
-    if _ex and not source_file.startswith('task__'):
+    if not force and _ex and _ex["source_file"] != source_file and not source_file.startswith('task__'):
         print(f"[project] 相同内容已在 {_ex['source_file']} 存在，跳过")
         return 0
 
     # 语义去重（与现有分片比对，相似度 > 0.92 则跳过）
     try:
+        if force:
+            raise StopIteration
         import numpy as _np_s
         _new_emb = _get_embedder().get_embedding(raw_text)
         if _new_emb is not None:
@@ -129,7 +131,7 @@ def import_document(source_file, source_version, raw_text, auto_replace=True, us
             with db_cursor() as _cur_s:
                 _cur_s.execute("""
                     SELECT id, source_file, embedding FROM project_docs 
-                    WHERE status='active' AND (user_id=0 OR user_id IS NULL OR user_id=?) LIMIT 500""", (user_id,))
+                    WHERE status='active' AND source_file<>? AND (user_id=0 OR user_id IS NULL OR user_id=?) LIMIT 500""", (source_file, user_id))
                 _cands = _cur_s.fetchall()
             for _c in _cands:
                 _old_emb = _blob_to_embed(_c['embedding'])
@@ -139,6 +141,8 @@ def import_document(source_file, source_version, raw_text, auto_replace=True, us
                 if _sim > 0.92 and not source_file.startswith('task__'):
                     print('[project] 语义重复(sim=' + str(round(_sim, 3)) + ')，与 ' + str(_c['source_file']) + ' 相似，跳过')
                     return 0
+    except StopIteration:
+        pass
     except Exception as _e_s:
         print('[project] 语义去重异常（忽略）: ' + str(_e_s))
 

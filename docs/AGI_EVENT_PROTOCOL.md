@@ -2,7 +2,7 @@
 
 This document defines the boundary between a sub AGI and the main AGI.
 
-The sub AGI detects and reports. The main AGI diagnoses and repairs.
+The sub AGI detects and reports. The main AGI diagnoses, records an incident, and escalates. It does not repair automatically.
 
 ## Sub AGI → Main AGI
 
@@ -52,7 +52,7 @@ The sub AGI may stop at a safe point, but must not choose a repair strategy.
 }
 ```
 
-## Main AGI → Sub AGI repair
+## Main AGI → Sub AGI repair (planned / approval-gated)
 
 ```json
 {
@@ -68,7 +68,7 @@ The sub AGI may stop at a safe point, but must not choose a repair strategy.
 
 ```text
 1. Sub AGI reports, it does not decide repairs.
-2. Main AGI owns diagnosis and repair.
+2. Main AGI owns diagnosis; repair is escalation-only until explicitly approved.
 3. Loop is never auto-requeued unchanged.
 4. Main AGI defaults to read-only supervision.
 5. Every repair has a trace and a verification step.

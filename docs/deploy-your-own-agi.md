@@ -102,7 +102,7 @@ Back up `data/` and `.env` first, then fetch the release and rebuild:
 ```bash
 cd /opt/sases
 git fetch --tags
-git checkout v1.0.0
+git checkout "$(git describe --tags --abbrev=0)"
 
 cd deploy/docker
 tar czf ../sases-backup-$(date +%F-%H%M).tgz data .env

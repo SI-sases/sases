@@ -1,6 +1,7 @@
 # Memory
 
-SASES stores small user memories in SQLite.
+SASES stores small user memories in SQLite and retrieves them with a hybrid
+FTS + embedding recall.
 
 ## Scopes
 
@@ -37,8 +38,23 @@ Write:
   bounded `## Saved memory` block (max 30 entries / 2000 chars).
 - Do not store passwords, tokens, or private keys.
 
-## Next
+## Recall
 
-- Memory extraction after a conversation
-- Search and ranking
-- Per-memory enable/disable
+`safety_memory` stores longer-lived operational memories.
+
+```text
+schema v22: embedding BLOB, embedding_model, embedding_at
+write path: remember() stores text first, then tries an embedding
+recall:     FTS candidates + cosine over the latest 1000 rows per user
+score:      0.7 * vector + 0.3 * FTS
+fallback:   FTS-only when no local/API embedder is available
+```
+
+Backfill:
+
+```bash
+python scripts/backfill_memory_embeddings.py --user-id 3 --limit 200
+python scripts/backfill_memory_embeddings.py --user-id 3 --limit 200 --apply
+```
+
+Dry-run is the default.

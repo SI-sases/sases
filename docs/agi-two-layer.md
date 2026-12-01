@@ -33,16 +33,24 @@ agi/platform_policy.py  manual-only platform guard
 agi/playbooks/    health_check, publish_platform, deploy_node
 ```
 
-The main AGI currently does **read-only observation**:
+The main AGI currently performs **read-only fleet observation plus incident
+tracking**:
 
 ```text
-GET /health
-GET /version
-POST /events (sub AGI heartbeat)
-write agi_events / agi_nodes / agi_runs
+GET  /health
+GET  /nodes
+GET  /events
+POST /events
+GET  /incidents
+GET  /escalations
+GET  /feedback/pending
+POST /feedback/report
+write agi_events / agi_nodes / agi_incidents / agi_escalations
 ```
 
-It does not edit a running tree, restart production, or change `users.db`.
+Repeated node errors open an escalation and incident; a healthy event closes
+both. It does not edit a running tree, restart production, or change
+`users.db`.
 
 ## Main AGI control server
 
@@ -53,7 +61,7 @@ python -m agi.server
 Bind:
 
 ```text
-127.0.0.1:8099
+0.0.0.0:8099 on the private overlay (10.0.0.3:8099)
 ```
 
 Token:
@@ -66,9 +74,12 @@ Endpoints:
 
 ```text
 GET  /health
+GET  /nodes
 GET  /events?limit=50
 POST /events
 POST /observe
+GET  /incidents
+GET  /escalations
 ```
 
 Sub AGI push:
@@ -442,8 +453,7 @@ agi/main_agi.py
 ## Next
 
 ```text
-P1: event ingestion from sub AGI
 P1: staging/promote/rollback tools
 P1: shadow comparison against human actions
-P2: low-risk auto-remediation
+P2: low-risk auto-remediation with explicit approval
 ```
