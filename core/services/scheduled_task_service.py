@@ -41,10 +41,15 @@ def list_tasks(user_id):
             "SELECT t.*, "
             "(SELECT status FROM scheduled_task_runs r WHERE r.task_id=t.id ORDER BY r.id DESC LIMIT 1) AS last_run_status, "
             "(SELECT finished_at FROM scheduled_task_runs r WHERE r.task_id=t.id ORDER BY r.id DESC LIMIT 1) AS last_run_at "
-            "FROM scheduled_tasks t WHERE t.user_id=? ORDER BY t.created_at DESC", (user_id,))
+            "FROM scheduled_tasks t WHERE t.user_id=? "
+            "ORDER BY t.enabled DESC, t.next_run_at ASC, t.created_at DESC", (user_id,))
         tasks = [dict(r) for r in cur.fetchall()]
         now_iso = datetime.now().isoformat()
+        queue_pos = 0
         for task in tasks:
+            if task.get("enabled") and task.get("next_run_at") and str(task["next_run_at"]) <= now_iso:
+                queue_pos += 1
+                task["queue_position"] = queue_pos
             task["queued"] = bool(
                 task.get("enabled") and task.get("next_run_at")
                 and str(task["next_run_at"]) <= now_iso

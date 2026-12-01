@@ -70,7 +70,7 @@ function _listHtml(tasks) {
     const on = t.enabled ? '' : 'off';
     html += `<div class="sched-item" data-id="${t.id}">
       <div class="sched-main">
-        <div class="sched-name">${_esc(t.name || t.task_template)}<span class="sched-badge ${on}">${t.enabled ? t('sch_running') : t('sch_paused')}</span>${t.last_run_status === 'running' ? '<span class="sched-badge">running</span>' : (t.queued ? '<span class="sched-badge">queued</span>' : '')}</div>
+        <div class="sched-name">${_esc(t.name || t.task_template)}<span class="sched-badge ${on}">${t.enabled ? t('sch_running') : t('sch_paused')}</span>${t.last_run_status === 'running' ? '<span class="sched-badge">running</span>' : (t.queued ? '<span class="sched-badge">queued #' + (t.queue_position || '') + '</span>' : '')}</div>
         <div class="sched-sub">${_esc(t.task_template)} · ${_esc(t.cron_expr)} · ${t('sch_next')} ${_esc((t.next_run_at || '').replace('T', ' ').slice(0, 16))}${t.last_run_status ? ' · ' + _esc(t.last_run_status) : ''}</div>
       </div>
       <button class="sched-btn" data-act="edit">${t('sch_edit') || 'Edit'}</button>
