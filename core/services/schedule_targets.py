@@ -353,6 +353,7 @@ def run_sases_web(task: dict, text: str) -> dict:
                           [int(cid) if cid else None, agent])
             page.wait_for_selector(str(cfg.get("input_selector") or "#chat-input"),
                                    timeout=timeout * 1000)
+            cid = page.evaluate("window.chatState && window.chatState.conversationId") or cid
             before_assistant = page.locator("#chat-messages .message.assistant").count()
             before_mid = 0
             if cid:
@@ -379,6 +380,7 @@ def run_sases_web(task: dict, text: str) -> dict:
                 """(before) => document.querySelectorAll('#chat-messages .message.assistant').length > before""",
                 arg=before_assistant, timeout=timeout * 1000)
             page.wait_for_timeout(500)
+            cid = page.evaluate("window.chatState && window.chatState.conversationId") or cid
             body = page.locator(str(cfg.get("message_selector") or "#chat-messages")).inner_text()
             # Database is the source of truth; DOM may re-render and hide older rows.
             db_user_seen = False

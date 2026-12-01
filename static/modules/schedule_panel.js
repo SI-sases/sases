@@ -276,7 +276,9 @@ export async function openSchedule() {
       const dt = new Date();
       dt.setHours(parseInt(parts[0], 10) || 0, parseInt(parts[1], 10) || 0, 0, 0);
       if (dt.getTime() <= Date.now()) { err.textContent = t('sch_once_passed') || 'This time has passed today'; return; }
-      oneTimeAt = dt.toISOString().slice(0, 16);
+      // local wall-clock, not UTC: backend stores/compares local ISO
+      const _p = n => String(n).padStart(2, '0');
+      oneTimeAt = dt.getFullYear() + '-' + _p(dt.getMonth() + 1) + '-' + _p(dt.getDate()) + 'T' + _p(dt.getHours()) + ':' + _p(dt.getMinutes());
     }
     try {
       await _json('/scheduled/create', {
@@ -309,3 +311,4 @@ export async function openSchedule() {
 
 window.SASES = window.SASES || {};
 window.SASES.schedule = { open: openSchedule };
+window.openSchedule = openSchedule;
