@@ -30,9 +30,8 @@ Open:
 http://127.0.0.1:8001/static/index.html
 ```
 
-`scripts/run_forever.py` starts uvicorn and restarts it after a clean exit.
-`POST /system/restart` writes `restart_signal.txt`, starts
-`scripts/self_restart.py`, and lets the app come back on port 8001.
+`scripts/run_forever.py` is the only supported manager. It starts uvicorn and
+restarts it after `POST /system/restart` writes `restart_signal.txt`.
 
 ## Health
 

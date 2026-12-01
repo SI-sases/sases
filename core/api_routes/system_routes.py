@@ -2,8 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import os
-import subprocess
-import sys
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -28,21 +26,11 @@ def _user(credentials: HTTPAuthorizationCredentials | None = Depends(security)) 
 @router.post("/restart")
 async def restart(_: int = Depends(_user)):
     root = Path(__file__).resolve().parents[2]
+    if os.environ.get("SASES_SUPERVISED") != "1":
+        raise HTTPException(status_code=409, detail="not supervised; start with run_forever.py")
     try:
         (root / "restart_signal.txt").write_text("restart", encoding="utf-8")
-    except Exception:
-        pass
-    flags = 0
-    if os.name == "nt":
-        flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-    if os.environ.get("SASES_SUPERVISED") == "1":
-        # run_forever owns the process and will restart on the signal.
-        pass
-    else:
-        subprocess.Popen(
-            [sys.executable, str(root / "scripts" / "self_restart.py")],
-            cwd=str(root), close_fds=True, creationflags=flags,
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail="restart signal failed: " + str(exc))
     asyncio.get_running_loop().call_later(1.5, os._exit, 0)
     return {"ok": True, "restarting": True}
