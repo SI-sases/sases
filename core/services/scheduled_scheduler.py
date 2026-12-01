@@ -18,6 +18,17 @@ async def scheduled_task_scheduler():
                 due_tasks = [dict(r) for r in cur.fetchall()]
 
             for task in due_tasks:
+                if (task.get('missed_policy') or 'catch_up') == 'skip':
+                    try:
+                        nxt = datetime.fromisoformat(str(task.get('next_run_at') or ''))
+                        if (datetime.now() - nxt).total_seconds() > 3600:
+                            with db_cursor(commit=True) as _sc:
+                                _sc.execute("UPDATE scheduled_tasks SET next_run_at=?, updated_at=? WHERE id=?",
+                                            (scheduled_task_service._compute_next_run(task.get('cron_expr'), task.get('timezone') or 'Asia/Shanghai'),
+                                             datetime.now().isoformat(), task['id']))
+                            continue
+                    except Exception:
+                        pass
                 last = task.get('last_run_at')
                 if last:
                     try:

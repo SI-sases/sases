@@ -96,3 +96,74 @@ def run_desktop_window(task: dict, text: str) -> dict:
         result = {"ok": False, "target": "desktop_window", "window": window, "error": str(exc)}
         result.update(_save_result(str(task.get("id") or "task"), result, before, after))
         return result
+
+
+def run_http_target(task: dict, text: str) -> dict:
+    import urllib.request
+    cfg = task.get("target_config") or {}
+    if isinstance(cfg, str):
+        try:
+            cfg = json.loads(cfg)
+        except Exception:
+            cfg = {}
+    url = str(cfg.get("url") or "").strip()
+    if not url:
+        return {"ok": False, "target": "http", "error": "target url is required"}
+    method = str(cfg.get("method") or "POST").upper()
+    body = cfg.get("body_template") or {"text": text}
+    if isinstance(body, str):
+        body = body.replace("{text}", text)
+        data = body.encode("utf-8")
+    else:
+        body = {str(k): (str(v).replace("{text}", text) if isinstance(v, str) else v)
+                for k, v in body.items()}
+        data = json.dumps(body, ensure_ascii=False).encode("utf-8")
+    headers = {"Content-Type": "application/json"}
+    headers.update({str(k): str(v) for k, v in (cfg.get("headers") or {}).items()})
+    try:
+        req = urllib.request.Request(url, data=data if method != "GET" else None,
+                                     method=method, headers=headers)
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+        result = {"ok": 200 <= resp.status < 300, "target": "http", "status": resp.status,
+                  "body": raw[:2000]}
+    except Exception as exc:
+        result = {"ok": False, "target": "http", "error": str(exc)}
+    result.update(_save_result(str(task.get("id") or "task"), result))
+    return result
+
+
+def run_browser_page(task: dict, text: str) -> dict:
+    cfg = task.get("target_config") or {}
+    if isinstance(cfg, str):
+        try:
+            cfg = json.loads(cfg)
+        except Exception:
+            cfg = {}
+    url = str(cfg.get("url") or "").strip()
+    if not url:
+        return {"ok": False, "target": "browser", "error": "target url is required"}
+    try:
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(channel=str(cfg.get("channel") or "msedge"),
+                                         headless=bool(cfg.get("headless", False)))
+            page = browser.new_page()
+            page.goto(url, wait_until="domcontentloaded", timeout=30000)
+            selector = str(cfg.get("selector") or "").strip()
+            if selector:
+                page.fill(selector, text)
+            send = str(cfg.get("send_selector") or "").strip()
+            if send:
+                page.click(send)
+            page.wait_for_timeout(int(cfg.get("wait_ms") or 500))
+            shot = _artifact_root() / f"{task.get('id') or 'task'}-browser.png"
+            shot.parent.mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=str(shot), full_page=False)
+            browser.close()
+        result = {"ok": True, "target": "browser", "url": url,
+                  "screenshot": str(shot)}
+    except Exception as exc:
+        result = {"ok": False, "target": "browser", "url": url, "error": str(exc)}
+    result.update(_save_result(str(task.get("id") or "task"), result))
+    return result

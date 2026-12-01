@@ -156,7 +156,17 @@ export async function openSchedule() {
           <select class="sched-input" id="sched-target" style="flex:0 0 190px">
             <option value="conversation">当前 SASES 会话</option>
             <option value="desktop_window">桌面窗口</option>
+            <option value="http">HTTP Webhook</option>
+            <option value="browser_page">浏览器页面</option>
           </select>
+        </div>
+        <div id="sched-http-fields" style="display:none">
+          <div class="sched-row"><input class="sched-input" id="sched-http-url" placeholder="https://example.com/webhook"></div>
+        </div>
+        <div id="sched-browser-fields" style="display:none">
+          <div class="sched-row"><input class="sched-input" id="sched-browser-url" placeholder="https://example.com/page"></div>
+          <div class="sched-row"><input class="sched-input" id="sched-browser-selector" placeholder="输入框 selector"></div>
+          <div class="sched-row"><input class="sched-input" id="sched-browser-send" placeholder="发送按钮 selector"></div>
         </div>
         <div id="sched-desktop-fields" style="display:none">
           <div class="sched-row"><input class="sched-input" id="sched-window" placeholder="窗口标题，例如 DeepSeek Harness"></div>
@@ -181,7 +191,13 @@ export async function openSchedule() {
 
   const targetEl = document.getElementById('sched-target');
   const desktopFields = document.getElementById('sched-desktop-fields');
-  targetEl.onchange = () => { desktopFields.style.display = targetEl.value === 'desktop_window' ? 'block' : 'none'; };
+  const httpFields = document.getElementById('sched-http-fields');
+  const browserFields = document.getElementById('sched-browser-fields');
+  targetEl.onchange = () => {
+    desktopFields.style.display = targetEl.value === 'desktop_window' ? 'block' : 'none';
+    httpFields.style.display = targetEl.value === 'http' ? 'block' : 'none';
+    browserFields.style.display = targetEl.value === 'browser_page' ? 'block' : 'none';
+  };
   const freq = document.getElementById('sched-freq');
   const weekday = document.getElementById('sched-weekday');
   const interval = document.getElementById('sched-interval');
@@ -209,6 +225,14 @@ export async function openSchedule() {
       if (!targetConfig.window) { err.textContent = '请填写窗口标题'; return; }
       if (!confirm('允许 SASES 控制这个桌面窗口吗？')) return;
       targetConfirmed = true;
+    } else if (targetType === 'http') {
+      targetConfig.url = (document.getElementById('sched-http-url').value || '').trim();
+      if (!targetConfig.url) { err.textContent = '请填写 Webhook URL'; return; }
+    } else if (targetType === 'browser_page') {
+      targetConfig.url = (document.getElementById('sched-browser-url').value || '').trim();
+      targetConfig.selector = (document.getElementById('sched-browser-selector').value || '').trim();
+      targetConfig.send_selector = (document.getElementById('sched-browser-send').value || '').trim();
+      if (!targetConfig.url) { err.textContent = '请填写页面 URL'; return; }
     } else {
       if (!cid) { err.textContent = t('sch_open_chat_required'); return; }
       if (!sid) { err.textContent = t('sch_select_agent_required'); return; }

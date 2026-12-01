@@ -34,6 +34,7 @@ class CreateTaskRequest(BaseModel):
     target_type: Optional[str] = "conversation"
     target_config: Optional[dict] = None
     target_confirmed: Optional[bool] = False
+    rrule: Optional[str] = None
 
 
 class ToggleTaskRequest(BaseModel):
@@ -57,6 +58,7 @@ async def create_task(body: CreateTaskRequest, user_id: int = Depends(get_curren
             one_time_at=body.one_time_at,
             target_type=body.target_type or "conversation",
             target_config=body.target_config,
+            rrule=body.rrule,
         )
         return {"ok": True, "task_id": task_id}
     except Exception as e:

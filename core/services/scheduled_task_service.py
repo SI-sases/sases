@@ -10,12 +10,15 @@ from . import license_service
 
 def create_task(user_id, name, cron_expr, task_template, conversation_id, supervisor_id,
                 timezone='Asia/Shanghai', capsule_snapshot=None, one_time_at=None,
-                target_type='conversation', target_config=None):
+                target_type='conversation', target_config=None, rrule=None):
     task_id = 'sched_' + uuid.uuid4().hex[:16]
     now = datetime.now().isoformat()
     if one_time_at:
         cron_expr = 'once|' + str(one_time_at)
         next_run = str(one_time_at)
+    elif rrule:
+        cron_expr = 'RRULE:' + str(rrule)
+        next_run = _compute_next_run(cron_expr, timezone)
     else:
         next_run = _compute_next_run(cron_expr, timezone)
     params = json.dumps({
@@ -119,10 +122,13 @@ async def _execute_task_core(task):
     except Exception as e:
         return {'ok': False, 'error': 'credit_check_error: ' + str(e)}
 
-    if str(task.get('target_type') or 'conversation') == 'desktop_window':
+    _target = str(task.get('target_type') or 'conversation')
+    if _target in ('desktop_window', 'http', 'browser_page'):
         from . import schedule_targets
-        result = await asyncio.to_thread(schedule_targets.run_desktop_window, task,
-                                         str(task.get('task_template') or ''))
+        _runner = {'desktop_window': schedule_targets.run_desktop_window,
+                   'http': schedule_targets.run_http_target,
+                   'browser_page': schedule_targets.run_browser_page}[_target]
+        result = await asyncio.to_thread(_runner, task, str(task.get('task_template') or ''))
         now = datetime.now().isoformat()
         with db_cursor(commit=True) as cur:
             cur.execute("UPDATE scheduled_tasks SET last_run_at=?, failure_count=?, updated_at=? WHERE id=?",
@@ -220,6 +226,13 @@ def _compute_next_run(cron_expr, timezone='Asia/Shanghai'):
     text = str(cron_expr or "")
     if text.startswith("once|"):
         return text.split("|", 1)[1]
+    if text.startswith("RRULE:"):
+        from dateutil.rrule import rrulestr
+        rule = rrulestr(text.split(":", 1)[1].strip(), dtstart=datetime.now())
+        nxt = rule.after(datetime.now(), inc=True)
+        if nxt is None:
+            raise ValueError("RRULE has no next occurrence")
+        return _local_iso(nxt)
     parts = text.split()
     try:
         from zoneinfo import ZoneInfo
@@ -272,6 +285,17 @@ async def _notify_failure(task, result):
 
 
 async def execute_task(task):
+    try:
+        with db_cursor() as _cur:
+            _cur.execute(
+                "SELECT id FROM scheduled_task_runs WHERE task_id=? AND status='running' "
+                "AND created_at > ? ORDER BY id DESC LIMIT 1",
+                (str(task.get('id') or ''), (datetime.now() - timedelta(hours=2)).isoformat()))
+            _running = _cur.fetchone()
+        if _running:
+            return {"ok": False, "error": "already_running", "run_id": int(_running['id'])}
+    except Exception:
+        pass
     run_id = _start_run(task)
     try:
         result = await _execute_task_core(task)
