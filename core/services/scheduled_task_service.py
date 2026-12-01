@@ -292,6 +292,18 @@ async def _notify_failure(task, result):
             await broadcast_to_user(user_id, {"type": "sases_schedule_failed",
                                                "task_id": str(task.get('id') or ''), "message": text})
         # Sub-AGI -> main AGI feedback path (existing /feedback/report endpoint).
+        # Report only repeated failures; avoid one transient error becoming an incident.
+        try:
+            with db_cursor() as _fc:
+                _fc.execute("SELECT failure_count FROM scheduled_tasks WHERE id=?",
+                            (str(task.get("id") or ""),))
+                _frow = _fc.fetchone()
+            _fails = int(_frow["failure_count"] or 0) if _frow else 0
+        except Exception:
+            _fails = 1
+        if _fails < 3:
+            print("[sched] failure recorded locally (count=" + str(_fails) + ")")
+            return
         try:
             import os
             from pathlib import Path
