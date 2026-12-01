@@ -1529,4 +1529,6 @@ export const zh = {
   'working_steer': '改方向',
   'steer_prompt': '输入新的方向，下一步应用',
   'steer_sent': '已提交，下一步应用',
+  'sch_once': '仅今天',
+  'sch_once_passed': '今天这个时间已经过了',
 };

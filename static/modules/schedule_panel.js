@@ -1,6 +1,7 @@
 // static/modules/schedule_panel.js
 // 定时任务面板：#5 的可视化版本（每天 / 每周 / 每 N 小时），创建时保存胶囊快照
 import { openSubpage } from './subpage.js';
+import { t } from './i18n.js';
 
 let _root = null;
 
@@ -55,6 +56,7 @@ function _cron(freq, time, weekday, interval) {
   const parts = (time || '05:00').split(':');
   const h = Math.max(0, Math.min(23, parseInt(parts[0], 10) || 0));
   const m = Math.max(0, Math.min(59, parseInt(parts[1], 10) || 0));
+  if (freq === 'once') return 'once';
   if (freq === 'weekly') return m + ' ' + h + ' * * ' + String(weekday);
   if (freq === 'interval') return m + ' */' + String(Math.max(1, interval || 6)) + ' * * *';
   return m + ' ' + h + ' * * *';
@@ -125,6 +127,7 @@ export async function openSchedule() {
             <option value="daily">${t('sch_daily')}</option>
             <option value="weekly">${t('sch_weekly')}</option>
             <option value="interval">${t('sch_interval')}</option>
+            <option value="once">${t('sch_once') || 'Once'}</option>
           </select>
           <input class="sched-input" id="sched-time" type="time" value="05:00" style="flex:0 0 110px">
           <select class="sched-input" id="sched-weekday" style="flex:0 0 100px;display:none">
@@ -167,6 +170,14 @@ export async function openSchedule() {
     if (!cid) { err.textContent = t('sch_open_chat_required'); return; }
     if (!sid) { err.textContent = t('sch_select_agent_required'); return; }
     const cron = _cron(freq.value, timeEl.value, weekday.value, parseInt(interval.value, 10));
+    let oneTimeAt = null;
+    if (freq.value === 'once') {
+      const parts = (timeEl.value || '05:00').split(':');
+      const dt = new Date();
+      dt.setHours(parseInt(parts[0], 10) || 0, parseInt(parts[1], 10) || 0, 0, 0);
+      if (dt.getTime() <= Date.now()) { err.textContent = t('sch_once_passed') || 'This time has passed today'; return; }
+      oneTimeAt = dt.toISOString().slice(0, 16);
+    }
     try {
       await _json('/scheduled/create', {
         method: 'POST',
@@ -179,6 +190,7 @@ export async function openSchedule() {
           supervisor_id: sid,
           timezone: 'Asia/Shanghai',
           capsule_snapshot: _snapshot(),
+          one_time_at: oneTimeAt,
         }),
       });
       err.textContent = t('sch_created');

@@ -30,6 +30,7 @@ class CreateTaskRequest(BaseModel):
     supervisor_id: str
     timezone: Optional[str] = "Asia/Shanghai"
     capsule_snapshot: Optional[dict] = None
+    one_time_at: Optional[str] = None
 
 
 class ToggleTaskRequest(BaseModel):
@@ -48,6 +49,7 @@ async def create_task(body: CreateTaskRequest, user_id: int = Depends(get_curren
             supervisor_id=body.supervisor_id,
             timezone=body.timezone or "Asia/Shanghai",
             capsule_snapshot=body.capsule_snapshot,
+            one_time_at=body.one_time_at,
         )
         return {"ok": True, "task_id": task_id}
     except Exception as e:

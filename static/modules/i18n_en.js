@@ -1530,4 +1530,6 @@ export const en = {
   'working_steer': 'Change direction',
   'steer_prompt': 'Enter the new direction for the next step',
   'steer_sent': 'Submitted for the next step',
+  'sch_once': 'Once (today)',
+  'sch_once_passed': 'This time has passed today',
 };
