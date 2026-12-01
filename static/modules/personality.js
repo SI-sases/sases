@@ -14,10 +14,16 @@ function token() { return localStorage.getItem('sases_token') || ''; }
 
 export function getPersonality() { return state; }
 
+function optionLabel(opt) {
+  const key = 'personality_opt_' + opt.id;
+  const translated = t(key);
+  return translated && translated !== key ? translated : opt.label;
+}
+
 export function personalityLabel() {
   if (state.mode === 'custom') return t('personality_custom') || '自定义';
   const found = (state.options || []).find(x => x.id === state.mode);
-  return found ? found.label : '默认';
+  return found ? optionLabel(found) : '默认';
 }
 
 function saveLocal() {
@@ -77,7 +83,7 @@ export async function savePersonality(mode, custom) {
 export function openPersonalityPanel() {
   const rows = (state.options || []).map(x => `
     <div class="me-menu-item personality-option" data-mode="${x.id}" style="cursor:pointer;">
-      <span class="menu-label">${x.label}${state.mode === x.id ? ' ✓' : ''}</span>
+      <span class="menu-label">${optionLabel(x)}${state.mode === x.id ? ' ✓' : ''}</span>
     </div>`).join('');
   const custom = state.mode === 'custom' ? state.custom : '';
   const html = `

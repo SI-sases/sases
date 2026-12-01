@@ -2,7 +2,7 @@
 import { t } from './i18n.js';
 import { openMarketPage } from './market.js';
 import { openToolMarket } from './tool_market.js';
-import { openPersonalityPanel } from './personality.js?v=2';
+import { openPersonalityPanel } from './personality.js?v=3';
 
 export function initSideDrawer() {
   const hamburgerBtn = document.getElementById('hamburger-btn');

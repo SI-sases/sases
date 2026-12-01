@@ -1547,4 +1547,11 @@ export const zh = {
   'personality_custom_ph': '例如：像冷静的工程师，先给结论，再解释原因，不要用表情。',
   'personality_reset': '恢复默认',
   'personality_change': '选择性格',
+  'personality_opt_default': '默认',
+  'personality_opt_gentle': '温柔共情',
+  'personality_opt_fish': '软萌大肥鱼',
+  'personality_opt_humor': '幽默搭子',
+  'personality_opt_direct': '直接高效',
+  'personality_opt_professional': '专业理性',
+  'personality_opt_custom': '自定义',
 };

@@ -1548,4 +1548,11 @@ export const en = {
   'personality_custom_ph': 'e.g. calm engineer: conclusion first, then reasons, no emoji.',
   'personality_reset': 'Reset to default',
   'personality_change': 'Choose personality',
+  'personality_opt_default': 'Default',
+  'personality_opt_gentle': 'Gentle',
+  'personality_opt_fish': 'Soft Fish',
+  'personality_opt_humor': 'Humor Buddy',
+  'personality_opt_direct': 'Direct',
+  'personality_opt_professional': 'Professional',
+  'personality_opt_custom': 'Custom',
 };
