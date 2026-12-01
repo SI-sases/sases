@@ -1,5 +1,6 @@
 # core/api_routes/scheduled_routes.py
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import FileResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel
 from typing import Optional
@@ -72,6 +73,34 @@ async def list_windows(user_id: int = Depends(get_current_user)):
         return {"ok": True, "windows": schedule_targets.list_windows()}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/runs/{run_id}/artifact")
+async def run_artifact(run_id: int, user_id: int = Depends(get_current_user)):
+    from ..db import db_cursor
+    import json as _json
+    from pathlib import Path as _Path
+    with db_cursor() as cur:
+        cur.execute("SELECT result_json FROM scheduled_task_runs WHERE id=? AND user_id=?",
+                    (run_id, user_id))
+        row = cur.fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="run not found")
+    try:
+        data = _json.loads(row["result_json"] or "{}")
+    except Exception:
+        data = {}
+    target = data.get("target_result") or {}
+    path = str(target.get("screenshot") or data.get("screenshot") or "")
+    if not path:
+        raise HTTPException(status_code=404, detail="artifact not found")
+    resolved = _Path(path).resolve()
+    allowed = (_Path("D:/SASES-Tasks").resolve(), _Path("data").resolve())
+    if not any(str(resolved).startswith(str(base)) for base in allowed):
+        raise HTTPException(status_code=403, detail="artifact outside allowed root")
+    if not resolved.is_file():
+        raise HTTPException(status_code=404, detail="artifact file missing")
+    return FileResponse(str(resolved))
 
 
 @router.get("/{task_id}/runs")

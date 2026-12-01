@@ -70,7 +70,7 @@ function _listHtml(tasks) {
     const on = t.enabled ? '' : 'off';
     html += `<div class="sched-item" data-id="${t.id}">
       <div class="sched-main">
-        <div class="sched-name">${_esc(t.name || t.task_template)}<span class="sched-badge ${on}">${t.enabled ? t('sch_running') : t('sch_paused')}</span></div>
+        <div class="sched-name">${_esc(t.name || t.task_template)}<span class="sched-badge ${on}">${t.enabled ? t('sch_running') : t('sch_paused')}</span>${t.last_run_status === 'running' ? '<span class="sched-badge">running</span>' : ''}</div>
         <div class="sched-sub">${_esc(t.task_template)} · ${_esc(t.cron_expr)} · ${t('sch_next')} ${_esc((t.next_run_at || '').replace('T', ' ').slice(0, 16))}${t.last_run_status ? ' · ' + _esc(t.last_run_status) : ''}</div>
       </div>
       <button class="sched-btn" data-act="run">${t('sch_run_now') || 'Run now'}</button>
@@ -111,8 +111,20 @@ async function _refresh() {
         if (runsBtn) runsBtn.onclick = async () => {
           try {
             const d = await _json('/scheduled/' + id + '/runs', { headers: { Authorization: 'Bearer ' + _token() } });
-            const rows = (d.runs || []).map(r => `${r.created_at} ${r.status} ${r.error || ''}`).join('\n');
-            alert(rows || (t('sch_no_runs') || 'No runs'));
+            const rows = (d.runs || []);
+            let html = '<div class="me-menu">';
+            if (!rows.length) html += `<div class="subpage-placeholder">${t('sch_no_runs') || 'No runs'}</div>`;
+            rows.forEach(r => {
+              let shot = '';
+              try { shot = (JSON.parse(r.result_json || '{}').target_result || {}).screenshot || ''; } catch (e) {}
+              html += `<div class="me-menu-item" style="display:block;">
+                <div class="menu-label">${r.created_at || ''} · ${r.status || ''}</div>
+                <div class="menu-desc" style="color:#999;">${r.error || ''}</div>
+                ${shot ? `<a href="/scheduled/runs/${r.id}/artifact" target="_blank"><img src="/scheduled/runs/${r.id}/artifact" style="max-width:100%;max-height:180px;border-radius:6px;margin-top:6px;"></a>` : ''}
+              </div>`;
+            });
+            html += '</div>';
+            window.openSubpage(t('sch_history') || 'History', html);
           } catch (e) { alert(e.message); }
         };
         if (tog) tog.onclick = async () => {
