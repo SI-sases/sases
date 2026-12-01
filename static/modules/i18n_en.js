@@ -1537,4 +1537,7 @@ export const en = {
   'sch_run_confirm': 'Run this task now?',
   'sch_no_runs': 'No runs',
   'sch_edit': 'Edit task',
+  'restart_service': 'Restart service',
+  'restart_confirm': 'Restart SASES service?',
+  'restart_started': 'Restarting, please wait...',
 };

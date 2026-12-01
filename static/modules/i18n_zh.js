@@ -1536,4 +1536,7 @@ export const zh = {
   'sch_run_confirm': '立即执行这个任务？',
   'sch_no_runs': '暂无执行记录',
   'sch_edit': '编辑任务',
+  'restart_service': '重启服务',
+  'restart_confirm': '重启 SASES 服务？',
+  'restart_started': '正在重启，请稍候...',
 };

@@ -27,6 +27,7 @@ export function openSettings() {
       <div class="me-menu-item" id="set-language"><span class="menu-label">${t('language_settings')}</span><span class="menu-arrow">›</span></div>
       <div class="me-menu-item" id="set-node" onclick="window.openNodeIdentity && window.openNodeIdentity()"><span class="menu-label">${t('node_identity')}</span><span class="menu-value">${getNodeProfile() || t('node_not_set')}</span><span class="menu-arrow">›</span></div>
       <div class="me-menu-item" id="set-about" onclick="window.openAboutPage && window.openAboutPage()"><span class="menu-label">${t('about_sases')}</span><span class="menu-arrow">›</span></div>
+      <div class="me-menu-item" id="set-restart"><span class="menu-label">${t('restart_service')}</span><span class="menu-arrow">›</span></div>
       <div class="me-menu-item" id="set-logout" style="justify-content:center;"><span class="menu-label" style="color:#ff3b30;">${t('logout')}</span></div>
     </div>
   `;
@@ -44,6 +45,15 @@ export function openSettings() {
     document.getElementById('set-language').onclick = openLanguageSettings;
     document.getElementById('set-node').onclick = openNodeIdentity;
     document.getElementById('set-about').onclick = openAboutPage;
+    const _restart = document.getElementById('set-restart');
+    if (_restart) _restart.onclick = async () => {
+      if (!confirm(t('restart_confirm'))) return;
+      try {
+        await fetch('/system/restart', { method: 'POST', headers: { Authorization: 'Bearer ' + (localStorage.getItem('sases_token') || '') } });
+        alert(t('restart_started'));
+        setTimeout(() => location.reload(), 4000);
+      } catch (e) { alert(e.message); }
+    };
     document.getElementById('set-logout').onclick = () => {
       localStorage.removeItem('sases_token');
       localStorage.removeItem('sases_username');
