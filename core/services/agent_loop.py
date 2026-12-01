@@ -299,6 +299,8 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
 
     _budget = int(budget_tokens or 0)
     _subagent_calls = 0
+    _action_counts = {}
+    _loop_suppressed = 0
     _agg_nudged = False
     if not _budget and run_id:
         try:
@@ -636,6 +638,10 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
                     _args = json.loads(c.function.arguments or "{}")
                 except Exception:
                     _args = {}
+                _sig = c.function.name + ":" + json.dumps(_args, ensure_ascii=False, sort_keys=True, default=str)
+                if _action_counts.get(_sig, 0) >= 2:
+                    _can_batch = False
+                    break
                 try:
                     await before_tool(user_id, conversation_id, run_id, step, c.function.name, _args)
                 except ApprovalRequired:
@@ -680,6 +686,19 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
                 args = json.loads(c.function.arguments or "{}")
             except Exception:
                 args = {}
+            _sig = name + ":" + json.dumps(args, ensure_ascii=False, sort_keys=True, default=str)
+            if _action_counts.get(_sig, 0) >= 2:
+                text = "LOOP_GUARD: duplicate action suppressed; change strategy."
+                _mem_append("tool", text, tool_call_id=c.id)
+                messages.append({"role": "tool", "tool_call_id": c.id, "content": text})
+                used.append({"step": step, "tool": name, "args": args, "ok": False})
+                _loop_suppressed += 1
+                if _loop_suppressed >= 2:
+                    return {"status": "loop_suspected",
+                            "content": "检测到重复动作，已停止。请换策略或说明阻塞。",
+                            "steps": step, "history": used}
+                continue
+            _action_counts[_sig] = _action_counts.get(_sig, 0) + 1
             _deny = None
             if _file_scope and name in ("file_write", "file_replace_range", "smart_edit"):
                 _fp_scope = os.path.abspath(str(args.get("file_path") or ""))

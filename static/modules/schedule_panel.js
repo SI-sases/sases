@@ -220,9 +220,6 @@ export async function openSchedule() {
           <select class="sched-input" id="sched-target" style="flex:0 0 190px">
             <option value="sases_web">当前 SASES 网页</option>
             <option value="conversation">当前 SASES 会话</option>
-            <option value="agent_goal">Agent 目标（复用 Agent 循环）</option>
-            <option value="http">HTTP Webhook</option>
-            <option value="browser_page">浏览器页面</option>
           </select>
         </div>
         <div id="sched-web-fields" style="display:none">
