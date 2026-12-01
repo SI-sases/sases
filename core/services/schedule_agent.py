@@ -26,6 +26,12 @@ async def run_agent_goal(task: dict, goal: str) -> dict:
     if not cid:
         cid = create_conversation(user_id, params.get("supervisor_id") or "sases_assistant",
                                   "定时任务")
+    if window:
+        try:
+            from agi.remote_gui import focus
+            focus(window)
+        except Exception as exc:
+            print("[schedule] focus failed: " + str(exc))
     allowed = cfg.get("allowed_tools") or [
         "screen_capture", "screen_vision", "screen_click", "screen_type", "screen_agent",
     ]
@@ -34,8 +40,8 @@ async def run_agent_goal(task: dict, goal: str) -> dict:
         f"目标窗口：{window or '(未指定)'}\n"
         f"任务：{goal}\n"
         "只操作目标窗口；先用 screen_capture 截屏，再用 screen_vision 定位输入框和发送按钮，"
-        "用 screen_click 点击、screen_type 粘贴文本并发送，最后截图验证输入框为空且出现新消息。"
-        "找不到控件时重试并报告，不要点击无关区域。"
+        "必须用 screen_type 工具完成输入和发送（不要只点击），然后截图验证输入框为空且出现新消息。"
+        "找不到控件时重试并报告，不要点击无关区域。最多使用 8 步。"
     )
     result = await run_service.run_once(
         user_id, int(cid), prompt, source="schedule",
