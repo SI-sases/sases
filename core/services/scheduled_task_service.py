@@ -123,6 +123,16 @@ async def _execute_task_core(task):
         return {'ok': False, 'error': 'credit_check_error: ' + str(e)}
 
     _target = str(task.get('target_type') or 'conversation')
+    if _target == 'agent_goal':
+        from . import schedule_agent
+        result = await schedule_agent.run_agent_goal(task, str(task.get('task_template') or ''))
+        now = datetime.now().isoformat()
+        with db_cursor(commit=True) as cur:
+            cur.execute("UPDATE scheduled_tasks SET last_run_at=?, failure_count=?, updated_at=? WHERE id=?",
+                        (now, 0 if result.get('ok') else int(task.get('failure_count') or 0) + 1,
+                         now, task_id))
+        return {"ok": bool(result.get("ok")), "run_id": result.get("run_id"),
+                "target_result": result}
     if _target in ('desktop_window', 'desktop_agent', 'http', 'browser_page'):
         from . import schedule_targets
         _runner = {'desktop_window': schedule_targets.run_desktop_window,

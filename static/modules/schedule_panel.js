@@ -155,6 +155,7 @@ export async function openSchedule() {
         <div class="sched-row">
           <select class="sched-input" id="sched-target" style="flex:0 0 190px">
             <option value="conversation">当前 SASES 会话</option>
+            <option value="agent_goal">Agent 目标（复用 Agent 循环）</option>
             <option value="desktop_agent">桌面窗口（自动识别输入框）</option>
             <option value="desktop_window">桌面窗口（固定坐标）</option>
             <option value="http">HTTP Webhook</option>
@@ -201,7 +202,7 @@ export async function openSchedule() {
   const httpFields = document.getElementById('sched-http-fields');
   const browserFields = document.getElementById('sched-browser-fields');
   targetEl.onchange = () => {
-    desktopFields.style.display = (targetEl.value === 'desktop_window' || targetEl.value === 'desktop_agent') ? 'block' : 'none';
+    desktopFields.style.display = ['desktop_window', 'desktop_agent', 'agent_goal'].includes(targetEl.value) ? 'block' : 'none';
     httpFields.style.display = targetEl.value === 'http' ? 'block' : 'none';
     browserFields.style.display = targetEl.value === 'browser_page' ? 'block' : 'none';
   };
@@ -225,7 +226,12 @@ export async function openSchedule() {
     const targetType = targetEl.value;
     const targetConfig = {};
     let targetConfirmed = false;
-    if (targetType === 'desktop_agent') {
+    if (targetType === 'agent_goal') {
+      targetConfig.window = (document.getElementById('sched-window').value || '').trim();
+      if (!targetConfig.window) { err.textContent = '请填写窗口标题'; return; }
+      if (!confirm('允许 SASES 用 Agent 工具操作这个桌面窗口吗？')) return;
+      targetConfirmed = true;
+    } else if (targetType === 'desktop_agent') {
       targetConfig.window = (document.getElementById('sched-window').value || '').trim();
       if (!targetConfig.window) { err.textContent = '请填写窗口标题'; return; }
       if (!confirm('允许 SASES 自动识别并控制这个桌面窗口吗？')) return;
