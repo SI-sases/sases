@@ -16,6 +16,31 @@ from .conversations import create_conversation, get_messages, mark_conversation_
 from .model_call import call_model_with_config
 from .attachments import _enrich_attachment, image_data_uri
 
+def _persist_user_turn(conversation_id, content, sender_agent_id, msg_type, att_str):
+    """Persist a user turn once for routes that return before the legacy insert."""
+    if not conversation_id:
+        return
+    try:
+        with db_cursor(commit=True) as cur:
+            cur.execute("SELECT sender, content FROM messages WHERE conversation_id=? "
+                        "ORDER BY id DESC LIMIT 1", (conversation_id,))
+            row = cur.fetchone()
+            if row and row["sender"] == "user" and str(row["content"] or "") == str(content):
+                return
+            if sender_agent_id:
+                cur.execute("INSERT INTO messages (conversation_id, sender, content, sender_agent_id, msg_type, attachments) "
+                            "VALUES (?, 'user', ?, ?, ?, ?)",
+                            (conversation_id, content, sender_agent_id, msg_type, att_str))
+            else:
+                cur.execute("INSERT INTO messages (conversation_id, sender, content, msg_type, attachments) "
+                            "VALUES (?, 'user', ?, ?, ?)",
+                            (conversation_id, content, msg_type, att_str))
+            cur.execute("UPDATE conversations SET updated_at=? WHERE id=?",
+                        (datetime.now().isoformat(), conversation_id))
+    except Exception as exc:
+        print("[message] user persist failed: " + str(exc))
+
+
 def _notify_schedule_created(user_id, task_id, task, cron):
     async def _go():
         try:
@@ -357,6 +382,7 @@ async def send_message(
     # A3.5: strict 也走同一 loop（失败回退旧四角色）
     if conversation_id and (agent_mode or '').strip().lower() == 'strict' \
             and __import__("os").getenv("SASES_AGENT_LOOP", "1") != "0":
+        _persist_user_turn(conversation_id, content, sender_agent_id, msg_type, _att_str)
         try:
             from ..supervisor import runs as _runs_s
             from .. import run_service

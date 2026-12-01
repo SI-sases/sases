@@ -103,6 +103,18 @@ def list_runs(task_id, user_id=None, limit=20):
         return [dict(r) for r in cur.fetchall()]
 
 
+def _finish_target(task_id, task, result):
+    now = datetime.now().isoformat()
+    once = str(task.get("cron_expr") or "").startswith("once|")
+    with db_cursor(commit=True) as cur:
+        cur.execute(
+            "UPDATE scheduled_tasks SET last_run_at=?, failure_count=?, updated_at=?, "
+            "enabled=CASE WHEN ? THEN 0 ELSE enabled END, "
+            "next_run_at=CASE WHEN ? THEN NULL ELSE next_run_at END WHERE id=?",
+            (now, 0 if result.get("ok") else int(task.get("failure_count") or 0) + 1,
+             now, 1 if once else 0, 1 if once else 0, task_id))
+
+
 async def _execute_task_core(task):
     user_id = task['user_id']
     task_id = task['id']
@@ -130,11 +142,7 @@ async def _execute_task_core(task):
     if _target == 'agent_goal':
         from . import schedule_agent
         result = await schedule_agent.run_agent_goal(task, str(task.get('task_template') or ''))
-        now = datetime.now().isoformat()
-        with db_cursor(commit=True) as cur:
-            cur.execute("UPDATE scheduled_tasks SET last_run_at=?, failure_count=?, updated_at=? WHERE id=?",
-                        (now, 0 if result.get('ok') else int(task.get('failure_count') or 0) + 1,
-                         now, task_id))
+        _finish_target(task_id, task, result)
         return {"ok": bool(result.get("ok")), "run_id": result.get("run_id"),
                 "target_result": result}
     if _target in ('desktop_window', 'desktop_agent', 'http', 'browser_page', 'sases_web'):
@@ -145,11 +153,7 @@ async def _execute_task_core(task):
                    'browser_page': schedule_targets.run_browser_page,
                    'sases_web': schedule_targets.run_sases_web}[_target]
         result = await asyncio.to_thread(_runner, task, str(task.get('task_template') or ''))
-        now = datetime.now().isoformat()
-        with db_cursor(commit=True) as cur:
-            cur.execute("UPDATE scheduled_tasks SET last_run_at=?, failure_count=?, updated_at=? WHERE id=?",
-                        (now, 0 if result.get('ok') else int(task.get('failure_count') or 0) + 1,
-                         now, task_id))
+        _finish_target(task_id, task, result)
         return {"ok": bool(result.get("ok")), "run_id": None, "target_result": result}
 
     params = json.loads(task.get('task_params') or '{}')
