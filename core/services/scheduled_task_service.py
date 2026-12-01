@@ -54,6 +54,16 @@ def list_tasks(user_id):
                 task.get("enabled") and task.get("next_run_at")
                 and str(task["next_run_at"]) <= now_iso
                 and task.get("last_run_status") != "running")
+            if task["queued"]:
+                task["status"] = "queued"
+            elif str(task.get("last_run_status") or "") == "running":
+                task["status"] = "running"
+            elif task.get("last_run_status") in ("ok", "failed"):
+                task["status"] = task["last_run_status"]
+            elif not task.get("enabled"):
+                task["status"] = "paused"
+            else:
+                task["status"] = "queued"
         return tasks
 
 
@@ -120,6 +130,50 @@ def _start_run(task):
         raise
 
 
+TASK_STATES = ("queued", "running", "ok", "failed", "paused", "cancelled")
+
+
+def classify_failure(error: str) -> str:
+    text = str(error or "").lower()
+    if not text:
+        return ""
+    if "insufficient_credits" in text:
+        return "insufficient_credits"
+    if "already_running" in text:
+        return "already_running"
+    if "completion_unverified" in text:
+        return "completion_unverified"
+    if "selector" in text or "not found" in text:
+        return "selector_error"
+    if "login" in text or "unauthorized" in text or "401" in text:
+        return "login_required"
+    if "timeout" in text or "timed out" in text or "net::err" in text or "page.goto" in text:
+        return "page_timeout"
+    if "assistant" in text:
+        return "assistant_timeout"
+    return "internal_error"
+
+
+def canonical_run_status(status: str) -> str:
+    return {
+        "ok": "ok", "completed": "ok", "success": "ok",
+        "running": "running", "running_resumed": "running",
+        "failed": "failed", "error": "failed",
+        "paused": "paused", "cancelled": "cancelled",
+    }.get(str(status or "").lower(), "failed")
+
+
+def _target_evidence(result: dict) -> dict:
+    target = result.get("target_result") or {}
+    return {
+        "screenshot": target.get("screenshot") or "",
+        "result_path": target.get("result_path") or "",
+        "conversation_id": target.get("conversation_id") or result.get("conversation_id"),
+        "user_message_seen": bool(target.get("user_message_seen")),
+        "assistant_seen": bool(target.get("assistant_seen")),
+    }
+
+
 def _finish_run(run_id, status, result=None, error=''):
     with db_cursor(commit=True) as cur:
         cur.execute(
@@ -137,7 +191,17 @@ def list_runs(task_id, user_id=None, limit=20):
         else:
             cur.execute("SELECT * FROM scheduled_task_runs WHERE task_id=? "
                         "ORDER BY id DESC LIMIT ?", (task_id, int(limit)))
-        return [dict(r) for r in cur.fetchall()]
+        runs = [dict(r) for r in cur.fetchall()]
+        for run in runs:
+            run["status"] = canonical_run_status(run.get("status"))
+            try:
+                data = json.loads(run.get("result_json") or "{}")
+                run["failure_type"] = data.get("failure_type") or classify_failure(run.get("error"))
+                run["evidence"] = data.get("evidence") or _target_evidence(data)
+            except Exception:
+                run["failure_type"] = classify_failure(run.get("error"))
+                run["evidence"] = {}
+        return runs
 
 
 def _finish_target(task_id, task, result):
@@ -193,7 +257,9 @@ async def _execute_task_core(task):
         _finish_target(task_id, task, result)
         _target_error = (result.get("error") or (result.get("target_result") or {}).get("error") or "")
         return {"ok": bool(result.get("ok")), "run_id": None,
-                "error": _target_error, "target_result": result}
+                "failure_type": "" if result.get("ok") else classify_failure(_target_error),
+                "error": _target_error, "evidence": _target_evidence(result),
+                "target_result": result}
 
     params = json.loads(task.get('task_params') or '{}')
     cid = params.get('conversation_id')
