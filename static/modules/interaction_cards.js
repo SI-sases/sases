@@ -116,7 +116,7 @@ export function showWorkingCard(text, onSteer) {
     const el = box.querySelector(`[data-step="${idx}"]`);
     if (el) el.textContent = mark + ' ' + el.textContent.replace(/^[▶○✓✕]\s*/, '');
   };
-  return {
+  const api = {
     update(data) {
       const run = data && data.run;
       if (!run) return;
@@ -135,6 +135,15 @@ export function showWorkingCard(text, onSteer) {
         if (el) el.textContent = '▶ ' + t('working_step_execute') + ' ' + run.current_round + '/' + run.max_rounds;
       }
     },
+    pushEvent(ev) {
+      if (!ev || !ev.tool) return;
+      const events = box.querySelector('[data-working-events]');
+      if (!events) return;
+      const row = document.createElement('div');
+      row.textContent = '• ' + String(ev.tool) + (ev.ok === false ? ' ✕' : ' ✓') + (ev.text ? ' ' + String(ev.text).slice(0, 120) : '');
+      events.appendChild(row);
+      while (events.children.length > 6) events.removeChild(events.firstChild);
+    },
     steerSent() {
       if (steerBtn) { steerBtn.disabled = true; steerBtn.textContent = t('steer_sent') || '已提交'; }
     },
@@ -142,6 +151,18 @@ export function showWorkingCard(text, onSteer) {
     fail() { set(1, '✕'); box.style.borderColor = '#ffb3ad'; },
     remove() { box.remove(); },
   };
+  const _onTrace = (e) => {
+    const d = e && e.detail;
+    if (!d) return;
+    if (d.conversation_id && window.chatState && window.chatState.conversationId &&
+        String(d.conversation_id) !== String(window.chatState.conversationId)) return;
+    api.pushEvent(d);
+  };
+  window.addEventListener('sases_task_trace', _onTrace);
+  const _origDone = api.done, _origRemove = api.remove;
+  api.done = () => { window.removeEventListener('sases_task_trace', _onTrace); _origDone(); };
+  api.remove = () => { window.removeEventListener('sases_task_trace', _onTrace); _origRemove(); };
+  return api;
 }
 
 

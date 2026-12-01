@@ -337,6 +337,20 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
         except Exception:
             pass
 
+    async def _broadcast_trace(tool_name, step_no, ok, text):
+        try:
+            from ..api_routes.ws_routes import broadcast_to_user
+            await broadcast_to_user(user_id, {
+                "type": "sases_task_trace",
+                "conversation_id": conversation_id,
+                "step": step_no,
+                "tool": tool_name,
+                "ok": bool(ok),
+                "text": str(text or "")[:200],
+            })
+        except Exception:
+            pass
+
     for step in range(1, max_steps + 1):
         # Apply any user steering before the next model call.
         try:
@@ -672,6 +686,7 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
                     _mem_append("tool", text, tool_call_id=c.id)
                     messages.append({"role": "tool", "tool_call_id": c.id, "content": text})
                     await after_tool(user_id, conversation_id, run_id, step, name, _args, ok, text)
+                    await _broadcast_trace(name, step, ok, text)
                     if on_event:
                         try:
                             await on_event({"tool": name, "ok": ok, "step": step})
@@ -782,6 +797,7 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
             _mem_append("tool", text, tool_call_id=c.id)
             messages.append({"role": "tool", "tool_call_id": c.id, "content": text})
             await after_tool(user_id, conversation_id, run_id, step, name, args, ok, text)
+            await _broadcast_trace(name, step, ok, text)
             if on_event:
                 try:
                     await on_event({"tool": name, "ok": ok, "step": step})
