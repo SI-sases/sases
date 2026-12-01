@@ -194,7 +194,7 @@ function openNodeIdentity() {
         alert(t('node_import_failed') + ': ' + e.message);
       }
     };
-    if (nodeId) {
+    if (nodeId && importBtn && importBtn.parentNode) {
       const clearBtn = document.createElement('button');
       clearBtn.className = 'save-btn';
       clearBtn.style.cssText = 'width:100%;margin-top:8px;background:#ff3b30;';
@@ -205,7 +205,7 @@ function openNodeIdentity() {
         window.closeSubpage();
         openSettings();
       };
-      importBtn.parentNode.appendChild(clearBtn);
+      if (importBtn.parentNode) importBtn.parentNode.appendChild(clearBtn);
 
       if (profile === 'edge') {
         const applyBtn = document.createElement('button');
@@ -222,7 +222,7 @@ function openNodeIdentity() {
             alert(t('node_apply_failed') + ': ' + e.message);
           }
         };
-        importBtn.parentNode.appendChild(applyBtn);
+        if (importBtn.parentNode) importBtn.parentNode.appendChild(applyBtn);
       }
     }
   }, 100);

@@ -125,7 +125,8 @@ window.openCapabilitySkillInfo = async function () {
     let html = `<div class="me-menu"><div class="me-menu-item" id="skill-add" style="justify-content:center;color:#007aff;">+ ${t('cap_add_skill')}</div></div>`;
     html += skills.length ? '<div class="me-menu">' + skills.map(s => `<div class="me-menu-item"><div class="menu-label">${s.name || s.title || s.id}<div class="menu-desc">${s.description || ''}</div></div><button class="save-btn" style="background:#ff3b30;padding:4px 8px;font-size:12px;" onclick="window.__deleteSkill('${s.name || s.id}')">${t('cap_delete')}</button></div>`).join('') + '</div>' : `<div class="subpage-placeholder">${t('cap_no_skills')}</div>`;
     window.openSubpage(t('cap_skills'), html);
-    document.getElementById('skill-add').onclick = () => window.__addSkillForm();
+    const _skillAdd = document.getElementById('skill-add');
+    if (_skillAdd) _skillAdd.onclick = () => window.__addSkillForm();
   } catch (e) {
     window.openSubpage(t('cap_skills'), `<div class="subpage-placeholder">${t('cap_load_failed')}</div>`);
   }
@@ -176,7 +177,8 @@ window.openCapabilityMcpInfo = async function () {
     let html = `<div class="me-menu"><div class="me-menu-item" id="mcp-add" style="justify-content:center;color:#007aff;">+ ${t('cap_add_mcp')}</div></div>`;
     html += servers.length ? '<div class="me-menu">' + servers.map(s => `<div class="me-menu-item"><div class="menu-label">${s.name || s.id}<div class="menu-desc">${s.command || ''} ${(s.args || []).join(' ')}</div></div><button class="save-btn" style="background:#34c759;padding:4px 8px;font-size:12px;margin-right:4px;" onclick="window.__testMcp(${s.id})">${t('cap_test')}</button><button class="save-btn" style="background:#ff3b30;padding:4px 8px;font-size:12px;" onclick="window.__deleteMcp(${s.id})">${t('cap_delete')}</button></div>`).join('') + '</div>' : `<div class="subpage-placeholder">${t('cap_no_mcp')}</div>`;
     window.openSubpage(t('cap_mcp'), html);
-    document.getElementById('mcp-add').onclick = () => window.__addMcpForm();
+    const _mcpAdd = document.getElementById('mcp-add');
+    if (_mcpAdd) _mcpAdd.onclick = () => window.__addMcpForm();
   } catch (e) {
     window.openSubpage(t('cap_mcp'), `<div class="subpage-placeholder">${t('cap_mcp_load_failed')}</div>`);
   }
