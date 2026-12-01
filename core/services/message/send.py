@@ -319,6 +319,15 @@ async def send_message(
             )
             _reply_early = (_fr_early.get("content") or "").strip()
             if _reply_early:
+                # Fast path must persist the user turn too; otherwise history loses it.
+                try:
+                    with db_cursor(commit=True) as _uc:
+                        _uc.execute(
+                            "INSERT INTO messages (conversation_id, sender, content, msg_type, attachments) "
+                            "VALUES (?, 'user', ?, ?, ?)",
+                            (conversation_id, content, msg_type, _att_str))
+                except Exception as _e_uc:
+                    print("[fast] user 入库失败: " + str(_e_uc))
                 try:
                     from .reply import insert_message as _ins_early
                     _ins_early(conversation_id, _reply_early, msg_type=msg_type,
