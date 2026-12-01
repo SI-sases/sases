@@ -55,6 +55,25 @@ def get_task(task_id, user_id=None):
         return dict(r) if r else None
 
 
+def update_task(task_id, user_id, **fields):
+    allowed = {}
+    for key in ("name", "task_template", "cron_expr", "target_type", "target_config"):
+        if key in fields and fields[key] is not None:
+            allowed[key] = fields[key]
+    if "target_config" in allowed and not isinstance(allowed["target_config"], str):
+        allowed["target_config"] = json.dumps(allowed["target_config"], ensure_ascii=False)
+    if not allowed:
+        return False
+    if "cron_expr" in allowed:
+        allowed["next_run_at"] = _compute_next_run(allowed["cron_expr"])
+    allowed["updated_at"] = datetime.now().isoformat()
+    sets = ", ".join(k + "=?" for k in allowed)
+    with db_cursor(commit=True) as cur:
+        cur.execute("UPDATE scheduled_tasks SET " + sets + " WHERE id=? AND user_id=?",
+                    [*allowed.values(), task_id, user_id])
+        return cur.rowcount > 0
+
+
 def delete_task(task_id, user_id):
     with db_cursor(commit=True) as cur:
         cur.execute("DELETE FROM scheduled_tasks WHERE id=? AND user_id=?", (task_id, user_id))

@@ -73,6 +73,7 @@ function _listHtml(tasks) {
         <div class="sched-name">${_esc(t.name || t.task_template)}<span class="sched-badge ${on}">${t.enabled ? t('sch_running') : t('sch_paused')}</span>${t.last_run_status === 'running' ? '<span class="sched-badge">running</span>' : ''}</div>
         <div class="sched-sub">${_esc(t.task_template)} · ${_esc(t.cron_expr)} · ${t('sch_next')} ${_esc((t.next_run_at || '').replace('T', ' ').slice(0, 16))}${t.last_run_status ? ' · ' + _esc(t.last_run_status) : ''}</div>
       </div>
+      <button class="sched-btn" data-act="edit">${t('sch_edit') || 'Edit'}</button>
       <button class="sched-btn" data-act="run">${t('sch_run_now') || 'Run now'}</button>
       <button class="sched-btn" data-act="runs">${t('sch_history') || 'History'}</button>
       <button class="sched-btn" data-act="toggle">${t.enabled ? t('sch_pause') : t('sch_enable')}</button>
@@ -96,12 +97,29 @@ async function _refresh() {
         const id = el.dataset.id;
         const del = el.querySelector('[data-act="delete"]');
         const tog = el.querySelector('[data-act="toggle"]');
+        const editBtn = el.querySelector('[data-act="edit"]');
         const runBtn = el.querySelector('[data-act="run"]');
         const runsBtn = el.querySelector('[data-act="runs"]');
         if (del) del.onclick = async () => {
           if (!confirm(t('sch_delete_confirm'))) return;
           await _json('/scheduled/' + id, { method: 'DELETE', headers: { Authorization: 'Bearer ' + _token() } });
           _refresh();
+        };
+        if (editBtn) editBtn.onclick = () => {
+          const html = `
+            <div class="me-menu">
+              <div class="me-menu-item"><span class="menu-label">${t('name') || 'Name'}</span><input class="inline-input" id="edit-task-name" value="${_esc(t.name || '')}"></div>
+              <div class="me-menu-item"><span class="menu-label">${t('sch_template_ph') || 'Task'}</span><input class="inline-input" id="edit-task-template" value="${_esc(t.task_template || '')}"></div>
+            </div>
+            <button class="save-btn" id="edit-task-save">${t('save') || 'Save'}</button>`;
+          window.openSubpage(t('sch_edit') || 'Edit task', html);
+          setTimeout(() => {
+            document.getElementById('edit-task-save').onclick = async () => {
+              const body = { name: document.getElementById('edit-task-name').value.trim(), task_template: document.getElementById('edit-task-template').value.trim() };
+              try { await _json('/scheduled/' + id, { method: 'PATCH', headers: { Authorization: 'Bearer ' + _token(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); window.closeSubpage(); _refresh(); }
+              catch (e) { alert(e.message); }
+            };
+          }, 50);
         };
         if (runBtn) runBtn.onclick = async () => {
           if (!confirm(t('sch_run_confirm') || 'Run this task now?')) return;

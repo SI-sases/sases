@@ -1536,4 +1536,5 @@ export const en = {
   'sch_history': 'History',
   'sch_run_confirm': 'Run this task now?',
   'sch_no_runs': 'No runs',
+  'sch_edit': 'Edit task',
 };

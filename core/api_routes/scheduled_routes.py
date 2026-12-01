@@ -38,6 +38,14 @@ class CreateTaskRequest(BaseModel):
     rrule: Optional[str] = None
 
 
+class UpdateTaskRequest(BaseModel):
+    name: Optional[str] = None
+    task_template: Optional[str] = None
+    cron_expr: Optional[str] = None
+    target_type: Optional[str] = None
+    target_config: Optional[dict] = None
+
+
 class ToggleTaskRequest(BaseModel):
     enabled: bool
 
@@ -118,6 +126,18 @@ async def run_now(task_id: str, user_id: int = Depends(get_current_user)):
         raise HTTPException(status_code=404, detail="task not found")
     result = await scheduled_task_service.execute_task(task)
     return {"ok": bool(result.get("ok")), "result": result}
+
+
+@router.patch("/{task_id}")
+async def update_task(task_id: str, body: UpdateTaskRequest,
+                      user_id: int = Depends(get_current_user)):
+    ok = scheduled_task_service.update_task(
+        task_id, user_id, name=body.name, task_template=body.task_template,
+        cron_expr=body.cron_expr, target_type=body.target_type,
+        target_config=body.target_config)
+    if not ok:
+        raise HTTPException(status_code=404, detail="task not found")
+    return {"ok": True}
 
 
 @router.get("/list")

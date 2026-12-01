@@ -1535,4 +1535,5 @@ export const zh = {
   'sch_history': '历史',
   'sch_run_confirm': '立即执行这个任务？',
   'sch_no_runs': '暂无执行记录',
+  'sch_edit': '编辑任务',
 };
