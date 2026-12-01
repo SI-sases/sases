@@ -104,7 +104,8 @@ export function showWorkingCard(text, onSteer) {
       <div data-step="1">○ ${t('working_step_execute')}</div>
       <div data-step="2">○ ${t('working_step_verify')}</div>
     </div>
-    <div data-working-detail style="font-size:12px;color:#6b7280;margin-top:6px;"></div>
+    <div data-working-events style="font-size:12px;color:#4b5563;margin-top:6px;line-height:1.7;"></div>
+    <div data-working-detail style="font-size:12px;color:#6b7280;margin-top:4px;"></div>
     <div style="text-align:right;margin-top:8px;"><button data-working-steer style="padding:5px 10px;border:1px solid #d1d5db;border-radius:7px;background:#fff;color:#374151;font-size:12px;">${t('working_steer')}</button></div>`);
   const steerBtn = box.querySelector('[data-working-steer]');
   if (steerBtn) steerBtn.onclick = () => {
@@ -119,15 +120,23 @@ export function showWorkingCard(text, onSteer) {
     update(data) {
       const run = data && data.run;
       if (!run) return;
+      const events = box.querySelector('[data-working-events]');
+      if (events) {
+        const lines = (run.events || []).slice(-6).map(e => e.text).filter(Boolean);
+        events.innerHTML = lines.map(x => '<div>• ' + String(x).slice(0, 160) + '</div>').join('');
+      }
       const detail = box.querySelector('[data-working-detail]');
       if (detail) {
-        const lines = (run.events || []).slice(-3).map(e => e.text).filter(Boolean);
-        detail.textContent = lines.join(' • ');
+        detail.textContent = run.current_round && run.max_rounds
+          ? ('step ' + run.current_round + '/' + run.max_rounds) : '';
       }
       if (run.current_round && run.max_rounds) {
         const el = box.querySelector('[data-step="1"]');
         if (el) el.textContent = '▶ ' + t('working_step_execute') + ' ' + run.current_round + '/' + run.max_rounds;
       }
+    },
+    steerSent() {
+      if (steerBtn) { steerBtn.disabled = true; steerBtn.textContent = t('steer_sent') || '已提交'; }
     },
     done() { set(0, '✓'); set(1, '✓'); set(2, '✓'); setTimeout(() => box.remove(), 1200); },
     fail() { set(1, '✕'); box.style.borderColor = '#ffb3ad'; },

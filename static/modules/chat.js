@@ -10,7 +10,7 @@ import { showWorkWarning, sendWorkCommand, sendCommanderTask, showFreeModeGuide 
 import { updateIdentityButton, openIdentitySwitch } from './chat_identity.js?v=20261150';
 import { createContextMenu, showQuoteBar, hideQuoteBar, openChatInfo, toggleChatPlusPanel, closeChatPlusPanel } from './chat_menu.js';
 import { showProposedRunCard, showTaskDraftEditor, showSwarmActionButtons } from './chat_draft.js';
-import { showPlanCard, showFailureCard, showClarifyCard, showWorkingCard, showSourceCard, shouldPlan, needsClarify } from './interaction_cards.js?v=20261214';
+import { showPlanCard, showFailureCard, showClarifyCard, showWorkingCard, showSourceCard, shouldPlan, needsClarify } from './interaction_cards.js?v=20261215';
 
 export const chatState = {
   initialized: false,
@@ -467,6 +467,7 @@ async function sendMessage() {
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
         body: JSON.stringify({ conversation_id: chatState.conversationId, content: steerText })
       });
+      _workingCard.steerSent();
     } catch (e) {}
   });
   let _workingFailed = false;
