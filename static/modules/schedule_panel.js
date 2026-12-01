@@ -156,8 +156,6 @@ export async function openSchedule() {
           <select class="sched-input" id="sched-target" style="flex:0 0 190px">
             <option value="conversation">当前 SASES 会话</option>
             <option value="agent_goal">Agent 目标（复用 Agent 循环）</option>
-            <option value="desktop_agent">桌面窗口（自动识别输入框）</option>
-            <option value="desktop_window">桌面窗口（固定坐标）</option>
             <option value="http">HTTP Webhook</option>
             <option value="browser_page">浏览器页面</option>
           </select>
@@ -173,10 +171,6 @@ export async function openSchedule() {
         <div id="sched-desktop-fields" style="display:none">
           <div class="sched-row"><input class="sched-input" id="sched-window" list="sched-windows" placeholder="窗口标题，例如 DeepSeek Harness">
           <datalist id="sched-windows"></datalist></div>
-          <div class="sched-row">
-            <input class="sched-input" id="sched-x" type="number" placeholder="输入框 X" style="flex:0 0 110px">
-            <input class="sched-input" id="sched-y" type="number" placeholder="输入框 Y" style="flex:0 0 110px">
-          </div>
         </div>
         <div class="sched-row">
           <button class="sched-btn primary" id="sched-create">${t('sch_create')}</button>
@@ -230,18 +224,6 @@ export async function openSchedule() {
       targetConfig.window = (document.getElementById('sched-window').value || '').trim();
       if (!targetConfig.window) { err.textContent = '请填写窗口标题'; return; }
       if (!confirm('允许 SASES 用 Agent 工具操作这个桌面窗口吗？')) return;
-      targetConfirmed = true;
-    } else if (targetType === 'desktop_agent') {
-      targetConfig.window = (document.getElementById('sched-window').value || '').trim();
-      if (!targetConfig.window) { err.textContent = '请填写窗口标题'; return; }
-      if (!confirm('允许 SASES 自动识别并控制这个桌面窗口吗？')) return;
-      targetConfirmed = true;
-    } else if (targetType === 'desktop_window') {
-      targetConfig.window = (document.getElementById('sched-window').value || '').trim();
-      targetConfig.x = parseInt(document.getElementById('sched-x').value, 10) || 0;
-      targetConfig.y = parseInt(document.getElementById('sched-y').value, 10) || 0;
-      if (!targetConfig.window) { err.textContent = '请填写窗口标题'; return; }
-      if (!confirm('允许 SASES 控制这个桌面窗口吗？')) return;
       targetConfirmed = true;
     } else if (targetType === 'http') {
       targetConfig.url = (document.getElementById('sched-http-url').value || '').trim();
