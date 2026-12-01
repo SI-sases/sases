@@ -1,4 +1,5 @@
 import { t } from './i18n.js';
+import { registerSubpageRoute } from './subpage.js';
 window.__openExternalApiPage = async function() {
     let html = `
         <div class="me-menu" style="margin-bottom: 20px;">
@@ -244,3 +245,7 @@ window.__testMcp = async function (id) {
     window.__capShowResult(false, t('cap_test_failed'), e.message || String(e));
   }
 };
+
+if (typeof window !== 'undefined' && window.openCapabilitySettings) registerSubpageRoute('capabilities', window.openCapabilitySettings, { title: t('capability_settings') });
+if (typeof window !== 'undefined' && window.openCapabilitySkillInfo) registerSubpageRoute('skills', window.openCapabilitySkillInfo, { title: t('cap_skills') });
+if (typeof window !== 'undefined' && window.openCapabilityMcpInfo) registerSubpageRoute('mcp', window.openCapabilityMcpInfo, { title: t('cap_mcp') });

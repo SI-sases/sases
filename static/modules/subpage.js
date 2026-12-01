@@ -2,6 +2,26 @@
 import { t } from './i18n.js';
 
 const SUBPAGE_KEY = 'sases_active_subpage';
+const routeRegistry = new Map();
+
+
+export function registerSubpageRoute(route, opener, meta = {}) {
+  const key = String(route || '').trim();
+  if (!key || typeof opener !== 'function') return;
+  routeRegistry.set(key, { opener, title: String(meta.title || '') });
+}
+
+
+function _routeForState(state) {
+  if (!state) return '';
+  const explicit = String((state.options || {}).route || '').trim();
+  if (explicit) return explicit;
+  const title = String(state.title || '');
+  for (const [route, item] of routeRegistry.entries()) {
+    if (item.title && item.title === title) return route;
+  }
+  return String(TITLE_ROUTES[title] || '');
+}
 const TITLE_ROUTES = {
   '设置': 'settings', 'Settings': 'settings',
   '模型管理': 'models', 'Model management': 'models', 'Model Management': 'models',
@@ -27,7 +47,7 @@ function save(state) {
   try {
     localStorage.setItem(SUBPAGE_KEY, JSON.stringify({
       title: String(state.title || ''),
-      route: String((state.options || {}).route || TITLE_ROUTES[String(state.title || '')] || '')
+      route: _routeForState(state)
     }));
   } catch (e) {}
 }
@@ -118,6 +138,11 @@ export function restoreLastSubpage() {
   const routes = window.__subpageRoutes || {};
   restoring = true;
   try {
+    const registered = route && routeRegistry.get(route);
+    if (registered) {
+      registered.opener();
+      return true;
+    }
     if (route && typeof routes[route] === 'function') {
       routes[route]();
       return true;

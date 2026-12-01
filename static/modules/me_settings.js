@@ -1,6 +1,7 @@
 // static/modules/me_settings.js
 import { api } from './api.js';
 import { t, setLang, getLang } from './i18n.js';
+import { registerSubpageRoute } from './subpage.js';
 import { setNodeBundle, clearNodeIdentity, getNodeId, getNodeProfile, refreshNodeManifest, applyCreator } from './node_identity_client.js';
 
 // 语言选择用全局函数 + 内联 onclick，避免子页面重绘后事件监听丢失
@@ -250,3 +251,6 @@ function openNodeIdentity() {
 window.openNodeIdentity = openNodeIdentity;
 window.openAboutPage = openAboutPage;
 window.openSettings = openSettings;
+registerSubpageRoute('settings', openSettings, { title: t('settings') });
+registerSubpageRoute('node', openNodeIdentity, { title: t('node_identity') });
+registerSubpageRoute('about', openAboutPage, { title: t('about_sases') });

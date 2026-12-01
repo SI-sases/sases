@@ -1,6 +1,6 @@
 // static/modules/schedule_panel.js
 // 定时任务面板：#5 的可视化版本（每天 / 每周 / 每 N 小时），创建时保存胶囊快照
-import { openSubpage } from './subpage.js';
+import { openSubpage, registerSubpageRoute } from './subpage.js';
 import { t } from './i18n.js';
 import { api } from './api.js';
 
@@ -342,3 +342,5 @@ export async function openSchedule() {
 window.SASES = window.SASES || {};
 window.SASES.schedule = { open: openSchedule };
 window.openSchedule = openSchedule;
+
+if (typeof window !== 'undefined') registerSubpageRoute('schedule', openSchedule, { title: t('sch_title') });

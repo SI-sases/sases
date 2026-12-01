@@ -1,6 +1,7 @@
 // static/modules/me_models.js
 import { api } from './api.js';
 import { t } from './me_i18n.js';
+import { registerSubpageRoute } from './subpage.js';
 
 // ==================== 模型管理 ====================
 export async function openModelManagement(returnAction = null) {
@@ -334,3 +335,4 @@ function openShareSettings(modelId, isShared, visibility, price) {
 }
 
 window.openModelManagement = openModelManagement;
+if (typeof window !== 'undefined' && typeof openModelManagement === 'function') registerSubpageRoute('models', openModelManagement, { title: t('model_management') });

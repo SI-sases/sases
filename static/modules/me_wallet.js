@@ -1,6 +1,7 @@
 // static/modules/me_wallet.js
 import { api } from './api.js';
 import { t } from './me_i18n.js';
+import { registerSubpageRoute } from './subpage.js';
 
 // ==================== Wallet center ====================
 export async function openWallet() {
@@ -156,3 +157,4 @@ function openCreditRiskPage() {
     '</div>';
   window.openSubpage(t('credit_risk_title'), html, { showMore: false, returnAction: () => openWallet() });
 }
+if (typeof window !== 'undefined' && typeof openWallet === 'function') registerSubpageRoute('wallet', openWallet, { title: t('wallet') });
