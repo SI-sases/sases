@@ -51,7 +51,15 @@ export function openSettings() {
       try {
         await fetch('/system/restart', { method: 'POST', headers: { Authorization: 'Bearer ' + (localStorage.getItem('sases_token') || '') } });
         alert(t('restart_started'));
-        setTimeout(() => location.reload(), 4000);
+        const _started = Date.now();
+        const _wait = async () => {
+          try {
+            const r = await fetch('/health', { cache: 'no-store' });
+            if (r.ok) { location.reload(); return; }
+          } catch (e) {}
+          if (Date.now() - _started < 60000) setTimeout(_wait, 2000);
+        };
+        setTimeout(_wait, 3000);
       } catch (e) { alert(e.message); }
     };
     document.getElementById('set-logout').onclick = () => {
