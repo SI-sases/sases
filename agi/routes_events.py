@@ -55,7 +55,7 @@ def handle_post(handler, path: str, body: dict) -> bool:
         try:
             from . import incidents
             for inc in conn.execute(
-                    "SELECT id FROM agi_incidents WHERE agent_id=? AND status='open'",
+                    "SELECT id FROM agi_incidents WHERE agent_id=? AND status IN ('open','escalated')",
                     ("node:" + message.node_id,)).fetchall():
                 incidents.close(conn, int(inc[0]), "resolved")
         except Exception as exc:
