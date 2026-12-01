@@ -1,7 +1,7 @@
 """数据库迁移框架：按版本号顺序应用 schema 变更。"""
 import datetime
 
-SCHEMA_VERSION = 18
+SCHEMA_VERSION = 19
 
 
 def _now_iso():
@@ -240,9 +240,13 @@ def _migrate_v14_missing_tables(cur):
             created_at TEXT NOT NULL,
             updated_at TEXT,
             is_active INTEGER DEFAULT 1,
-            consecutive_failures INTEGER DEFAULT 0
+            consecutive_failures INTEGER DEFAULT 0,
+            target_type TEXT DEFAULT 'conversation',
+            target_config TEXT DEFAULT '{}'
         )
     """)
+    _ensure_col(cur, "scheduled_tasks", "target_type", "TEXT DEFAULT 'conversation'")
+    _ensure_col(cur, "scheduled_tasks", "target_config", "TEXT DEFAULT '{}'")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_scheduled_tasks_user ON scheduled_tasks(user_id)")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_scheduled_tasks_next ON scheduled_tasks(next_run_at)")
 
@@ -316,6 +320,11 @@ def _migrate_v18_client_ops_lease(cur):
             cur.execute(f"ALTER TABLE client_operations ADD COLUMN {name} {definition}")
 
 
+def _migrate_v19_schedule_targets(cur):
+    _ensure_col(cur, "scheduled_tasks", "target_type", "TEXT DEFAULT 'conversation'")
+    _ensure_col(cur, "scheduled_tasks", "target_config", "TEXT DEFAULT '{}'")
+
+
 MIGRATIONS = {1: _migrate_v1_outbox, 2: _migrate_v2_hmac, 3: _migrate_v3_reconcile,
               4: _migrate_v4_transfer_fields, 5: _migrate_v5_credit_type,
               6: _migrate_v6_group_columns, 7: _migrate_v7_api_registry,
@@ -324,7 +333,7 @@ MIGRATIONS = {1: _migrate_v1_outbox, 2: _migrate_v2_hmac, 3: _migrate_v3_reconci
               12: _migrate_v12_agent_goals, 13: _migrate_v13_node_identity,
               14: _migrate_v14_missing_tables, 15: _migrate_v15_creator_review,
               16: _migrate_v16_creator_portfolio, 17: _migrate_v17_client_ops,
-              18: _migrate_v18_client_ops_lease}
+              18: _migrate_v18_client_ops_lease, 19: _migrate_v19_schedule_targets}
 
 
 def ensure_schema():

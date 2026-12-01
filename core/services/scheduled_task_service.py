@@ -1,4 +1,5 @@
 # core/services/scheduled_task_service.py
+import asyncio
 import json
 import uuid
 from datetime import datetime, timedelta
@@ -8,7 +9,8 @@ from . import license_service
 
 
 def create_task(user_id, name, cron_expr, task_template, conversation_id, supervisor_id,
-                timezone='Asia/Shanghai', capsule_snapshot=None, one_time_at=None):
+                timezone='Asia/Shanghai', capsule_snapshot=None, one_time_at=None,
+                target_type='conversation', target_config=None):
     task_id = 'sched_' + uuid.uuid4().hex[:16]
     now = datetime.now().isoformat()
     if one_time_at:
@@ -23,8 +25,9 @@ def create_task(user_id, name, cron_expr, task_template, conversation_id, superv
     })
     with db_cursor(commit=True) as cur:
         cur.execute(
-            "INSERT INTO scheduled_tasks (id, user_id, name, cron_expr, timezone, task_template, task_params, enabled, missed_policy, failure_count, next_run_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'catch_up', 0, ?, ?, ?)",
-            (task_id, user_id, name, cron_expr, timezone, task_template, params, next_run, now, now)
+            "INSERT INTO scheduled_tasks (id, user_id, name, cron_expr, timezone, task_template, task_params, enabled, missed_policy, failure_count, next_run_at, created_at, updated_at, target_type, target_config) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'catch_up', 0, ?, ?, ?, ?, ?)",
+            (task_id, user_id, name, cron_expr, timezone, task_template, params, next_run, now, now,
+             target_type or 'conversation', json.dumps(target_config or {}, ensure_ascii=False))
         )
     return task_id
 
@@ -86,6 +89,17 @@ async def execute_task(task):
             return {'ok': False, 'error': 'insufficient_credits'}
     except Exception as e:
         return {'ok': False, 'error': 'credit_check_error: ' + str(e)}
+
+    if str(task.get('target_type') or 'conversation') == 'desktop_window':
+        from . import schedule_targets
+        result = await asyncio.to_thread(schedule_targets.run_desktop_window, task,
+                                         str(task.get('task_template') or ''))
+        now = datetime.now().isoformat()
+        with db_cursor(commit=True) as cur:
+            cur.execute("UPDATE scheduled_tasks SET last_run_at=?, failure_count=?, updated_at=? WHERE id=?",
+                        (now, 0 if result.get('ok') else int(task.get('failure_count') or 0) + 1,
+                         now, task_id))
+        return {"ok": bool(result.get("ok")), "run_id": None, "target_result": result}
 
     params = json.loads(task.get('task_params') or '{}')
     cid = params.get('conversation_id')

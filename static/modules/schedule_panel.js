@@ -137,6 +137,19 @@ export async function openSchedule() {
           <input class="sched-input" id="sched-interval" type="number" min="1" max="23" value="6" style="flex:0 0 80px;display:none">
         </div>
         <div class="sched-row">
+          <select class="sched-input" id="sched-target" style="flex:0 0 190px">
+            <option value="conversation">当前 SASES 会话</option>
+            <option value="desktop_window">桌面窗口</option>
+          </select>
+        </div>
+        <div id="sched-desktop-fields" style="display:none">
+          <div class="sched-row"><input class="sched-input" id="sched-window" placeholder="窗口标题，例如 DeepSeek Harness"></div>
+          <div class="sched-row">
+            <input class="sched-input" id="sched-x" type="number" placeholder="输入框 X" style="flex:0 0 110px">
+            <input class="sched-input" id="sched-y" type="number" placeholder="输入框 Y" style="flex:0 0 110px">
+          </div>
+        </div>
+        <div class="sched-row">
           <button class="sched-btn primary" id="sched-create">${t('sch_create')}</button>
           <span class="sched-err" id="sched-err"></span>
         </div>
@@ -150,6 +163,9 @@ export async function openSchedule() {
   const snapEl = document.getElementById('sched-snap');
   if (snapEl) snapEl.textContent = t('sch_snapshot') + '：' + t('sch_tools') + ' ' + snap.tools.length + ' / ' + t('sch_apis') + ' ' + snap.apis.length + ' / ' + t('sch_skills') + ' ' + snap.skills.length;
 
+  const targetEl = document.getElementById('sched-target');
+  const desktopFields = document.getElementById('sched-desktop-fields');
+  targetEl.onchange = () => { desktopFields.style.display = targetEl.value === 'desktop_window' ? 'block' : 'none'; };
   const freq = document.getElementById('sched-freq');
   const weekday = document.getElementById('sched-weekday');
   const interval = document.getElementById('sched-interval');
@@ -167,8 +183,17 @@ export async function openSchedule() {
     const cid = _currentCid();
     const sid = (window.chatState && (window.chatState.senderAgentId || window.chatState.agentId)) || '';
     if (!template) { err.textContent = t('sch_task_required'); return; }
-    if (!cid) { err.textContent = t('sch_open_chat_required'); return; }
-    if (!sid) { err.textContent = t('sch_select_agent_required'); return; }
+    const targetType = targetEl.value;
+    const targetConfig = {};
+    if (targetType === 'desktop_window') {
+      targetConfig.window = (document.getElementById('sched-window').value || '').trim();
+      targetConfig.x = parseInt(document.getElementById('sched-x').value, 10) || 0;
+      targetConfig.y = parseInt(document.getElementById('sched-y').value, 10) || 0;
+      if (!targetConfig.window) { err.textContent = '请填写窗口标题'; return; }
+    } else {
+      if (!cid) { err.textContent = t('sch_open_chat_required'); return; }
+      if (!sid) { err.textContent = t('sch_select_agent_required'); return; }
+    }
     const cron = _cron(freq.value, timeEl.value, weekday.value, parseInt(interval.value, 10));
     let oneTimeAt = null;
     if (freq.value === 'once') {
@@ -186,8 +211,10 @@ export async function openSchedule() {
           name: template.slice(0, 12),
           cron_expr: cron,
           task_template: template,
-          conversation_id: cid,
-          supervisor_id: sid,
+          conversation_id: cid || 0,
+          supervisor_id: sid || '',
+          target_type: targetType,
+          target_config: targetConfig,
           timezone: 'Asia/Shanghai',
           capsule_snapshot: _snapshot(),
           one_time_at: oneTimeAt,
