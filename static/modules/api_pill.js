@@ -107,6 +107,15 @@
     state.skills.forEach(function (id) { items.push({ id: id, type: 'skill' }); });
     state.mcp.forEach(function (id) { items.push({ id: id, type: 'mcp' }); });
     var settings = document.getElementById('capsule-settings-btn');
+    var oldP = document.getElementById('personality-pill');
+    if (oldP) oldP.remove();
+    var personality = document.createElement('span');
+    personality.id = 'personality-pill';
+    personality.className = 'param-pill';
+    personality.textContent = '🧠 性格：' + (window.personalityApi ? window.personalityApi.personalityLabel() : '默认');
+    personality.title = t('personality_change') || '选择性格';
+    personality.onclick = function () { if (window.personalityApi) window.personalityApi.openPersonalityPanel(); };
+    if (settings) bar.insertBefore(personality, settings); else bar.appendChild(personality);
     items.forEach(function (it) {
       var chip = document.createElement('span');
       chip.className = 'param-pill param-chip';

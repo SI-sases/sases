@@ -93,6 +93,13 @@ async def run_fast(user_id: int, conversation_id: int, goal: str,
             system += "\n\n" + _mem
     except Exception:
         pass
+    try:
+        from . import personality_service
+        _pp = personality_service.prompt_for(user_id)
+        if _pp:
+            system += "\n\n" + _pp
+    except Exception:
+        pass
     messages = [
         {"role": "system", "content": system},
         {"role": "user", "content": goal},

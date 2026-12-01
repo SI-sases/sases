@@ -227,6 +227,10 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
         _mp = memory_service.prompt_for(user_id, conversation_id)
         if _mp:
             messages[0]["content"] += "\n\n" + _mp
+        from . import personality_service
+        _pp = personality_service.prompt_for(user_id)
+        if _pp:
+            messages[0]["content"] += "\n\n" + _pp
     except Exception as _e_mem:
         print("[memory] 注入失败: " + str(_e_mem))
     try:

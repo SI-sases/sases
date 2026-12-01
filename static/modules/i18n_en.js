@@ -1540,4 +1540,12 @@ export const en = {
   'restart_service': 'Restart service',
   'restart_confirm': 'Restart SASES service?',
   'restart_started': 'Restarting, please wait...',
+  'personality_short': 'Personality',
+  'side_personality': 'Personality',
+  'personality_title': 'Personality',
+  'personality_hint': 'Affects tone only; tools, approvals and safety are unchanged. Default keeps the current behavior.',
+  'personality_custom': 'Custom',
+  'personality_custom_ph': 'e.g. calm engineer: conclusion first, then reasons, no emoji.',
+  'personality_reset': 'Reset to default',
+  'personality_change': 'Choose personality',
 };

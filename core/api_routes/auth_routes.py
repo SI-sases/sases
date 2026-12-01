@@ -270,5 +270,7 @@ async def get_me(user: dict = Depends(get_current_user)):
     return {
         "user_id": user["id"],
         "username": user["username"],
-        "sases_id": user["sases_id"]
+        "sases_id": user["sases_id"],
+        "personality": user.get("personality") or "default",
+        "personality_custom": user.get("personality_custom") or "",
     }

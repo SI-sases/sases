@@ -8,7 +8,7 @@ import { initAgiNotifications } from './agi_notifications.js?v=20261136';
 import { login, register, isLoggedIn } from './auth.js';
 import { api } from './api.js';
 import { initMessages } from './messages.js';
-import { initChat, openChatWindow, closeChatWindow, restoreActiveChat } from './chat.js?v=20261218';
+import { initChat, openChatWindow, closeChatWindow, restoreActiveChat } from './chat.js?v=20261219';
 import { initContacts } from './contacts.js?v=20261150';
 import { initDiscover } from './discover.js?v=20261144';
 import { initMe } from './me.js?v=20261205';
@@ -28,6 +28,7 @@ import { openGlobalSearch } from './search.js';
 import { initSideDrawer } from './sidebar.js?v=13';
 import { showPlusMenu } from './plus_menu.js';
 import { t, setLang, getLang } from './i18n.js';
+import { initPersonality, openPersonalityPanel } from './personality.js?v=1';
 
 window.initMe = initMe;
 window.openChatWindow = openChatWindow;
@@ -70,6 +71,8 @@ document.addEventListener('DOMContentLoaded', () => {
   initTopActions();
   initChat();
   initSideDrawer();
+  initPersonality();
+  window.openPersonalityPanel = openPersonalityPanel;
   initChildWindow();
   initAgiNotifications();
   checkAuthState();

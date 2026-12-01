@@ -2,6 +2,7 @@
 import { t } from './i18n.js';
 import { openMarketPage } from './market.js';
 import { openToolMarket } from './tool_market.js';
+import { openPersonalityPanel } from './personality.js?v=1';
 
 export function initSideDrawer() {
   const hamburgerBtn = document.getElementById('hamburger-btn');
@@ -24,6 +25,7 @@ export function initSideDrawer() {
   const menuHarness = document.getElementById('menu-harness');
   const menuMarket = document.getElementById('menu-market');
   const menuExternalApi = document.getElementById('menu-external-api');
+  const menuPersonality = document.getElementById('menu-personality');
   const pollinationToggle = document.getElementById('pollination-toggle');
 
   if (menuLink) {
@@ -46,6 +48,7 @@ export function initSideDrawer() {
       openMarketPage();
     });
   }
+  if (menuPersonality) menuPersonality.addEventListener('click', () => { closeSideDrawer(); openPersonalityPanel(); });
   if (menuExternalApi) {
     menuExternalApi.addEventListener('click', () => {
       closeSideDrawer();
@@ -84,6 +87,7 @@ function updateSidebarTexts() {
 
   setLabel('#menu-child-window', 'side_child_window');
   setLabel('#menu-link', 'side_nodes');
+  setLabel('#menu-personality', 'side_personality');
   setLabel('#menu-external-api', 'side_external_api');
   setLabel('#menu-harness', 'harness_tools');
   setLabel('#menu-pollination-switch', 'pollination_switch');

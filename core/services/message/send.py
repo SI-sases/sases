@@ -1869,6 +1869,13 @@ async def send_message(
                 except Exception as e:
                     print(f"[message] 上下文注入失败: {e}")
             try:
+                from .. import personality_service as _ps
+                _pp = _ps.prompt_for(user_id)
+                if _pp:
+                    enriched_query = _pp + "\n\n" + enriched_query
+            except Exception:
+                pass
+            try:
                 assistant_reply = await call_model_with_config(model_config, enriched_query, image_url=_image_data)
             except Exception as e:
                 if _image_data:

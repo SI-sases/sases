@@ -1539,4 +1539,12 @@ export const zh = {
   'restart_service': '重启服务',
   'restart_confirm': '重启 SASES 服务？',
   'restart_started': '正在重启，请稍候...',
+  'personality_short': '性格',
+  'side_personality': '性格',
+  'personality_title': '性格',
+  'personality_hint': '只影响说话方式，不影响工具、审批和安全策略。默认保持现在的交互。',
+  'personality_custom': '自定义',
+  'personality_custom_ph': '例如：像冷静的工程师，先给结论，再解释原因，不要用表情。',
+  'personality_reset': '恢复默认',
+  'personality_change': '选择性格',
 };
