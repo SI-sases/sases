@@ -286,6 +286,18 @@ async def _notify_failure(task, result):
         cid = params.get('conversation_id')
         error = str((result or {}).get('error') or 'scheduled task failed')
         text = '⚠️ 定时任务失败：' + str(task.get('name') or task.get('id') or '') + '\n' + error[:500]
+        # Loop breaker: two identical failures pause the task instead of retrying forever.
+        try:
+            with db_cursor() as _lc:
+                _lc.execute(
+                    "SELECT error FROM scheduled_task_runs WHERE task_id=? AND status='failed' "
+                    "ORDER BY id DESC LIMIT 2", (str(task.get("id") or ""),))
+                _last_errors = [str(r["error"] or "") for r in _lc.fetchall()]
+            if len(_last_errors) >= 2 and _last_errors[0] == _last_errors[1] and _last_errors[0]:
+                pause_task(str(task.get("id") or ""), "repeated_failure")
+                text += "\n已自动暂停：连续两次相同失败，停止重试。"
+        except Exception as _loop_exc:
+            print("[sched] loop guard failed: " + str(_loop_exc))
         if cid:
             from ..db import db_cursor as _dbc
             with _dbc(commit=True) as cur:
