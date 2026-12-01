@@ -59,6 +59,17 @@ def resolve_node_reason(conn: sqlite3.Connection, node_id: str, reason: str) -> 
     return int(cur.rowcount)
 
 
+def resolve_node_all(conn: sqlite3.Connection, node_id: str) -> int:
+    ensure_schema(conn)
+    cur = conn.execute(
+        "UPDATE agi_escalations SET status='resolved',resolved_at=? "
+        "WHERE status='open' AND node_id=?",
+        (int(time.time()), node_id),
+    )
+    conn.commit()
+    return int(cur.rowcount)
+
+
 def list_open(conn: sqlite3.Connection, limit: int = 20) -> list[dict]:
     ensure_schema(conn)
     rows = conn.execute(
