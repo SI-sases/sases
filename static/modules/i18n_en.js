@@ -1532,4 +1532,8 @@ export const en = {
   'steer_sent': 'Submitted for the next step',
   'sch_once': 'Once (today)',
   'sch_once_passed': 'This time has passed today',
+  'sch_run_now': 'Run now',
+  'sch_history': 'History',
+  'sch_run_confirm': 'Run this task now?',
+  'sch_no_runs': 'No runs',
 };

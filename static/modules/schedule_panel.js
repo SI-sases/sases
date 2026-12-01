@@ -72,6 +72,8 @@ function _listHtml(tasks) {
         <div class="sched-name">${_esc(t.name || t.task_template)}<span class="sched-badge ${on}">${t.enabled ? t('sch_running') : t('sch_paused')}</span></div>
         <div class="sched-sub">${_esc(t.task_template)} · ${_esc(t.cron_expr)} · ${t('sch_next')} ${_esc((t.next_run_at || '').replace('T', ' ').slice(0, 16))}</div>
       </div>
+      <button class="sched-btn" data-act="run">${t('sch_run_now') || 'Run now'}</button>
+      <button class="sched-btn" data-act="runs">${t('sch_history') || 'History'}</button>
       <button class="sched-btn" data-act="toggle">${t.enabled ? t('sch_pause') : t('sch_enable')}</button>
       <button class="sched-btn" data-act="delete" style="color:#d93025">${t('sch_delete')}</button>
     </div>`;
@@ -93,10 +95,24 @@ async function _refresh() {
         const id = el.dataset.id;
         const del = el.querySelector('[data-act="delete"]');
         const tog = el.querySelector('[data-act="toggle"]');
+        const runBtn = el.querySelector('[data-act="run"]');
+        const runsBtn = el.querySelector('[data-act="runs"]');
         if (del) del.onclick = async () => {
           if (!confirm(t('sch_delete_confirm'))) return;
           await _json('/scheduled/' + id, { method: 'DELETE', headers: { Authorization: 'Bearer ' + _token() } });
           _refresh();
+        };
+        if (runBtn) runBtn.onclick = async () => {
+          if (!confirm(t('sch_run_confirm') || 'Run this task now?')) return;
+          try { await _json('/scheduled/' + id + '/run-now', { method: 'POST', headers: { Authorization: 'Bearer ' + _token() } }); _refresh(); }
+          catch (e) { alert(e.message); }
+        };
+        if (runsBtn) runsBtn.onclick = async () => {
+          try {
+            const d = await _json('/scheduled/' + id + '/runs', { headers: { Authorization: 'Bearer ' + _token() } });
+            const rows = (d.runs || []).map(r => `${r.created_at} ${r.status} ${r.error || ''}`).join('\n');
+            alert(rows || (t('sch_no_runs') || 'No runs'));
+          } catch (e) { alert(e.message); }
         };
         if (tog) tog.onclick = async () => {
           const paused = el.querySelector('.sched-badge').classList.contains('off');

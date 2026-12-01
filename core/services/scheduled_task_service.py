@@ -17,7 +17,7 @@ def create_task(user_id, name, cron_expr, task_template, conversation_id, superv
         cron_expr = 'once|' + str(one_time_at)
         next_run = str(one_time_at)
     else:
-        next_run = _compute_next_run(cron_expr)
+        next_run = _compute_next_run(cron_expr, timezone)
     params = json.dumps({
         'conversation_id': conversation_id,
         'supervisor_id': supervisor_id,
@@ -67,7 +67,36 @@ def pause_task(task_id, reason):
                     (reason, datetime.now().isoformat(), task_id))
 
 
-async def execute_task(task):
+def _start_run(task):
+    with db_cursor(commit=True) as cur:
+        cur.execute(
+            "INSERT INTO scheduled_task_runs(task_id,user_id,status,created_at) VALUES(?,?,?,?)",
+            (str(task.get('id') or ''), int(task.get('user_id') or 0), 'running',
+             datetime.now().isoformat()))
+        return int(cur.lastrowid)
+
+
+def _finish_run(run_id, status, result=None, error=''):
+    with db_cursor(commit=True) as cur:
+        cur.execute(
+            "UPDATE scheduled_task_runs SET status=?,error=?,result_json=?,finished_at=? WHERE id=?",
+            (status, str(error or '')[:2000],
+             json.dumps(result or {}, ensure_ascii=False, default=str),
+             datetime.now().isoformat(), int(run_id)))
+
+
+def list_runs(task_id, user_id=None, limit=20):
+    with db_cursor() as cur:
+        if user_id:
+            cur.execute("SELECT * FROM scheduled_task_runs WHERE task_id=? AND user_id=? "
+                        "ORDER BY id DESC LIMIT ?", (task_id, user_id, int(limit)))
+        else:
+            cur.execute("SELECT * FROM scheduled_task_runs WHERE task_id=? "
+                        "ORDER BY id DESC LIMIT ?", (task_id, int(limit)))
+        return [dict(r) for r in cur.fetchall()]
+
+
+async def _execute_task_core(task):
     user_id = task['user_id']
     task_id = task['id']
 
@@ -145,7 +174,7 @@ async def execute_task(task):
                             (_backoff_next(task.get('failure_count') or 0), datetime.now().isoformat(), task_id))
             return {'ok': False, 'error': 'loop_failed: ' + str(gw.get('status') or gw.get('error'))}
 
-        next_run = _compute_next_run(task['cron_expr'])
+        next_run = _compute_next_run(task['cron_expr'], task.get('timezone') or 'Asia/Shanghai')
         now = datetime.now().isoformat()
         if str(task.get('cron_expr') or '').startswith('once|'):
             next_run = None
@@ -178,13 +207,25 @@ def _backoff_next(failure_count):
     return (datetime.now() + timedelta(seconds=seconds)).isoformat()
 
 
-def _compute_next_run(cron_expr):
-    """极简 cron：支持 'M H * * *'（每天）、'M H * * D'（每周，0=周一）、'M */N * * *'（每 N 小时）。"""
+def _local_iso(value):
+    try:
+        if value.tzinfo is not None:
+            return value.astimezone().replace(tzinfo=None).isoformat()
+    except Exception:
+        pass
+    return value.isoformat()
+
+
+def _compute_next_run(cron_expr, timezone='Asia/Shanghai'):
     text = str(cron_expr or "")
     if text.startswith("once|"):
         return text.split("|", 1)[1]
     parts = text.split()
-    now = datetime.now()
+    try:
+        from zoneinfo import ZoneInfo
+        now = datetime.now(ZoneInfo(timezone or 'Asia/Shanghai'))
+    except Exception:
+        now = datetime.now()
     try:
         if len(parts) >= 5 and parts[1].startswith('*/') and parts[1][2:].isdigit():
             step = max(1, int(parts[1][2:]))
@@ -192,7 +233,7 @@ def _compute_next_run(cron_expr):
             nxt = now.replace(minute=minute, second=0, microsecond=0)
             while nxt <= now:
                 nxt += timedelta(hours=step)
-            return nxt.isoformat()
+            return _local_iso(nxt)
         if len(parts) >= 2 and parts[0].isdigit() and parts[1].isdigit():
             minute = int(parts[0])
             hour = int(parts[1])
@@ -203,7 +244,18 @@ def _compute_next_run(cron_expr):
                 nxt = nxt + timedelta(days=days_ahead)
             if nxt <= now:
                 nxt += timedelta(days=7 if (len(parts) >= 5 and parts[4].isdigit()) else 1)
-            return nxt.isoformat()
+            return _local_iso(nxt)
     except Exception as e:
         print('[scheduled] _compute_next_run 失败: ' + str(e))
-    return (now + timedelta(days=1)).isoformat()
+    return _local_iso(now + timedelta(days=1))
+
+async def execute_task(task):
+    run_id = _start_run(task)
+    try:
+        result = await _execute_task_core(task)
+        _finish_run(run_id, 'ok' if result.get('ok') else 'failed', result,
+                    error=str(result.get('error') or ''))
+        return result
+    except Exception as exc:
+        _finish_run(run_id, 'failed', {}, error=str(exc))
+        raise

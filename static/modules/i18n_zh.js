@@ -1531,4 +1531,8 @@ export const zh = {
   'steer_sent': '已提交，下一步应用',
   'sch_once': '仅今天',
   'sch_once_passed': '今天这个时间已经过了',
+  'sch_run_now': '立即执行',
+  'sch_history': '历史',
+  'sch_run_confirm': '立即执行这个任务？',
+  'sch_no_runs': '暂无执行记录',
 };

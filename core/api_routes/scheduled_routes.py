@@ -60,6 +60,23 @@ async def create_task(body: CreateTaskRequest, user_id: int = Depends(get_curren
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@router.get("/{task_id}/runs")
+async def task_runs(task_id: str, user_id: int = Depends(get_current_user)):
+    task = scheduled_task_service.get_task(task_id, user_id)
+    if not task:
+        raise HTTPException(status_code=404, detail="task not found")
+    return {"ok": True, "runs": scheduled_task_service.list_runs(task_id, user_id)}
+
+
+@router.post("/{task_id}/run-now")
+async def run_now(task_id: str, user_id: int = Depends(get_current_user)):
+    task = scheduled_task_service.get_task(task_id, user_id)
+    if not task:
+        raise HTTPException(status_code=404, detail="task not found")
+    result = await scheduled_task_service.execute_task(task)
+    return {"ok": bool(result.get("ok")), "result": result}
+
+
 @router.get("/list")
 async def list_tasks(user_id: int = Depends(get_current_user)):
     try:
