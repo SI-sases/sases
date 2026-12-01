@@ -57,7 +57,7 @@ export async function openModelManagement(returnAction = null) {
     </div>
     ${modelsHtml}
   `;
-  window.openSubpage(t('model_management'), contentHtml, { showMore: false, returnAction: returnAction || (() => window.activateMainView('me')) });
+  window.openSubpage(t('model_management'), contentHtml, { showMore: false, route: 'models', returnAction: returnAction || (() => window.activateMainView('me')) });
 
   setTimeout(() => {
     const addApiKeyBtn = document.getElementById('add-api-key');
@@ -227,6 +227,15 @@ function openAddLocalModelForm() {
   }, 100);
 }
 
+
+async function _openModelEditById(id) {
+  const data = await api.listModels();
+  const list = (data && (data.models || data.items)) || [];
+  const model = list.find(x => String(x.id) === String(id));
+  if (!model) throw new Error('model not found');
+  openModelEditForm(id, model);
+}
+
 function openModelEditForm(modelId, m) {
   const isLocal = m.model_type === 'local';
   const contentHtml = `
@@ -249,7 +258,7 @@ function openModelEditForm(modelId, m) {
     </div>
     <button class="save-btn" id="save-model-edit">${t('mm2_save')}</button>
   `;
-  window.openSubpage(t('mm_edit_title'), contentHtml);
+  window.openSubpage(t('mm_edit_title'), contentHtml, { route: 'model-edit', routeArgs: { id: modelId } });
   setTimeout(() => {
     const btn = document.getElementById('save-model-edit');
     if (!btn) return;
@@ -336,3 +345,5 @@ function openShareSettings(modelId, isShared, visibility, price) {
 
 window.openModelManagement = openModelManagement;
 if (typeof window !== 'undefined' && typeof openModelManagement === 'function') registerSubpageRoute('models', openModelManagement, { title: t('model_management') });
+
+if (typeof window !== 'undefined') registerSubpageRoute('model-edit', (args) => _openModelEditById((args || {}).id), { title: 'model-edit' });
