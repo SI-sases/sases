@@ -354,28 +354,61 @@ def run_sases_web(task: dict, text: str) -> dict:
             page.wait_for_selector(str(cfg.get("input_selector") or "#chat-input"),
                                    timeout=timeout * 1000)
             before_assistant = page.locator("#chat-messages .message.assistant").count()
+            before_mid = 0
+            if cid:
+                try:
+                    from core.db import db_cursor as _mid_cur
+                    with _mid_cur() as _mc:
+                        _mc.execute("SELECT COALESCE(MAX(id),0) FROM messages WHERE conversation_id=?",
+                                    (int(cid),))
+                        _mr = _mc.fetchone()
+                    before_mid = int(_mr[0] or 0) if _mr else 0
+                except Exception:
+                    pass
             # Scheduled input is already confirmed; do not stop at the plan card.
             page.evaluate("window.__sasesPlanBypass = true; window.__sasesClarifyBypass = true;")
             page.fill(str(cfg.get("input_selector") or "#chat-input"), text)
             page.click(str(cfg.get("send_selector") or "#send-btn"))
             page.wait_for_timeout(1200)
+            dom_user_seen = False
             page.wait_for_function(
                 """(text) => (document.querySelector('#chat-messages')?.innerText || '').includes(text)""",
                 arg=text, timeout=timeout * 1000)
+            dom_user_seen = True
             page.wait_for_function(
                 """(before) => document.querySelectorAll('#chat-messages .message.assistant').length > before""",
                 arg=before_assistant, timeout=timeout * 1000)
             page.wait_for_timeout(500)
             body = page.locator(str(cfg.get("message_selector") or "#chat-messages")).inner_text()
+            # Database is the source of truth; DOM may re-render and hide older rows.
+            db_user_seen = False
+            db_assistant_seen = False
+            try:
+                from core.db import db_cursor
+                with db_cursor() as _cur:
+                    _cur.execute(
+                        "SELECT sender,content FROM messages WHERE conversation_id=? AND id>? "
+                        "ORDER BY id DESC LIMIT 30", (int(cid) if cid else 0, before_mid))
+                    rows = list(reversed(_cur.fetchall()))
+                for row in rows:
+                    if row["sender"] == "user" and str(row["content"] or "") == text:
+                        db_user_seen = True
+                    elif row["sender"] != "user" and str(row["content"] or "").strip():
+                        db_assistant_seen = True
+            except Exception:
+                pass
             shot = _artifact_root() / f"{task.get('id') or 'task'}-sases-web.png"
             shot.parent.mkdir(parents=True, exist_ok=True)
             page.screenshot(path=str(shot), full_page=False)
             browser.close()
         result = {"ok": True, "target": "sases_web", "url": url,
                   "conversation_id": int(cid) if cid else None,
-                  "user_message_seen": text in body,
-                  "assistant_seen": len(body) > len(text),
+                  "user_message_seen": dom_user_seen or db_user_seen or text in body,
+                  "assistant_seen": db_assistant_seen,
                   "screenshot": str(shot)}
+        if not result["user_message_seen"] or not result["assistant_seen"]:
+            result["ok"] = False
+            result["error"] = "completion_unverified"
     except Exception as exc:
         error = str(exc)
         low = error.lower()
