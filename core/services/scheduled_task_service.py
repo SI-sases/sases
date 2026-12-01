@@ -42,7 +42,14 @@ def list_tasks(user_id):
             "(SELECT status FROM scheduled_task_runs r WHERE r.task_id=t.id ORDER BY r.id DESC LIMIT 1) AS last_run_status, "
             "(SELECT finished_at FROM scheduled_task_runs r WHERE r.task_id=t.id ORDER BY r.id DESC LIMIT 1) AS last_run_at "
             "FROM scheduled_tasks t WHERE t.user_id=? ORDER BY t.created_at DESC", (user_id,))
-        return [dict(r) for r in cur.fetchall()]
+        tasks = [dict(r) for r in cur.fetchall()]
+        now_iso = datetime.now().isoformat()
+        for task in tasks:
+            task["queued"] = bool(
+                task.get("enabled") and task.get("next_run_at")
+                and str(task["next_run_at"]) <= now_iso
+                and task.get("last_run_status") != "running")
+        return tasks
 
 
 def get_task(task_id, user_id=None):
