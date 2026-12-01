@@ -106,16 +106,40 @@ async function _refresh() {
           _refresh();
         };
         if (editBtn) editBtn.onclick = () => {
+          const _cp = String(t.cron_expr || '').trim().split(/\s+/);
+          const _time = _cp.length >= 2 && /^\d+$/.test(_cp[0]) && /^\d+$/.test(_cp[1])
+            ? String(_cp[1]).padStart(2,'0') + ':' + String(_cp[0]).padStart(2,'0') : '05:00';
+          const _freq = _cp.length >= 5 && _cp[4] !== '*' ? 'weekly' : 'daily';
           const html = `
             <div class="me-menu">
               <div class="me-menu-item"><span class="menu-label">${t('name') || 'Name'}</span><input class="inline-input" id="edit-task-name" value="${_esc(t.name || '')}"></div>
               <div class="me-menu-item"><span class="menu-label">${t('sch_template_ph') || 'Task'}</span><input class="inline-input" id="edit-task-template" value="${_esc(t.task_template || '')}"></div>
+              <div class="me-menu-item"><span class="menu-label">${t('sch_freq') || '频率'}</span><select class="inline-input" id="edit-task-freq"><option value="daily">${t('sch_daily')}</option><option value="weekly">${t('sch_weekly')}</option></select></div>
+              <div class="me-menu-item"><span class="menu-label">${t('sch_time') || '时间'}</span><input class="inline-input" id="edit-task-time" type="time" value="${_time}"></div>
+              <div class="me-menu-item"><span class="menu-label">${t('sch_target') || '目标'}</span><select class="inline-input" id="edit-task-target"><option value="conversation">${t('sch_target_conversation') || '会话'}</option><option value="sases_web">${t('sch_target_web') || 'SASES 网页'}</option></select></div>
             </div>
             <button class="save-btn" id="edit-task-save">${t('save') || 'Save'}</button>`;
           window.openSubpage(t('sch_edit') || 'Edit task', html);
           setTimeout(() => {
+            document.getElementById('edit-task-freq').value = _freq;
+            document.getElementById('edit-task-target').value = t.target_type || 'conversation';
+            document.getElementById('edit-task-freq').addEventListener('change', () => {
+              document.getElementById('edit-task-time').style.display =
+                document.getElementById('edit-task-freq').value === 'weekly' ? '' : '';
+            });
             document.getElementById('edit-task-save').onclick = async () => {
-              const body = { name: document.getElementById('edit-task-name').value.trim(), task_template: document.getElementById('edit-task-template').value.trim() };
+              const name = document.getElementById('edit-task-name').value.trim();
+              const task_template = document.getElementById('edit-task-template').value.trim();
+              const freq = document.getElementById('edit-task-freq').value;
+              const time = document.getElementById('edit-task-time').value || '05:00';
+              const target = document.getElementById('edit-task-target').value;
+              const body = { name, task_template };
+              if (freq !== 'once') body.cron_expr = _cron(freq, time, _cp[4] || 1, 6);
+              if (target !== (t.target_type || 'conversation')) {
+                body.target_type = target;
+                body.target_config = target === 'sases_web'
+                  ? Object.assign({}, t.target_config || {}, { conversation_id: 0 }) : {};
+              }
               try { await _json('/scheduled/' + id, { method: 'PATCH', headers: { Authorization: 'Bearer ' + _token(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); window.closeSubpage(); _refresh(); }
               catch (e) { alert(e.message); }
             };
