@@ -222,7 +222,7 @@ def _parse_vision_json(answer: str) -> dict:
 
 def run_desktop_agent(task: dict, text: str) -> dict:
     """Tool-driven desktop target: locate the composer with screen vision, then type."""
-    from agi.remote_gui import (focus, type_text, set_clipboard, _combo,
+    from agi.remote_gui import (focus, set_clipboard, _combo,
                                 VK_CONTROL, VK_V, VK_RETURN)
     from harness_modules.screen_capture.main import run as capture
     from harness_modules.screen_click.main import run as click
@@ -240,24 +240,48 @@ def run_desktop_agent(task: dict, text: str) -> dict:
     try:
         focus(window)
         _hwnd, _title, (left, top, right, bottom) = _window_rect(window)
-        shot = capture({"region": [left, top, right - left, bottom - top],
+        width, height = right - left, bottom - top
+        shot = capture({"region": [left, top, width, height],
                         "save_path": str(_artifact_root() / f"{task.get('id') or 'task'}-agent.png")})
-        answer = vision({"image_path": shot["path"], "user_id": task.get("user_id"),
-                         "prompt": "这张截图是一个桌面聊天应用。找出消息输入框和发送按钮，返回 JSON："
-                                   '{"elements":[{"label":"消息输入框","x":整数,"y":整数},'
-                                   '{"label":"发送按钮","x":整数,"y":整数}]}。'
-                                   "坐标必须是这张截图的像素坐标，只返回 JSON。"})
-        data = _parse_vision_json(answer.get("answer") or "")
-        elements = data.get("elements") or []
-        if not elements:
-            return {"ok": False, "target": "desktop_agent", "error": "vision could not locate input"}
-        input_el = next((e for e in elements if "输入" in str(e.get("label") or "")), elements[0])
+        elements = []
+        raw_answers = []
+        input_el = None
+        for attempt in range(2):
+            prompt = (
+                "这张截图是一个桌面聊天应用。找出底部消息输入框和发送按钮。"
+                "输入框通常是页面最底部、横跨大部分宽度的长条区域；"
+                "不要选择顶部标题栏、侧边栏、状态栏或任务栏。"
+                '只返回 JSON：{"elements":[{"label":"消息输入框","x":整数,"y":整数},'
+                '{"label":"发送按钮","x":整数,"y":整数}]}。'
+                "坐标是截图像素坐标，必须落在图像范围内。"
+            )
+            if attempt:
+                prompt += " 上一次坐标落在窗口外，这次必须返回输入框内部的中心点。"
+            answer = vision({"image_path": shot["path"], "user_id": task.get("user_id"),
+                             "prompt": prompt})
+            raw_answers.append(answer.get("answer") or "")
+            data = _parse_vision_json(answer.get("answer") or "")
+            elements = data.get("elements") or []
+            for el in elements:
+                if "输入" not in str(el.get("label") or ""):
+                    continue
+                cx, cy = int(el.get("x") or 0), int(el.get("y") or 0)
+                if 0 <= cx < width and 20 <= cy < max(30, height - 20):
+                    input_el = el
+                    break
+            if input_el:
+                break
+        if not input_el:
+            result = {"ok": False, "target": "desktop_agent", "window": window,
+                      "error": "vision could not locate a valid input box",
+                      "elements": elements, "raw_answers": raw_answers}
+            result.update(_save_result(str(task.get("id") or "task"), result, shot and None))
+            return result
         send_el = next((e for e in elements if "发送" in str(e.get("label") or "")), None)
         x = left + int(input_el.get("x") or 0)
         y = top + int(input_el.get("y") or 0)
         click({"x": x, "y": y, "confirm": True, "window_title": window})
         time.sleep(0.2)
-        # Replace any stale draft, then paste Unicode through the clipboard.
         _combo(VK_CONTROL, 0x41)
         time.sleep(0.1)
         set_clipboard(text)
@@ -270,10 +294,12 @@ def run_desktop_agent(task: dict, text: str) -> dict:
         else:
             _combo(VK_RETURN)
         time.sleep(1.0)
-        after = capture({"region": [left, top, right - left, bottom - top],
+        after = capture({"region": [left, top, width, height],
                          "save_path": str(_artifact_root() / f"{task.get('id') or 'task'}-agent-after.png")})
         result = {"ok": True, "target": "desktop_agent", "window": window,
-                  "located": {"x": x, "y": y}, "before": shot["path"], "after": after["path"]}
+                  "located": {"x": x, "y": y}, "send": bool(send_el),
+                  "before": shot["path"], "after": after["path"],
+                  "elements": elements}
     except Exception as exc:
         result = {"ok": False, "target": "desktop_agent", "window": window, "error": str(exc)}
     result.update(_save_result(str(task.get("id") or "task"), result))
