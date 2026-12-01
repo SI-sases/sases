@@ -71,7 +71,7 @@ function _listHtml(tasks) {
     html += `<div class="sched-item" data-id="${t.id}">
       <div class="sched-main">
         <div class="sched-name">${_esc(t.name || t.task_template)}<span class="sched-badge ${on}">${t.enabled ? t('sch_running') : t('sch_paused')}</span></div>
-        <div class="sched-sub">${_esc(t.task_template)} · ${_esc(t.cron_expr)} · ${t('sch_next')} ${_esc((t.next_run_at || '').replace('T', ' ').slice(0, 16))}</div>
+        <div class="sched-sub">${_esc(t.task_template)} · ${_esc(t.cron_expr)} · ${t('sch_next')} ${_esc((t.next_run_at || '').replace('T', ' ').slice(0, 16))}${t.last_run_status ? ' · ' + _esc(t.last_run_status) : ''}</div>
       </div>
       <button class="sched-btn" data-act="run">${t('sch_run_now') || 'Run now'}</button>
       <button class="sched-btn" data-act="runs">${t('sch_history') || 'History'}</button>

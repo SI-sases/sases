@@ -377,6 +377,21 @@ def run_sases_web(task: dict, text: str) -> dict:
                   "assistant_seen": len(body) > len(text),
                   "screenshot": str(shot)}
     except Exception as exc:
-        result = {"ok": False, "target": "sases_web", "url": url, "error": str(exc)}
+        error = str(exc)
+        low = error.lower()
+        if "wait_for_function" in low:
+            error = "page_timeout: " + error
+        shot = None
+        try:
+            page = locals().get("page")
+            if page is not None:
+                shot_path = _artifact_root() / f"{task.get('id') or 'task'}-sases-web-failed.png"
+                shot_path.parent.mkdir(parents=True, exist_ok=True)
+                page.screenshot(path=str(shot_path), full_page=False)
+                shot = str(shot_path)
+        except Exception:
+            pass
+        result = {"ok": False, "target": "sases_web", "url": url,
+                  "error": error, "screenshot": shot}
     result.update(_save_result(str(task.get("id") or "task"), result))
     return result

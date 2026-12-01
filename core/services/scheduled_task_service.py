@@ -37,7 +37,11 @@ def create_task(user_id, name, cron_expr, task_template, conversation_id, superv
 
 def list_tasks(user_id):
     with db_cursor() as cur:
-        cur.execute("SELECT * FROM scheduled_tasks WHERE user_id=? ORDER BY created_at DESC", (user_id,))
+        cur.execute(
+            "SELECT t.*, "
+            "(SELECT status FROM scheduled_task_runs r WHERE r.task_id=t.id ORDER BY r.id DESC LIMIT 1) AS last_run_status, "
+            "(SELECT finished_at FROM scheduled_task_runs r WHERE r.task_id=t.id ORDER BY r.id DESC LIMIT 1) AS last_run_at "
+            "FROM scheduled_tasks t WHERE t.user_id=? ORDER BY t.created_at DESC", (user_id,))
         return [dict(r) for r in cur.fetchall()]
 
 
