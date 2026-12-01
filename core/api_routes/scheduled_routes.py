@@ -65,6 +65,15 @@ async def create_task(body: CreateTaskRequest, user_id: int = Depends(get_curren
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@router.get("/windows")
+async def list_windows(user_id: int = Depends(get_current_user)):
+    try:
+        from ..services import schedule_targets
+        return {"ok": True, "windows": schedule_targets.list_windows()}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @router.get("/{task_id}/runs")
 async def task_runs(task_id: str, user_id: int = Depends(get_current_user)):
     task = scheduled_task_service.get_task(task_id, user_id)

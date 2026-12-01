@@ -169,7 +169,8 @@ export async function openSchedule() {
           <div class="sched-row"><input class="sched-input" id="sched-browser-send" placeholder="发送按钮 selector"></div>
         </div>
         <div id="sched-desktop-fields" style="display:none">
-          <div class="sched-row"><input class="sched-input" id="sched-window" placeholder="窗口标题，例如 DeepSeek Harness"></div>
+          <div class="sched-row"><input class="sched-input" id="sched-window" list="sched-windows" placeholder="窗口标题，例如 DeepSeek Harness">
+          <datalist id="sched-windows"></datalist></div>
           <div class="sched-row">
             <input class="sched-input" id="sched-x" type="number" placeholder="输入框 X" style="flex:0 0 110px">
             <input class="sched-input" id="sched-y" type="number" placeholder="输入框 Y" style="flex:0 0 110px">
@@ -189,6 +190,11 @@ export async function openSchedule() {
   const snapEl = document.getElementById('sched-snap');
   if (snapEl) snapEl.textContent = t('sch_snapshot') + '：' + t('sch_tools') + ' ' + snap.tools.length + ' / ' + t('sch_apis') + ' ' + snap.apis.length + ' / ' + t('sch_skills') + ' ' + snap.skills.length;
 
+  fetch('/scheduled/windows', { headers: { Authorization: 'Bearer ' + _token() } })
+    .then(r => r.json()).then(d => {
+      const dl = document.getElementById('sched-windows');
+      (d.windows || []).forEach(w => { const o = document.createElement('option'); o.value = w.title; dl.appendChild(o); });
+    }).catch(() => {});
   const targetEl = document.getElementById('sched-target');
   const desktopFields = document.getElementById('sched-desktop-fields');
   const httpFields = document.getElementById('sched-http-fields');

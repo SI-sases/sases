@@ -167,3 +167,29 @@ def run_browser_page(task: dict, text: str) -> dict:
         result = {"ok": False, "target": "browser", "url": url, "error": str(exc)}
     result.update(_save_result(str(task.get("id") or "task"), result))
     return result
+
+
+def list_windows() -> list[dict]:
+    """Visible top-level windows for the schedule target picker."""
+    try:
+        import ctypes
+        user32 = ctypes.windll.user32
+        out = []
+
+        @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+        def _enum(hwnd, _):
+            if not user32.IsWindowVisible(hwnd):
+                return True
+            n = user32.GetWindowTextLengthW(hwnd)
+            if n:
+                buf = ctypes.create_unicode_buffer(n + 1)
+                user32.GetWindowTextW(hwnd, buf, n + 1)
+                title = buf.value.strip()
+                if title:
+                    out.append({"hwnd": int(hwnd), "title": title})
+            return True
+
+        user32.EnumWindows(_enum, 0)
+        return out
+    except Exception:
+        return []
