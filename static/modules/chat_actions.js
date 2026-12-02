@@ -1,7 +1,17 @@
 // static/modules/chat_actions.js
 // Chat action drafts: reply and execute share one confirm card.
-import { api } from './api.js';
 import { t } from './i18n.js';
+
+async function planAction(kind, payload) {
+  const token = localStorage.getItem('sases_token') || '';
+  const resp = await fetch('/chat/actions/plan', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+    body: JSON.stringify({ kind, ...payload }),
+  });
+  if (!resp.ok) throw new Error('plan failed HTTP ' + resp.status);
+  return resp.json();
+}
 
 function collectRecentMessages(limit = 5) {
   const container = document.getElementById('chat-messages');
@@ -81,8 +91,12 @@ export async function replyForMe(wrapper, chatState) {
     return window.openGroupAgentPickerForReply(content, chatState.groupId);
   }
   const run = async () => {
-    const data = await api.suggestReply(content);
-    const draft = data && (data.response || data.reply || data.text);
+    const data = await planAction('reply', {
+      text: content,
+      agent_id: (chatState && (chatState.agentId || chatState.senderAgentId)) || '',
+      personality: localStorage.getItem('sases_personality') || '',
+    });
+    const draft = data && data.draft;
     if (!draft || !String(draft).trim()) throw new Error(t('cm_no_suggestion'));
     showCard({ kind: 'reply', title: t('cm_reply_draft') || '回复草稿', text: String(draft), regenerate: run });
   };
@@ -95,8 +109,8 @@ export async function executeForMe(wrapper) {
   if (!recent.length && content) recent.push({ role: 'user', content });
   if (!recent.length) return;
   const run = async () => {
-    const data = await api.suggestExecute(recent);
-    const instruction = data && (data.instruction || data.task || data.response);
+    const data = await planAction('execute', { messages: recent, text: content });
+    const instruction = data && data.draft;
     if (!instruction || !String(instruction).trim()) throw new Error(t('chatMenu.emptyInstruction') || '请输入指令');
     showCard({ kind: 'execute', title: t('cm_execute_plan') || '执行计划', text: String(instruction), regenerate: run });
   };

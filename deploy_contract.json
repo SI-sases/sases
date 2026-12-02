@@ -9,7 +9,10 @@
     "scripts/client_ops_agent.py",
     "static/target.html",
     "data/static_manifest.json",
-    "client_version.json"
+    "client_version.json",
+    "static/modules/chat_actions.js",
+    "scripts/launcher_update.py",
+    "core/api_routes/chat_action_routes.py"
   ],
   "required_snippets": {
     "启动SASES.bat": [
@@ -41,6 +44,17 @@
     ],
     "core/api_routes/system_routes.py": [
       "/contract"
+    ],
+    "static/modules/chat_actions.js": [
+      "replyForMe",
+      "executeForMe",
+      "showCard"
+    ],
+    "scripts/launcher_update.py": [
+      "check_and_apply"
+    ],
+    "core/api_routes/chat_action_routes.py": [
+      "/chat/actions/plan"
     ]
   },
   "forbidden_files": [

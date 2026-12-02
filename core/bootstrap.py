@@ -176,6 +176,7 @@ from .api_routes import (
     agent_routes,
     chat_routes,
     message_routes,
+    chat_action_routes,
     knowledge_routes,
     stats_routes,
     agent_question_routes,
@@ -920,6 +921,7 @@ def create_app() -> FastAPI:
     app.include_router(model_routes.router)
     app.include_router(agent_routes.router)
     app.include_router(chat_routes.router)
+    app.include_router(chat_action_routes.router)
     app.include_router(message_routes.router)
     app.include_router(knowledge_routes.router)
     app.include_router(stats_routes.router)
