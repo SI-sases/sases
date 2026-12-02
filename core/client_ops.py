@@ -19,6 +19,7 @@ ALLOWED_ACTIONS = {
     "capture_screen",
     "target_identity",
     "show_target_marker",
+    "scheduled_debug",
 }
 
 LEASE_SECONDS = 60

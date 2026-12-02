@@ -207,6 +207,17 @@ def _execute(action: str, payload: dict) -> dict:
         webbrowser.open(url)
         return {"ok": True, "url": url, "role": role, "node_id": node_id, "host": host, "nonce": nonce}
 
+
+    if action == "scheduled_debug":
+        task_id = str(payload.get("task_id") or "")
+        if not task_id:
+            raise ValueError("task_id required")
+        from core.services import scheduled_task_service
+        from core.db import DB_PATH
+        task = scheduled_task_service.get_task(task_id)
+        runs = scheduled_task_service.list_runs(task_id, (task or {}).get("user_id")) if task else []
+        return {"db_path": DB_PATH, "task": task, "runs": runs}
+
     if action == "capture_screen":
         from core.harness_loader import load_harness_modules
         modules = load_harness_modules(os.path.join(ROOT, "harness_modules"))
