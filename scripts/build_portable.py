@@ -66,6 +66,9 @@ if not exist "%SASES_PY%" (
   pause
   exit /b 1
 )
+if exist "%~dp0scripts\\launcher_update.py" (
+  "%SASES_PY%" "%~dp0scripts\\launcher_update.py" >nul 2>&1
+)
 start "" /min "%SASES_PY%" "%~dp0scripts\\run_forever.py"
 :wait_http
 timeout /t 2 /nobreak >nul

@@ -119,6 +119,46 @@ def extract_safe(zip_path: str, staging: str) -> None:
                 shutil.copyfileobj(src, dst)
 
 
+def _safe_rel(name: str) -> str:
+    name = name.replace("\\", "/").lstrip("/")
+    parts = [p for p in name.split("/") if p and p not in (".", "..")]
+    if not parts or parts[0] not in ALLOWED_ROOTS:
+        raise UpdateError("path not allowed: " + name)
+    return "/".join(parts)
+
+
+def validate_bundle(staging: str, mode: str) -> None:
+    """Refuse a full-directory bundle that would delete required modules."""
+    if mode == "files":
+        return
+    required = [
+        "core/services",
+        "core/api_routes",
+        "scripts/client_ops_agent.py",
+    ]
+    for rel in required:
+        if not os.path.exists(os.path.join(staging, *rel.split("/"))):
+            raise UpdateError("incomplete full bundle, missing: " + rel)
+
+
+def apply_files(root: str, staging: str, files: list[str], backup_root: str) -> list[str]:
+    changed = []
+    for name in files:
+        rel = _safe_rel(str(name))
+        src = os.path.join(staging, *rel.split("/"))
+        if not os.path.isfile(src):
+            raise UpdateError("bundle missing file: " + rel)
+        dst = os.path.join(root, *rel.split("/"))
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        if os.path.isfile(dst):
+            bak = os.path.join(backup_root, *rel.split("/"))
+            os.makedirs(os.path.dirname(bak), exist_ok=True)
+            shutil.copy2(dst, bak)
+        shutil.copy2(src, dst)
+        changed.append(rel)
+    return changed
+
+
 def apply_update(root: str, manifest: dict, manifest_url: str) -> dict:
     package_url = urljoin(manifest_url, manifest["package_url"])
     staging = os.path.join(root, ".update_staging")
@@ -131,17 +171,28 @@ def apply_update(root: str, manifest: dict, manifest_url: str) -> dict:
     download(package_url, manifest.get("sha256", ""), manifest.get("size"), zip_path)
     extract_safe(zip_path, staging)
 
+    mode = str(manifest.get("scope") or ("files" if manifest.get("files") else "full")).lower()
+    if mode not in ("files", "full"):
+        raise UpdateError("invalid scope: " + mode)
+    validate_bundle(staging, mode)
+
     moved = []
     try:
-        for name in ALLOWED_ROOTS:
-            src = os.path.join(root, name)
-            dst = os.path.join(backup_root, name)
-            if os.path.exists(src):
-                os.replace(src, dst)
-                moved.append(name)
-            new = os.path.join(staging, name)
-            if os.path.exists(new):
-                os.replace(new, src)
+        if mode == "files":
+            files = manifest.get("files") or []
+            if not files:
+                raise UpdateError("files mode requires files[]")
+            moved = apply_files(root, staging, files, backup_root)
+        else:
+            for name in ALLOWED_ROOTS:
+                src = os.path.join(root, name)
+                dst = os.path.join(backup_root, name)
+                if os.path.exists(src):
+                    os.replace(src, dst)
+                    moved.append(name)
+                new = os.path.join(staging, name)
+                if os.path.exists(new):
+                    os.replace(new, src)
         with open(os.path.join(root, "client_version.json"), "w", encoding="utf-8") as handle:
             json.dump({
                 "version": manifest.get("version"),
@@ -150,13 +201,14 @@ def apply_update(root: str, manifest: dict, manifest_url: str) -> dict:
                 "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
             }, handle, ensure_ascii=False, indent=2)
     except Exception:
-        for name in ALLOWED_ROOTS:
-            src = os.path.join(root, name)
-            dst = os.path.join(backup_root, name)
-            if os.path.exists(src):
-                shutil.rmtree(src, ignore_errors=True)
-            if os.path.exists(dst):
-                os.replace(dst, src)
+        if mode == "full":
+            for name in ALLOWED_ROOTS:
+                src = os.path.join(root, name)
+                dst = os.path.join(backup_root, name)
+                if os.path.exists(src):
+                    shutil.rmtree(src, ignore_errors=True)
+                if os.path.exists(dst):
+                    os.replace(dst, src)
         raise
     finally:
         shutil.rmtree(staging, ignore_errors=True)
@@ -166,6 +218,8 @@ def apply_update(root: str, manifest: dict, manifest_url: str) -> dict:
         "build": manifest.get("build", ""),
         "backup": backup_root,
         "package_url": package_url,
+        "mode": mode,
+        "changed": moved,
     }
 
 
