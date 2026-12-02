@@ -17,6 +17,8 @@ ALLOWED_ACTIONS = {
     "install_wireguard",
     "import_tunnel",
     "capture_screen",
+    "target_identity",
+    "show_target_marker",
 }
 
 LEASE_SECONDS = 60

@@ -9,7 +9,9 @@ from __future__ import annotations
 import json
 import os
 import signal
+import socket
 import subprocess
+import webbrowser
 import sys
 import time
 
@@ -182,6 +184,29 @@ def _execute(action: str, payload: dict) -> dict:
         return receipt
     if action == "promotion.metrics":
         return {"campaign_id": payload.get("campaign_id"), "region": payload.get("region"), "impressions": 0, "clicks": 0, "delivered": True}
+
+    if action == "target_identity":
+        identity = _identity()
+        role = str(payload.get("role") or os.environ.get("SASES_DESKTOP_ROLE") or "remote")
+        return {
+            "role": role,
+            "node_id": identity.get("node_id") or "unknown",
+            "host": socket.gethostname(),
+            "manifest": identity.get("manifest", ""),
+            "agent_pid": os.getpid(),
+        }
+
+    if action == "show_target_marker":
+        identity = _identity()
+        role = str(payload.get("role") or os.environ.get("SASES_DESKTOP_ROLE") or "remote")
+        node_id = str(payload.get("node_id") or identity.get("node_id") or "unknown")
+        nonce = str(payload.get("nonce") or "")
+        host = socket.gethostname()
+        url = (BASE_URL + "/static/target.html?role=" + role + "&node_id=" + node_id +
+               "&nonce=" + nonce + "&host=" + host)
+        webbrowser.open(url)
+        return {"ok": True, "url": url, "role": role, "node_id": node_id, "host": host, "nonce": nonce}
+
     if action == "capture_screen":
         from core.harness_loader import load_harness_modules
         modules = load_harness_modules(os.path.join(ROOT, "harness_modules"))
