@@ -156,7 +156,7 @@ async def debug_task(task_id: str, user_id: int = Depends(get_current_user)):
     import os
     from ..db import DB_PATH, db_cursor
     with db_cursor() as cur:
-        cur.execute("SELECT id,user_id,name,enabled,paused_reason,last_run_status FROM scheduled_tasks WHERE id=?", (task_id,))
+        cur.execute("SELECT t.*, (SELECT status FROM scheduled_task_runs r WHERE r.task_id=t.id ORDER BY r.id DESC LIMIT 1) AS last_run_status FROM scheduled_tasks t WHERE t.id=?", (task_id,))
         row = cur.fetchone()
     return {
         "cwd": os.getcwd(),
