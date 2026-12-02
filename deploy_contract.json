@@ -12,7 +12,8 @@
     "client_version.json",
     "static/modules/chat_actions.js",
     "scripts/launcher_update.py",
-    "core/api_routes/chat_action_routes.py"
+    "core/api_routes/chat_action_routes.py",
+    "client_config.example.json"
   ],
   "required_snippets": {
     "启动SASES.bat": [
@@ -54,7 +55,7 @@
       "check_and_apply"
     ],
     "core/api_routes/chat_action_routes.py": [
-      "/chat/actions/plan"
+      "@router.post(\"/plan\")"
     ]
   },
   "forbidden_files": [

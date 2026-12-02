@@ -156,6 +156,10 @@ def build(root: str, out: str, stage: str, embed: str) -> None:
             shutil.copy2(src, os.path.join(stage, name))
 
     # Ship the static manifest but never ship a database or secrets from data/.
+    _example = os.path.join(root, "client_config.example.json")
+    if os.path.isfile(_example):
+        shutil.copy2(_example, os.path.join(stage, "client_config.example.json"))
+
     _manifest = os.path.join(root, "data", "static_manifest.json")
     if os.path.isfile(_manifest):
         os.makedirs(os.path.join(stage, "data"), exist_ok=True)

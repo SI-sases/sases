@@ -26,6 +26,20 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 os.chdir(ROOT)
 
+# Per-install identity/config. Keeps app and client_ops_agent on the same node.
+try:
+    _cfg = json.loads(open(os.path.join(ROOT, "client_config.json"), encoding="utf-8-sig").read())
+except Exception:
+    _cfg = {}
+if _cfg.get("node_id"):
+    os.environ.setdefault("SASES_NODE_ID", str(_cfg["node_id"]))
+if _cfg.get("role"):
+    os.environ.setdefault("SASES_DESKTOP_ROLE", str(_cfg["role"]))
+if _cfg.get("base_url"):
+    os.environ.setdefault("SASES_BASE_URL", str(_cfg["base_url"]).rstrip("/"))
+if os.path.exists(os.path.join(ROOT, "users.db")):
+    os.environ.setdefault("SASES_DB_PATH", os.path.join(ROOT, "users.db"))
+
 boot("[wrapper] root=" + ROOT)
 boot("[wrapper] python=" + sys.executable)
 boot("[wrapper] cwd=" + os.getcwd())

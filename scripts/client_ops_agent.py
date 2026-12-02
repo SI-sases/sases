@@ -22,6 +22,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 BASE_URL = os.environ.get("SASES_BASE_URL", "http://127.0.0.1:8001").rstrip("/")
+LOCAL_BASE_URL = os.environ.get("SASES_LOCAL_URL", "http://127.0.0.1:8001").rstrip("/")
 IDENTITY = os.path.join(ROOT, "node_identity.json")
 LOCK = os.path.join(ROOT, ".ops_agent.lock")
 ONCE = os.environ.get("SASES_OPS_AGENT_ONCE", "").lower() in ("1", "true", "yes")
@@ -60,7 +61,7 @@ def _headers(identity: dict) -> dict:
 
 def _version() -> dict:
     try:
-        return httpx.get(BASE_URL + "/version", timeout=5).json()
+        return httpx.get(LOCAL_BASE_URL + "/version", timeout=5).json()
     except Exception as exc:
         return {"error": str(exc)}
 
@@ -217,6 +218,33 @@ def _execute(action: str, payload: dict) -> dict:
         task = scheduled_task_service.get_task(task_id)
         runs = scheduled_task_service.list_runs(task_id, (task or {}).get("user_id")) if task else []
         return {"db_path": DB_PATH, "task": task, "runs": runs}
+
+
+    if action == "scheduled_run":
+        task_id = str(payload.get("task_id") or "")
+        if not task_id:
+            raise ValueError("task_id required")
+        import asyncio
+        from core.services import scheduled_task_service
+        task = scheduled_task_service.get_task(task_id)
+        if not task:
+            return {"ok": False, "error": "task_not_found", "task_id": task_id}
+        result = asyncio.run(scheduled_task_service.execute_task(task))
+        return {"ok": bool(result.get("ok")), "task_id": task_id, "result": result}
+
+
+    if action == "scheduled_create":
+        from core.services import scheduled_task_service
+        task_id = scheduled_task_service.create_task(
+            user_id=int(payload.get("user_id") or 1),
+            name=str(payload.get("name") or "client-check"),
+            cron_expr=str(payload.get("cron_expr") or "0 9 * * *"),
+            task_template=str(payload.get("task_template") or "回复OK"),
+            conversation_id=int(payload.get("conversation_id") or 0),
+            supervisor_id=str(payload.get("supervisor_id") or ""),
+            target_type=str(payload.get("target_type") or "conversation"),
+        )
+        return {"ok": True, "task_id": task_id}
 
     if action == "capture_screen":
         from core.harness_loader import load_harness_modules
