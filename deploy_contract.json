@@ -38,6 +38,10 @@
       "ROLE",
       "HOST",
       "role"
+    ],
+    "core/api_routes/system_routes.py": [
+      "/contract",
+      "implementation"
     ]
   },
   "forbidden_files": [
