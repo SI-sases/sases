@@ -71,7 +71,14 @@ def get_cached_exec_token():
 
 
 # ---------- 启动时：验 license.json ----------
-def verify_license_json(path="license.json"):
+_DEFAULT_LICENSE_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+    "license.json",
+)
+
+
+def verify_license_json(path=None):
+    path = path or _DEFAULT_LICENSE_PATH
     """返回 (ok: bool, reason: str)
     兼容两种格式：
       A. 明文：{"user_id":..,"expire_at":"..","key_code":".."}  -> 只验过期
