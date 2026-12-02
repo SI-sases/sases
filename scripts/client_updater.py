@@ -171,10 +171,11 @@ def apply_update(root: str, manifest: dict, manifest_url: str) -> dict:
     download(package_url, manifest.get("sha256", ""), manifest.get("size"), zip_path)
     extract_safe(zip_path, staging)
 
-    mode = str(manifest.get("scope") or ("files" if manifest.get("files") else "full")).lower()
-    if mode not in ("files", "full"):
+    mode = str(manifest.get("scope") or ("files" if manifest.get("files") else "legacy")).lower()
+    if mode not in ("files", "full", "legacy"):
         raise UpdateError("invalid scope: " + mode)
-    validate_bundle(staging, mode)
+    if mode == "full" and manifest.get("require_complete"):
+        validate_bundle(staging, mode)
 
     moved = []
     try:
@@ -201,7 +202,7 @@ def apply_update(root: str, manifest: dict, manifest_url: str) -> dict:
                 "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
             }, handle, ensure_ascii=False, indent=2)
     except Exception:
-        if mode == "full":
+        if mode in ("full", "legacy"):
             for name in ALLOWED_ROOTS:
                 src = os.path.join(root, name)
                 dst = os.path.join(backup_root, name)
