@@ -91,12 +91,13 @@ def capture_window(hwnd: int, path: str) -> str:
 
 
 def verify_visible_marker(image_path: str, expected_node_id: str,
-                          nonce: str = "", user_id: int | None = None) -> dict:
+                          nonce: str = "", expected_role: str = "remote",
+                          user_id: int | None = None) -> dict:
     """Read a large SASES TARGET marker from a screenshot with the vision model."""
     from harness_modules.screen_vision.main import run as vision_run
     prompt = (
         "Read the large target marker in this screenshot. Return JSON only, no markdown: "
-        '{"marker_visible": true, "node_id": "...", "nonce": "..."}. '
+        '{"marker_visible": true, "role": "remote", "node_id": "...", "nonce": "...", "host": "..."}. '
         "If the screenshot does not contain a large SASES TARGET marker, return marker_visible false. "
         "Do not infer from the window title."
     )
@@ -114,11 +115,14 @@ def verify_visible_marker(image_path: str, expected_node_id: str,
         ok = False
     if nonce and str(parsed.get("nonce") or "") != str(nonce):
         ok = False
+    if expected_role and str(parsed.get("role") or "") != str(expected_role):
+        ok = False
     return {"ok": ok, "marker": parsed, "raw": answer[:1000], "image_path": image_path}
 
 
 def assert_target(hwnd: int, expected_node_id: str, nonce: str,
-                  screenshot_path: str, user_id: int | None = None) -> dict:
+                  screenshot_path: str, expected_role: str = "remote",
+                  user_id: int | None = None) -> dict:
     """Metadata is not enough; a visible marker must be verified before acting."""
     info = next((w for w in list_windows() if w.hwnd == int(hwnd)), None)
     if not info:
@@ -127,9 +131,12 @@ def assert_target(hwnd: int, expected_node_id: str, nonce: str,
         return {"ok": False, "error": "window_minimized_or_hidden", "window": info.as_dict()}
     try:
         image = capture_window(hwnd, screenshot_path)
-        marker = verify_visible_marker(image, expected_node_id, nonce, user_id)
+        marker = verify_visible_marker(image, expected_node_id, nonce, expected_role, user_id)
     except Exception as exc:
         return {"ok": False, "error": "marker_verification_failed: " + str(exc),
                 "window": info.as_dict()}
     return {"ok": bool(marker.get("ok")), "window": info.as_dict(),
-            "marker": marker, "expected_node_id": expected_node_id}
+            "window_fingerprint": {"hwnd": info.hwnd, "pid": info.pid,
+                                   "rect": list(info.rect), "title": info.title},
+            "marker": marker, "expected_node_id": expected_node_id,
+            "expected_role": expected_role}

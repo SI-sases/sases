@@ -16,6 +16,7 @@ def main() -> int:
     ap.add_argument("--title", default="")
     ap.add_argument("--hwnd", type=int, default=0)
     ap.add_argument("--node-id", default="")
+    ap.add_argument("--role", default="remote")
     ap.add_argument("--nonce", default="")
     ap.add_argument("--user-id", type=int, default=None)
     ap.add_argument("--screenshot", default="D:/SASES-Tasks/target_guard.png")
@@ -27,7 +28,7 @@ def main() -> int:
     if not args.hwnd or not args.node_id:
         ap.error("--hwnd and --node-id are required unless --list")
     print(json.dumps(guard.assert_target(args.hwnd, args.node_id, args.nonce,
-                                         args.screenshot, args.user_id),
+                                         args.screenshot, args.role, args.user_id),
                      ensure_ascii=False, indent=2))
     return 0
 

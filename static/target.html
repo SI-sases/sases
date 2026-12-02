@@ -1,4 +1,6 @@
 <!doctype html><html><head><meta charset="utf-8"><title>SASES TARGET</title>
 <style>body{margin:0;background:#0b1220;color:#e8f0ff;font-family:system-ui;display:flex;align-items:center;justify-content:center;height:100vh}main{text-align:center}h1{font-size:64px;margin:0;letter-spacing:4px}h2{font-size:28px;margin:16px 0 0;color:#8fd3ff}p{font-size:18px;color:#9fb3cc;margin-top:24px}</style></head>
-<body><main><h1>SASES TARGET</h1><h2 id="node">NODE</h2><h2 id="nonce">NONCE</h2><p>This window must be verified before any desktop action.</p></main>
-<script>const p=new URLSearchParams(location.search);document.getElementById('node').textContent='NODE '+(p.get('node_id')||'unknown');document.getElementById('nonce').textContent='NONCE '+(p.get('nonce')||'');</script></body></html>
+<body><main><h1>SASES TARGET</h1><h2 id="role">ROLE</h2>
+<h2 id="node">NODE</h2>
+<h2 id="host">HOST</h2><h2 id="nonce">NONCE</h2><p>This window must be verified before any desktop action.</p></main>
+<script>const p=new URLSearchParams(location.search);document.getElementById('role').textContent='ROLE '+(p.get('role')||'unknown');document.getElementById('node').textContent='NODE '+(p.get('node_id')||'unknown');document.getElementById('nonce').textContent='NONCE '+(p.get('nonce')||'');document.getElementById('host').textContent='HOST '+(p.get('host')||'unknown');</script></body></html>
