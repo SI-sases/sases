@@ -61,18 +61,21 @@ async def plan(body: PlanBody, user: dict = Depends(get_current_user)):
         context = "\n".join(f"{m.get('role')}: {m.get('content')}" for m in body.messages[-8:])
     if not context:
         context = body.text or ""
-    if kind == "reply":
-        if body.agent_id:
-            draft = await chat_service.call_agent_chat(int(user["id"]), body.agent_id, context)
-        else:
-            draft = await chat_service.call_default_agent_chat(int(user["id"]), context)
-        return _store("reply", int(user["id"]), str(draft), {"model": body.agent_id or "default"})
-    prompt = (
-        "你是 SASES 执行规划器。根据下面的对话，输出一份可审阅的执行计划。"
-        "不要执行，不要声称已执行；用简短中文列出：目标、步骤、涉及文件/工具、风险。\n\n" + context
-    )
-    draft = await chat_service.call_default_agent_chat(int(user["id"]), prompt)
-    return _store("execute", int(user["id"]), str(draft), {"model": "default"})
+    try:
+        if kind == "reply":
+            if body.agent_id:
+                draft = await chat_service.call_agent_chat(int(user["id"]), body.agent_id, context)
+            else:
+                draft = await chat_service.call_default_agent_chat(int(user["id"]), context)
+            return _store("reply", int(user["id"]), str(draft), {"model": body.agent_id or "default"})
+        prompt = (
+            "你是 SASES 执行规划器。根据下面的对话，输出一份可审阅的执行计划。"
+            "不要执行，不要声称已执行；用简短中文列出：目标、步骤、涉及文件/工具、风险。\n\n" + context
+        )
+        draft = await chat_service.call_default_agent_chat(int(user["id"]), prompt)
+        return _store("execute", int(user["id"]), str(draft), {"model": "default"})
+    except Exception as exc:
+        raise HTTPException(503, "action_planner_unavailable: " + str(exc))
 
 
 def _get(action_id: str, user: dict) -> dict:
