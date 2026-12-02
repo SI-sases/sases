@@ -135,6 +135,7 @@ function openRedPacketDialog() {
   }, 100);
 }
 import { api } from './api.js';
+import { replyForMe, executeForMe } from './chat_actions.js';
 import { openIdentitySwitch } from './chat_identity.js';
 import { t } from './i18n.js';
 
@@ -178,50 +179,9 @@ export function showContextMenu(x, y, wrapper, chatState) {
   });
 
   // FIX_MENU_V2: 帮我执行 → 填入草稿前缀（用户发送后出黄卡）
-  menu.querySelector('[data-action="execute"]').addEventListener('click', async () => {
-    // FIX_EXECUTE_V2: 收集上下文 → AI 生成 #4 指令 → 填入输入框
-    const input = document.getElementById('chat-input');
-    if (!input) { closeContextMenu(); return; }
+  menu.querySelector('[data-action="execute"]').addEventListener('click', () => {
     closeContextMenu();
-
-    // 收集最近 5 条消息
-    const _container = document.getElementById('chat-messages');
-    const _recent = [];
-    if (_container) {
-      const _rows = Array.from(_container.querySelectorAll('.message-row')).slice(-5);
-      for (const r of _rows) {
-        const _isUser = r.classList.contains('user');
-        const _bubble = r.querySelector('.message');
-        const _txt = _bubble ? (_bubble.textContent || '').trim() : '';
-        if (_txt) _recent.push({ role: _isUser ? 'user' : 'assistant', content: _txt });
-      }
-    }
-    if (!_recent.length) {
-      const _fallback = wrapper.dataset.content || '';
-      if (_fallback) _recent.push({ role: 'user', content: _fallback });
-    }
-
-    const _oldPlaceholder = input.placeholder;
-    input.placeholder = t('chatMenu.aiGenerating');
-    input.disabled = true;
-
-    try {
-      const _data = await api.suggestExecute(_recent);
-      const _ins = (_data && (_data.instruction || _data.task)) || '';
-      if (!_ins) throw new Error(t('chatMenu.emptyInstruction'));
-      input.value = _ins;
-      if (typeof window.updateSendButtonVisibility === 'function') window.updateSendButtonVisibility();
-    } catch (e) {
-      console.error('[execute] generate failed:', e);
-      const _fb = wrapper.dataset.content || '';
-      input.value = t('cm_reply_prefix') + _fb.slice(0, 300);
-      if (typeof window.updateSendButtonVisibility === 'function') window.updateSendButtonVisibility();
-    } finally {
-      input.placeholder = _oldPlaceholder || t('cm_input_ph');
-      input.disabled = false;
-      input.focus();
-      input.setSelectionRange(input.value.length, input.value.length);
-    }
+    executeForMe(wrapper, chatState);
   });
 
   menu.querySelector('[data-action="copy"]').addEventListener('click', async () => {
@@ -293,32 +253,9 @@ export function showContextMenu(x, y, wrapper, chatState) {
     closeContextMenu();
   });
 
-  menu.querySelector('[data-action="reply"]').addEventListener('click', async () => {
-    const content = wrapper.dataset.content;
-    // 群聊：弹智能体选择
-    if (chatState && chatState.isGroup && chatState.groupId) {
-      closeContextMenu();
-      if (typeof window.openGroupAgentPickerForReply === 'function') {
-        window.openGroupAgentPickerForReply(content, chatState.groupId);
-      }
-      return;
-    }
-    // 单聊：原逻辑
-    try {
-      const data = await api.suggestReply(content);
-      const reply = data.response || t('cm_no_suggestion');
-      const input = document.getElementById('chat-input');
-      if (input) {
-        input.value = reply;
-        if (typeof window.updateSendButtonVisibility === 'function') {
-          window.updateSendButtonVisibility();
-        }
-        input.focus();
-      }
-    } catch (e) {
-      alert(t('cm_generate_failed') + e.message);
-    }
+  menu.querySelector('[data-action="reply"]').addEventListener('click', () => {
     closeContextMenu();
+    replyForMe(wrapper, chatState);
   });
 }
 
