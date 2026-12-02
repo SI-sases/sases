@@ -149,6 +149,23 @@ async def list_tasks(user_id: int = Depends(get_current_user)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+
+@router.get("/debug/{task_id}")
+async def debug_task(task_id: str, user_id: int = Depends(get_current_user)):
+    """Read-only diagnosis: which DB/cwd does the API see for this task?"""
+    import os
+    from ..db import DB_PATH, db_cursor
+    with db_cursor() as cur:
+        cur.execute("SELECT id,user_id,name,enabled,paused_reason,last_run_status FROM scheduled_tasks WHERE id=?", (task_id,))
+        row = cur.fetchone()
+    return {
+        "cwd": os.getcwd(),
+        "db_path": DB_PATH,
+        "task_id": task_id,
+        "api_user_id": user_id,
+        "db_row": dict(row) if row else None,
+    }
+
 @router.get("/{task_id}")
 async def get_task(task_id: str, user_id: int = Depends(get_current_user)):
     task = scheduled_task_service.get_task(task_id, user_id)
