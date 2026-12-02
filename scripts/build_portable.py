@@ -65,7 +65,10 @@ if exist "python-embed\\pythonw.exe" (
 ) else (
   start "" /min "python-embed\\python.exe" "scripts\\run_forever.py"
 )
-timeout /t 6 /nobreak >nul
+:wait_http
+timeout /t 2 /nobreak >nul
+powershell -NoProfile -Command "try { (Invoke-WebRequest -UseBasicParsing -Uri http://127.0.0.1:8001/health -TimeoutSec 2).StatusCode | Out-Null; exit 0 } catch { exit 1 }"
+if errorlevel 1 goto wait_http
 start "" "http://127.0.0.1:8001"
 """
 
@@ -146,6 +149,12 @@ def build(root: str, out: str, stage: str, embed: str) -> None:
         src = os.path.join(root, name)
         if os.path.isfile(src):
             shutil.copy2(src, os.path.join(stage, name))
+
+    # Ship the static manifest but never ship a database or secrets from data/.
+    _manifest = os.path.join(root, "data", "static_manifest.json")
+    if os.path.isfile(_manifest):
+        os.makedirs(os.path.join(stage, "data"), exist_ok=True)
+        shutil.copy2(_manifest, os.path.join(stage, "data", "static_manifest.json"))
 
     shutil.copy2(launcher_exe, os.path.join(stage, "SASES启动器.exe"))
     with open(os.path.join(stage, "启动SASES.bat"), "w", encoding="utf-8") as handle:
