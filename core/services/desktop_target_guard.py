@@ -135,8 +135,46 @@ def assert_target(hwnd: int, expected_node_id: str, nonce: str,
     except Exception as exc:
         return {"ok": False, "error": "marker_verification_failed: " + str(exc),
                 "window": info.as_dict()}
-    return {"ok": bool(marker.get("ok")), "window": info.as_dict(),
-            "window_fingerprint": {"hwnd": info.hwnd, "pid": info.pid,
-                                   "rect": list(info.rect), "title": info.title},
-            "marker": marker, "expected_node_id": expected_node_id,
-            "expected_role": expected_role}
+    result = {"ok": bool(marker.get("ok")), "window": info.as_dict(),
+              "window_fingerprint": {"hwnd": info.hwnd, "pid": info.pid,
+                                     "rect": list(info.rect), "title": info.title},
+              "marker": marker, "expected_node_id": expected_node_id,
+              "expected_role": expected_role}
+    if result["ok"]:
+        result.update(issue_lease(result["window_fingerprint"], 10))
+    return result
+
+
+_LEASES: dict[str, dict[str, Any]] = {}
+
+
+def issue_lease(fingerprint: dict[str, Any], ttl_seconds: int = 10) -> dict[str, Any]:
+    """Issue a one-shot lease bound to the verified window fingerprint."""
+    import secrets
+    import time
+    token = secrets.token_urlsafe(24)
+    expires = time.time() + max(1, int(ttl_seconds))
+    _LEASES[token] = {"fingerprint": dict(fingerprint), "expires": expires, "used": False}
+    return {"lease_id": token, "expires_in": max(1, int(ttl_seconds)),
+            "window_fingerprint": dict(fingerprint)}
+
+
+def consume_lease(lease_id: str, hwnd: int) -> dict[str, Any]:
+    """Consume a lease once; reject expiry or a changed window handle."""
+    import time
+    item = _LEASES.get(str(lease_id or ""))
+    if not item:
+        return {"ok": False, "error": "lease_not_found"}
+    if item["used"] or time.time() > item["expires"]:
+        _LEASES.pop(str(lease_id), None)
+        return {"ok": False, "error": "lease_expired"}
+    if int(item["fingerprint"].get("hwnd") or 0) != int(hwnd):
+        return {"ok": False, "error": "window_changed"}
+    info = next((w for w in list_windows() if w.hwnd == int(hwnd)), None)
+    if not info or info.iconic or not info.visible:
+        return {"ok": False, "error": "window_unavailable"}
+    if list(info.rect) != list(item["fingerprint"].get("rect") or []):
+        return {"ok": False, "error": "window_geometry_changed"}
+    item["used"] = True
+    _LEASES.pop(str(lease_id), None)
+    return {"ok": True, "window_fingerprint": info.as_dict()}
