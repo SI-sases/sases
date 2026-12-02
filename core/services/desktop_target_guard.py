@@ -1,8 +1,14 @@
 """Identify a remote/local desktop window and verify its visible target marker."""
 from __future__ import annotations
 
+import base64
 import ctypes
+import hashlib
+import hmac
 import json
+import os
+import secrets
+import time
 import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -145,36 +151,76 @@ def assert_target(hwnd: int, expected_node_id: str, nonce: str,
     return result
 
 
-_LEASES: dict[str, dict[str, Any]] = {}
+_LEASE_ROOT = Path(__file__).resolve().parents[2]
+_LEASE_KEY = _LEASE_ROOT / "data" / "target_lease.key"
+_LEASE_USED = _LEASE_ROOT / "data" / "target_lease_used.json"
+
+
+def _lease_secret() -> bytes:
+    env = os.environ.get("SASES_TARGET_LEASE_KEY", "").strip()
+    if env:
+        return env.encode("utf-8")
+    _LEASE_KEY.parent.mkdir(parents=True, exist_ok=True)
+    if _LEASE_KEY.is_file():
+        return base64.b64decode(_LEASE_KEY.read_text(encoding="ascii").strip())
+    raw = secrets.token_bytes(32)
+    _LEASE_KEY.write_text(base64.b64encode(raw).decode("ascii"), encoding="ascii")
+    try:
+        os.chmod(_LEASE_KEY, 0o600)
+    except OSError:
+        pass
+    return raw
+
+
+def _lease_sign(body: str) -> str:
+    return hmac.new(_lease_secret(), body.encode("ascii"), hashlib.sha256).hexdigest()
+
+
+def _lease_used() -> set[str]:
+    try:
+        return set(json.loads(_LEASE_USED.read_text(encoding="utf-8")))
+    except Exception:
+        return set()
+
+
+def _mark_used(token: str) -> None:
+    used = _lease_used()
+    used.add(token)
+    _LEASE_USED.parent.mkdir(parents=True, exist_ok=True)
+    _LEASE_USED.write_text(json.dumps(sorted(used)[-200:]), encoding="utf-8")
 
 
 def issue_lease(fingerprint: dict[str, Any], ttl_seconds: int = 10) -> dict[str, Any]:
-    """Issue a one-shot lease bound to the verified window fingerprint."""
-    import secrets
-    import time
-    token = secrets.token_urlsafe(24)
-    expires = time.time() + max(1, int(ttl_seconds))
-    _LEASES[token] = {"fingerprint": dict(fingerprint), "expires": expires, "used": False}
-    return {"lease_id": token, "expires_in": max(1, int(ttl_seconds)),
-            "window_fingerprint": dict(fingerprint)}
+    """Issue a self-contained one-shot lease (cross-process, HMAC protected)."""
+    ttl = max(1, int(ttl_seconds))
+    payload = {"fingerprint": dict(fingerprint), "exp": int(time.time()) + ttl,
+               "nonce": secrets.token_urlsafe(12)}
+    body = base64.urlsafe_b64encode(json.dumps(payload, separators=(",", ":")).encode("utf-8")).decode("ascii")
+    token = body + "." + _lease_sign(body)
+    return {"lease_id": token, "expires_in": ttl, "window_fingerprint": dict(fingerprint)}
 
 
 def consume_lease(lease_id: str, hwnd: int) -> dict[str, Any]:
-    """Consume a lease once; reject expiry or a changed window handle."""
-    import time
-    item = _LEASES.get(str(lease_id or ""))
-    if not item:
-        return {"ok": False, "error": "lease_not_found"}
-    if item["used"] or time.time() > item["expires"]:
-        _LEASES.pop(str(lease_id), None)
+    """Consume a lease once; reject expiry, replay or a changed window."""
+    token = str(lease_id or "")
+    if token in _lease_used():
+        return {"ok": False, "error": "lease_already_used"}
+    try:
+        body, sig = token.rsplit(".", 1)
+        if not hmac.compare_digest(sig, _lease_sign(body)):
+            return {"ok": False, "error": "lease_signature_invalid"}
+        payload = json.loads(base64.urlsafe_b64decode(body.encode("ascii")))
+    except Exception:
+        return {"ok": False, "error": "lease_invalid"}
+    if int(payload.get("exp") or 0) < int(time.time()):
         return {"ok": False, "error": "lease_expired"}
-    if int(item["fingerprint"].get("hwnd") or 0) != int(hwnd):
+    fingerprint = payload.get("fingerprint") or {}
+    if int(fingerprint.get("hwnd") or 0) != int(hwnd):
         return {"ok": False, "error": "window_changed"}
     info = next((w for w in list_windows() if w.hwnd == int(hwnd)), None)
     if not info or info.iconic or not info.visible:
         return {"ok": False, "error": "window_unavailable"}
-    if list(info.rect) != list(item["fingerprint"].get("rect") or []):
+    if list(info.rect) != list(fingerprint.get("rect") or []):
         return {"ok": False, "error": "window_geometry_changed"}
-    item["used"] = True
-    _LEASES.pop(str(lease_id), None)
+    _mark_used(token)
     return {"ok": True, "window_fingerprint": info.as_dict()}
