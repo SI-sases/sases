@@ -67,7 +67,10 @@ async def contract(request: Request):
         node = json.loads((root / "node_identity.json").read_text(encoding="utf-8-sig"))
     except Exception:
         pass
-    paths = {getattr(route, "path", "") for route in request.app.routes}
+    try:
+        paths = set(request.app.openapi().get("paths", {}).keys())
+    except Exception:
+        paths = {getattr(route, "path", "") for route in request.app.routes}
     features = {
         "desktop_target_guard": (root / "core/services/desktop_target_guard.py").is_file(),
         "target_page": (root / "static/target.html").is_file(),
