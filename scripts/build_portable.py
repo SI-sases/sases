@@ -59,12 +59,14 @@ EXCLUDE_FILES = {
 EXCLUDE_PACKAGES = set()
 
 BAT = """@echo off
-cd /d %~dp0
-if exist "python-embed\\pythonw.exe" (
-  start "" /min "python-embed\\pythonw.exe" "scripts\\run_forever.py"
-) else (
-  start "" /min "python-embed\\python.exe" "scripts\\run_forever.py"
+cd /d "%~dp0"
+set "SASES_PY=%~dp0python-embed\\python.exe"
+if not exist "%SASES_PY%" (
+  echo python-embed\\python.exe not found: %SASES_PY%
+  pause
+  exit /b 1
 )
+start "" /min "%SASES_PY%" "%~dp0scripts\\run_forever.py"
 :wait_http
 timeout /t 2 /nobreak >nul
 powershell -NoProfile -Command "try { (Invoke-WebRequest -UseBasicParsing -Uri http://127.0.0.1:8001/health -TimeoutSec 2).StatusCode | Out-Null; exit 0 } catch { exit 1 }"
