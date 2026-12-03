@@ -492,6 +492,8 @@ async def suggest_execute_route(body: _SuggestExecReq, user: dict = Depends(get_
             max_tokens=800,
         )
         _out = (_resp.choices[0].message.content or "").strip()
+        import re as _re_legacy
+        _out = _re_legacy.sub(r"^\s*#4(?:\[[^\]]*\])?\s*[:：]?\s*", "", _out).strip()
         # 清理可能的代码块包裹
         if _out.startswith("```"):
             _lines = _out.split("\n")
@@ -499,13 +501,10 @@ async def suggest_execute_route(body: _SuggestExecReq, user: dict = Depends(get_
             if _lines and _lines[-1].strip() == "```":
                 _lines = _lines[:-1]
             _out = "\n".join(_lines).strip()
-        # 保证以 #4: 开头
-        if not _out.startswith("#4"):
-            _out = "#4: " + _out
         print("[suggest-execute] 生成指令长度=" + str(len(_out)))
-        return {"instruction": _out, "task": _out}
+        return {"instruction": _out, "task": _out, "deprecated": True}
     except Exception as e:
         print("[suggest-execute] 生成失败: " + str(e))
-        # 兜底：用原消息直接包成 #4
-        _fallback = "#4: 请根据以下内容执行：" + (_msgs[-1].get("content", "")[:400] if _msgs else "")
-        return {"instruction": _fallback, "task": _fallback}
+        # Compatibility fallback: never emit a #4 control prefix.
+        _fallback = "请根据以下内容执行：" + (_msgs[-1].get("content", "")[:400] if _msgs else "")
+        return {"instruction": _fallback, "task": _fallback, "deprecated": True}
