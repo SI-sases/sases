@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from .auth_routes import get_current_user
-from ..services import chat_service
+from ..services import chat_service, intent_service
 
 router = APIRouter(prefix="/chat/actions", tags=["chat-actions"])
 
@@ -18,7 +18,7 @@ _TTL = 1800
 
 
 class PlanBody(BaseModel):
-    kind: str = "reply"
+    kind: str = ""
     conversation_id: Optional[int] = None
     message_id: Optional[str] = None
     agent_id: Optional[str] = None
@@ -51,9 +51,21 @@ def _store(kind: str, user_id: int, draft: str, meta: dict) -> dict:
     return item
 
 
+@router.post("/intent")
+async def classify(body: PlanBody, user: dict = Depends(get_current_user)):
+    return intent_service.classify_action(body.text or "", body.kind or None)
+
+
 @router.post("/plan")
 async def plan(body: PlanBody, user: dict = Depends(get_current_user)):
-    kind = (body.kind or "reply").strip().lower()
+    text = body.text or ""
+    if body.messages:
+        text = text or "\n".join(str(m.get("content") or "") for m in body.messages[-3:])
+    routed = intent_service.classify_action(text, body.kind or None)
+    if not body.kind:
+        kind = "execute" if routed["requires_action"] else "reply"
+    else:
+        kind = (body.kind or "reply").strip().lower()
     if kind not in ("reply", "execute"):
         raise HTTPException(400, "unsupported action kind")
     context = ""
@@ -67,13 +79,13 @@ async def plan(body: PlanBody, user: dict = Depends(get_current_user)):
                 draft = await chat_service.call_agent_chat(int(user["id"]), body.agent_id, context)
             else:
                 draft = await chat_service.call_default_agent_chat(int(user["id"]), context)
-            return _store("reply", int(user["id"]), str(draft), {"model": body.agent_id or "default"})
+            return _store("reply", int(user["id"]), str(draft), {"model": body.agent_id or "default", "intent": routed})
         prompt = (
             "你是 SASES 执行规划器。根据下面的对话，输出一份可审阅的执行计划。"
             "不要执行，不要声称已执行；用简短中文列出：目标、步骤、涉及文件/工具、风险。\n\n" + context
         )
         draft = await chat_service.call_default_agent_chat(int(user["id"]), prompt)
-        return _store("execute", int(user["id"]), str(draft), {"model": "default"})
+        return _store("execute", int(user["id"]), str(draft), {"model": "default", "intent": routed})
     except Exception as exc:
         raise HTTPException(503, "action_planner_unavailable: " + str(exc))
 

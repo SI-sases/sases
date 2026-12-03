@@ -173,3 +173,40 @@ def classify_session_intent(content: str, conversation_id=None):
     if any(k in text for k in ("进度", "状态", "做到哪", "progress", "status")):
         return "query"
     return None
+
+
+# Natural-language action routing used by /chat/intent and /chat/actions.
+# Legacy "#4" is stripped but never used as an execution trigger.
+_LEGACY_PREFIX = re.compile(r"^\s*#4(?:\[[^\]]*\])?\s*[:：]?\s*", re.I)
+_DRAFT_WORDS = ("起草", "写一", "写段", "回复", "话术", "拟一", "draft", "rewrite")
+_QUERY_WORDS = ("状态", "健康", "查一下", "查看", "多少", "在哪", "status", "health", "list")
+_EXEC_WORDS = ("执行", "修改", "改成", "删除", "部署", "上传", "重启", "启动", "安装",
+               "运行", "修复", "帮我改", "改配置", "改文件", "deploy", "restart",
+               "delete", "upload")
+_DESTRUCTIVE_WORDS = ("删除", "清空", "覆盖", "格式化", "drop", "rm ", "delete")
+
+
+def classify_action(text: str, explicit: str | None = None) -> dict:
+    raw = str(text or "").strip()
+    legacy = bool(_LEGACY_PREFIX.match(raw))
+    body = _LEGACY_PREFIX.sub("", raw).strip()
+    low = body.lower()
+    if explicit in ("chat", "draft", "query", "plan", "execute"):
+        intent, confidence = explicit, 1.0
+    elif any(k in low for k in _DESTRUCTIVE_WORDS):
+        intent, confidence = "plan", 0.9
+    elif any(k in low for k in _EXEC_WORDS):
+        intent, confidence = "plan", 0.82
+    elif any(k in low for k in _DRAFT_WORDS):
+        intent, confidence = "draft", 0.82
+    elif any(k in low for k in _QUERY_WORDS):
+        intent, confidence = "query", 0.78
+    elif body.endswith(("?", "？")):
+        intent, confidence = "chat", 0.75
+    else:
+        intent, confidence = "chat", 0.6
+    risk = "destructive" if any(k in low for k in _DESTRUCTIVE_WORDS) else (
+        "write" if intent in ("plan", "execute") else "read")
+    return {"intent": intent, "confidence": confidence,
+            "requires_action": intent in ("plan", "execute"),
+            "risk": risk, "legacy_prefix": legacy, "text": body}
