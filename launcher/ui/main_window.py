@@ -14,6 +14,7 @@ import shutil
 import datetime
 import winreg
 import launcher_config
+from i18n import detect_language, translate, translate_prefix
 
 CURRENT_LAUNCHER_VERSION = "1.0.0"
 
@@ -42,6 +43,7 @@ def _decode_child_line(raw):
 class MainWindow(QMainWindow):
     def __init__(self):
         self.cfg = launcher_config.ensure_default_config()
+        self.language = detect_language(self.cfg)
         self.enable_cdk = os.environ.get("SASES_ENABLE_CDK", "0").lower() in ("1", "true", "yes")
         self.port = int(self.cfg.get("port", 8001))
         self.work_dir = launcher_config.resolve_path(self.cfg.get("work_dir", ""))
@@ -74,6 +76,7 @@ class MainWindow(QMainWindow):
             
         self._init_ui()
         self._setup_tray()
+        self._apply_language()
         
         QTimer.singleShot(500, self._check_existing)
 
@@ -253,7 +256,7 @@ class MainWindow(QMainWindow):
         self.cfg_password_input.setStyleSheet("background-color: #2b2b2b; color: white; padding: 10px; border-radius: 4px;")
         self.cfg_password_input.setFixedHeight(40)
         
-        cc_p = os.path.join(ROOT, "client_config.json")
+        cc_p = os.path.join(self.work_dir, "client_config.json")
         if os.path.exists(cc_p):
             try:
                 _cc = json.loads(open(cc_p, encoding="utf-8").read())
@@ -261,7 +264,7 @@ class MainWindow(QMainWindow):
                 self.cfg_node_input.setText(str(_cc.get("node_id") or ""))
             except Exception:
                 pass
-        env_p = os.path.join(ROOT, ".env")
+        env_p = os.path.join(self.work_dir, ".env")
         if os.path.exists(env_p):
             with open(env_p, "r", encoding="utf-8") as f:
                 for line in f:
@@ -318,6 +321,11 @@ class MainWindow(QMainWindow):
 
         settings_layout.addWidget(sys_title)
         settings_layout.addWidget(self.chk_autostart)
+
+        self.language_button = QPushButton("语言 / Language：中文")
+        self.language_button.setStyleSheet("background-color: #3c3f41; color: white; padding: 7px 14px; border-radius: 4px;")
+        self.language_button.clicked.connect(self._toggle_language)
+        settings_layout.addWidget(self.language_button)
 
         settings_layout.addWidget(tool_title)
         tool_layout = QHBoxLayout()
@@ -399,6 +407,45 @@ class MainWindow(QMainWindow):
         self.sidebar.setCurrentRow(0)
 
     # ====== 开机自启与操作逻辑 ======
+    def _apply_language(self):
+        try:
+            from PyQt6.QtWidgets import QLabel, QPushButton, QCheckBox, QListWidget, QLineEdit
+            from PyQt6.QtGui import QAction
+            if self.language == "en":
+                self.setWindowTitle("SASES Launcher")
+            for w in self.findChildren(QLabel):
+                w.setText(translate_prefix(w.text(), self.language))
+            for w in self.findChildren(QPushButton):
+                w.setText(translate_prefix(w.text(), self.language))
+            for w in self.findChildren(QCheckBox):
+                w.setText(translate_prefix(w.text(), self.language))
+            for w in self.findChildren(QLineEdit):
+                w.setPlaceholderText(translate(w.placeholderText(), self.language))
+            for w in self.findChildren(QListWidget):
+                for i in range(w.count()):
+                    item = w.item(i)
+                    item.setText(translate_prefix(item.text(), self.language))
+            for a in self.findChildren(QAction):
+                a.setText(translate_prefix(a.text(), self.language))
+            if hasattr(self, "language_button"):
+                self.language_button.setText("Language: English" if self.language == "en" else "语言 / Language：中文")
+        except Exception:
+            pass
+
+    def _toggle_language(self):
+        self.language = "zh" if self.language == "en" else "en"
+        try:
+            path = os.path.join(self.work_dir, "launcher_config.json")
+            data = {}
+            if os.path.exists(path):
+                data = json.loads(open(path, encoding="utf-8").read())
+            data["language"] = "en-US" if self.language == "en" else "zh-CN"
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+        except Exception:
+            pass
+        self._apply_language()
+
     def _get_autostart_status(self):
         try:
             key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run", 0, winreg.KEY_READ)
@@ -445,13 +492,13 @@ class MainWindow(QMainWindow):
         key = self.cfg_key_input.text().strip()
         url = self.cfg_url_input.text().strip()
         model = self.cfg_model_input.text().strip()
-        env_p = os.path.join(ROOT, ".env")
+        env_p = os.path.join(self.work_dir, ".env")
         with open(env_p, "w", encoding="utf-8") as f:
             if key: f.write(f"DEEPSEEK_API_KEY={key}\n")
             if url: f.write(f"DEEPSEEK_BASE_URL={url}\n")
             if model: f.write(f"MODEL_NAME={model}\n")
         try:
-            cc_p = os.path.join(ROOT, "client_config.json")
+            cc_p = os.path.join(self.work_dir, "client_config.json")
             _cc = {}
             if os.path.exists(cc_p):
                 _cc = json.loads(open(cc_p, encoding="utf-8").read())
@@ -535,7 +582,7 @@ class MainWindow(QMainWindow):
 
     def _update_license_expire(self):
         import os, json
-        lic_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "license.json")
+        lic_path = os.path.join(self.work_dir, "license.json")
         if os.path.exists(lic_path):
             try:
                 with open(lic_path, "r", encoding="utf-8") as f:
@@ -547,7 +594,7 @@ class MainWindow(QMainWindow):
                         return
             except: pass
         
-        cfg_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "launcher_config.json")
+        cfg_path = os.path.join(self.work_dir, "launcher_config.json")
         if os.path.exists(cfg_path):
             try:
                 with open(cfg_path, "r", encoding="utf-8") as f:
@@ -583,7 +630,7 @@ class MainWindow(QMainWindow):
             
         base = ""
         try:
-            cc_p = os.path.join(ROOT, "client_config.json")
+            cc_p = os.path.join(self.work_dir, "client_config.json")
             if os.path.exists(cc_p):
                 base = str(json.loads(open(cc_p, encoding="utf-8").read()).get("base_url") or "")
         except Exception:
@@ -601,7 +648,7 @@ class MainWindow(QMainWindow):
                 self.lbl_license_status.setText("✅ 激活成功！")
                 self.lbl_license_status.setStyleSheet("color: #34c759; margin-top: 10px;")
                 
-                cfg_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "launcher_config.json")
+                cfg_path = os.path.join(self.work_dir, "launcher_config.json")
                 self.cfg["license_expire_at"] = res_data.get("expire_at")
                 with open(cfg_path, "w", encoding="utf-8") as f:
                     json.dump(self.cfg, f, ensure_ascii=False, indent=2)
