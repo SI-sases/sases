@@ -192,7 +192,21 @@ class MainWindow(QMainWindow):
         self.cfg_model_input = QLineEdit()
         self.cfg_model_input.setPlaceholderText("模型名称 (如 deepseek-chat)")
         self.cfg_model_input.setStyleSheet("background-color: #2b2b2b; color: white; padding: 10px; border-radius: 4px;")
+        self.cfg_server_input = QLineEdit()
+        self.cfg_server_input.setPlaceholderText("服务器地址 (如 http://47.96.87.147:8001)")
+        self.cfg_server_input.setStyleSheet("background-color: #2b2b2b; color: white; padding: 10px; border-radius: 4px;")
+        self.cfg_node_input = QLineEdit()
+        self.cfg_node_input.setPlaceholderText("节点名称 (留空则使用本机名)")
+        self.cfg_node_input.setStyleSheet("background-color: #2b2b2b; color: white; padding: 10px; border-radius: 4px;")
         
+        cc_p = os.path.join(ROOT, "client_config.json")
+        if os.path.exists(cc_p):
+            try:
+                _cc = json.loads(open(cc_p, encoding="utf-8").read())
+                self.cfg_server_input.setText(str(_cc.get("base_url") or ""))
+                self.cfg_node_input.setText(str(_cc.get("node_id") or ""))
+            except Exception:
+                pass
         env_p = os.path.join(ROOT, ".env")
         if os.path.exists(env_p):
             with open(env_p, "r", encoding="utf-8") as f:
@@ -230,6 +244,8 @@ class MainWindow(QMainWindow):
         settings_layout.addWidget(self.cfg_key_input)
         settings_layout.addWidget(self.cfg_url_input)
         settings_layout.addWidget(self.cfg_model_input)
+        settings_layout.addWidget(self.cfg_server_input)
+        settings_layout.addWidget(self.cfg_node_input)
         
         link_label = QLabel('<a href="https://platform.deepseek.com/api_keys" style="color: #4a90e2; text-decoration: none;">👉 点击这里去 DeepSeek 官网获取 API Key</a>')
         link_label.setOpenExternalLinks(True)
@@ -357,6 +373,22 @@ class MainWindow(QMainWindow):
             if key: f.write(f"DEEPSEEK_API_KEY={key}\n")
             if url: f.write(f"DEEPSEEK_BASE_URL={url}\n")
             if model: f.write(f"MODEL_NAME={model}\n")
+        try:
+            cc_p = os.path.join(ROOT, "client_config.json")
+            _cc = {}
+            if os.path.exists(cc_p):
+                _cc = json.loads(open(cc_p, encoding="utf-8").read())
+            _server = self.cfg_server_input.text().strip()
+            _node = self.cfg_node_input.text().strip()
+            if _server: _cc["base_url"] = _server.rstrip("/")
+            if _node:
+                _cc["node_id"] = _node
+                _cc["role"] = "remote"
+            if _cc:
+                with open(cc_p, "w", encoding="utf-8") as f:
+                    json.dump(_cc, f, ensure_ascii=False, indent=2)
+        except Exception as _e:
+            QMessageBox.warning(self, "配置警告", "client_config.json 写入失败: " + str(_e))
         QMessageBox.information(self, "成功", "配置已保存，重启服务生效。")
 
     def _update_license_expire(self):
