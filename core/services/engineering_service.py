@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+from pathlib import Path
 import sys
 import time
 import uuid
@@ -140,3 +141,38 @@ def capabilities() -> dict:
     checks["disk_free_gb"] = round(free, 1)
     checks["ok"] = all(bool(checks[k]) for k in ("python", "zip", "windows_ui")) and free >= 1
     return checks
+
+
+def latest_succeeded() -> dict | None:
+    ensure_schema()
+    with db_cursor() as cur:
+        cur.execute("SELECT * FROM engineering_runs WHERE status='succeeded' ORDER BY updated_at DESC LIMIT 1")
+        row = cur.fetchone()
+        return dict(row) if row else None
+
+
+def release_ready(zip_path: str) -> dict:
+    import hashlib
+    p = Path(zip_path)
+    h = hashlib.sha256()
+    with p.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    sha = h.hexdigest()
+    run = latest_succeeded()
+    if not run:
+        return {"ok": False, "reason": "no successful engineering run", "zip_sha256": sha}
+    ensure_schema()
+    with db_cursor() as cur:
+        cur.execute("SELECT * FROM engineering_evidence WHERE run_id=? AND kind='package' ORDER BY id DESC LIMIT 1", (run["id"],))
+        ev = cur.fetchone()
+    if not ev:
+        return {"ok": False, "reason": "no package evidence", "run_id": run["id"], "zip_sha256": sha}
+    ev = dict(ev)
+    if str(ev.get("path") or "") and Path(str(ev["path"])).resolve() != p.resolve():
+        return {"ok": False, "reason": "package path mismatch", "run_id": run["id"],
+                "evidence_path": ev.get("path"), "zip": str(p), "zip_sha256": sha}
+    if str(ev.get("sha256") or "") != sha:
+        return {"ok": False, "reason": "package hash mismatch", "run_id": run["id"],
+                "evidence_sha256": ev.get("sha256"), "zip_sha256": sha}
+    return {"ok": True, "run_id": run["id"], "zip_sha256": sha}
