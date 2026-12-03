@@ -605,6 +605,8 @@ class MainWindow(QMainWindow):
                 self.cfg["license_expire_at"] = res_data.get("expire_at")
                 with open(cfg_path, "w", encoding="utf-8") as f:
                     json.dump(self.cfg, f, ensure_ascii=False, indent=2)
+                self.enable_cdk = True
+                self._start_ops_agent()
                     
         except urllib.error.HTTPError as e:
             err_body = e.read().decode('utf-8')
