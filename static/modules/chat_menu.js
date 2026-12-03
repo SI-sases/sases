@@ -23,7 +23,6 @@ function openTransferDialog() {
           <span style="width: 80px; color: #666;">${t('cm_credit_type')}</span>
           <select id="transfer-type" style="flex:1; border:none; outline:none; text-align:right; font-size:16px;">
             <option value="credits">${t('seed_credits')}</option>
-            <option value="compute">${t('compute_power')}</option>
           </select>
         </div>
         <div style="padding: 16px; display: flex; align-items: center;">

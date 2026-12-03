@@ -42,6 +42,8 @@ def create_transfer(sender_id: int, receiver_id: int, amount: float, message: st
         return None, "金额必须大于0"
     if sender_id == receiver_id:
         return None, "不能转账给自己"
+    if str(credit_type or "") == "compute":
+        return None, "源积分不可转账，仅可消费"
 
     _receiver_is_remote = False
     _receiver_sases = None
