@@ -135,7 +135,7 @@ def capabilities() -> dict:
         "windows_ui": os.name == "nt",
     }
     try:
-        free = shutil.disk_usage(".").free / (1024 ** 3)
+        free = shutil.disk_usage(os.environ.get("SASES_DISK_PATH") or ".").free / (1024 ** 3)
     except Exception:
         free = 0
     checks["disk_free_gb"] = round(free, 1)

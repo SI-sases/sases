@@ -77,6 +77,8 @@ def main() -> int:
     ap.add_argument("--max-attempts", type=int, default=2)
     args = ap.parse_args()
 
+    if args.zip:
+        os.environ["SASES_DISK_PATH"] = str(Path(args.zip).resolve().parent)
     caps = eng.capabilities()
     run_id = eng.create_run(args.goal, args.target, {"checks": vars(args)}, args.max_attempts)
     eng.add_step(run_id, "capabilities", "passed" if caps.get("ok") else "failed",
