@@ -793,6 +793,20 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
             used.append({"step": step, "tool": name, "args": args, "ok": ok})
             if name == "subagent":
                 _subagent_calls += 1
+                try:
+                    from . import subagent_report_service
+                    _sub_status = "completed" if ok else "failed"
+                    subagent_report_service.report(
+                        parent_run_id=str(run_id or ""),
+                        subagent_run_id=str((args or {}).get("agent_id") or (args or {}).get("task_id") or ""),
+                        agent_id=str((args or {}).get("agent_id") or ""),
+                        status=_sub_status,
+                        summary=text[:1500] if ok else "",
+                        error="" if ok else text[:1500],
+                        correlation_id="run:" + str(run_id or ""),
+                    )
+                except Exception as _sr_exc:
+                    print("[subagent-report] failed: " + str(_sr_exc))
             try:
                 from . import tool_usage_service
                 tool_usage_service.record(user_id, name, ok)
