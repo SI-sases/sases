@@ -127,17 +127,9 @@ def main():
     root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     env_path = os.path.join(root_dir, '.env')
     
+    # First run is handled in MainWindow (account/model pages), not a blocking API-key modal.
     if not os.path.exists(env_path):
-        app = QApplication(sys.argv)
-        dialog = SetupDialog()
-        dialog.exec()
-        if dialog.ok and dialog.text.strip():
-            with open(env_path, 'w', encoding='utf-8') as f:
-                f.write(f"DEEPSEEK_API_KEY={dialog.text.strip()}\n")
-            QMessageBox.information(None, '配置成功', 'API Key 已保存，即将启动 SASES！')
-        else:
-            with open(env_path, 'w', encoding='utf-8') as f:
-                f.write("DEEPSEEK_API_KEY=\n")
+        open(env_path, 'w', encoding='utf-8').close()
 
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from ui.main_window import MainWindow
