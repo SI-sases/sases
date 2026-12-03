@@ -1,6 +1,7 @@
 """Source-credit accrual: 1 source credit per 1,000,000 consumed tokens."""
 from __future__ import annotations
 
+import os
 import time
 from core.db import db_cursor
 
@@ -107,7 +108,24 @@ def accrue(user_id: int, request_id: str, total_tokens: int, origin_node: str = 
             cur.execute("SELECT balance FROM user_compute_balance WHERE user_id=?", (int(user_id),))
             r = cur.fetchone()
             bal = int(r["balance"]) if r else 0
+    if reward:
+        _enqueue_hive_sync(user_id, rid, tokens, reward, str(origin_node or ""))
     return {"ok": True, "reward": reward, "carry_tokens": carry, "balance": bal}
+
+
+def _enqueue_hive_sync(user_id: int, request_id: str, tokens: int, reward: int, origin_node: str) -> None:
+    master = str(os.environ.get("HIVE_MASTER") or "").rstrip("/")
+    if not master:
+        return
+    try:
+        from .outbox import outbox_service
+        outbox_service.enqueue(
+            master + "/hive/sync/source-credit",
+            {"user_id": int(user_id), "request_id": request_id, "tokens": int(tokens),
+             "reward": int(reward), "origin_node": origin_node, "msg_id": "src-" + request_id},
+        )
+    except Exception as exc:
+        print("[source-credit] hive enqueue failed: " + str(exc))
 
 
 def apply_remote(user_id: int, request_id: str, tokens: int, reward: int, origin_node: str = "") -> dict:
