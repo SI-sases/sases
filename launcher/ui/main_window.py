@@ -198,6 +198,13 @@ class MainWindow(QMainWindow):
         self.cfg_node_input = QLineEdit()
         self.cfg_node_input.setPlaceholderText("节点名称 (留空则使用本机名)")
         self.cfg_node_input.setStyleSheet("background-color: #2b2b2b; color: white; padding: 10px; border-radius: 4px;")
+        self.cfg_account_input = QLineEdit()
+        self.cfg_account_input.setPlaceholderText("账号 (首次使用会自动注册)")
+        self.cfg_account_input.setStyleSheet("background-color: #2b2b2b; color: white; padding: 10px; border-radius: 4px;")
+        self.cfg_password_input = QLineEdit()
+        self.cfg_password_input.setEchoMode(QLineEdit.EchoMode.Password)
+        self.cfg_password_input.setPlaceholderText("密码")
+        self.cfg_password_input.setStyleSheet("background-color: #2b2b2b; color: white; padding: 10px; border-radius: 4px;")
         
         cc_p = os.path.join(ROOT, "client_config.json")
         if os.path.exists(cc_p):
@@ -215,6 +222,9 @@ class MainWindow(QMainWindow):
                     elif line.startswith("DEEPSEEK_BASE_URL="): self.cfg_url_input.setText(line.strip().split("=")[1])
                     elif line.startswith("MODEL_NAME="): self.cfg_model_input.setText(line.strip().split("=")[1])
 
+        btn_bind_identity = QPushButton("登录并生成节点身份")
+        btn_bind_identity.setStyleSheet("background-color: #34c759; color: white; padding: 8px 16px; border-radius: 4px; font-weight: bold;")
+        btn_bind_identity.clicked.connect(self._bind_identity)
         btn_save_cfg = QPushButton("保存配置")
         btn_save_cfg.setStyleSheet("background-color: #4a90e2; color: white; padding: 8px 16px; border-radius: 4px; font-weight: bold;")
         btn_save_cfg.clicked.connect(self._save_config)
@@ -246,11 +256,14 @@ class MainWindow(QMainWindow):
         settings_layout.addWidget(self.cfg_model_input)
         settings_layout.addWidget(self.cfg_server_input)
         settings_layout.addWidget(self.cfg_node_input)
+        settings_layout.addWidget(self.cfg_account_input)
+        settings_layout.addWidget(self.cfg_password_input)
         
         link_label = QLabel('<a href="https://platform.deepseek.com/api_keys" style="color: #4a90e2; text-decoration: none;">👉 点击这里去 DeepSeek 官网获取 API Key</a>')
         link_label.setOpenExternalLinks(True)
         settings_layout.addWidget(link_label)
         settings_layout.addWidget(btn_save_cfg)
+        settings_layout.addWidget(btn_bind_identity)
 
         settings_layout.addWidget(sys_title)
         settings_layout.addWidget(self.chk_autostart)
@@ -390,6 +403,68 @@ class MainWindow(QMainWindow):
         except Exception as _e:
             QMessageBox.warning(self, "配置警告", "client_config.json 写入失败: " + str(_e))
         QMessageBox.information(self, "成功", "配置已保存，重启服务生效。")
+
+    def _ensure_account(self, server: str, username: str, password: str) -> None:
+        import urllib.request, urllib.error, json as _json
+        base = server.rstrip("/")
+        def _post(path, payload):
+            req = urllib.request.Request(
+                base + path,
+                data=_json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            with opener.open(req, timeout=15) as resp:
+                return resp.status, _json.loads(resp.read().decode("utf-8") or "{}")
+        try:
+            _post("/auth/login", {"username": username, "password": password})
+            return
+        except urllib.error.HTTPError as exc:
+            if exc.code != 401:
+                raise
+        _post("/auth/register", {"username": username, "password": password})
+
+    def _bind_identity(self):
+        import subprocess
+        server = self.cfg_server_input.text().strip().rstrip("/")
+        node = self.cfg_node_input.text().strip() or socket.gethostname()
+        username = self.cfg_account_input.text().strip()
+        password = self.cfg_password_input.text()
+        if not server or not username or not password:
+            QMessageBox.warning(self, "提示", "请填写服务器地址、账号、密码")
+            return
+        self._save_config()
+        try:
+            self._ensure_account(server, username, password)
+        except Exception as exc:
+            QMessageBox.warning(self, "登录失败", str(exc))
+            return
+        python_exe = os.path.join(self.work_dir, "python-embed", "python.exe")
+        if not os.path.isfile(python_exe):
+            python_exe = self.python_path
+        script = os.path.join(self.work_dir, "scripts", "register_client_node.py")
+        if not os.path.isfile(script):
+            QMessageBox.warning(self, "失败", "缺少 scripts/register_client_node.py")
+            return
+        env = os.environ.copy()
+        env["SASES_USERNAME"] = username
+        env["SASES_PASSWORD"] = password
+        env["SASES_BASE_URL"] = server
+        env["PYTHONIOENCODING"] = "utf-8"
+        try:
+            result = subprocess.run(
+                [python_exe, script, "--node-id", node, "--base-url", server],
+                cwd=self.work_dir, env=env, capture_output=True, text=True,
+                timeout=90, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except Exception as exc:
+            QMessageBox.warning(self, "生成失败", str(exc))
+            return
+        if result.returncode != 0:
+            QMessageBox.warning(self, "生成失败", (result.stderr or result.stdout or "unknown")[-800:])
+            return
+        QMessageBox.information(self, "成功", "节点身份已生成，可以启动服务。")
 
     def _update_license_expire(self):
         import os, json
