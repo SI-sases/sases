@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import time
 import json
 import os
 import subprocess
@@ -34,26 +35,32 @@ def _health(url: str) -> tuple[bool, str]:
         return False, str(exc)
 
 
-def _window(title: str) -> tuple[bool, str]:
+def _window(title: str, timeout: int = 60) -> tuple[bool, str]:
     if os.name != "nt":
         return False, "not windows"
     import ctypes
     from ctypes import wintypes
-    found = []
     user32 = ctypes.windll.user32
     CB = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+    deadline = time.time() + max(1, int(timeout))
+    found = []
+    while time.time() < deadline:
+        found = []
 
-    def cb(hwnd, _):
-        n = user32.GetWindowTextLengthW(hwnd)
-        if n:
-            buf = ctypes.create_unicode_buffer(n + 1)
-            user32.GetWindowTextW(hwnd, buf, n + 1)
-            if title.lower() in buf.value.lower() and user32.IsWindowVisible(hwnd):
-                found.append(buf.value)
-        return True
+        def cb(hwnd, _):
+            n = user32.GetWindowTextLengthW(hwnd)
+            if n:
+                buf = ctypes.create_unicode_buffer(n + 1)
+                user32.GetWindowTextW(hwnd, buf, n + 1)
+                if title.lower() in buf.value.lower() and user32.IsWindowVisible(hwnd):
+                    found.append(buf.value)
+            return True
 
-    user32.EnumWindows(CB(cb), 0)
-    return bool(found), json.dumps(found, ensure_ascii=False)
+        user32.EnumWindows(CB(cb), 0)
+        if found:
+            return True, json.dumps(found, ensure_ascii=False)
+        time.sleep(1)
+    return False, json.dumps(found, ensure_ascii=False)
 
 
 def main() -> int:
@@ -66,6 +73,7 @@ def main() -> int:
     ap.add_argument("--manifest", default="")
     ap.add_argument("--health-url", default="")
     ap.add_argument("--window-title", default="")
+    ap.add_argument("--window-timeout", type=int, default=60)
     ap.add_argument("--max-attempts", type=int, default=2)
     args = ap.parse_args()
 
@@ -126,7 +134,7 @@ def main() -> int:
             return 1
 
     if args.window_title:
-        ok, detail = _window(args.window_title)
+        ok, detail = _window(args.window_title, args.window_timeout)
         eng.add_evidence(run_id, "window", "", "", {"title": args.window_title, "detail": detail})
         eng.add_step(run_id, "ui_probe", "passed" if ok else "failed", evidence={"detail": detail})
         if not ok:
