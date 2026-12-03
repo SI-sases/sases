@@ -262,8 +262,8 @@ class MainWindow(QMainWindow):
         link_label = QLabel('<a href="https://platform.deepseek.com/api_keys" style="color: #4a90e2; text-decoration: none;">👉 点击这里去 DeepSeek 官网获取 API Key</a>')
         link_label.setOpenExternalLinks(True)
         settings_layout.addWidget(link_label)
-        settings_layout.addWidget(btn_save_cfg)
         settings_layout.addWidget(btn_bind_identity)
+        settings_layout.addWidget(btn_save_cfg)
 
         settings_layout.addWidget(sys_title)
         settings_layout.addWidget(self.chk_autostart)
