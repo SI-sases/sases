@@ -55,6 +55,8 @@ class MainWindow(QMainWindow):
         self._ready_timer = None
         self._startup_logged = False
         self._start_success_logged = False
+        self._session_user_id = 1
+        self._session_token = ""
         
         self.setWindowTitle('SASES 启动器')
         self.resize(950, 650)
@@ -480,12 +482,15 @@ class MainWindow(QMainWindow):
             with opener.open(req, timeout=15) as resp:
                 return resp.status, _json.loads(resp.read().decode("utf-8") or "{}")
         try:
-            _post("/auth/login", {"username": username, "password": password})
-            return
+            _, data = _post("/auth/login", {"username": username, "password": password})
         except urllib.error.HTTPError as exc:
             if exc.code != 401:
                 raise
-        _post("/auth/register", {"username": username, "password": password})
+            _post("/auth/register", {"username": username, "password": password})
+            _, data = _post("/auth/login", {"username": username, "password": password})
+        self._session_user_id = int(data.get("user_id") or 1)
+        self._session_token = str(data.get("access_token") or "")
+        return data
 
     def _bind_identity(self):
         import subprocess
@@ -576,12 +581,22 @@ class MainWindow(QMainWindow):
             fp = get_hardware_fingerprint()
         except: pass
             
-        api_url = "http://127.0.0.1:8001/auth/license/activate"
-        payload = json.dumps({"key_code": key, "device_fingerprint": fp, "user_id": 1}).encode('utf-8')
+        base = ""
+        try:
+            cc_p = os.path.join(ROOT, "client_config.json")
+            if os.path.exists(cc_p):
+                base = str(json.loads(open(cc_p, encoding="utf-8").read()).get("base_url") or "")
+        except Exception:
+            base = ""
+        base = (base or self.cfg_server_input.text().strip() or "http://127.0.0.1:8001").rstrip("/")
+        api_url = base + "/auth/license/activate"
+        payload = json.dumps({"key_code": key, "device_fingerprint": fp,
+                              "user_id": int(self._session_user_id)}).encode('utf-8')
         req = urllib.request.Request(api_url, data=payload, headers={'Content-Type': 'application/json'})
         
         try:
-            with urllib.request.urlopen(req, timeout=10) as response:
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            with opener.open(req, timeout=10) as response:
                 res_data = json.loads(response.read().decode('utf-8'))
                 self.lbl_license_status.setText("✅ 激活成功！")
                 self.lbl_license_status.setStyleSheet("color: #34c759; margin-top: 10px;")
