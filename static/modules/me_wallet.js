@@ -7,6 +7,7 @@ import { registerSubpageRoute } from './subpage.js';
 export async function openWallet() {
   let balance = 0;
   let computeBalance = 0;
+  let sourceProgress = { carry_tokens: 0, remaining_tokens: 1000000 };
   try {
     const balanceData = await api.getBalance();
     balance = balanceData.balance || 0;
@@ -14,6 +15,7 @@ export async function openWallet() {
   try {
     const computeData = await api.getComputeBalance();
     computeBalance = computeData.balance || 0;
+    sourceProgress = await api.getSourceProgress();
   } catch (e) {}
   const contentHtml = `
     <div class="wallet-card" style="background: linear-gradient(135deg, #007aff, #00c6ff);">
@@ -24,6 +26,12 @@ export async function openWallet() {
       <div class="wallet-label">${t('compute_power')}</div>
       <div class="wallet-balance">${computeBalance}</div>
       <div style="font-size:12px;color:rgba(255,255,255,0.8);margin-top:4px;">${t('wallet_enter_compute')}</div>
+    </div>
+    <div class="me-menu">
+      <div class="me-menu-item">
+        <span class="menu-label">${t('cwx_source_progress')}</span>
+        <span class="menu-value">${sourceProgress.remaining_tokens} tokens</span>
+      </div>
     </div>
     <div class="me-menu">
       <div class="me-menu-item" id="credit-risk-entry"><span class="menu-icon">⚠️</span><span class="menu-label">${t('credit_risk_title')}</span><span class="menu-arrow">></span></div>

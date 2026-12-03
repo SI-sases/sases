@@ -7,6 +7,8 @@ export async function openComputeWallet(returnAction) {
   let pricing = null;
   let services = [];
   let transactions = [];
+  let sourceBalance = 0;
+  let sourceProgress = { carry_tokens: 0, remaining_tokens: 1000000, tokens_per_credit: 1000000 };
 
   try {
     balanceData = await api.getComputeBalance();
@@ -15,6 +17,8 @@ export async function openComputeWallet(returnAction) {
     services = servicesResp.services || [];
     const txResp = await api.getComputeTransactions(20);
     transactions = txResp.transactions || [];
+    sourceBalance = (await api.getSourceBalance()).balance || 0;
+    sourceProgress = await api.getSourceProgress();
   } catch (e) {
     console.warn('加载算力数据失败', e);
   }
@@ -52,7 +56,8 @@ export async function openComputeWallet(returnAction) {
       const typeText = {
         'recharge': t('cwal_tx_recharge'),
         'exchange': t('cwal_tx_exchange'),
-        'consume': t('cwal_tx_consume')
+        'consume': t('cwal_tx_consume'),
+        'usage_reward': t('cwx_tx_usage_reward')
       }[tx.tx_type] || tx.tx_type;
       txHtml += `
         <div class="me-menu-item">
@@ -77,6 +82,20 @@ export async function openComputeWallet(returnAction) {
       </div>
     </div>
 
+    <div class="me-menu">
+      <div class="me-menu-item">
+        <span class="menu-icon">⚡</span>
+        <span class="menu-label">${t('cwx_source_balance')}</span>
+        <span class="menu-value">${sourceBalance}</span>
+      </div>
+      <div class="me-menu-item">
+        <span class="menu-icon">📈</span>
+        <div class="menu-text">
+          <div class="menu-title">${t('cwx_source_progress')}</div>
+          <div class="menu-desc">${t('cwx_source_remaining')} ${sourceProgress.remaining_tokens} tokens</div>
+        </div>
+      </div>
+    </div>
 
     <div class="me-menu">
       <div class="me-menu-item" id="compute-exchange-entry">

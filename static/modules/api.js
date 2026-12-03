@@ -284,6 +284,9 @@ export const api = {
   exchangeCompute: (creditsAmount) => request('/compute/exchange', { method: 'POST', body: JSON.stringify({ credits_amount: creditsAmount }) }),
   consumeCompute: (serviceKey, detail = '') => request('/compute/consume', { method: 'POST', body: JSON.stringify({ service_key: serviceKey, detail }) }),
   getComputeTransactions: (limit = 50) => request(`/compute/transactions?limit=${limit}`),
+  getSourceBalance: () => request('/credits/source/balance'),
+  getSourceProgress: () => request('/credits/source/progress'),
+  getSourceHistory: (limit = 50) => request(`/credits/source/history?limit=${limit}`),
 
   // 记忆库
   rememberMemory: (data) => request('/memory/remember', { method: 'POST', body: JSON.stringify(data) }),
