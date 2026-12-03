@@ -51,7 +51,7 @@ def report(parent_run_id="", subagent_run_id="", agent_id="", status="completed"
              str(status), str(summary or "")[:4000], str(error or "")[:2000],
              str(correlation_id or ""), _now()),
         )
-    server = str(os.environ.get("SASES_AGI_URL") or "").rstrip("/")
+    server = str(os.environ.get("SASES_AGI_URL") or "http://10.0.0.3:8099").rstrip("/")
     token = str(os.environ.get("SASES_AGI_TOKEN") or "").strip()
     if not token:
         try:
