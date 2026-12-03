@@ -9,6 +9,8 @@ from pathlib import Path
 
 import httpx
 
+_client = httpx.Client(trust_env=False, timeout=20)
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from launcher.node_identity_store import load_or_create, _write, IDENTITY_FILE
@@ -27,17 +29,17 @@ def main() -> int:
     base = args.base_url.rstrip("/")
     identity = load_or_create(str(ROOT))
     pub = identity.get("ed25519_public_key", "")
-    login = httpx.post(base + "/auth/login", json={"username": args.username, "password": args.password}, timeout=15)
+    login = _client.post(base + "/auth/login", json={"username": args.username, "password": args.password}, timeout=15)
     login.raise_for_status()
     headers = {"Authorization": "Bearer " + login.json()["access_token"]}
-    reg = httpx.post(base + "/node/register", headers=headers, json={
+    reg = _client.post(base + "/node/register", headers=headers, json={
         "node_id": args.node_id, "profile": args.profile, "ed25519_pubkey": pub,
     }, timeout=15)
     if reg.status_code == 409:
         print("register:", reg.text[:300])
     else:
         reg.raise_for_status()
-    man = httpx.get(base + "/node/manifest", headers=headers, params={"node_id": args.node_id}, timeout=15)
+    man = _client.get(base + "/node/manifest", headers=headers, params={"node_id": args.node_id}, timeout=15)
     man.raise_for_status()
     data = man.json()
     identity.update({

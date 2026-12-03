@@ -17,6 +17,8 @@ import time
 
 import httpx
 
+_HTTP = httpx.Client(trust_env=False, timeout=30)
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
@@ -61,7 +63,10 @@ def _headers(identity: dict) -> dict:
 
 def _version() -> dict:
     try:
-        return httpx.get(LOCAL_BASE_URL + "/version", timeout=5).json()
+        resp = _HTTP.get(LOCAL_BASE_URL + "/version", timeout=5)
+        if not resp.content:
+            return {"error": "empty version response", "status": resp.status_code}
+        return resp.json()
     except Exception as exc:
         return {"error": str(exc)}
 
@@ -89,7 +94,7 @@ def _refresh_identity() -> bool:
         return False
 
 
-def _wait_version(seconds: int = 25) -> dict:
+def _wait_version(seconds: int = 180) -> dict:
     deadline = time.time() + seconds
     while time.time() < deadline:
         version = _version()
@@ -108,7 +113,7 @@ def _start_client() -> dict:
         cwd=ROOT,
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
-    version = _wait_version()
+    version = _wait_version(180)
     return {"started": bool(version.get("schema_version")), "version": version, "port": _runtime_port()}
 
 
@@ -121,10 +126,12 @@ def _stop_client() -> dict:
         except Exception:
             pid = None
     if pid:
+        # Kill the run_forever parent and its uvicorn child together.
+        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], check=False)
         try:
             os.kill(pid, signal.SIGTERM)
         except Exception:
-            subprocess.run(["taskkill", "/PID", str(pid), "/F"], check=False)
+            pass
     return {"stopped": True, "pid": pid}
 
 
@@ -264,7 +271,7 @@ def main() -> int:
         while True:
             try:
                 identity = _identity()
-                response = httpx.post(
+                response = _HTTP.post(
                     BASE_URL + "/client/ops/claim",
                     headers=_headers(identity),
                     json={"node_id": identity.get("node_id")},
@@ -279,7 +286,7 @@ def main() -> int:
                     except Exception as exc:
                         result = {"error": str(exc)}
                         status = "failed"
-                    httpx.post(
+                    _HTTP.post(
                         BASE_URL + "/client/ops/result",
                         headers=_headers(identity),
                         json={"id": operation["id"], "status": status, "result": result},
