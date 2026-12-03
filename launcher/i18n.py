@@ -23,7 +23,16 @@ EN = {
     "服务器地址": "Server URL",
     "节点名称": "Node Name",
     "账号": "Account",
+    "服务器地址（如 http://47.96.87.147:8001）": "Server URL (e.g. http://47.96.87.147:8001)",
+    "节点名称（留空则使用本机名）": "Node name (blank = hostname)",
+    "账号（首次使用会自动注册）": "Account (auto-register on first use)",
     "密码": "Password",
+    "登录并生成节点身份": "Sign in and Provision",
+    "接口地址（如 https://api.deepseek.com/v1）": "Base URL (e.g. https://api.deepseek.com/v1)",
+    "模型名称（如 deepseek-chat）": "Model name (e.g. deepseek-chat)",
+    "请输入 SASES 卡密（例如 SASES-VIP-8888）：": "Enter your SASES license key (e.g. SASES-VIP-8888):",
+    "在此输入卡密...": "Enter license key...",
+
     "登录并生成节点身份": "Sign in & Provision",
     "保存配置": "Save",
     "系统行为": "System",
@@ -81,5 +90,5 @@ def translate_prefix(text: str, lang: str) -> str:
     if value.startswith("运行中"):
         return value.replace("运行中", "Running", 1)
     if value.startswith("版本："):
-        return value.replace("版本：", "Version: ", 1)
+        return "Version: " + translate(value[len("版本："):], lang)
     return EN.get(value, value)
