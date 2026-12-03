@@ -34,6 +34,7 @@ def main() -> int:
     headers = {"Authorization": "Bearer " + login.json()["access_token"]}
     reg = _client.post(base + "/node/register", headers=headers, json={
         "node_id": args.node_id, "profile": args.profile, "ed25519_pubkey": pub,
+        "credit_protocol": "sases-credit-v1",
     }, timeout=15)
     if reg.status_code == 409:
         print("register:", reg.text[:300])
