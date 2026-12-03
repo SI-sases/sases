@@ -1,0 +1,135 @@
+"""Source-credit accrual: 1 source credit per 1,000,000 consumed tokens."""
+from __future__ import annotations
+
+import time
+from core.db import db_cursor
+
+TOKENS_PER_CREDIT = 1_000_000
+
+
+def _now() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def ensure_schema() -> None:
+    with db_cursor(commit=True) as cur:
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS source_credit_ledger (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                request_id TEXT NOT NULL UNIQUE,
+                tokens INTEGER NOT NULL,
+                reward INTEGER NOT NULL,
+                origin_node TEXT,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS source_credit_state (
+                user_id INTEGER PRIMARY KEY,
+                carry_tokens INTEGER NOT NULL DEFAULT 0,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS user_compute_balance (
+                user_id INTEGER PRIMARY KEY,
+                balance INTEGER NOT NULL DEFAULT 0,
+                total_purchased INTEGER NOT NULL DEFAULT 0,
+                total_consumed INTEGER NOT NULL DEFAULT 0,
+                updated_at TEXT
+            )
+            """
+        )
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS compute_transactions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                tx_type TEXT NOT NULL,
+                amount INTEGER NOT NULL,
+                balance_after INTEGER NOT NULL,
+                service_key TEXT,
+                detail TEXT,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+
+
+def accrue(user_id: int, request_id: str, total_tokens: int, origin_node: str = "") -> dict:
+    """Idempotently turn consumed tokens into source credits, carrying remainder."""
+    ensure_schema()
+    tokens = max(0, int(total_tokens or 0))
+    rid = str(request_id or "").strip()
+    if not rid or tokens <= 0:
+        return {"ok": False, "reason": "missing_request_or_tokens", "reward": 0}
+    with db_cursor(commit=True) as cur:
+        cur.execute("SELECT 1 FROM source_credit_ledger WHERE request_id=?", (rid,))
+        if cur.fetchone():
+            return {"ok": True, "duplicate": True, "reward": 0}
+        cur.execute("SELECT carry_tokens FROM source_credit_state WHERE user_id=?", (int(user_id),))
+        row = cur.fetchone()
+        carry = int(row["carry_tokens"] if row else 0) + tokens
+        reward = carry // TOKENS_PER_CREDIT
+        carry = carry % TOKENS_PER_CREDIT
+        cur.execute(
+            "INSERT INTO source_credit_state(user_id,carry_tokens,updated_at) VALUES (?,?,?) "
+            "ON CONFLICT(user_id) DO UPDATE SET carry_tokens=excluded.carry_tokens, updated_at=excluded.updated_at",
+            (int(user_id), carry, _now()),
+        )
+        cur.execute(
+            "INSERT INTO source_credit_ledger(user_id,request_id,tokens,reward,origin_node,created_at) "
+            "VALUES (?,?,?,?,?,?)",
+            (int(user_id), rid, tokens, reward, str(origin_node or ""), _now()),
+        )
+        if reward:
+            cur.execute(
+                "INSERT INTO user_compute_balance(user_id,balance,updated_at) VALUES (?,?,?) "
+                "ON CONFLICT(user_id) DO UPDATE SET balance=balance+excluded.balance, updated_at=excluded.updated_at",
+                (int(user_id), reward, _now()),
+            )
+            cur.execute("SELECT balance FROM user_compute_balance WHERE user_id=?", (int(user_id),))
+            bal = int(cur.fetchone()["balance"])
+            cur.execute(
+                "INSERT INTO compute_transactions(user_id,tx_type,amount,balance_after,detail,created_at) "
+                "VALUES (?,?,?,?,?,?)",
+                (int(user_id), "usage_reward", reward, bal,
+                 f"{tokens} tokens", _now()),
+            )
+        else:
+            cur.execute("SELECT balance FROM user_compute_balance WHERE user_id=?", (int(user_id),))
+            r = cur.fetchone()
+            bal = int(r["balance"]) if r else 0
+    return {"ok": True, "reward": reward, "carry_tokens": carry, "balance": bal}
+
+
+def balance(user_id: int) -> int:
+    ensure_schema()
+    with db_cursor() as cur:
+        cur.execute("SELECT balance FROM user_compute_balance WHERE user_id=?", (int(user_id),))
+        row = cur.fetchone()
+        return int(row["balance"]) if row else 0
+
+
+def progress(user_id: int) -> dict:
+    ensure_schema()
+    with db_cursor() as cur:
+        cur.execute("SELECT carry_tokens FROM source_credit_state WHERE user_id=?", (int(user_id),))
+        row = cur.fetchone()
+        carry = int(row["carry_tokens"] if row else 0)
+    return {"carry_tokens": carry, "tokens_per_credit": TOKENS_PER_CREDIT,
+            "remaining_tokens": TOKENS_PER_CREDIT - carry}
+
+
+def history(user_id: int, limit: int = 50) -> list[dict]:
+    ensure_schema()
+    with db_cursor() as cur:
+        cur.execute("SELECT request_id,tokens,reward,origin_node,created_at FROM source_credit_ledger "
+                    "WHERE user_id=? ORDER BY id DESC LIMIT ?", (int(user_id), int(limit)))
+        return [dict(r) for r in cur.fetchall()]

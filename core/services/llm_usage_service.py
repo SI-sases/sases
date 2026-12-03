@@ -47,7 +47,13 @@ def record(user_id, conversation_id, model, purpose, prompt_tokens, completion_t
              int(prompt_tokens or 0), int(completion_tokens or 0), int(total_tokens or 0),
              int(cached_tokens or 0), prefix_hash, datetime.utcnow().replace(microsecond=0).isoformat()),
         )
-        return cur.lastrowid
+        row_id = cur.lastrowid
+    try:
+        from . import source_credit_service
+        source_credit_service.accrue(user_id or 0, request_id, int(total_tokens or 0))
+    except Exception as exc:
+        print("[source-credit] accrue failed: " + str(exc))
+    return row_id
 
 
 def summary(user_id=None, days: int = 7) -> Dict[str, Any]:

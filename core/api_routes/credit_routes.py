@@ -6,7 +6,7 @@ from typing import Optional
 from jose import jwt, JWTError
 
 from ..auth_service import SECRET_KEY
-from ..services import credit_service
+from ..services import credit_service, source_credit_service
 from .. import credit_protocol
 
 router = APIRouter(prefix="/credits", tags=["credits"])
@@ -46,6 +46,21 @@ async def get_history(limit: int = 50, user_id: int = Depends(get_current_user))
     return {"history": history}
 
 
+@router.get("/source/balance")
+async def source_balance(user_id: int = Depends(get_current_user)):
+    return {"balance": source_credit_service.balance(user_id)}
+
+
+@router.get("/source/progress")
+async def source_progress(user_id: int = Depends(get_current_user)):
+    return source_credit_service.progress(user_id)
+
+
+@router.get("/source/history")
+async def source_history(limit: int = 50, user_id: int = Depends(get_current_user)):
+    return {"history": source_credit_service.history(user_id, limit)}
+
+
 @router.get("/protocol")
 async def protocol():
     return credit_protocol.describe()
@@ -56,12 +71,14 @@ async def exchange_credits(body: ExchangeRequest, user_id: int = Depends(get_cur
     credits = body.credits
     if credits <= 0:
         raise HTTPException(status_code=400, detail="积分数量必须大于0")
-    # 规则：5积分 = 1算力
-    compute_power = credits / 5.0
-    success = credit_service.add_credit(user_id, -credits, "积分兑换算力", f"兑换 {compute_power} 算力")
-    if not success:
-        raise HTTPException(status_code=500, detail="兑换失败")
-    return {"status": "success", "credits_spent": credits, "compute_power": compute_power}
+    # Canonical implementation lives in compute_service; keep one ledger.
+    from ..services import compute_service
+    result = compute_service.exchange_credits_for_compute(user_id, int(credits))
+    if not result.get("success"):
+        raise HTTPException(status_code=400, detail=result.get("message") or "exchange failed")
+    return {"status": "success", "credits_spent": result["credits_consumed"],
+            "compute_power": result["compute_gained"],
+            "compute_balance": result["compute_balance"]}
 
 
 @router.post("/stake")
