@@ -55,6 +55,8 @@ EXCLUDE_FILES = {
     "runtime_port.json",
     "node_identity.json",
     "license.json",
+    "message_actions.js",
+    "chat.js.bak_api_122834",
 }
 EXCLUDE_PACKAGES = set()
 
