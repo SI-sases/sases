@@ -168,6 +168,22 @@ async def sync_group(body: dict):
         return {'ok': False, 'error': str(e)}
 
 
+@router.post("/sync/source-credit")
+def sync_source_credit(body: dict):
+    """Receive an idempotent source-credit accrual from a peer."""
+    from ..services import source_credit_service
+    try:
+        return source_credit_service.apply_remote(
+            int(body.get("user_id") or 0),
+            str(body.get("request_id") or ""),
+            int(body.get("tokens") or 0),
+            int(body.get("reward") or 0),
+            str(body.get("origin_node") or ""),
+        )
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+
+
 @router.post("/relay")
 async def hive_relay(request: Request):
     import asyncio

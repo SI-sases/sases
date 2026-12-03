@@ -22,6 +22,7 @@ def ensure_schema() -> None:
                 tokens INTEGER NOT NULL,
                 reward INTEGER NOT NULL,
                 origin_node TEXT,
+                logical_clock INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL
             )
             """
@@ -84,9 +85,9 @@ def accrue(user_id: int, request_id: str, total_tokens: int, origin_node: str = 
             (int(user_id), carry, _now()),
         )
         cur.execute(
-            "INSERT INTO source_credit_ledger(user_id,request_id,tokens,reward,origin_node,created_at) "
-            "VALUES (?,?,?,?,?,?)",
-            (int(user_id), rid, tokens, reward, str(origin_node or ""), _now()),
+            "INSERT INTO source_credit_ledger(user_id,request_id,tokens,reward,origin_node,logical_clock,created_at) "
+            "VALUES (?,?,?,?,?,?,?)",
+            (int(user_id), rid, tokens, reward, str(origin_node or ""), 0, _now()),
         )
         if reward:
             cur.execute(
@@ -107,6 +108,41 @@ def accrue(user_id: int, request_id: str, total_tokens: int, origin_node: str = 
             r = cur.fetchone()
             bal = int(r["balance"]) if r else 0
     return {"ok": True, "reward": reward, "carry_tokens": carry, "balance": bal}
+
+
+def apply_remote(user_id: int, request_id: str, tokens: int, reward: int, origin_node: str = "") -> dict:
+    """Apply an already-computed reward from another node, idempotent by request_id."""
+    ensure_schema()
+    rid = str(request_id or "").strip()
+    if not rid:
+        return {"ok": False, "reason": "missing_request_id"}
+    reward = max(0, int(reward or 0))
+    tokens = max(0, int(tokens or 0))
+    with db_cursor(commit=True) as cur:
+        cur.execute("SELECT 1 FROM source_credit_ledger WHERE request_id=?", (rid,))
+        if cur.fetchone():
+            return {"ok": True, "duplicate": True, "reward": 0}
+        cur.execute(
+            "INSERT INTO source_credit_ledger(user_id,request_id,tokens,reward,origin_node,created_at) "
+            "VALUES (?,?,?,?,?,?)",
+            (int(user_id), rid, tokens, reward, str(origin_node or ""), _now()),
+        )
+        if reward:
+            cur.execute(
+                "INSERT INTO user_compute_balance(user_id,balance,updated_at) VALUES (?,?,?) "
+                "ON CONFLICT(user_id) DO UPDATE SET balance=balance+excluded.balance, updated_at=excluded.updated_at",
+                (int(user_id), reward, _now()),
+            )
+            cur.execute("SELECT balance FROM user_compute_balance WHERE user_id=?", (int(user_id),))
+            bal = int(cur.fetchone()["balance"])
+            cur.execute(
+                "INSERT INTO compute_transactions(user_id,tx_type,amount,balance_after,detail,created_at) "
+                "VALUES (?,?,?,?,?,?)",
+                (int(user_id), "usage_reward", reward, bal, "hive:" + str(tokens) + " tokens", _now()),
+            )
+        else:
+            bal = 0
+    return {"ok": True, "reward": reward, "balance": bal}
 
 
 def balance(user_id: int) -> int:
