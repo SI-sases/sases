@@ -20,6 +20,8 @@ ALLOWED_ACTIONS = {
     "target_identity",
     "show_target_marker",
     "scheduled_debug",
+    "scheduled_run",
+    "scheduled_create",
 }
 
 LEASE_SECONDS = 60
