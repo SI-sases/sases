@@ -75,6 +75,18 @@ class MainWindow(QMainWindow):
         
         QTimer.singleShot(500, self._check_existing)
 
+    def _logo_pixmap(self, size: int):
+        if getattr(sys, 'frozen', False):
+            base = sys._MEIPASS
+        else:
+            base = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        path = os.path.join(base, 'launcher', 'icon.ico')
+        if not os.path.exists(path):
+            path = os.path.join(base, 'icon.ico')
+        if not os.path.exists(path):
+            return None
+        return QIcon(path).pixmap(size, size)
+
     def _init_ui(self):
         main_widget = QWidget()
         self.setCentralWidget(main_widget)
@@ -97,13 +109,19 @@ class MainWindow(QMainWindow):
             QListWidget::item:selected { background-color: #3c3f41; color: #ffffff; border-left: 4px solid #4a90e2; }
             QListWidget::item:hover:!selected { background-color: #333333; }
         """)
-        items = ["📜 运行日志", "⚙️ 统一设置"]
-        if self.enable_cdk:
-            items.append("🔑 卡密激活")
+        items = ["📜 运行日志", "🧠 模型管理", "👤 节点账号", "🔑 卡密激活", "⚙️ 设置"]
         self.sidebar.addItems(items)
         self.sidebar.currentRowChanged.connect(self._on_sidebar_changed)
         sidebar_layout.addWidget(self.sidebar)
         
+        logo_bottom = QLabel()
+        logo_bottom.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        _bottom_pix = self._logo_pixmap(36)
+        if _bottom_pix is not None:
+            logo_bottom.setPixmap(_bottom_pix)
+        logo_bottom.setStyleSheet("padding: 8px 0 0 0;")
+        sidebar_layout.addWidget(logo_bottom)
+
         ver_label = QLabel(f"v{CURRENT_LAUNCHER_VERSION}")
         ver_label.setStyleSheet("color: #666; padding: 15px; font-size: 12px;")
         ver_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -166,6 +184,29 @@ class MainWindow(QMainWindow):
         self.log.setStyleSheet("background-color: #1e1e1e; color: #00ff00; border: none; font-family: Consolas, monospace; padding: 10px;")
         log_layout.addWidget(self.log)
 
+        # 页面：模型管理
+        page_model = QWidget()
+        page_model.setStyleSheet("background-color: #1e1e1e;")
+        model_layout = QVBoxLayout(page_model)
+        model_layout.setContentsMargins(40, 30, 40, 30)
+        model_layout.setSpacing(14)
+        model_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+        model_title = QLabel("模型管理")
+        model_title.setStyleSheet("color: #fff; font-size: 18px; font-weight: bold;")
+        model_layout.addWidget(model_title)
+
+        # 页面：账号与身份（与模型/设置分开）
+        page_account = QWidget()
+        page_account.setStyleSheet("background-color: #1e1e1e;")
+        account_layout = QVBoxLayout(page_account)
+        account_layout.setContentsMargins(40, 30, 40, 30)
+        account_layout.setSpacing(12)
+        account_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+        account_title = QLabel("账号与节点身份")
+        account_title.setFixedHeight(30)
+        account_title.setStyleSheet("color: #fff; font-size: 18px; font-weight: bold;")
+        account_layout.addWidget(account_title)
+
         # 页面 1：统一设置页
         page_settings = QWidget()
         page_settings.setStyleSheet("background-color: #1e1e1e;")
@@ -195,16 +236,20 @@ class MainWindow(QMainWindow):
         self.cfg_server_input = QLineEdit()
         self.cfg_server_input.setPlaceholderText("服务器地址 (如 http://47.96.87.147:8001)")
         self.cfg_server_input.setStyleSheet("background-color: #2b2b2b; color: white; padding: 10px; border-radius: 4px;")
+        self.cfg_server_input.setFixedHeight(40)
         self.cfg_node_input = QLineEdit()
         self.cfg_node_input.setPlaceholderText("节点名称 (留空则使用本机名)")
         self.cfg_node_input.setStyleSheet("background-color: #2b2b2b; color: white; padding: 10px; border-radius: 4px;")
+        self.cfg_node_input.setFixedHeight(40)
         self.cfg_account_input = QLineEdit()
         self.cfg_account_input.setPlaceholderText("账号 (首次使用会自动注册)")
         self.cfg_account_input.setStyleSheet("background-color: #2b2b2b; color: white; padding: 10px; border-radius: 4px;")
+        self.cfg_account_input.setFixedHeight(40)
         self.cfg_password_input = QLineEdit()
         self.cfg_password_input.setEchoMode(QLineEdit.EchoMode.Password)
         self.cfg_password_input.setPlaceholderText("密码")
         self.cfg_password_input.setStyleSheet("background-color: #2b2b2b; color: white; padding: 10px; border-radius: 4px;")
+        self.cfg_password_input.setFixedHeight(40)
         
         cc_p = os.path.join(ROOT, "client_config.json")
         if os.path.exists(cc_p):
@@ -225,17 +270,31 @@ class MainWindow(QMainWindow):
         btn_bind_identity = QPushButton("登录并生成节点身份")
         btn_bind_identity.setStyleSheet("background-color: #34c759; color: white; padding: 8px 16px; border-radius: 4px; font-weight: bold;")
         btn_bind_identity.clicked.connect(self._bind_identity)
+        account_layout.addWidget(self.cfg_server_input)
+        account_layout.addWidget(self.cfg_node_input)
+        account_layout.addWidget(self.cfg_account_input)
+        account_layout.addWidget(self.cfg_password_input)
+        account_layout.addWidget(btn_bind_identity)
+        account_layout.addStretch(1)
         btn_save_cfg = QPushButton("保存配置")
         btn_save_cfg.setStyleSheet("background-color: #4a90e2; color: white; padding: 8px 16px; border-radius: 4px; font-weight: bold;")
         btn_save_cfg.clicked.connect(self._save_config)
 
+        model_layout.addWidget(cfg_title)
+        model_layout.addWidget(self.cfg_key_input)
+        model_layout.addWidget(self.cfg_url_input)
+        model_layout.addWidget(self.cfg_model_input)
+        model_layout.addWidget(btn_save_cfg)
+
         # -- 区块 2：系统行为 --
         sys_title = QLabel("系统行为")
         sys_title.setStyleSheet("color: #fff; font-size: 18px; font-weight: bold; margin-top: 20px;")
-        self.chk_autostart = QCheckBox("开机自动启动 SASES 启动器")
-        self.chk_autostart.setStyleSheet("color: #ddd; font-size: 14px;")
+        self.chk_autostart = QPushButton()
+        self.chk_autostart.setCheckable(True)
+        self.chk_autostart.setFixedHeight(36)
         self.chk_autostart.setChecked(self._get_autostart_status())
-        self.chk_autostart.stateChanged.connect(self._toggle_autostart)
+        self.chk_autostart.toggled.connect(self._toggle_autostart)
+        self._render_autostart(self.chk_autostart.isChecked())
 
         # -- 区块 3：维护工具 --
         tool_title = QLabel("维护与诊断")
@@ -250,20 +309,10 @@ class MainWindow(QMainWindow):
         btn_do_diag.clicked.connect(self._export_diag)
 
         # 组装设置页
-        settings_layout.addWidget(cfg_title)
-        settings_layout.addWidget(self.cfg_key_input)
-        settings_layout.addWidget(self.cfg_url_input)
-        settings_layout.addWidget(self.cfg_model_input)
-        settings_layout.addWidget(self.cfg_server_input)
-        settings_layout.addWidget(self.cfg_node_input)
-        settings_layout.addWidget(self.cfg_account_input)
-        settings_layout.addWidget(self.cfg_password_input)
         
         link_label = QLabel('<a href="https://platform.deepseek.com/api_keys" style="color: #4a90e2; text-decoration: none;">👉 点击这里去 DeepSeek 官网获取 API Key</a>')
         link_label.setOpenExternalLinks(True)
-        settings_layout.addWidget(link_label)
-        settings_layout.addWidget(btn_bind_identity)
-        settings_layout.addWidget(btn_save_cfg)
+        model_layout.addWidget(link_label)
 
         settings_layout.addWidget(sys_title)
         settings_layout.addWidget(self.chk_autostart)
@@ -280,8 +329,6 @@ class MainWindow(QMainWindow):
         p_set_layout.setContentsMargins(0, 0, 0, 0)
         p_set_layout.addWidget(settings_scroll)
 
-        self.stacked_widget.addWidget(page_log)
-        self.stacked_widget.addWidget(page_settings)
         
         # ===== 卡密页面（第三页） =====
         self.page_license = QWidget()
@@ -316,7 +363,13 @@ class MainWindow(QMainWindow):
         license_layout.addWidget(self.lbl_license_status)
         
         license_layout.addStretch()
+        # ==============================
+        # 固定页面顺序：日志 / 模型 / 账号 / 卡密 / 设置
+        self.stacked_widget.addWidget(page_log)
+        self.stacked_widget.addWidget(page_model)
+        self.stacked_widget.addWidget(page_account)
         self.stacked_widget.addWidget(self.page_license)
+        self.stacked_widget.addWidget(page_settings)
         # ==============================
         
         # ========== 底部操作区（保留大圆按钮） ==========
@@ -357,8 +410,16 @@ class MainWindow(QMainWindow):
         except Exception:
             return False
 
+    def _render_autostart(self, enabled: bool):
+        if enabled:
+            self.chk_autostart.setText("开机自启：已开启")
+            self.chk_autostart.setStyleSheet("background-color: #34c759; color: white; border: none; border-radius: 6px; padding: 0 14px; font-weight: bold;")
+        else:
+            self.chk_autostart.setText("开机自启：已关闭")
+            self.chk_autostart.setStyleSheet("background-color: #3c3f41; color: #dddddd; border: none; border-radius: 6px; padding: 0 14px; font-weight: bold;")
+
     def _toggle_autostart(self, state):
-        enable = (state == Qt.CheckState.Checked.value)
+        enable = bool(state)
         try:
             key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run", 0, winreg.KEY_SET_VALUE)
             if enable:
@@ -376,6 +437,7 @@ class MainWindow(QMainWindow):
         except Exception as e:
             QMessageBox.warning(self, "错误", f"修改开机启动失败: {e}")
             self.chk_autostart.setChecked(not enable)
+        self._render_autostart(enable)
 
     def _save_config(self):
         key = self.cfg_key_input.text().strip()

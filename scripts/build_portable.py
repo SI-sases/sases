@@ -31,6 +31,8 @@ EXCLUDE_DIRS = {
     ".git",
     "build",
     "dist",
+    "dist-debug",
+    "build-debug",
     "downloads",
     "_ui_shots",
     ".backups",
