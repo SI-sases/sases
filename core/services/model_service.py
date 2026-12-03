@@ -154,3 +154,27 @@ def parse_capabilities(model_config) -> dict:
         return result
     except Exception:
         return DEFAULT_CAPABILITIES.copy()
+
+
+def ensure_env_model(user_id: int) -> None:
+    """Import the launcher .env key once so web model management sees it."""
+    import os
+    key = str(os.environ.get("DEEPSEEK_API_KEY") or "").strip()
+    if not key or key.startswith("sk-dummy"):
+        return
+    provider = "deepseek"
+    encrypted = encrypt_api_key(key)
+    with db_cursor(commit=True) as cur:
+        cur.execute("SELECT id FROM model_configs WHERE user_id=? AND name=? LIMIT 1",
+                    (int(user_id), "启动器配置"))
+        row = cur.fetchone()
+        if row:
+            cur.execute("UPDATE model_configs SET api_key_encrypted=?, provider=? WHERE id=?",
+                        (encrypted, provider, row["id"]))
+        else:
+            cur.execute(
+                "INSERT INTO model_configs (id,user_id,model_type,name,provider,api_key_encrypted,capabilities) "
+                "VALUES (?,?,?,?,?,?,?)",
+                (generate_model_id("sases_api"), int(user_id), "api", "启动器配置",
+                 provider, encrypted, json.dumps(PROVIDER_CAPABILITIES.get(provider, DEFAULT_CAPABILITIES.copy()), ensure_ascii=False)),
+            )

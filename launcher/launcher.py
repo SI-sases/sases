@@ -161,6 +161,11 @@ def main():
     
     w = MainWindow()
     w.show()
+    try:
+        import pyi_splash
+        pyi_splash.close()
+    except Exception:
+        pass
     sys.exit(app.exec())
 
 if __name__ == '__main__':

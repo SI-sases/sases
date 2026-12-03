@@ -87,6 +87,10 @@ async def test_model(model_id: str, user_id: int = Depends(get_current_user)):
 
 @router.get("/list")
 async def list_models(user_id: int = Depends(get_current_user)):
+    try:
+        model_service.ensure_env_model(user_id)
+    except Exception:
+        pass
     models = model_service.get_user_models(user_id)
     return {"models": models}
 

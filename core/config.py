@@ -20,7 +20,7 @@ def _get_db_api_key():
         pass
     return ""
 
-DEEPSEEK_API_KEY = os.environ.get("DEEPSEEK_API_KEY") or _get_db_api_key() or "sk-dummy-key-for-startup"
+DEEPSEEK_API_KEY = _get_db_api_key() or os.environ.get("DEEPSEEK_API_KEY") or "sk-dummy-key-for-startup"
 DEEPSEEK_BASE_URL = os.environ.get("DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1")
 MODEL_NAME = os.environ.get("MODEL_NAME", "deepseek-v4-flash")
 
