@@ -176,3 +176,15 @@ def release_ready(zip_path: str) -> dict:
         return {"ok": False, "reason": "package hash mismatch", "run_id": run["id"],
                 "evidence_sha256": ev.get("sha256"), "zip_sha256": sha}
     return {"ok": True, "run_id": run["id"], "zip_sha256": sha}
+
+
+def recent_success(since_epoch: float) -> dict | None:
+    run = latest_succeeded()
+    if not run:
+        return None
+    try:
+        from datetime import datetime
+        ts = datetime.strptime(str(run.get("updated_at") or ""), "%Y-%m-%dT%H:%M:%S").timestamp()
+        return run if ts >= float(since_epoch) - 2 else None
+    except Exception:
+        return None

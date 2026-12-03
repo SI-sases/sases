@@ -779,6 +779,8 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
                         shutil.copy2(_bp, _bak)
                     except Exception:
                         _bak = None
+            import time as _time_mod
+            _tool_started = _time_mod.time()
             try:
                 r = await tool_gateway.invoke_tool_async(name, args)
                 ok = bool(getattr(r, "success", False))
@@ -791,6 +793,18 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
                 except Exception:
                     pass
             used.append({"step": step, "tool": name, "args": args, "ok": ok})
+            if name in ("run_command", "shell", "bash", "terminal") and isinstance(args, dict):
+                _cmd = str(args.get("command") or args.get("cmd") or "")
+                if any(_x in _cmd for _x in ("build_portable", "pyinstaller", "build_and_verify")):
+                    try:
+                        from . import engineering_service as _eng
+                        if not _eng.recent_success(_tool_started):
+                            ok = False
+                            text = ("[engineering gate] build command did not produce a successful "
+                                    "engineering run newer than this command. Use build_and_verify.py.")
+                    except Exception as _eng_exc:
+                        ok = False
+                        text = "[engineering gate] " + str(_eng_exc)
             if name == "subagent":
                 _subagent_calls += 1
                 try:
