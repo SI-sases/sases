@@ -28,16 +28,21 @@ class MemoryBody(BaseModel):
     value: str
     scope: str = "global"
     session_id: int | None = None
+    device_id: str | None = None
+    agent_id: str | None = None
 
 
 @router.get("")
 def list_memory(
     scope: str = Query("global"),
     session_id: int | None = Query(None),
+    device_id: str | None = Query(None),
+    agent_id: str | None = Query(None),
     user_id: int = Depends(_user),
 ):
     try:
-        return {"entries": memory_service.list_memory(user_id, scope, session_id)}
+        return {"entries": memory_service.list_memory(
+            user_id, scope, session_id, device_id=device_id, agent_id=agent_id)}
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
@@ -45,7 +50,9 @@ def list_memory(
 @router.post("")
 def set_memory(body: MemoryBody, user_id: int = Depends(_user)):
     try:
-        return memory_service.set_memory(user_id, body.key, body.value, body.scope, body.session_id)
+        return memory_service.set_memory(
+            user_id, body.key, body.value, body.scope, body.session_id,
+            device_id=body.device_id, agent_id=body.agent_id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 

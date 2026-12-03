@@ -5,7 +5,12 @@ import time
 
 from core.db import db_cursor
 
-SCOPES = {"global", "session"}
+SCOPES = {"global", "session", "device", "agent"}
+
+
+def _device_id() -> str:
+    import os
+    return str(os.environ.get("SASES_NODE_ID") or "").strip()
 
 
 def ensure_schema() -> None:
@@ -25,18 +30,35 @@ def ensure_schema() -> None:
             )
             """
         )
+        cols = {r[1] for r in cur.execute("PRAGMA table_info(memory_entries)")}
+        for name in ("device_id", "agent_id"):
+            if name not in cols:
+                cur.execute(f"ALTER TABLE memory_entries ADD COLUMN {name} TEXT NOT NULL DEFAULT ''")
 
 
 def _now() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%S")
 
 
-def list_memory(user_id: int, scope: str = "global", session_id: int | None = None) -> list[dict]:
+def list_memory(user_id: int, scope: str = "global", session_id: int | None = None,
+                device_id: str | None = None, agent_id: str | None = None) -> list[dict]:
     ensure_schema()
     if scope not in SCOPES:
         raise ValueError("invalid scope")
+    dev = (device_id if device_id is not None else _device_id())
     with db_cursor() as cur:
-        if scope == "session":
+        if scope == "device":
+            cur.execute(
+                "SELECT id,scope,session_id,key,value,created_at,updated_at FROM memory_entries "
+                "WHERE scope='device' AND device_id=? ORDER BY updated_at DESC", (dev,),
+            )
+        elif scope == "agent":
+            cur.execute(
+                "SELECT id,scope,session_id,key,value,created_at,updated_at FROM memory_entries "
+                "WHERE user_id=? AND scope='agent' AND agent_id=? ORDER BY updated_at DESC",
+                (user_id, agent_id or ""),
+            )
+        elif scope == "session":
             cur.execute(
                 "SELECT id,scope,session_id,key,value,created_at,updated_at FROM memory_entries "
                 "WHERE user_id=? AND scope='session' AND session_id=? ORDER BY updated_at DESC",
@@ -57,24 +79,30 @@ def list_memory(user_id: int, scope: str = "global", session_id: int | None = No
 
 
 def set_memory(user_id: int, key: str, value: str, scope: str = "global",
-               session_id: int | None = None) -> dict:
+               session_id: int | None = None, device_id: str | None = None,
+               agent_id: str | None = None) -> dict:
     ensure_schema()
     if scope not in SCOPES:
         raise ValueError("invalid scope")
     if scope == "session" and not session_id:
         raise ValueError("session_id required")
+    if scope in ("device", "agent") and not (device_id or agent_id or _device_id()):
+        raise ValueError("device_id or agent_id required")
     now = _now()
+    owner_id = 0 if scope == "device" else user_id
+    dev = device_id if device_id is not None else _device_id()
     with db_cursor(commit=True) as cur:
         cur.execute(
-            "INSERT INTO memory_entries(user_id,scope,session_id,key,value,created_at,updated_at) "
-            "VALUES (?,?,?,?,?,?,?) "
-            "ON CONFLICT(user_id,scope,session_id,key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
-            (user_id, scope, session_id if scope == "session" else 0, key, value, now, now),
+            "INSERT INTO memory_entries(user_id,scope,session_id,key,value,created_at,updated_at,device_id,agent_id) "
+            "VALUES (?,?,?,?,?,?,?,?,?) "
+            "ON CONFLICT(user_id,scope,session_id,key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at, device_id=excluded.device_id, agent_id=excluded.agent_id",
+            (owner_id, scope, session_id if scope == "session" else 0, key, value, now, now,
+             dev, agent_id or ""),
         )
         cur.execute(
             "SELECT id,scope,session_id,key,value,created_at,updated_at FROM memory_entries "
-            "WHERE user_id=? AND scope=? AND session_id=? AND key=?",
-            (user_id, scope, session_id if scope == "session" else 0, key),
+            "WHERE user_id=? AND scope=? AND session_id=? AND key=? AND device_id=? AND agent_id=?",
+            (owner_id, scope, session_id if scope == "session" else 0, key, dev, agent_id or ""),
         )
         r = cur.fetchone()
     return {"id": r[0], "scope": r[1], "session_id": r[2], "key": r[3],
@@ -111,9 +139,13 @@ def summarize_work_logs(user_id: int, hours: int = 6) -> int:
     return int(set_memory(user_id, "work_summary", value)["id"])
 
 
-def prompt_for(user_id: int, session_id: int | None = None, max_chars: int = 2000) -> str:
-    """Bounded prompt block for global and current-session memory."""
-    items = list_memory(user_id, "global")
+def prompt_for(user_id: int, session_id: int | None = None, max_chars: int = 2000,
+               device_id: str | None = None, agent_id: str | None = None) -> str:
+    """Bounded prompt block: device main + user global + session + optional agent."""
+    items = list_memory(user_id, "device", device_id=device_id)
+    items += list_memory(user_id, "global")
+    if agent_id:
+        items += list_memory(user_id, "agent", agent_id=agent_id)
     if session_id:
         items += list_memory(user_id, "session", session_id)
     if not items:
