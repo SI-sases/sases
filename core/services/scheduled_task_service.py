@@ -303,7 +303,7 @@ async def _execute_task_core(task):
                 cur.execute("UPDATE scheduled_tasks SET failure_count=failure_count+1, "
                             "next_run_at=?, updated_at=? WHERE id=?",
                             (_backoff_next(task.get('failure_count') or 0), datetime.now().isoformat(), task_id))
-            return {'ok': False, 'error': 'loop_failed: ' + str(gw.get('status') or gw.get('error'))}
+            return {'ok': False, 'error': 'loop_failed: ' + str(gw.get('status') or '') + ' ' + str(gw.get('error') or '')}
 
         next_run = _compute_next_run(task['cron_expr'], task.get('timezone') or 'Asia/Shanghai')
         now = datetime.now().isoformat()
