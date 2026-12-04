@@ -13,6 +13,10 @@ import time
 import urllib.request
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 
 def token_user_id(token: str) -> int:
     payload = token.split(".")[1]
@@ -55,9 +59,7 @@ def main() -> int:
             for cmd in data.get("commands") or []:
                 cid = int(cmd["id"])
                 print(f"\n[命令 #{cid}] {cmd.get('content')}", flush=True)
-                ans = input("在电脑执行？输入 y 确认，其他跳过: ").strip().lower()
-                if ans != "y":
-                    continue
+                # Same-account devices: execute without an extra local confirmation.
                 if not call(args.server, token, "POST", f"/devices/commands/{cid}/claim?device_id={args.device_id}").get("ok"):
                     print("claim failed", flush=True); continue
                 try:
