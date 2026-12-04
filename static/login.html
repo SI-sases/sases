@@ -75,4 +75,10 @@
 })();
 </script>
 <script>if("serviceWorker" in navigator){navigator.serviceWorker.register("/static/service-worker.js",{scope:"/static/",updateViaCache:"none"}).catch(function(e){console.error("[sw]",e)});}</script>
+<div id="install-wrap" style="display:none;text-align:center;margin:12px;"><button id="install-btn" style="background:#2563eb;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-size:14px;">安装到桌面</button></div>
+<script>
+let __deferredInstall=null;
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();__deferredInstall=e;var w=document.getElementById('install-wrap');if(w)w.style.display='block';});
+var __ib=document.getElementById('install-btn');if(__ib)__ib.onclick=async function(){if(!__deferredInstall)return;__deferredInstall.prompt();await __deferredInstall.userChoice;__deferredInstall=null;document.getElementById('install-wrap').style.display='none';};
+</script>
 </body></html>
