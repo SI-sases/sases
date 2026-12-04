@@ -33,7 +33,7 @@
   <!-- 拼音库,用于智能体列表分组 -->
   <script defer src="/static/modules/pinyin-pro.js"></script>
 <script defer src="/static/modules/qrcode.min.js"></script>
-<link rel="modulepreload" href="/static/modules/main.js?v=20261222">
+<link rel="modulepreload" href="/static/modules/main.js?v=20261204b">
 
 </head>
 <body>
@@ -43,7 +43,7 @@
   var timer = setInterval(function () {
     if (document.getElementById('view-login')) {
       clearInterval(timer);
-      import('/static/modules/main.js?v=20261222').then(function () {
+      import('/static/modules/main.js?v=20261204b').then(function () {
         document.dispatchEvent(new Event('DOMContentLoaded', { bubbles: true }));
       }).catch(function (e) { console.error('[boot]', e); });
     } else if (++tries > 100) {
