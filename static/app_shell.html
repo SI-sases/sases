@@ -1,0 +1,35 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>SASES</title><style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f5f7fa;color:#1a1f36}
+header{height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;background:#fff;border-bottom:1px solid #e5e7eb;position:sticky;top:0;z-index:2}
+header h1{font-size:17px;margin:0}button{border:0;background:#2563eb;color:#fff;border-radius:8px;padding:8px 12px;font-size:14px}
+#list{padding:8px 0}.item{background:#fff;margin:8px 12px;border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:center}
+.avatar{width:44px;height:44px;border-radius:10px;background:#2563eb;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600}
+.meta{flex:1;min-width:0}.name{font-weight:600;font-size:15px}.last{color:#6b7280;font-size:13px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+nav{position:fixed;bottom:0;left:0;right:0;height:56px;background:#fff;border-top:1px solid #e5e7eb;display:flex;justify-content:space-around;align-items:center;font-size:12px;color:#6b7280}
+nav b{color:#2563eb}.empty{text-align:center;color:#9ca3af;padding:40px 16px}
+#chat{display:none;position:fixed;inset:0;background:#f5f7fa;z-index:5;flex-direction:column}#chat.show{display:flex}
+#chat header{justify-content:flex-start;gap:10px}#msgs{flex:1;overflow:auto;padding:12px}
+.msg{max-width:80%;margin:8px 0;padding:9px 12px;border-radius:12px;background:#fff;white-space:pre-wrap;word-break:break-word}
+.msg.me{margin-left:auto;background:#2563eb;color:#fff}.compose{display:flex;gap:8px;padding:8px;background:#fff;border-top:1px solid #e5e7eb}
+.compose input{flex:1;border:1px solid #d1d5db;border-radius:8px;padding:10px;font-size:15px}
+</style></head><body>
+<header><h1>消息</h1><button id="logout">退出</button></header>
+<div id="list"><div class="empty">加载中...</div></div>
+<nav><span><b>消息</b></span><span>智能体</span><span>发现</span><span>我的</span></nav>
+<div id="chat"><header><button id="back">返回</button><h1 id="chat-title">会话</h1></header><div id="msgs"></div><div class="compose"><input id="input" placeholder="输入消息..."><button id="send">发送</button></div></div>
+<script>
+const token=localStorage.getItem('sases_token');
+if(!token) location.href='/static/login.html';
+const $=id=>document.getElementById(id);
+$('logout').onclick=()=>{localStorage.clear();location.href='/static/login.html';};
+let cid=null;
+function esc(s){return String(s||'').replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));}
+async function api(path,opt){const r=await fetch(path,Object.assign({headers:{Authorization:'Bearer '+token}},opt||{}));if(r.status===401){localStorage.clear();location.href='/static/login.html';throw new Error('401');}return r.json();}
+async function load(){const list=$('list');try{const d=await api('/messages/conversations');const items=d.conversations||[];if(!items.length){list.innerHTML='<div class="empty">暂无会话</div>';return;}list.innerHTML=items.map(c=>{const name=esc(c.title||c.friend_name||'会话');const last=esc((c.last_message||'').slice(0,60));return '<div class="item" data-id="'+(c.id||'')+'"><div class="avatar">'+name.slice(0,1).toUpperCase()+'</div><div class="meta"><div class="name">'+name+'</div><div class="last">'+last+'</div></div></div>';}).join('');list.querySelectorAll('.item').forEach(el=>el.onclick=()=>openChat(el.dataset.id,el.querySelector('.name').textContent));}catch(e){list.innerHTML='<div class="empty">网络错误: '+esc(e.message)+'</div>';}}
+async function openChat(id,title){cid=id;$('chat-title').textContent=title;$('chat').classList.add('show');$('msgs').innerHTML='加载中...';try{const d=await api('/messages/conversations/'+id+'/messages');const arr=d.messages||[];$('msgs').innerHTML=arr.map(m=>'<div class="msg '+(m.sender==='user'?'me':'')+'">'+esc(m.content)+'</div>').join('');$('msgs').scrollTop=$('msgs').scrollHeight;}catch(e){$('msgs').textContent='加载失败: '+e.message;}}
+$('back').onclick=()=>{$('chat').classList.remove('show');cid=null;};
+$('send').onclick=async()=>{const text=$('input').value.trim();if(!text||!cid)return;$('input').value='';try{await api('/messages/send',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({conversation_id:Number(cid),content:text})});const d=await api('/messages/conversations/'+cid+'/messages');$('msgs').innerHTML=(d.messages||[]).map(m=>'<div class="msg '+(m.sender==='user'?'me':'')+'">'+esc(m.content)+'</div>').join('');$('msgs').scrollTop=$('msgs').scrollHeight;}catch(e){alert('发送失败: '+e.message);}};
+$('input').addEventListener('keypress',e=>{if(e.key==='Enter')$('send').click();});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/static/service-worker.js',{scope:'/static/',updateViaCache:'none'}).catch(()=>{});
+load();
+</script></body></html>

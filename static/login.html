@@ -67,9 +67,10 @@
       localStorage.setItem('sases_username',d.username||u.value.trim());
       localStorage.setItem('sases_user_id',d.user_id||'');
       localStorage.setItem('sases_sas_id',d.sases_id||'');
-      location.href='/static/app.html';
+      location.href='/static/app_shell.html';
     }catch(e){status.textContent='网络错误: '+e.message;}
   });
 })();
 </script>
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("/static/service-worker.js",{scope:"/static/",updateViaCache:"none"}).catch(function(e){console.error("[sw]",e)});}</script>
 </body></html>

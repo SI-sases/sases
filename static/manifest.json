@@ -2,7 +2,7 @@
   "name": "SASES",
   "short_name": "SASES",
   "description": "SASES AI 智能体生态",
-  "start_url": "/static/index.html",
+  "start_url": "/static/login.html",
   "scope": "/static/",
   "display": "standalone",
   "background_color": "#f5f5f5",
