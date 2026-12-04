@@ -1,10 +1,11 @@
 """Read-only telemetry API."""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Header
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
 from pydantic import BaseModel
 from core.auth_service import SECRET_KEY
 from core.services import telemetry_service
+from core.api_routes.node_routes import _manifest_node
 
 router = APIRouter(prefix="/telemetry", tags=["telemetry"])
 security = HTTPBearer(auto_error=False)
@@ -30,3 +31,13 @@ def add_event(body: EventBody, user_id: int = Depends(_user)):
 @router.get("/events")
 def list_events(device_id: str | None = None, limit: int = 50, user_id: int = Depends(_user)):
     return {"events": telemetry_service.list_events(user_id, device_id, limit)}
+
+
+@router.post("/agent-event")
+def agent_event(body: EventBody, x_sases_node_manifest: str | None = Header(default=None, alias="X-SASES-Node-Manifest")):
+    payload, node = _manifest_node(x_sases_node_manifest)
+    try:
+        return {"id": telemetry_service.record(int(node["user_id"]), body.device_id or node.get("node_id", ""),
+                                               body.event_type, body.severity, body.payload)}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))

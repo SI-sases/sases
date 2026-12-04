@@ -74,6 +74,19 @@ def _event(identity: dict, event_type: str, message: str = "", payload: dict | N
         pass
 
 
+def _telemetry(identity: dict, event_type: str, severity: str = "info", payload: dict | None = None) -> None:
+    try:
+        _HTTP.post(
+            BASE_URL + "/telemetry/agent-event",
+            headers=_headers(identity),
+            json={"event_type": event_type, "device_id": identity.get("node_id"),
+                  "severity": severity, "payload": payload or {}},
+            timeout=8,
+        )
+    except Exception:
+        pass
+
+
 def _version() -> dict:
     try:
         resp = _HTTP.get(LOCAL_BASE_URL + "/version", timeout=5)
@@ -287,6 +300,7 @@ def main() -> int:
                 identity = _identity()
                 if not _announced:
                     _event(identity, "agent_started", "client_ops_agent polling")
+                    _telemetry(identity, "agent_started")
                     _announced = True
                 response = _HTTP.post(
                     BASE_URL + "/client/ops/claim",
@@ -311,6 +325,7 @@ def main() -> int:
                     ).raise_for_status()
                     print(f"[ops] {operation['id']} {operation['action']} -> {status}", flush=True)
                     _event(identity, "operation_" + status, operation["action"], {"id": operation["id"]})
+                    _telemetry(identity, "operation_" + status, "info" if status == "done" else "error", {"id": operation["id"], "action": operation["action"]})
                 control = _HTTP.post(
                     BASE_URL + "/control/claim",
                     headers=_headers(identity),
@@ -333,6 +348,7 @@ def main() -> int:
                             timeout=20,
                         )
                         _event(identity, "control_" + status, command["action"], {"id": command["id"]})
+                        _telemetry(identity, "control_" + status, "info" if status == "done" else "error", {"id": command["id"], "action": command["action"]})
                         print(f"[control] {command['id']} {command['action']} -> {status}", flush=True)
             except Exception as exc:
                 text = str(exc)
