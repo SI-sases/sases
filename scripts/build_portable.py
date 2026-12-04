@@ -139,10 +139,10 @@ def _verify(zip_path: str) -> None:
     print(f"[portable] verified {len(names)} files")
 
 
-def build(root: str, out: str, stage: str, embed: str) -> None:
+def build(root: str, out: str, stage: str, embed: str, launcher_exe: str = "") -> None:
     if not os.path.isdir(embed):
         raise SystemExit(f"python-embed not found: {embed}")
-    launcher_exe = os.path.join(root, "launcher", "dist", "SASES启动器.exe")
+    launcher_exe = launcher_exe or os.path.join(root, "launcher", "dist", "SASES启动器.exe")
     if not os.path.isfile(launcher_exe):
         raise SystemExit("SASES启动器.exe missing; run build_launcher_exe.py first")
 
@@ -197,8 +197,9 @@ def main() -> int:
     parser.add_argument("--out", default=DEFAULT_OUT)
     parser.add_argument("--stage", default=DEFAULT_STAGE)
     parser.add_argument("--python-embed", default=DEFAULT_EMBED)
+    parser.add_argument("--launcher-exe", default="")
     args = parser.parse_args()
-    build(os.path.abspath(args.root), os.path.abspath(args.out), os.path.abspath(args.stage), os.path.abspath(args.python_embed))
+    build(os.path.abspath(args.root), os.path.abspath(args.out), os.path.abspath(args.stage), os.path.abspath(args.python_embed), os.path.abspath(args.launcher_exe) if args.launcher_exe else "")
     return 0
 
 
