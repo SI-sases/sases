@@ -32,7 +32,12 @@ let cid=null;
 function esc(s){return String(s||'').replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));}
 async function api(path,opt){const r=await fetch(path,Object.assign({headers:{Authorization:'Bearer '+token}},opt||{}));if(r.status===401){localStorage.clear();location.href='/static/login.html';throw new Error('401');}return r.json();}
 async function load(){const list=$('list');try{const d=await api('/messages/conversations');const items=d.conversations||[];if(!items.length){list.innerHTML='<div class="empty">暂无会话</div>';return;}list.innerHTML=items.map(c=>{const name=esc(c.title||c.friend_name||'会话');const last=esc((c.last_message||'').slice(0,60));return '<div class="item" data-id="'+(c.id||'')+'"><div class="avatar">'+name.slice(0,1).toUpperCase()+'</div><div class="meta"><div class="name">'+name+'</div><div class="last">'+last+'</div></div></div>';}).join('');list.querySelectorAll('.item').forEach(el=>el.onclick=()=>openChat(el.dataset.id,el.querySelector('.name').textContent));}catch(e){list.innerHTML='<div class="empty">网络错误: '+esc(e.message)+'</div>';}}
-async function openChat(id,title){cid=id;$('chat-title').textContent=title;$('chat').classList.add('show');$('msgs').innerHTML='加载中...';try{const d=await api('/messages/conversations/'+id+'/messages');const arr=d.messages||[];$('msgs').innerHTML=arr.map(m=>'<div class="msg '+(m.sender==='user'?'me':'')+'">'+esc(m.content)+'</div>').join('');$('msgs').scrollTop=$('msgs').scrollHeight;}catch(e){$('msgs').textContent='加载失败: '+e.message;}}
+
+function attachmentsHtml(m){try{let a=m.attachments;if(!a)return '';if(typeof a==='string')a=JSON.parse(a);if(!Array.isArray(a))return '';return a.map(function(x){return '<div><a href="#" class="att" data-id="'+esc(x.file_id)+'">📎 '+esc(x.original_name||'附件')+'</a></div>';}).join('');}catch(e){return '';}}
+function bindAtts(){document.querySelectorAll('.att').forEach(function(a){a.onclick=async function(ev){ev.preventDefault();try{const r=await fetch('/upload/attachments/'+a.dataset.id,{headers:{Authorization:'Bearer '+token}});if(!r.ok)throw new Error('HTTP '+r.status);const b=await r.blob();const u=URL.createObjectURL(b);window.open(u,'_blank');}catch(e){alert('附件打开失败: '+e.message);}};});}
+function paint(arr){$('msgs').innerHTML=(arr||[]).map(function(m){return '<div class="msg '+(m.sender==='user'?'me':'')+'">'+esc(m.content)+attachmentsHtml(m)+'</div>';}).join('');bindAtts();$('msgs').scrollTop=$('msgs').scrollHeight;}
+
+async function openChat(id,title){cid=id;$('chat-title').textContent=title;$('chat').classList.add('show');$('msgs').innerHTML='加载中...';try{const d=await api('/messages/conversations/'+id+'/messages');const arr=d.messages||[];paint(arr);}catch(e){$('msgs').textContent='加载失败: '+e.message;}}
 $('back').onclick=()=>{$('chat').classList.remove('show');cid=null;};
 
 $('attach').onclick=()=>$('file').click();
@@ -54,7 +59,7 @@ $('file').onchange=async()=>{
  reader.readAsDataURL(f);
 };
 
-$('send').onclick=async()=>{const text=$('input').value.trim();if(!text||!cid)return;$('input').value='';try{await api('/messages/send',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({conversation_id:Number(cid),content:text})});const d=await api('/messages/conversations/'+cid+'/messages');$('msgs').innerHTML=(d.messages||[]).map(m=>'<div class="msg '+(m.sender==='user'?'me':'')+'">'+esc(m.content)+'</div>').join('');$('msgs').scrollTop=$('msgs').scrollHeight;}catch(e){alert('发送失败: '+e.message);}};
+$('send').onclick=async()=>{const text=$('input').value.trim();if(!text||!cid)return;$('input').value='';try{await api('/messages/send',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({conversation_id:Number(cid),content:text})});const d=await api('/messages/conversations/'+cid+'/messages');paint(d.messages);}catch(e){alert('发送失败: '+e.message);}};
 $('input').addEventListener('keypress',e=>{if(e.key==='Enter')$('send').click();});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/static/service-worker.js',{scope:'/static/',updateViaCache:'none'}).catch(()=>{});
 
