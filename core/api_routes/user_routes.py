@@ -25,7 +25,7 @@ async def get_user_card(sases_id: str):
     """公开名片页：根据 sases_id 返回用户名、handle、display_name。"""
     with db_cursor() as cur:
         from ..services import identity_avatars
-        identity_avatars.ensure(cur)
+        identity_avatars.ensure(cur.connection)
         cur.execute(
             "SELECT u.sases_id, u.handle, u.display_name, "
             "(SELECT url FROM identity_avatars a WHERE a.identity_type='user' AND a.identity_id=u.id) AS avatar_url "

@@ -293,7 +293,7 @@ def list_group_members(group_id: int):
     """获取群成员列表，包括用户和智能体"""
     with db_cursor() as cur:
         from . import identity_avatars
-        identity_avatars.ensure(cur)
+        identity_avatars.ensure(cur.connection)
         cur.execute("""
             SELECT gm.user_id, gm.agent_id, gm.role,
                    COALESCE(u.username, mc.name) as display_name,
