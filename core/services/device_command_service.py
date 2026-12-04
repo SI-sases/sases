@@ -1,0 +1,91 @@
+"""Cross-device command channel: register devices, queue commands, return results."""
+from __future__ import annotations
+from datetime import datetime
+from ..db import db_cursor
+
+
+def ensure_schema():
+    with db_cursor(commit=True) as cur:
+        cur.execute("""CREATE TABLE IF NOT EXISTS user_devices (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            device_id TEXT NOT NULL,
+            name TEXT,
+            device_type TEXT DEFAULT 'desktop',
+            online INTEGER DEFAULT 1,
+            last_seen TEXT,
+            UNIQUE(user_id, device_id))""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS device_commands (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            source_device TEXT,
+            target_device TEXT NOT NULL,
+            content TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending',
+            result TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL)""")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_device_cmd_target ON device_commands(user_id,target_device,status)")
+
+
+def register(user_id: int, device_id: str, name: str = "", device_type: str = "desktop") -> dict:
+    ensure_schema()
+    now = datetime.now().isoformat()
+    with db_cursor(commit=True) as cur:
+        cur.execute("""INSERT INTO user_devices(user_id,device_id,name,device_type,online,last_seen)
+                       VALUES(?,?,?,?,1,?)
+                       ON CONFLICT(user_id,device_id) DO UPDATE SET name=excluded.name,
+                       device_type=excluded.device_type,online=1,last_seen=excluded.last_seen""",
+                    (int(user_id), str(device_id), name or device_id, device_type, now))
+    return {"device_id": device_id, "name": name or device_id, "device_type": device_type, "online": True}
+
+
+def list_devices(user_id: int) -> list[dict]:
+    ensure_schema()
+    with db_cursor() as cur:
+        cur.execute("SELECT device_id,name,device_type,online,last_seen FROM user_devices WHERE user_id=? ORDER BY last_seen DESC", (int(user_id),))
+        return [dict(r) for r in cur.fetchall()]
+
+
+def add_command(user_id: int, target_device: str, content: str, source_device: str = "") -> dict:
+    ensure_schema()
+    now = datetime.now().isoformat()
+    with db_cursor(commit=True) as cur:
+        cur.execute("INSERT INTO device_commands(user_id,source_device,target_device,content,status,created_at,updated_at) "
+                    "VALUES(?,?,?,?,'pending',?,?)",
+                    (int(user_id), source_device, target_device, content, now, now))
+        cid = cur.lastrowid
+    return {"id": cid, "target_device": target_device, "content": content, "status": "pending", "created_at": now}
+
+
+def list_commands(user_id: int, target_device: str = "", status: str = "") -> list[dict]:
+    ensure_schema()
+    sql = "SELECT id,source_device,target_device,content,status,result,created_at,updated_at FROM device_commands WHERE user_id=?"
+    args = [int(user_id)]
+    if target_device:
+        sql += " AND target_device=?"; args.append(target_device)
+    if status:
+        sql += " AND status=?"; args.append(status)
+    sql += " ORDER BY id ASC LIMIT 100"
+    with db_cursor() as cur:
+        cur.execute(sql, args)
+        return [dict(r) for r in cur.fetchall()]
+
+
+def claim(user_id: int, command_id: int, device_id: str) -> bool:
+    ensure_schema()
+    now = datetime.now().isoformat()
+    with db_cursor(commit=True) as cur:
+        cur.execute("UPDATE device_commands SET status='running',updated_at=? "
+                    "WHERE id=? AND user_id=? AND target_device=? AND status='pending'",
+                    (now, int(command_id), int(user_id), device_id))
+        return cur.rowcount > 0
+
+
+def finish(user_id: int, command_id: int, status: str, result: str) -> bool:
+    ensure_schema()
+    now = datetime.now().isoformat()
+    with db_cursor(commit=True) as cur:
+        cur.execute("UPDATE device_commands SET status=?,result=?,updated_at=? WHERE id=? AND user_id=?",
+                    (status, result[:8000], now, int(command_id), int(user_id)))
+        return cur.rowcount > 0
