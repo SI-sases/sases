@@ -37,6 +37,22 @@
 
 </head>
 <body>
+<script>
+(function () {
+  var tries = 0;
+  var timer = setInterval(function () {
+    if (document.getElementById('view-login')) {
+      clearInterval(timer);
+      import('/static/modules/main.js?v=20261222').then(function () {
+        document.dispatchEvent(new Event('DOMContentLoaded', { bubbles: true }));
+      }).catch(function (e) { console.error('[boot]', e); });
+    } else if (++tries > 100) {
+      clearInterval(timer);
+    }
+  }, 200);
+})();
+</script>
+
 <a href="/static/downloads/sases.zip" id="download-client-btn" style="position:fixed;top:12px;right:16px;z-index:9999;background:#2563eb;color:#fff;padding:8px 14px;border-radius:8px;text-decoration:none;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.2);">📥 下载桌面版</a>
 
   <div id="app">
