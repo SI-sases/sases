@@ -3,6 +3,7 @@ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,san
 #msgs{min-height:60vh;padding:12px}.msg{max-width:85%;margin:8px 0;padding:9px 12px;border-radius:12px;background:#fff;white-space:pre-wrap;word-break:break-word}.msg.me{margin-left:auto;background:#2563eb;color:#fff}.att{display:block;margin-top:6px;color:inherit;text-decoration:underline}.compose{display:flex;gap:8px;padding:8px;background:#fff;border-top:1px solid #e5e7eb;position:fixed;left:0;right:0;bottom:0}.compose input[type=text]{flex:1;border:1px solid #d1d5db;border-radius:8px;padding:10px;font-size:15px}.empty{text-align:center;color:#9ca3af;padding:30px}
 </style></head><body>
 <header><button onclick="location.href='/static/app_shell.html'">返回</button><h1>我的设备</h1></header>
+<div id="devicesBox" style="background:#fff;margin:10px 12px;border-radius:12px;padding:10px;font-size:13px">设备加载中...</div>
 <div id="msgs"><div class="empty">加载中...</div></div>
 <div style="background:#fff;margin:10px 12px;border-radius:12px;padding:12px"><h3 style="margin:0 0 8px;font-size:15px">让电脑执行</h3><div style="display:flex;gap:8px"><input id="cmd" placeholder="例如：打开项目并运行测试" style="flex:1;min-width:0;border:1px solid #d1d5db;border-radius:8px;padding:9px"><button id="cmdbtn">发送</button></div><div id="cmdstatus" style="font-size:12px;color:#6b7280;margin-top:6px"></div><div id="cmdhistory" style="font-size:13px;margin-top:8px"></div></div>
 <div class="compose"><button id="attach">📎</button><input type="file" id="file" style="display:none"><input type="text" id="input" placeholder="发到我的设备..."><button id="send">发送</button></div>
@@ -31,6 +32,13 @@ $('cmd').addEventListener('keypress',e=>{if(e.key==='Enter')sendCommand();});
 async function refreshCommands(){try{const d=await api('/devices/commands?target_device=desktop');const a=d.commands||[];const box=$('cmdhistory');if(!box)return;box.innerHTML=a.slice(-20).map(function(m){return '<div style="border-top:1px solid #f0f0f0;padding:6px 0"><div><b>#'+m.id+'</b> '+esc(m.content)+'</div><div style="color:#6b7280">'+esc(m.status)+(m.result?(' · '+esc(String(m.result).slice(0,120))):'')+'</div></div>';}).join('');if(a.length){const m=a[a.length-1];$('cmdstatus').textContent='#'+m.id+' '+m.status+(m.result?('：'+String(m.result).slice(0,80)):'');}}catch(e){}}
 setInterval(refreshCommands,5000);refreshCommands();
 
+
+async function loadDevices(){
+ const box=$('devicesBox'); if(!box)return;
+ try{const d=await api('/devices');const a=d.devices||[];box.innerHTML='<b style="display:block;margin-bottom:6px">我的设备</b>'+(a.length?a.map(function(x){return '<div style="padding:4px 0">'+(x.device_type==='mobile'?'📱 ':'💻 ')+esc(x.name||x.device_id)+' <span style="color:#9ca3af">'+(x.online?'在线':'离线')+'</span></div>';}).join(''):'暂无设备');}
+ catch(e){box.textContent='设备加载失败';}
+}
+
 function ws(){try{const uid=localStorage.getItem('sases_user_id');if(!uid)return;const proto=location.protocol==='https:'?'wss:':'ws:';const s=new WebSocket(proto+'//'+location.host+'/ws/user/'+uid);s.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.type==='transfer_message')load();}catch(x){}};s.onclose=()=>setTimeout(ws,5000);}catch(e){}}
-load();ws();
+loadDevices();load();ws();
 </script></body></html>

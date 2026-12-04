@@ -45,6 +45,18 @@ function _showWxEditModal(title, defaultValue, isMultiline = false, options = nu
 import { api } from './api.js';
 import { t } from './me_i18n.js';
 
+window.openMyDevices = async function() {
+  const token = localStorage.getItem('sases_token') || sessionStorage.getItem('sases_token');
+  if (!token) return;
+  try {
+    await fetch('/devices/register', {method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+token}, body:JSON.stringify({device_id:'desktop',name:'电脑',device_type:'desktop'})});
+    const r = await fetch('/devices', {headers:{Authorization:'Bearer '+token}});
+    const d = await r.json(); const items = d.devices || [];
+    const html = '<div class="me-menu">' + (items.length ? items.map(x => '<div class="me-menu-item"><span class="menu-icon">'+(x.device_type==='mobile'?'📱':'💻')+'</span><span class="menu-label">'+String(x.name||x.device_id)+'<div style="font-size:12px;color:#999">'+String(x.device_type||'')+' · '+(x.online?'在线':'离线')+'</div></span></div>').join('') : '<div style="text-align:center;color:#999;padding:20px">暂无设备</div>') + '</div>';
+    window.openSubpage('我的设备', html);
+  } catch(e) { alert('设备加载失败: '+e.message); }
+};
+
 let initialized = false;
 
 window.openMyCard = function() {
@@ -122,6 +134,7 @@ export function initMe(force) {
         <span class="menu-label">${t('personal_knowledge')}</span>
         <span class="menu-arrow">›</span>
       </div>
+      <div class="me-menu-item" id="menu-devices"><span class="menu-icon">💻</span><span class="menu-label">我的设备</span><span class="menu-arrow">›</span></div>
       <div class="me-menu-item" id="menu-settings">
         <span class="menu-icon">⚙️</span>
         <span class="menu-label">${t('settings')}</span>
@@ -164,6 +177,8 @@ export function initMe(force) {
   if (_el_knowledge) _el_knowledge.addEventListener('click', openKnowledgeBase);
   const _el_contrib = document.getElementById('menu-contributions');
   if (_el_contrib) _el_contrib.addEventListener('click', openContributions);
+  const _el_devices = document.getElementById('menu-devices');
+  if (_el_devices) _el_devices.addEventListener('click', () => window.openMyDevices());
   const _el_settings = document.getElementById('menu-settings');
   if (_el_settings) _el_settings.addEventListener('click', () => {
     if (typeof window.openSettings === 'function') window.openSettings();
