@@ -35,17 +35,6 @@
 <script defer src="/static/modules/qrcode.min.js"></script>
 <link rel="modulepreload" href="/static/modules/main.js?v=20261222">
 
-<script>
-setTimeout(async function () {
-  try {
-    var login = document.getElementById('view-login');
-    if (login && getComputedStyle(login).display === 'none') {
-      await import('/static/modules/main.js?v=20261222');
-      document.dispatchEvent(new Event('DOMContentLoaded', { bubbles: true }));
-    }
-  } catch (e) { console.error('[bootstrap]', e); }
-}, 3000);
-</script>
 </head>
 <body>
 <a href="/static/downloads/sases.zip" id="download-client-btn" style="position:fixed;top:12px;right:16px;z-index:9999;background:#2563eb;color:#fff;padding:8px 14px;border-radius:8px;text-decoration:none;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.2);">📥 下载桌面版</a>
