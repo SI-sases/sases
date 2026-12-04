@@ -34,7 +34,7 @@ EN = {
     "请输入 SASES 卡密（例如 SASES-VIP-8888）：": "Enter your SASES license key (e.g. SASES-VIP-8888):",
     "在此输入卡密...": "Enter license key...",
 
-    "登录并生成节点身份": "Sign in & Provision",
+    "登录并生成节点身份": "Sign in and Provision",
     "保存配置": "Save",
     "系统行为": "System",
     "开机自启：已开启": "Start with Windows: On",
@@ -48,6 +48,9 @@ EN = {
     "请输入 SASES 卡密": "Enter SASES license key",
     "立即连接云端激活": "Activate",
     "当前未激活或授权已失效": "Not activated or license expired",
+    "请输入您的 SASES 卡密（例如: SASES-VIP-8888）：": "Enter your SASES license key (e.g. SASES-VIP-8888):",
+    "配置已保存，重启服务生效。": "Configuration saved. Restart the service to apply.",
+    "✅ 激活成功！": "✅ Activated!",
     "服务未开放": "Service unavailable",
     "激活成功": "Activated",
     "激活失败": "Activation failed",

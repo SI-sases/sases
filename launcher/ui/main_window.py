@@ -513,7 +513,7 @@ class MainWindow(QMainWindow):
                     json.dump(_cc, f, ensure_ascii=False, indent=2)
         except Exception as _e:
             QMessageBox.warning(self, "配置警告", "client_config.json 写入失败: " + str(_e))
-        QMessageBox.information(self, "成功", "配置已保存，重启服务生效。")
+        QMessageBox.information(self, "成功", translate("配置已保存，重启服务生效。", self.language))
 
     def _ensure_account(self, server: str, username: str, password: str) -> None:
         import urllib.request, urllib.error, json as _json
@@ -645,7 +645,7 @@ class MainWindow(QMainWindow):
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
             with opener.open(req, timeout=10) as response:
                 res_data = json.loads(response.read().decode('utf-8'))
-                self.lbl_license_status.setText("✅ 激活成功！")
+                self.lbl_license_status.setText(translate("✅ 激活成功！", self.language))
                 self.lbl_license_status.setStyleSheet("color: #34c759; margin-top: 10px;")
                 
                 cfg_path = os.path.join(self.work_dir, "launcher_config.json")
