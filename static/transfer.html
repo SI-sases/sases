@@ -4,7 +4,7 @@ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,san
 </style></head><body>
 <header><button onclick="location.href='/static/app_shell.html'">返回</button><h1>我的设备</h1></header>
 <div id="msgs"><div class="empty">加载中...</div></div>
-<div style="background:#fff;margin:10px 12px;border-radius:12px;padding:12px"><h3 style="margin:0 0 8px;font-size:15px">让电脑执行</h3><div style="display:flex;gap:8px"><input id="cmd" placeholder="例如：打开项目并运行测试" style="flex:1;min-width:0;border:1px solid #d1d5db;border-radius:8px;padding:9px"><button id="cmdbtn">发送</button></div><div id="cmdstatus" style="font-size:12px;color:#6b7280;margin-top:6px"></div></div>
+<div style="background:#fff;margin:10px 12px;border-radius:12px;padding:12px"><h3 style="margin:0 0 8px;font-size:15px">让电脑执行</h3><div style="display:flex;gap:8px"><input id="cmd" placeholder="例如：打开项目并运行测试" style="flex:1;min-width:0;border:1px solid #d1d5db;border-radius:8px;padding:9px"><button id="cmdbtn">发送</button></div><div id="cmdstatus" style="font-size:12px;color:#6b7280;margin-top:6px"></div><div id="cmdhistory" style="font-size:13px;margin-top:8px"></div></div>
 <div class="compose"><button id="attach">📎</button><input type="file" id="file" style="display:none"><input type="text" id="input" placeholder="发到我的设备..."><button id="send">发送</button></div>
 <script>
 const token=sessionStorage.getItem('sases_token')||localStorage.getItem('sases_token');if(!token)location.href='/static/login.html';const $=id=>document.getElementById(id);const esc=s=>String(s||'').replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
@@ -23,13 +23,13 @@ $('file').onchange=()=>{const f=$('file').files[0];if(!f)return;const rd=new Fil
 async function sendCommand(){
  const c=$('cmd').value.trim(); if(!c)return;
  $('cmdstatus').textContent='发送中...';
- try{await api('/devices/commands',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({target_device:'desktop',source_device:'mobile',content:c})}); $('cmd').value=''; $('cmdstatus').textContent='已发送，等待电脑确认';}
+ try{await api('/devices/commands',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({target_device:'desktop',source_device:'mobile',content:c})}); $('cmd').value=''; $('cmdstatus').textContent='已发送，等待电脑执行'; await refreshCommands();}
  catch(e){$('cmdstatus').textContent='发送失败: '+e.message;}
 }
 $('cmdbtn').onclick=sendCommand;
 $('cmd').addEventListener('keypress',e=>{if(e.key==='Enter')sendCommand();});
-async function refreshCommands(){try{const d=await api('/devices/commands?target_device=desktop');const a=d.commands||[];if(!a.length)return;const m=a[a.length-1];$('cmdstatus').textContent='#'+m.id+' '+m.status+(m.result?('：'+m.result.slice(0,80)):'');}catch(e){}}
-setInterval(refreshCommands,5000);
+async function refreshCommands(){try{const d=await api('/devices/commands?target_device=desktop');const a=d.commands||[];const box=$('cmdhistory');if(!box)return;box.innerHTML=a.slice(-20).map(function(m){return '<div style="border-top:1px solid #f0f0f0;padding:6px 0"><div><b>#'+m.id+'</b> '+esc(m.content)+'</div><div style="color:#6b7280">'+esc(m.status)+(m.result?(' · '+esc(String(m.result).slice(0,120))):'')+'</div></div>';}).join('');if(a.length){const m=a[a.length-1];$('cmdstatus').textContent='#'+m.id+' '+m.status+(m.result?('：'+String(m.result).slice(0,80)):'');}}catch(e){}}
+setInterval(refreshCommands,5000);refreshCommands();
 
 function ws(){try{const uid=localStorage.getItem('sases_user_id');if(!uid)return;const proto=location.protocol==='https:'?'wss:':'ws:';const s=new WebSocket(proto+'//'+location.host+'/ws/user/'+uid);s.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.type==='transfer_message')load();}catch(x){}};s.onclose=()=>setTimeout(ws,5000);}catch(e){}}
 load();ws();
