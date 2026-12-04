@@ -17,6 +17,7 @@ EN = {
     "未运行": "Stopped",
     "启动服务": "Start",
     "打开网页": "Open Web",
+    "未加载": "not loaded",
     "版本：未加载": "Version: not loaded",
     "刷新版本": "Refresh",
     "模型服务配置": "Model Service",
