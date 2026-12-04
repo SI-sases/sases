@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // static/modules/session_pills.js
 // 会话快捷胶囊：后台任务 / 子智能体 / 权限；复用 param-pill，不新建页面
 (function () {
