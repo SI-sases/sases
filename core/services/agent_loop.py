@@ -699,6 +699,65 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
                 _audit_tick(calls)
                 continue
 
+        # Parallel sub-agent spawn: spawn is DB-only, safe to fan out.
+        _spawn_batch = []
+        if multi_agent and len(calls) > 1:
+            _max_par = max(1, min(4, int(os.environ.get("SASES_SUBAGENT_MAX_PER_PARENT", "3") or 3)))
+            _can_spawn = _subagent_calls + len(calls) <= _max_par
+            for c in calls:
+                if c.function.name != "subagent":
+                    _can_spawn = False
+                    break
+                try:
+                    _a = json.loads(c.function.arguments or "{}")
+                except Exception:
+                    _a = {}
+                if str(_a.get("action") or "") != "spawn":
+                    _can_spawn = False
+                    break
+                _sig = c.function.name + ":" + json.dumps(_a, ensure_ascii=False, sort_keys=True, default=str)
+                if _action_counts.get(_sig, 0) >= 2:
+                    _can_spawn = False
+                    break
+                try:
+                    await before_tool(user_id, conversation_id, run_id, step, c.function.name, _a)
+                except Exception:
+                    _can_spawn = False
+                    break
+                _spawn_batch.append((c, _a))
+            if _can_spawn and _spawn_batch:
+                _results = await asyncio.gather(
+                    *[tool_gateway.invoke_tool_async(c.function.name, a) for c, a in _spawn_batch],
+                    return_exceptions=True,
+                )
+                for (c, _a), _r in zip(_spawn_batch, _results):
+                    name = c.function.name
+                    _subagent_calls += 1
+                    if isinstance(_r, Exception):
+                        ok, text = False, "ERROR: " + str(_r)
+                    else:
+                        ok = bool(getattr(_r, "success", False))
+                        text = str(getattr(_r, "result", "") or getattr(_r, "error", ""))[:4000]
+                    _sig = name + ":" + json.dumps(_a, ensure_ascii=False, sort_keys=True, default=str)
+                    _action_counts[_sig] = _action_counts.get(_sig, 0) + 1
+                    used.append({"step": step, "tool": name, "args": _a, "ok": ok})
+                    try:
+                        from . import tool_usage_service
+                        tool_usage_service.record(user_id, name, ok)
+                    except Exception:
+                        pass
+                    _mem_append("tool", text, tool_call_id=c.id)
+                    messages.append({"role": "tool", "tool_call_id": c.id, "content": text})
+                    await after_tool(user_id, conversation_id, run_id, step, name, _a, ok, text)
+                    await _broadcast_trace(name, step, ok, text)
+                    if on_event:
+                        try:
+                            await on_event({"tool": name, "ok": ok, "step": step})
+                        except Exception:
+                            pass
+                _audit_tick(calls)
+                continue
+
         for c in calls:
             name = c.function.name
             try:
