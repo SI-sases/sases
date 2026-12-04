@@ -798,10 +798,19 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
                 if any(_x in _cmd for _x in ("build_portable", "pyinstaller", "build_and_verify")):
                     try:
                         from . import engineering_service as _eng
-                        if not _eng.recent_success(_tool_started):
+                        _auto_run = _eng.create_run("agent build: " + _cmd[:120], "desktop",
+                                                    {"source": "agent_loop", "command": _cmd[:500]})
+                        _auto_ok = bool(_eng.recent_success(_tool_started))
+                        _eng.add_step(_auto_run, "build_command", "passed" if _auto_ok else "failed",
+                                      command=_cmd[:500], exit_code=0 if _auto_ok else 1)
+                        if not _auto_ok:
+                            _eng.finish(_auto_run, "failed", "build_failed",
+                                        "build did not produce a newer successful engineering run")
                             ok = False
                             text = ("[engineering gate] build command did not produce a successful "
                                     "engineering run newer than this command. Use build_and_verify.py.")
+                        else:
+                            _eng.finish(_auto_run, "succeeded")
                     except Exception as _eng_exc:
                         ok = False
                         text = "[engineering gate] " + str(_eng_exc)
