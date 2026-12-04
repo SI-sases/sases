@@ -124,7 +124,7 @@ def main():
     except Exception:
         pass
 
-    root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    root_dir = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     env_path = os.path.join(root_dir, '.env')
     
     # First run is handled in MainWindow (account/model pages), not a blocking API-key modal.
@@ -152,10 +152,22 @@ def main():
     app.setQuitOnLastWindowClosed(False)
     
     w = MainWindow()
-    w.show()
     try:
         import pyi_splash
         pyi_splash.close()
+    except Exception:
+        pass
+    w.show()
+    try:
+        from PyQt6.QtCore import QTimer
+        def _close_splash():
+            try:
+                import pyi_splash
+                pyi_splash.close()
+            except Exception:
+                pass
+        QTimer.singleShot(0, _close_splash)
+        QTimer.singleShot(800, _close_splash)
     except Exception:
         pass
     sys.exit(app.exec())
