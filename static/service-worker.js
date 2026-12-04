@@ -1,5 +1,5 @@
 // static/service-worker.js
-const CACHE_NAME = 'sases-cache-v62';
+const CACHE_NAME = 'sases-cache-v63';
 const STATIC_ASSETS = [
   '/static/index.html',
   '/static/favicon.svg',
@@ -8,6 +8,7 @@ const STATIC_ASSETS = [
   '/static/modules/auth.js',
   '/static/modules/messages.js',
   '/static/modules/chat.js',
+  '/static/modules/chat_actions.js',
   '/static/modules/contacts.js',
   '/static/modules/discover.js',
   '/static/modules/me.js',
