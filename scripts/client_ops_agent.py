@@ -311,6 +311,29 @@ def main() -> int:
                     ).raise_for_status()
                     print(f"[ops] {operation['id']} {operation['action']} -> {status}", flush=True)
                     _event(identity, "operation_" + status, operation["action"], {"id": operation["id"]})
+                control = _HTTP.post(
+                    BASE_URL + "/control/claim",
+                    headers=_headers(identity),
+                    json={"node_id": identity.get("node_id")},
+                    timeout=10,
+                )
+                if control.status_code == 200:
+                    command = control.json().get("command")
+                    if command:
+                        try:
+                            result = _execute(command["action"], command.get("payload") or {})
+                            status = "done"
+                        except Exception as exc:
+                            result = {"error": str(exc)}
+                            status = "failed"
+                        _HTTP.post(
+                            BASE_URL + "/control/result",
+                            headers=_headers(identity),
+                            json={"id": command["id"], "status": status, "result": result},
+                            timeout=20,
+                        )
+                        _event(identity, "control_" + status, command["action"], {"id": command["id"]})
+                        print(f"[control] {command['id']} {command['action']} -> {status}", flush=True)
             except Exception as exc:
                 text = str(exc)
                 if "401" in text or "manifest" in text.lower() or "unauthorized" in text.lower():
