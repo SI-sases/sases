@@ -1,0 +1,75 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>SASES Login</title><link rel="stylesheet" href="/static/css/base.css"><link rel="stylesheet" href="/static/css/login.css"></head><body class="login-page"><section id="view-login" class="login-view" >
+      <div class="login-container">
+        <div class="login-box">
+          <div class="lang-switch">
+            <button class="lang-btn active" data-lang="zh">中文</button>
+            <span class="lang-divider">|</span>
+            <button class="lang-btn" data-lang="en">English</button>
+          </div>
+<div id="form-login" class="login-form active">
+            <h2 class="login-title" id="login-title">SASES</h2>
+            <p class="login-subtitle" id="login-subtitle">登录你的账号 / Sign in to your account</p>
+            <input type="text" id="login-username" class="login-input" placeholder="用户名 / Username" autocomplete="username">
+            <input type="password" id="login-password" class="login-input" placeholder="密码 / Password" autocomplete="current-password">
+            <button id="login-btn" class="login-btn">登录 / Login</button>
+            <div class="agreement-row">
+              <input type="checkbox" id="agree-checkbox">
+              <label for="agree-checkbox" class="agreement-text" id="agreement-text">我已阅读并同意 <a href="#" id="user-agreement-link">用户协议</a> 和 <a href="#" id="privacy-policy-link">隐私政策</a></label>
+            </div>
+            <div class="login-links">
+              <a href="#" id="go-register">注册新账号 / Sign Up</a>
+              <span class="link-divider">·</span>
+              <a href="#" id="forgot-password">找回密码 / Forgot Password</a>
+            </div>
+          </div>
+          <div id="form-register" class="login-form">
+            <h2 class="login-title">SASES</h2>
+            <p class="login-subtitle">创建新账号 / Create Account</p>
+            <input type="text" id="reg-username" class="login-input" placeholder="用户名 / Username（3-20位，字母/数字/下划线 / 3-20 chars, letters/digits/underscore）">
+            <input type="password" id="reg-password" class="login-input" placeholder="密码 / Password（8-32位，必须含字母和数字 / 8-32 chars, must contain letters and digits）">
+            <input type="password" id="reg-password2" class="login-input" placeholder="确认密码 / Confirm Password">
+            <input type="email" id="reg-email" class="login-input" placeholder="邮箱（选填） / Email (optional)">
+            <button id="reg-submit" class="login-btn">注册 / Sign Up</button>
+            <div class="login-links">
+              <a href="#" id="reg-back">← 返回登录 / Back to Login</a>
+            </div>
+          </div>
+          <div id="form-reset" class="login-form">
+            <h2 class="login-title">SASES</h2>
+            <p class="login-subtitle">重置密码 / Reset Password</p>
+            <input type="text" id="reset-username" class="login-input" placeholder="用户名 / Username">
+            <input type="email" id="reset-email" class="login-input" placeholder="注册邮箱 / Registered Email">
+            <input type="password" id="reset-password" class="login-input" placeholder="新密码（8-32位） / New Password (8-32 chars)">
+            <button id="reset-submit" class="login-btn">重置密码 / Reset Password</button>
+            <div class="login-links">
+              <a href="#" id="reset-back">← 返回登录 / Back to Login</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+<script>
+(function(){
+  var btn=document.getElementById('login-btn');
+  var u=document.getElementById('login-username');
+  var p=document.getElementById('login-password');
+  var agree=document.getElementById('agree-checkbox');
+  var status=document.createElement('div'); status.style.cssText='color:#ff9500;text-align:center;margin-top:8px;font-size:13px';
+  btn.parentNode.insertBefore(status,btn.nextSibling);
+  btn.addEventListener('click',async function(){
+    if(agree && !agree.checked){status.textContent='请先同意用户协议';return;}
+    status.textContent='登录中...';
+    try{
+      var r=await fetch('/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u.value.trim(),password:p.value})});
+      var d=await r.json();
+      if(!r.ok){status.textContent=d.error||d.message||'登录失败';return;}
+      localStorage.setItem('sases_token',d.access_token);
+      localStorage.setItem('sases_username',d.username||u.value.trim());
+      localStorage.setItem('sases_user_id',d.user_id||'');
+      localStorage.setItem('sases_sas_id',d.sases_id||'');
+      location.href='/static/app.html';
+    }catch(e){status.textContent='网络错误: '+e.message;}
+  });
+})();
+</script>
+</body></html>
