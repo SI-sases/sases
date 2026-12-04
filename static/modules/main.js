@@ -1,3 +1,4 @@
+console.log('[main] loaded');
 // static/modules/main.js
 // 会话胶囊：后台任务 / 子智能体 / 权限
 import './session_pills.js?v=20261204';
@@ -50,6 +51,7 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 
 document.addEventListener('DOMContentLoaded', () => {
+  console.log('[main] DOMContentLoaded');
   window.currentGroupChat = false;
   applyLanguage();
   // 语言切换后重新应用静态文案（登录页/底部导航/顶栏等），

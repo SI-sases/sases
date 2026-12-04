@@ -295,26 +295,7 @@
     </div>
 
   </div>
-
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/static/service-worker.js', {
-          scope: '/static/',
-          updateViaCache: 'none'
-        })
-          .then((registration) => {
-            console.log('Service Worker registered:', registration.scope);
-            registration.update();
-          })
-          .catch((error) => console.error('Service Worker registration failed:', error));
-      });
-    }
-  </script>
-
-  <!-- 版本号已提升至 20261031，强制清除 Edge 浏览器缓存 -->
-
-  <script type="module" src="/static/modules/main.js?v=20261204c"></script>
+<!-- 版本号已提升至 20261031，强制清除 Edge 浏览器缓存 -->
   <script src="/static/modules/boot.js?v=20261204"></script>
 </body>
 </html>
