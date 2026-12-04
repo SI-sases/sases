@@ -29,15 +29,21 @@ def run(params):
                         "current_round,max_rounds,history,task_type,parent_run_id) VALUES (?,?,?,?,'running',0,1,'[]','subagent',?)",
                         (ctx["user_id"], cid, "sases_assistant", goal, parent_id))
             rid = cur.lastrowid
+            cur.execute("INSERT INTO messages (conversation_id, sender, content, msg_type) VALUES (?, 'user', ?, 'standard')",
+                        (cid, goal))
         loop = asyncio.run(agent_loop.run(
             ctx["user_id"], cid, goal, max_steps=min(int((params or {}).get("max_steps") or 4), 6),
-            run_id=rid, mode="strict",
+            run_id=rid, mode="fast",
             allowed_tool_ids=["file_read", "grep_code", "dir_tree"],
             agent_id=agent_id,
         ))
         with db_cursor(commit=True) as cur:
             cur.execute("UPDATE supervisor_runs SET status=?, finished_at=datetime('now') WHERE id=?",
                         ("completed" if loop.get("status") == "ok" else "failed", rid))
+            _content = str(loop.get("content") or "").strip()
+            if _content:
+                cur.execute("INSERT INTO messages (conversation_id, sender, content, msg_type) VALUES (?, 'assistant', ?, 'standard')",
+                            (cid, _content[:8000]))
         return {"success": loop.get("status") == "ok",
                 "run_id": rid, "child_conversation_id": cid,
                 "result": str(loop.get("content") or "")[:4000]}
