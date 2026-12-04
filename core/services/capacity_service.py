@@ -57,3 +57,21 @@ def release_subagent_slot():
         _READ_SLOTS.release()
     except ValueError:
         pass
+
+
+def subagent_limit() -> int:
+    """Hardware-aware sub-agent worker count. Never below 1."""
+    p = profile()
+    n = max(1, int(p.get("subagent_parallel") or 1))
+    mem = float(p.get("memory_gb") or 0)
+    if mem and mem < 8:
+        n = min(n, 2)
+    if mem and mem < 4:
+        n = 1
+    try:
+        override = int(os.environ.get("SASES_SUBAGENT_WORKERS") or 0)
+        if override > 0:
+            n = min(n, override)
+    except Exception:
+        pass
+    return max(1, n)

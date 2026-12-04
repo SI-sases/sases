@@ -230,22 +230,15 @@ def run_once(conn: sqlite3.Connection, registry, owner: str = "worker",
     return out
 
 
-def main() -> int:
-    import argparse
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--db", default="data/agi.db")
-    parser.add_argument("--owner", default="worker")
-    parser.add_argument("--loop", action="store_true")
-    parser.add_argument("--interval", type=float, default=2.0)
-    args = parser.parse_args()
-    from .tools import build_default_registry
-    registry = build_default_registry()
+def _worker_loop(args, registry, index: int) -> None:
+    import time
+    owner = args.owner if index == 0 else args.owner + "-" + str(index)
     idle = 0
     while True:
         conn = sqlite3.connect(args.db)
         conn.row_factory = sqlite3.Row
         try:
-            outcome = run_once(conn, registry, args.owner, exclude_local=True)
+            outcome = run_once(conn, registry, owner, exclude_local=True)
             from . import monitor
             monitor.scan(conn)
             if outcome.get("claimed"):
@@ -254,15 +247,60 @@ def main() -> int:
             else:
                 idle += 1
                 if idle % 30 == 0:
-                    print(json.dumps({"ok": True, "idle": idle}, ensure_ascii=False), flush=True)
+                    print(json.dumps({"ok": True, "idle": idle, "worker": owner}, ensure_ascii=False), flush=True)
         except Exception as exc:  # noqa: BLE001 - keep the worker alive
-            print(json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}"}, ensure_ascii=False),
-                  flush=True)
+            print(json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}", "worker": owner}, ensure_ascii=False), flush=True)
         finally:
             conn.close()
         if not args.loop:
-            return 0
-        __import__("time").sleep(max(0.5, args.interval * min(3.0, 1.0 + idle / 10.0)))
+            return
+        time.sleep(max(0.5, args.interval * min(3.0, 1.0 + idle / 10.0)))
+
+
+def main() -> int:
+    import argparse
+    import threading
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--db", default="data/agi.db")
+    parser.add_argument("--owner", default="worker")
+    parser.add_argument("--loop", action="store_true")
+    parser.add_argument("--interval", type=float, default=2.0)
+    parser.add_argument("--workers", type=int, default=0)
+    args = parser.parse_args()
+    from .tools import build_default_registry
+    registry = build_default_registry()
+    if args.workers <= 0:
+        try:
+            from core.services.capacity_service import subagent_limit
+            args.workers = subagent_limit()
+        except Exception:
+            import os
+            cpu = os.cpu_count() or 2
+            mem = 0.0
+            try:
+                with open("/proc/meminfo", "r", encoding="utf-8") as f:
+                    for line in f:
+                        if line.startswith("MemTotal:"):
+                            mem = int(line.split()[1]) / (1024 * 1024)
+                            break
+            except Exception:
+                pass
+            n = max(1, min(3, cpu // 2))
+            if mem and mem < 8:
+                n = min(n, 2)
+            if mem and mem < 4:
+                n = 1
+            args.workers = n
+    args.workers = max(1, min(int(args.workers), 4))
+    if args.loop and args.workers > 1:
+        threads = [threading.Thread(target=_worker_loop, args=(args, registry, i), daemon=True, name=f"agi-worker-{i}") for i in range(args.workers)]
+        for th in threads:
+            th.start()
+        for th in threads:
+            th.join()
+        return 0
+    _worker_loop(args, registry, 0)
+    return 0
 
 
 if __name__ == "__main__":

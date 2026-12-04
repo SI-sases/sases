@@ -139,27 +139,50 @@ def run_once(server: str, token: str, registry=None, base_url: str = "") -> dict
     return _execute(server, token, registry, agent_id, steps, goal)
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--server", default="http://10.0.0.3:8099")
-    parser.add_argument("--token-file", default="data/agi.token")
-    parser.add_argument("--loop", action="store_true")
-    parser.add_argument("--interval", type=float, default=2.0)
-    args = parser.parse_args()
-    token = Path(args.token_file).read_text(encoding="utf-8").strip()
+def _worker_loop(args, token: str, registry, index: int) -> None:
     while True:
         try:
             outcome = run_once(args.server, token)
             _call(args.server, token, "POST", "/local-worker/status", {
-                "owner": "local-worker", "current_agent": outcome.get("agent_id"),
+                "owner": "local-worker" + ("" if index == 0 else "-" + str(index)),
+                "current_agent": outcome.get("agent_id"),
                 "claimed": outcome.get("claimed"),
             })
             print(json.dumps(outcome, ensure_ascii=False), flush=True)
         except Exception as exc:  # noqa: BLE001
             print(json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}"}, ensure_ascii=False), flush=True)
         if not args.loop:
-            return 0
+            return
         time.sleep(max(0.5, args.interval))
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--server", default="http://10.0.0.3:8099")
+    parser.add_argument("--token-file", default="data/agi.token")
+    parser.add_argument("--loop", action="store_true")
+    parser.add_argument("--interval", type=float, default=2.0)
+    parser.add_argument("--workers", type=int, default=0)
+    args = parser.parse_args()
+    token = Path(args.token_file).read_text(encoding="utf-8").strip()
+    registry = build_default_registry()
+    if args.workers <= 0:
+        try:
+            from core.services.capacity_service import subagent_limit
+            args.workers = subagent_limit()
+        except Exception:
+            args.workers = 1
+    args.workers = max(1, min(int(args.workers), 4))
+    if args.loop and args.workers > 1:
+        import threading
+        threads = [threading.Thread(target=_worker_loop, args=(args, token, registry, i), daemon=True, name=f"local-worker-{i}") for i in range(args.workers)]
+        for th in threads:
+            th.start()
+        for th in threads:
+            th.join()
+        return 0
+    _worker_loop(args, token, registry, 0)
+    return 0
 
 
 if __name__ == "__main__":

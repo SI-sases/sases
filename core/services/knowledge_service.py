@@ -159,24 +159,25 @@ def _compute_similarities(
                 return {"sims": sims, "method": "api", "used_api": True}
 
     # ---------- 纯本地 ----------
-    if mode == "local" and local_embedder:
+    local_emb = _get_local_embedder()
+    if mode == "local" and local_emb:
         try:
-            query_emb = local_embedder.get_embedding(query)[0].tolist()
+            query_emb = local_emb.get_embedding(query)[0].tolist()
             sims = []
             for c in candidates:
-                cand_emb = local_embedder.get_embedding(c)[0].tolist()
+                cand_emb = local_emb.get_embedding(c)[0].tolist()
                 sims.append(_cosine_sim(query_emb, cand_emb))
             return {"sims": sims, "method": "local", "used_api": False}
         except Exception as e:
             print(f"[本地Embedding] 推理失败: {e}")
 
     # ---------- 混合 ----------
-    if mode == "hybrid" and local_embedder:
+    if mode == "hybrid" and local_emb:
         try:
-            query_emb = local_embedder.get_embedding(query)[0].tolist()
+            query_emb = local_emb.get_embedding(query)[0].tolist()
             local_sims = []
             for c in candidates:
-                cand_emb = local_embedder.get_embedding(c)[0].tolist()
+                cand_emb = local_emb.get_embedding(c)[0].tolist()
                 local_sims.append(_cosine_sim(query_emb, cand_emb))
 
             local_sims_array = np.array(local_sims)
