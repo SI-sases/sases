@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from core.services import engineering_service as eng
+from core.services import check_registry
 
 
 def _sha(path: Path) -> str:
@@ -76,6 +77,7 @@ def main() -> int:
     ap.add_argument("--window-timeout", type=int, default=60)
     ap.add_argument("--max-attempts", type=int, default=2)
     ap.add_argument("--rollback-command", default="")
+    ap.add_argument("--check", action="append", default=[], help="generic check: file:/sha256:/http:/window:/command:")
     args = ap.parse_args()
 
     if args.zip:
@@ -89,6 +91,19 @@ def main() -> int:
         print(json.dumps({"run_id": run_id, "status": "blocked", "failure_type": "env_missing",
                           "capabilities": caps}, ensure_ascii=False, indent=2))
         return 2
+
+    for spec in args.check:
+        result = check_registry.run(spec)
+        eng.add_evidence(run_id, "check:" + str(result.get("kind")), str(result.get("target") or ""),
+                         "", result)
+        eng.add_step(run_id, "check:" + str(result.get("kind")), "passed" if result.get("ok") else "failed",
+                     evidence=result)
+        if not result.get("ok"):
+            ftype = eng.classify_failure(str(result.get("kind")), str(result.get("detail")))
+            eng.finish(run_id, "failed", ftype, json.dumps(result, ensure_ascii=False))
+            print(json.dumps({"run_id": run_id, "status": "failed", "failure_type": ftype,
+                              "check": result}, ensure_ascii=False, indent=2))
+            return 1
 
     if args.build_command:
         proc = None
