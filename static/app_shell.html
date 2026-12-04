@@ -107,11 +107,11 @@ function connectWS(){
   const ws=new WebSocket(proto+'//'+location.host+'/ws/user/'+uid);
   ws.onmessage=function(ev){
    let d={}; try{d=JSON.parse(ev.data);}catch(e){return;}
-   if(d.type==='new_message'){
+   if(d.type==='new_message'||d.type==='sases_new_message'){
     if(cid && String(d.conversation_id||'')===String(cid)){ openChat(cid,$('chat-title').textContent); }
     else { load(); }
     if(document.hidden && window.Notification && Notification.permission==='granted'){
-     try{new Notification('SASES',{body:(d.preview||'新消息'),icon:'/static/icon-192.png'});}catch(e){}
+     try{new Notification('SASES',{body:(d.preview||d.content||'新消息'),icon:'/static/icon-192.png'});}catch(e){}
     }
    }
   };
