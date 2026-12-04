@@ -37,6 +37,8 @@ class ActivateRequest(BaseModel):
 
 @router.post("/activate")
 async def activate(req: ActivateRequest):
+    if str(os.environ.get("SASES_ENABLE_CDK", "1")).strip() == "0":
+        raise HTTPException(status_code=403, detail="服务未开放")
     now = datetime.utcnow()
 
     with db_cursor(commit=True) as cur:
