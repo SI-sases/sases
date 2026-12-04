@@ -75,6 +75,7 @@ def main() -> int:
     ap.add_argument("--window-title", default="")
     ap.add_argument("--window-timeout", type=int, default=60)
     ap.add_argument("--max-attempts", type=int, default=2)
+    ap.add_argument("--rollback-command", default="")
     args = ap.parse_args()
 
     if args.zip:
@@ -90,12 +91,26 @@ def main() -> int:
         return 2
 
     if args.build_command:
-        proc = subprocess.run(args.build_command, shell=True, cwd=str(ROOT),
-                              capture_output=True, text=True)
-        eng.add_step(run_id, "build", "passed" if proc.returncode == 0 else "failed",
-                     command=args.build_command, exit_code=proc.returncode,
-                     stdout_path="", stderr_path="", evidence={"stdout": proc.stdout[-2000:], "stderr": proc.stderr[-2000:]})
-        if proc.returncode != 0:
+        proc = None
+        for attempt in range(1, max(1, args.max_attempts) + 1):
+            proc = subprocess.run(args.build_command, shell=True, cwd=str(ROOT),
+                                  capture_output=True, text=True)
+            eng.add_step(run_id, f"build_attempt_{attempt}", "passed" if proc.returncode == 0 else "failed",
+                         command=args.build_command, exit_code=proc.returncode,
+                         evidence={"stdout": proc.stdout[-2000:], "stderr": proc.stderr[-2000:]})
+            if proc.returncode == 0:
+                break
+            if attempt < args.max_attempts:
+                time.sleep(2)
+        if proc is not None and proc.returncode != 0:
+            if args.rollback_command:
+                rb = subprocess.run(args.rollback_command, shell=True, cwd=str(ROOT), capture_output=True, text=True)
+                eng.add_step(run_id, "rollback", "passed" if rb.returncode == 0 else "failed",
+                             command=args.rollback_command, exit_code=rb.returncode,
+                             evidence={"stdout": rb.stdout[-1000:], "stderr": rb.stderr[-1000:]})
+                eng.finish(run_id, "rolled_back", "build_failed", (proc.stderr or proc.stdout)[-1000:])
+                print(json.dumps({"run_id": run_id, "status": "rolled_back"}, ensure_ascii=False, indent=2))
+                return 1
             ftype = eng.classify_failure("build", proc.stderr or proc.stdout)
             eng.finish(run_id, "failed", ftype, (proc.stderr or proc.stdout)[-1000:])
             print(json.dumps({"run_id": run_id, "status": "failed", "failure_type": ftype}, ensure_ascii=False, indent=2))
