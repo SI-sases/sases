@@ -93,7 +93,7 @@ async function subscribePush(){
   var j=sub.toJSON();
   await api('/push/subscribe',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth})});
   st.textContent='已开启';
- }catch(e){st.textContent='失败: '+e.message;}
+ }catch(e){var _m=String(e.message||''); if(_m.indexOf('push service error')>=0){st.textContent='系统推送不可用（FCM），已使用站内通知';}else{st.textContent='失败: '+_m;}}
 }
 
 
