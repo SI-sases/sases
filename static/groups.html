@@ -17,7 +17,7 @@ async function load(){try{const d=await api('/group/list');const a=d.groups||[];
 async function openG(id,name){gid=id;$('title').textContent=name;$('chat').classList.add('show');$('msgs').innerHTML='加载中...';try{const d=await api('/group/'+id+'/messages');paint(d.messages||[]);}catch(e){$('msgs').textContent='加载失败';}}
 function paint(a){$('msgs').innerHTML=a.map(m=>'<div class="msg '+(String(m.sender_id||'')===String(localStorage.getItem('sases_user_id')||'')?'me':'')+'">'+esc(m.content)+'</div>').join('');$('msgs').scrollTop=$('msgs').scrollHeight;}
 $('back').onclick=()=>{$('chat').classList.remove('show');gid=null;};
-$('send').onclick=async()=>{const text=$('input').value.trim();if(!text||!gid)return;$('input').value='';try{await api('/group/'+gid+'/messages',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({content:text})});const d=await api('/group/'+gid+'/messages');paint(d.messages||[]);}catch(e){alert('发送失败: '+e.message);}};
+$('send').onclick=async()=>{const text=$('input').value.trim();if(!text||!gid)return;$('input').value='';try{await api('/group/'+gid+'/messages',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({content:text})});await new Promise(r=>setTimeout(r,400));const d=await api('/group/'+gid+'/messages');paint(d.messages||[]);}catch(e){alert('发送失败: '+e.message);}};
 $('input').addEventListener('keypress',e=>{if(e.key==='Enter')$('send').click();});
 load();
 </script></body></html>
