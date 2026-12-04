@@ -37,7 +37,7 @@ def _call(server: str, token: str, method: str, path: str, body: dict | None = N
 
 def _execute(server: str, token: str, registry, agent_id: str, steps: list[dict],
              goal: str, on_step=None, defer_finish: bool = False,
-             should_continue=None) -> dict:
+             should_continue=None, owner: str = "local-worker") -> dict:
     try:
         _call(server, token, "POST", f"/agents/{agent_id}/progress", {"progress": "本地执行中"})
     except Exception:
@@ -62,7 +62,7 @@ def _execute(server: str, token: str, registry, agent_id: str, steps: list[dict]
     _retries = 0
     try:
         while True:
-            result = execute(package, registry, conn, owner="local-worker", profile="sub",
+            result = execute(package, registry, conn, owner=owner, profile="sub",
                              on_step=on_step, should_continue=should_continue)
             if result.get("ok") or result.get("error") == "approval_required":
                 break
@@ -112,7 +112,7 @@ def _run_approved(server: str, token: str, registry) -> dict:
     return {"ok": True, "claimed": False}
 
 
-def run_once(server: str, token: str, registry=None, base_url: str = "") -> dict:
+def run_once(server: str, token: str, registry=None, base_url: str = "", owner: str = "local-worker") -> dict:
     registry = registry or build_default_registry()
     approved = _run_approved(server, token, registry)
     if approved.get("agent_id"):
@@ -125,7 +125,7 @@ def run_once(server: str, token: str, registry=None, base_url: str = "") -> dict
     agent = queued[0]
     agent_id = str(agent.get("agent_id") or "")
     if not _call(server, token, "POST", f"/agents/{agent_id}/claim",
-                 {"owner": "local-worker", "ttl": 300}).get("ok"):
+                 {"owner": owner, "ttl": 300}).get("ok"):
         return {"ok": True, "claimed": False}
     try:
         task = json.loads(agent.get("task_json") or "{}")
@@ -149,15 +149,16 @@ def run_once(server: str, token: str, registry=None, base_url: str = "") -> dict
                                                        "reason": reason}})
         return {"ok": True, "claimed": True, "agent_id": agent_id,
                 "status": "needs_approval", "approval_id": approval.get("approval_id")}
-    return _execute(server, token, registry, agent_id, steps, goal)
+    return _execute(server, token, registry, agent_id, steps, goal, owner=owner)
 
 
 def _worker_loop(args, token: str, registry, index: int) -> None:
     while True:
         try:
-            outcome = run_once(args.server, token)
+            owner = "local-worker" + ("" if index == 0 else "-" + str(index))
+            outcome = run_once(args.server, token, owner=owner)
             _call(args.server, token, "POST", "/local-worker/status", {
-                "owner": "local-worker" + ("" if index == 0 else "-" + str(index)),
+                "owner": owner,
                 "current_agent": outcome.get("agent_id"),
                 "claimed": outcome.get("claimed"),
             })
