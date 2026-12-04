@@ -99,5 +99,25 @@ async function loadMe(){
  var pb=document.getElementById('pushbtn'); if(pb) pb.onclick=subscribePush;
 }
 
-load();
+
+function connectWS(){
+ const uid=localStorage.getItem('sases_user_id'); if(!uid) return;
+ const proto=location.protocol==='https:'?'wss:':'ws:';
+ try{
+  const ws=new WebSocket(proto+'//'+location.host+'/ws/user/'+uid);
+  ws.onmessage=function(ev){
+   let d={}; try{d=JSON.parse(ev.data);}catch(e){return;}
+   if(d.type==='new_message'){
+    if(cid && String(d.conversation_id||'')===String(cid)){ openChat(cid,$('chat-title').textContent); }
+    else { load(); }
+    if(document.hidden && window.Notification && Notification.permission==='granted'){
+     try{new Notification('SASES',{body:(d.preview||'新消息'),icon:'/static/icon-192.png'});}catch(e){}
+    }
+   }
+  };
+  ws.onclose=function(){setTimeout(connectWS,5000);};
+ }catch(e){}
+}
+
+load();connectWS();
 </script></body></html>
