@@ -61,6 +61,19 @@ def _headers(identity: dict) -> dict:
     }
 
 
+def _event(identity: dict, event_type: str, message: str = "", payload: dict | None = None) -> None:
+    try:
+        _HTTP.post(
+            BASE_URL + "/client/ops/event",
+            headers=_headers(identity),
+            json={"node_id": identity.get("node_id"), "event_type": event_type,
+                  "message": message, "payload": payload or {}},
+            timeout=8,
+        )
+    except Exception:
+        pass
+
+
 def _version() -> dict:
     try:
         resp = _HTTP.get(LOCAL_BASE_URL + "/version", timeout=5)
@@ -267,10 +280,14 @@ def main() -> int:
     if not _acquire_lock():
         print("[ops] another agent is running", flush=True)
         return 0
+    _announced = False
     try:
         while True:
             try:
                 identity = _identity()
+                if not _announced:
+                    _event(identity, "agent_started", "client_ops_agent polling")
+                    _announced = True
                 response = _HTTP.post(
                     BASE_URL + "/client/ops/claim",
                     headers=_headers(identity),
@@ -293,6 +310,7 @@ def main() -> int:
                         timeout=20,
                     ).raise_for_status()
                     print(f"[ops] {operation['id']} {operation['action']} -> {status}", flush=True)
+                    _event(identity, "operation_" + status, operation["action"], {"id": operation["id"]})
             except Exception as exc:
                 text = str(exc)
                 if "401" in text or "manifest" in text.lower() or "unauthorized" in text.lower():

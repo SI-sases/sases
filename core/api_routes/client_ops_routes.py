@@ -28,6 +28,13 @@ class ResultBody(BaseModel):
     result: dict | None = None
 
 
+class EventBody(BaseModel):
+    node_id: str
+    event_type: str
+    message: str = ""
+    payload: dict | None = None
+
+
 @router.post("/enqueue")
 def enqueue(
     body: EnqueueBody,
@@ -61,6 +68,30 @@ def claim(
     if body.node_id != payload.get("node_id") or body.node_id != node.get("node_id"):
         raise HTTPException(status_code=403, detail="node mismatch")
     return {"operation": client_ops.claim_next(body.node_id)}
+
+
+@router.post("/event")
+def record_event(
+    body: EventBody,
+    x_sases_node_manifest: str | None = Header(default=None, alias="X-SASES-Node-Manifest"),
+):
+    payload, node = _manifest_node(x_sases_node_manifest)
+    if body.node_id != payload.get("node_id") or body.node_id != node.get("node_id"):
+        raise HTTPException(status_code=403, detail="node mismatch")
+    client_ops.record_event(body.node_id, body.event_type, body.message, body.payload)
+    return {"ok": True}
+
+
+@router.get("/events")
+def events(
+    node_id: str | None = None,
+    limit: int = 50,
+    x_sases_node_manifest: str | None = Header(default=None, alias="X-SASES-Node-Manifest"),
+):
+    payload, node = _manifest_node(x_sases_node_manifest)
+    if node_id and node_id != payload.get("node_id"):
+        raise HTTPException(status_code=403, detail="node mismatch")
+    return {"events": client_ops.list_events(node_id or payload.get("node_id"), limit)}
 
 
 @router.post("/result")

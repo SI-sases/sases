@@ -137,3 +137,26 @@ def list_operations(node_id: str | None = None, limit: int = 20) -> list[dict[st
                 pass
         result.append(item)
     return result
+
+
+def record_event(node_id: str, event_type: str, message: str = "", payload: dict | None = None) -> None:
+    with db_cursor(commit=True) as cur:
+        cur.execute("""CREATE TABLE IF NOT EXISTS client_agent_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            node_id TEXT NOT NULL, event_type TEXT NOT NULL,
+            message TEXT, payload TEXT, created_at TEXT NOT NULL)""")
+        cur.execute("INSERT INTO client_agent_events(node_id,event_type,message,payload,created_at) VALUES (?,?,?,?,?)",
+                    (str(node_id), str(event_type), str(message)[:1000], json.dumps(payload or {}, ensure_ascii=False), _now()))
+
+
+def list_events(node_id: str | None = None, limit: int = 50) -> list[dict]:
+    with db_cursor() as cur:
+        cur.execute("""CREATE TABLE IF NOT EXISTS client_agent_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            node_id TEXT NOT NULL, event_type TEXT NOT NULL,
+            message TEXT, payload TEXT, created_at TEXT NOT NULL)""")
+        if node_id:
+            cur.execute("SELECT * FROM client_agent_events WHERE node_id=? ORDER BY id DESC LIMIT ?", (node_id, int(limit)))
+        else:
+            cur.execute("SELECT * FROM client_agent_events ORDER BY id DESC LIMIT ?", (int(limit),))
+        return [dict(r) for r in cur.fetchall()]
