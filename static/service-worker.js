@@ -1,5 +1,5 @@
 // static/service-worker.js
-const CACHE_NAME = 'sases-cache-v64';
+const CACHE_NAME = 'sases-cache-v65';
 const STATIC_ASSETS = [
   '/static/index.html',
   '/static/favicon.svg',
@@ -82,4 +82,19 @@ self.addEventListener('fetch', (event) => {
       });
     })
   );
+});
+self.addEventListener('push', function (event) {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (e) { data = { body: event.data ? event.data.text() : '' }; }
+  event.waitUntil(self.registration.showNotification(data.title || 'SASES', {
+    body: data.body || '', icon: '/static/icon-192.png', data: { url: data.url || '/static/app_shell.html' }
+  }));
+});
+self.addEventListener('notificationclick', function (event) {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || '/static/app_shell.html';
+  event.waitUntil(clients.matchAll({type: 'window', includeUncontrolled: true}).then(function (list) {
+    for (const c of list) { if ('focus' in c) { c.navigate(url); return c.focus(); } }
+    if (clients.openWindow) return clients.openWindow(url);
+  }));
 });
