@@ -86,7 +86,8 @@ async function subscribePush(){
  try{
   if(typeof Notification==='undefined'){st.textContent='此浏览器不支持系统通知，请用 Chrome 打开';return;}
   if(!window.isSecureContext){st.textContent='需要 HTTPS 才能通知';return;}
-  var perm=await Notification.requestPermission(); if(perm!=='granted'){st.textContent='未授权';return;}
+  if(Notification.permission==='denied'){st.textContent='通知已被拒绝：Chrome 地址栏锁图标→权限→通知→允许，然后刷新';alert('通知已被拒绝。\n请在 Chrome 地址栏点锁图标 → 权限 → 通知 → 允许，然后刷新页面。');return;}
+  var perm=await Notification.requestPermission(); if(perm!=='granted'){st.textContent='未授权：请在 Chrome 站点设置允许通知后刷新';return;}
   var k=await api('/push/public-key'); var reg=await navigator.serviceWorker.ready;
   var sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToU8(k.public_key)});
   var j=sub.toJSON();
@@ -98,7 +99,7 @@ async function subscribePush(){
 
 async function refreshPushStatus(){
  var st=document.getElementById('pushstatus'); if(!st) return;
- try{var d=await api('/push/subscriptions'); st.textContent=(d.items&&d.items.length)?'已开启':'未开启';}
+ try{var d=await api('/push/subscriptions'); if(typeof Notification==='undefined'){st.textContent='浏览器不支持通知';return;} if(Notification.permission==='denied'){st.textContent='未授权：请在 Chrome 设置允许通知';return;} st.textContent=(d.items&&d.items.length)?'已开启':'未开启';}
  catch(e){st.textContent='状态未知';}
 }
 
