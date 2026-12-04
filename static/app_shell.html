@@ -77,7 +77,7 @@ async function loadAgents(){
  var box=document.getElementById('agents');
  try{var d=await api('/agents/list');var a=d.agents||[];box.innerHTML=a.length?a.map(x=>'<div class="card"><h3>'+esc(x.name||x.agent_id||'智能体')+'</h3><p>'+esc(x.description||x.provider||'')+'</p></div>').join(''):'<div class="empty">暂无智能体</div>';}
  catch(e){box.innerHTML='<div class="empty">加载失败</div>';}
- var pb=document.getElementById('pushbtn'); if(pb) pb.onclick=subscribePush;
+ var pb=document.getElementById('pushbtn'); if(pb) pb.onclick=subscribePush; refreshPushStatus();
 }
 
 function b64ToU8(base64){var pad='='.repeat((4-base64.length%4)%4);var b=(base64+pad).replace(/-/g,'+').replace(/_/g,'/');var raw=atob(b);var a=new Uint8Array(raw.length);for(var i=0;i<raw.length;i++)a[i]=raw.charCodeAt(i);return a;}
@@ -95,11 +95,18 @@ async function subscribePush(){
  }catch(e){st.textContent='失败: '+e.message;}
 }
 
+
+async function refreshPushStatus(){
+ var st=document.getElementById('pushstatus'); if(!st) return;
+ try{var d=await api('/push/subscriptions'); st.textContent=(d.items&&d.items.length)?'已开启':'未开启';}
+ catch(e){st.textContent='状态未知';}
+}
+
 async function loadMe(){
  var box=document.getElementById('me');
  try{var b=await api('/credits/balance');var s=await api('/credits/source/balance');box.innerHTML='<div class="card"><h3>'+esc(localStorage.getItem('sases_username')||'我的')+'</h3><p>种子积分: '+esc(b.balance ?? 0)+'</p><p>源积分: '+esc(s.balance ?? 0)+'</p></div><div class="card"><p><button id="pushbtn" style="margin:6px 0">开启通知</button> <span id="pushstatus"></span></p><p><a href="/static/login.html" onclick="localStorage.clear()">退出登录</a></p></div>';}
  catch(e){box.innerHTML='<div class="empty">加载失败</div>';}
- var pb=document.getElementById('pushbtn'); if(pb) pb.onclick=subscribePush;
+ var pb=document.getElementById('pushbtn'); if(pb) pb.onclick=subscribePush; refreshPushStatus();
 }
 
 
