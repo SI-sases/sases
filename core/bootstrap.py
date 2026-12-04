@@ -178,6 +178,7 @@ from .api_routes import (
     message_routes,
     chat_action_routes,
     push_routes,
+    transfer_routes,
     telemetry_routes,
     control_routes,
     engineering_routes,
@@ -928,6 +929,7 @@ def create_app() -> FastAPI:
     app.include_router(chat_routes.router)
     app.include_router(chat_action_routes.router)
     app.include_router(push_routes.router)
+    app.include_router(transfer_routes.router)
     app.include_router(telemetry_routes.router)
     app.include_router(control_routes.router)
     app.include_router(engineering_routes.router)
