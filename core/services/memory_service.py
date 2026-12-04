@@ -72,7 +72,8 @@ def list_memory(user_id: int, scope: str = "global", session_id: int | None = No
             )
         rows = cur.fetchall()
     return [
-        {"id": r[0], "scope": r[1], "session_id": r[2], "key": r[3],
+        {"id": r[0], "scope": r[1], "session_id": r[2],
+         "key": (str(r[3]).split(":", 1)[1] if r[1] in ("agent", "device") and ":" in str(r[3]) else r[3]),
          "value": r[4], "created_at": r[5], "updated_at": r[6]}
         for r in rows
     ]
@@ -91,18 +92,23 @@ def set_memory(user_id: int, key: str, value: str, scope: str = "global",
     now = _now()
     owner_id = 0 if scope == "device" else user_id
     dev = device_id if device_id is not None else _device_id()
+    stored_key = key
+    if scope == "agent":
+        stored_key = str(agent_id or "") + ":" + str(key)
+    elif scope == "device":
+        stored_key = str(dev or "") + ":" + str(key)
     with db_cursor(commit=True) as cur:
         cur.execute(
             "INSERT INTO memory_entries(user_id,scope,session_id,key,value,created_at,updated_at,device_id,agent_id) "
             "VALUES (?,?,?,?,?,?,?,?,?) "
             "ON CONFLICT(user_id,scope,session_id,key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at, device_id=excluded.device_id, agent_id=excluded.agent_id",
-            (owner_id, scope, session_id if scope == "session" else 0, key, value, now, now,
+            (owner_id, scope, session_id if scope == "session" else 0, stored_key, value, now, now,
              dev, agent_id or ""),
         )
         cur.execute(
             "SELECT id,scope,session_id,key,value,created_at,updated_at FROM memory_entries "
             "WHERE user_id=? AND scope=? AND session_id=? AND key=? AND device_id=? AND agent_id=?",
-            (owner_id, scope, session_id if scope == "session" else 0, key, dev, agent_id or ""),
+            (owner_id, scope, session_id if scope == "session" else 0, stored_key, dev, agent_id or ""),
         )
         r = cur.fetchone()
     return {"id": r[0], "scope": r[1], "session_id": r[2], "key": r[3],
