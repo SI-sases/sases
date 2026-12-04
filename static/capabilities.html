@@ -13,10 +13,10 @@ header h1{font-size:17px;margin:0}button{border:0;background:#2563eb;color:#fff;
 <div class="row" style="margin-bottom:8px"><input id="name" placeholder="名称"><select id="method"><option>GET</option><option>POST</option></select></div>
 <div class="row" style="margin-bottom:8px"><input id="url" placeholder="https://..."><button id="add">添加</button></div>
 <div id="status" class="small"></div></div>
-<div class="card"><h3>技能</h3><div class="small">技能设置请在完整客户端中管理。</div></div>
-<div class="card"><h3>MCP</h3><div class="small">MCP 设置请在完整客户端中管理。</div></div>
+<div class="card"><h3>技能</h3><div class="small"><a href="/static/skills.html">打开技能管理</a></div></div>
+<div class="card"><h3>MCP</h3><div class="small"><a href="/static/mcp.html">打开 MCP 管理</a></div></div>
 <script>
-const token=localStorage.getItem('sases_token');if(!token)location.href='/static/login.html';
+const token=(sessionStorage.getItem('sases_token')||localStorage.getItem('sases_token'));if(!token)location.href='/static/login.html';
 const $=id=>document.getElementById(id);const esc=s=>String(s||'').replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
 async function api(path,opt){const r=await fetch(path,Object.assign({headers:{Authorization:'Bearer '+token}},opt||{}));if(r.status===401){localStorage.clear();location.href='/static/login.html';}return r.json();}
 async function load(){try{const d=await api('/api/user-api/list');const a=d.apis||[];$('list').innerHTML=a.length?a.map(x=>'<div class="item"><div><b>'+esc(x.api_name)+'</b><div class="small">'+esc(x.method)+' '+esc(x.endpoint)+'</div></div><button class="del" data-id="'+x.id+'">删除</button></div>').join(''):'暂无外部 API';$('list').querySelectorAll('.del').forEach(b=>b.onclick=async()=>{if(confirm('删除?')){await api('/api/user-api/'+b.dataset.id,{method:'DELETE'});load();}});}catch(e){$('list').textContent='加载失败: '+e.message;}}

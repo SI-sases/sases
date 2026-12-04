@@ -24,13 +24,13 @@ nav b{color:#2563eb}nav span{cursor:pointer;padding:8px}.view{display:none;paddi
 <div id="chat"><header><button id="back">返回</button><h1 id="chat-title">会话</h1></header><div id="msgs"></div><div class="compose"><button id="attach" title="附件">📎</button><input type="file" id="file" style="display:none"><input id="input" placeholder="输入消息..."><button id="send">发送</button></div></div>
 <script>
 function tokenValid(t){try{const p=JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));return !p.exp||p.exp*1000>Date.now()+60000;}catch(e){return false;}}
-const token=localStorage.getItem('sases_token');
-if(!token||!tokenValid(token)){localStorage.removeItem('sases_token');location.href='/static/login.html';}
+const token=sessionStorage.getItem('sases_token')||localStorage.getItem('sases_token');
+if(!token||!tokenValid(token)){localStorage.removeItem('sases_token');sessionStorage.removeItem('sases_token');location.href='/static/login.html';}
 const $=id=>document.getElementById(id);
-$('logout').onclick=()=>{localStorage.clear();location.href='/static/login.html';};
+$('logout').onclick=()=>{localStorage.clear();sessionStorage.clear();location.href='/static/login.html';};
 let cid=null;
 function esc(s){return String(s||'').replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));}
-async function api(path,opt){const r=await fetch(path,Object.assign({headers:{Authorization:'Bearer '+token}},opt||{}));if(r.status===401){localStorage.clear();location.href='/static/login.html';throw new Error('401');}return r.json();}
+async function api(path,opt){const r=await fetch(path,Object.assign({headers:{Authorization:'Bearer '+token}},opt||{}));if(r.status===401){localStorage.clear();sessionStorage.clear();location.href='/static/login.html';throw new Error('401');}return r.json();}
 async function load(){const list=$('list');try{const d=await api('/messages/conversations');const items=d.conversations||[];if(!items.length){list.innerHTML='<div class="empty">暂无会话</div>';return;}list.innerHTML=items.map(c=>{const name=esc(c.title||c.friend_name||'会话');const last=esc((c.last_message||'').slice(0,60));return '<div class="item" data-id="'+(c.id||'')+'"><div class="avatar">'+name.slice(0,1).toUpperCase()+'</div><div class="meta"><div class="name">'+name+'</div><div class="last">'+last+'</div></div></div>';}).join('');list.querySelectorAll('.item').forEach(el=>el.onclick=()=>openChat(el.dataset.id,el.querySelector('.name').textContent));
   const _deep=new URLSearchParams(location.search).get('c');if(_deep){const _el=list.querySelector('.item[data-id="'+_deep+'"]');if(_el)_el.click();}}catch(e){list.innerHTML='<div class="empty">网络错误: '+esc(e.message)+'</div>';}}
 

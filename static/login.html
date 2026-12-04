@@ -14,6 +14,7 @@
             <input type="text" id="login-username" class="login-input" placeholder="用户名 / Username" autocomplete="username">
             <input type="password" id="login-password" class="login-input" placeholder="密码 / Password" autocomplete="current-password">
             <button id="login-btn" class="login-btn">登录 / Login</button>
+            <div class="agreement-row" style="justify-content:space-between"><label style="font-size:13px;color:#666"><input type="checkbox" id="remember-login" checked> 保持登录</label></div>
             <div class="agreement-row">
               <input type="checkbox" id="agree-checkbox">
               <label for="agree-checkbox" class="agreement-text" id="agreement-text">我已阅读并同意 <a href="#" id="user-agreement-link">用户协议</a> 和 <a href="#" id="privacy-policy-link">隐私政策</a></label>
@@ -56,6 +57,7 @@
   var u=document.getElementById('login-username');
   var p=document.getElementById('login-password');
   var agree=document.getElementById('agree-checkbox');
+  var remember=document.getElementById('remember-login');
   var status=document.createElement('div'); status.style.cssText='color:#ff9500;text-align:center;margin-top:8px;font-size:13px';
   btn.parentNode.insertBefore(status,btn.nextSibling);
   btn.addEventListener('click',async function(){
@@ -65,10 +67,12 @@
       var r=await fetch('/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u.value.trim(),password:p.value})});
       var d=await r.json();
       if(!r.ok){status.textContent=d.error||d.message||'登录失败';return;}
-      localStorage.setItem('sases_token',d.access_token);
-      localStorage.setItem('sases_username',d.username||u.value.trim());
-      localStorage.setItem('sases_user_id',d.user_id||'');
-      localStorage.setItem('sases_sas_id',d.sases_id||'');
+      var store=(remember && remember.checked)?localStorage:sessionStorage;
+      store.setItem('sases_token',d.access_token);
+      store.setItem('sases_username',d.username||u.value.trim());
+      store.setItem('sases_user_id',d.user_id||'');
+      store.setItem('sases_sas_id',d.sases_id||'');
+      if(store===sessionStorage){localStorage.removeItem('sases_token');localStorage.removeItem('sases_username');localStorage.removeItem('sases_user_id');localStorage.removeItem('sases_sas_id');}
       location.href='/static/app_shell.html';
     }catch(e){status.textContent='网络错误: '+e.message;}
   });
