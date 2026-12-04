@@ -907,6 +907,17 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
                                 _vmsg += "（回滚失败: " + str(_e_rb) + "）"
                         else:
                             _vmsg += "（无备份，未回滚）"
+                    try:
+                        from . import engineering_service as _engw
+                        _wrid = _engw.create_run("agent write: " + _fp[:120], "workspace",
+                                                 {"source": "agent_loop", "file": _fp})
+                        _engw.add_evidence(_wrid, "file", _fp)
+                        _engw.add_step(_wrid, "syntax", "passed" if _vok else "failed",
+                                       evidence={"result": str(_vres)[:1000]})
+                        _engw.finish(_wrid, "succeeded" if _vok else "failed",
+                                     "" if _vok else "test_failed", "" if _vok else str(_vres)[:1000])
+                    except Exception as _engw_exc:
+                        print("[engineering] write run failed: " + str(_engw_exc))
                     messages.append({"role": "user", "content": _vmsg})
                     _mem_append("user", _vmsg)
 
