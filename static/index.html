@@ -171,7 +171,7 @@
           <div id="chat-messages" class="chat-messages"></div>
 
           <div id="param-bar" class="param-bar">
-            <div id="api-pill" class="param-pill" title="选择能力" style="cursor:pointer;">🧩 能力</div>
+            <div id="api-pill" onclick="if(!window.openCapabilitySettings && !window.__openExternalApiPage){location.href='/static/capabilities.html'}" class="param-pill" title="选择能力" style="cursor:pointer;">🧩 能力</div>
             <span id="capsule-settings-btn" class="param-pill" title="设置" style="cursor:pointer; margin-left: auto;">⋯</span>
           </div>
           <div class="chat-input-area">
@@ -269,7 +269,7 @@
             <span>性格</span>
             <span class="menu-arrow">›</span>
           </div>
-          <div class="side-menu-item" id="menu-external-api">
+          <div class="side-menu-item" id="menu-external-api" onclick="if(!window.openCapabilitySettings && !window.__openExternalApiPage){location.href='/static/capabilities.html'}">
             <span class="menu-icon">🧩</span>
             <span>能力</span>
             <span class="menu-arrow">›</span>

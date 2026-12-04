@@ -1,0 +1,25 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>能力设置</title><style>
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f5f7fa;color:#1a1f36}
+header{height:56px;display:flex;align-items:center;gap:12px;padding:0 16px;background:#fff;border-bottom:1px solid #e5e7eb;position:sticky;top:0}
+header h1{font-size:17px;margin:0}button{border:0;background:#2563eb;color:#fff;border-radius:8px;padding:8px 12px;font-size:14px}
+.card{background:#fff;margin:10px 12px;border-radius:12px;padding:12px}.card h3{margin:0 0 8px;font-size:15px}
+.row{display:flex;gap:8px;align-items:center}.row input,.row select{flex:1;min-width:0;border:1px solid #d1d5db;border-radius:8px;padding:9px;font-size:14px}
+.item{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #f0f0f0}.item:last-child{border:0}
+.small{font-size:12px;color:#6b7280}.del{background:#ef4444;padding:4px 8px;font-size:12px}
+</style></head><body>
+<header><button onclick="location.href='/static/app_shell.html'">返回</button><h1>能力设置</h1></header>
+<div class="card"><h3>外部 API</h3><div id="list" class="small">加载中...</div></div>
+<div class="card"><h3>新增外部 API</h3>
+<div class="row" style="margin-bottom:8px"><input id="name" placeholder="名称"><select id="method"><option>GET</option><option>POST</option></select></div>
+<div class="row" style="margin-bottom:8px"><input id="url" placeholder="https://..."><button id="add">添加</button></div>
+<div id="status" class="small"></div></div>
+<div class="card"><h3>技能</h3><div class="small">技能设置请在完整客户端中管理。</div></div>
+<div class="card"><h3>MCP</h3><div class="small">MCP 设置请在完整客户端中管理。</div></div>
+<script>
+const token=localStorage.getItem('sases_token');if(!token)location.href='/static/login.html';
+const $=id=>document.getElementById(id);const esc=s=>String(s||'').replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+async function api(path,opt){const r=await fetch(path,Object.assign({headers:{Authorization:'Bearer '+token}},opt||{}));if(r.status===401){localStorage.clear();location.href='/static/login.html';}return r.json();}
+async function load(){try{const d=await api('/api/user-api/list');const a=d.apis||[];$('list').innerHTML=a.length?a.map(x=>'<div class="item"><div><b>'+esc(x.api_name)+'</b><div class="small">'+esc(x.method)+' '+esc(x.endpoint)+'</div></div><button class="del" data-id="'+x.id+'">删除</button></div>').join(''):'暂无外部 API';$('list').querySelectorAll('.del').forEach(b=>b.onclick=async()=>{if(confirm('删除?')){await api('/api/user-api/'+b.dataset.id,{method:'DELETE'});load();}});}catch(e){$('list').textContent='加载失败: '+e.message;}}
+$('add').onclick=async()=>{const n=$('name').value.trim(),u=$('url').value.trim();if(!n||!u){$('status').textContent='名称和地址必填';return;}await api('/api/user-api/add',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({api_name:n,endpoint:u,method:$('method').value})});$('name').value='';$('url').value='';$('status').textContent='已添加';load();};
+load();
+</script></body></html>
