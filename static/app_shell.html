@@ -84,6 +84,8 @@ function b64ToU8(base64){var pad='='.repeat((4-base64.length%4)%4);var b=(base64
 async function subscribePush(){
  var st=document.getElementById('pushstatus'); st.textContent='...';
  try{
+  if(typeof Notification==='undefined'){st.textContent='此浏览器不支持系统通知，请用 Chrome 打开';return;}
+  if(!window.isSecureContext){st.textContent='需要 HTTPS 才能通知';return;}
   var perm=await Notification.requestPermission(); if(perm!=='granted'){st.textContent='未授权';return;}
   var k=await api('/push/public-key'); var reg=await navigator.serviceWorker.ready;
   var sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToU8(k.public_key)});
