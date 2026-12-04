@@ -12,6 +12,8 @@ from .executor import execute
 from .package import TaskPackage
 from .planner import plan
 
+MAX_SELF_CHECK_RETRIES = 2
+
 
 def _read_only(registry, steps: list[dict]) -> tuple[bool, str]:
     for step in steps:
@@ -203,7 +205,17 @@ def run_once(conn: sqlite3.Connection, registry, owner: str = "worker",
                               "error": str(step_result.get("error") or "")}],
             }, agent_id=agent_id)
 
-    result = execute(package, registry, conn, owner=owner, profile="main", on_step=_on_step)
+    _retries = 0
+    while True:
+        result = execute(package, registry, conn, owner=owner, profile="main", on_step=_on_step)
+        if result.get("ok") or result.get("error") == "approval_required":
+            break
+        if _retries >= MAX_SELF_CHECK_RETRIES:
+            break
+        _retries += 1
+        agents.set_progress(conn, agent_id, f"自检失败，重试 {_retries}/{MAX_SELF_CHECK_RETRIES}")
+        __import__("time").sleep(1)
+    result["self_check_retries"] = _retries
     if ctx_id:
         facts = [{"key": "last_result", "value": "ok" if result.get("ok") else "failed"}]
         if not result.get("ok"):
@@ -223,6 +235,16 @@ def run_once(conn: sqlite3.Connection, registry, owner: str = "worker",
         result["context_id"] = ctx_id
     if steer_notes:
         result["steer_notes"] = steer_notes
+    if not result.get("ok"):
+        result["reported_to_main"] = True
+        try:
+            notifications.create_dedup(
+                conn,
+                f"[subagent] {agent_id} 自检重试 {_retries} 次仍失败: {str(result.get('error') or 'failed')[:200]}",
+                severity="high",
+            )
+        except Exception:
+            pass
     agents.finish(conn, agent_id, "done" if result.get("ok") else "failed", result)
     out = {"ok": bool(result.get("ok")), "claimed": True, "agent_id": agent_id,
            "status": "done" if result.get("ok") else "failed", "result": result}

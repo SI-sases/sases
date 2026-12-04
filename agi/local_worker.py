@@ -21,6 +21,8 @@ from . import local_outbox
 from .tools import build_default_registry
 from .worker import _read_only
 
+MAX_SELF_CHECK_RETRIES = 2
+
 
 def _call(server: str, token: str, method: str, path: str, body: dict | None = None) -> dict:
     data = json.dumps(body or {}, ensure_ascii=False).encode() if method != "GET" else None
@@ -57,14 +59,25 @@ def _execute(server: str, token: str, registry, agent_id: str, steps: list[dict]
     conn = sqlite3.connect(":memory:")
     _old_agent = os.environ.get("SASES_AGENT_ID")
     os.environ["SASES_AGENT_ID"] = agent_id
+    _retries = 0
     try:
-        result = execute(package, registry, conn, owner="local-worker", profile="sub",
-                         on_step=on_step, should_continue=should_continue)
+        while True:
+            result = execute(package, registry, conn, owner="local-worker", profile="sub",
+                             on_step=on_step, should_continue=should_continue)
+            if result.get("ok") or result.get("error") == "approval_required":
+                break
+            if _retries >= MAX_SELF_CHECK_RETRIES:
+                break
+            _retries += 1
+            time.sleep(1)
     finally:
         if _old_agent is None:
             os.environ.pop("SASES_AGENT_ID", None)
         else:
             os.environ["SASES_AGENT_ID"] = _old_agent
+    result["self_check_retries"] = _retries
+    if not result.get("ok"):
+        result["reported_to_main"] = True
     status = "done" if result.get("ok") else "failed"
     try:
         if not defer_finish:
