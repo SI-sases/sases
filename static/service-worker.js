@@ -1,5 +1,5 @@
 // static/service-worker.js
-const CACHE_NAME = 'sases-cache-v65';
+const CACHE_NAME = 'sases-cache-v66';
 const STATIC_ASSETS = [
   '/static/index.html',
   '/static/favicon.svg',
@@ -56,6 +56,9 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/token') ||
     url.pathname.startsWith('/agent') ||
     url.pathname.startsWith('/messages') ||
+    url.pathname.startsWith('/group') ||
+    url.pathname.startsWith('/upload') ||
+    url.pathname.startsWith('/push') ||
     url.pathname.startsWith('/models') ||
     url.pathname.startsWith('/credits') ||
     url.pathname.startsWith('/knowledge') ||
