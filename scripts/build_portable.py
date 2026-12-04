@@ -149,6 +149,12 @@ def build(root: str, out: str, stage: str, embed: str, launcher_exe: str = "") -
     _remove(stage)
     os.makedirs(stage, exist_ok=True)
     _copy_tree(embed, os.path.join(stage, "python-embed"))
+    # Client runtime does not use these heavy optional packages.
+    for _pkg in ("cv2", "scipy", "scipy.libs", "chromadb", "chromadb_rust_bindings",
+                 "kubernetes", "sklearn", "rapidocr_onnxruntime"):
+        _path = os.path.join(stage, "python-embed", "Lib", "site-packages", _pkg)
+        if os.path.isdir(_path):
+            shutil.rmtree(_path, ignore_errors=True)
 
     for name in ROOT_DIRS:
         src = os.path.join(root, name)
