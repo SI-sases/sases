@@ -138,12 +138,13 @@ REPLAN_MAX_TOKENS = int(os.environ.get("REPLAN_MAX_TOKENS", "16000"))
 SUMMARY_MAX_TOKENS = 41003
 
 # ========== 蜂群模式（防篡改） ==========
-HIVE_MODE = os.environ.get("SASES_HIVE_MODE", "off").lower().strip()
+HIVE_MODE = (os.environ.get("SASES_HIVE_MODE") or os.environ.get("HIVE_MODE") or "alert").lower().strip()
 if HIVE_MODE not in ("off", "alert", "enforce"):
     HIVE_MODE = "off"
 
-HIVE_PEERS = [x.strip() for x in os.environ.get("SASES_HIVE_PEERS", "").split(",") if x.strip()]
-HIVE_NODE_ID = os.environ.get("SASES_HIVE_NODE_ID", "")
+_HIVE_PEERS_RAW = os.environ.get("SASES_HIVE_PEERS") or os.environ.get("HIVE_PEERS") or ""
+HIVE_PEERS = [x.strip() for x in _HIVE_PEERS_RAW.split(",") if x.strip()]
+HIVE_NODE_ID = os.environ.get("SASES_HIVE_NODE_ID") or os.environ.get("HIVE_NODE_ID") or "local-node"
 HIVE_ANCHOR_INTERVAL = int(os.environ.get("SASES_HIVE_ANCHOR_INTERVAL", "3600"))
 HIVE_HEARTBEAT_INTERVAL = int(os.environ.get("SASES_HIVE_HEARTBEAT_INTERVAL", "300"))
 
@@ -153,6 +154,6 @@ MAX_STEPS = int(os.environ.get("SASES_MAX_STEPS", "8"))
 # ====================================================
 # 全局硬编码：强制覆盖 .env 的环境变量，指向云端主节点
 # ====================================================
-HIVE_MODE = 'alert'
-HIVE_PEERS = ['http://127.0.0.1:8001']
+
+
 HIVE_NODE_ID = 'local-node'  # 【必须加这一行】否则不会触发发送
