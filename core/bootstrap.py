@@ -166,7 +166,6 @@ from .api_routes import (
     upload_routes,
     auth_routes,
     seed_routes,
-    credit_routes,
     feedback_routes,
     harness_routes,
     agi_routes,
@@ -925,6 +924,7 @@ def create_app() -> FastAPI:
     app.include_router(seed_routes.router)
     from .services.edition import is_community
     if not is_community():
+        from .api_routes import credit_routes
         app.include_router(credit_routes.router)
     app.include_router(harness_routes.router)
     app.include_router(agi_routes.router)
