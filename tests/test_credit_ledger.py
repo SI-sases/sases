@@ -63,3 +63,15 @@ def test_reconcile_detects_projection_drift(tmp_path, monkeypatch):
         cur.execute("UPDATE users SET credits=99 WHERE id=1")
     drift = ledger.reconcile_users()
     assert drift and drift[0]["account"] == "user:1"
+
+def test_reconcile_groups_detects_drift(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "ledger.db"))
+    conn = sqlite3.connect(str(tmp_path / "ledger.db"))
+    conn.execute("CREATE TABLE groups(id INTEGER PRIMARY KEY, credits REAL DEFAULT 0)")
+    conn.execute("INSERT INTO groups(id,credits) VALUES(1,10)")
+    conn.commit(); conn.close()
+    ledger.post_transfer("mint:credits", "group:1", 5, "genesis", "1", "reconcile:group:1")
+    with db.db_cursor(commit=True) as cur:
+        cur.execute("UPDATE groups SET credits=99 WHERE id=1")
+    drift = ledger.reconcile_groups()
+    assert drift and drift[0]["account"] == "group:1"

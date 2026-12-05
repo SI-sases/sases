@@ -213,3 +213,27 @@ def reconcile_users(limit: int = 500) -> list[dict]:
             if abs(balance - projected) > 1e-6:
                 out.append({"account": row["account"], "ledger": balance, "projection": projected, "diff": round(balance - projected, 6)})
     return out
+
+
+def reconcile_groups(limit: int = 500) -> list[dict]:
+    """Compare ledger group accounts with the groups.credits read projection."""
+    out = []
+    with db_cursor() as cur:
+        _ensure(cur)
+        cur.execute("SELECT account,balance FROM credit_accounts WHERE account LIKE 'group:%' ORDER BY account LIMIT ?", (int(limit),))
+        for row in cur.fetchall():
+            try:
+                gid = int(str(row["account"]).split(":", 1)[1])
+            except Exception:
+                continue
+            cur.execute("SELECT credits FROM groups WHERE id=?", (gid,))
+            g = cur.fetchone()
+            projected = float(g["credits"] or 0) if g else 0.0
+            balance = float(row["balance"] or 0)
+            if abs(balance - projected) > 1e-6:
+                out.append({"account": row["account"], "ledger": balance, "projection": projected, "diff": round(balance - projected, 6)})
+    return out
+
+
+def reconcile_all() -> dict:
+    return {"users": reconcile_users(), "groups": reconcile_groups()}
