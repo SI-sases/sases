@@ -821,12 +821,13 @@ async def sync_transfer(body: dict):
             cur.execute("UPDATE user_compute_balance SET balance = balance - ? WHERE user_id=?", (_amt, _suid))
             cur.execute("INSERT INTO user_compute_balance (user_id, balance) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET balance = balance + ?", (_tuid, _amt, _amt))
         else:
-            cur.execute("SELECT credits FROM users WHERE id=?", (_suid,))
-            _b = cur.fetchone()
-            if not _b or _b["credits"] < _amt:
-                return {"status": "error", "msg": "insufficient credits"}
-            cur.execute("UPDATE users SET credits = credits - ? WHERE id=?", (_amt, _suid))
-            cur.execute("UPDATE users SET credits = credits + ? WHERE id=?", (_amt, _tuid))
+            from ..services import credit_ledger_service as _ledger
+            _ledger.ensure_user_account_cur(cur, _suid)
+            _ledger.ensure_user_account_cur(cur, _tuid)
+            _ledger.post_transfer_cur(cur, "user:" + str(_suid), "user:" + str(_tuid), float(_amt),
+                                      "hive_transfer", _idem, _idem)
+            _ledger.sync_user_projection_cur(cur, _suid)
+            _ledger.sync_user_projection_cur(cur, _tuid)
 
         cur.execute("INSERT INTO transactions (sender_id, receiver_id, amount, tx_type, status, message, completed_at, credit_type, idempotency_key, receiver_node_id) VALUES (?, ?, ?, 'transfer', 'completed', ?, ?, ?, ?, 'cloud')", (_suid, _tuid, _amt, _msg, datetime.now().isoformat(), _ct, _idem))
         _tx = cur.lastrowid
