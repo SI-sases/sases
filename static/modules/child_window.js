@@ -17,6 +17,7 @@ const state = {
   timer: null,
   selected: null,
   messages: {},
+  runtimeChildren: [],
 };
 
 function applyChildI18n() {
@@ -156,6 +157,21 @@ function agentCard(a, kind) {
   </div>`;
 }
 
+function runtimeCard(r) {
+  const id = r.id;
+  let result = null;
+  try { result = typeof r.result === 'string' ? JSON.parse(r.result) : r.result; } catch (e) {}
+  const summary = (result && result.summary) || '';
+  return `<div class="child-agent-card" data-runtime-card="${esc(id)}">
+    <div class="child-agent-top"><div class="child-agent-name">▣ 子任务 #${esc(id)}</div>
+      <div class="child-agent-status">${esc(statusText(r.status))}</div></div>
+    <div class="child-agent-goal">${esc(r.goal || '')}</div>
+    <div class="child-agent-meta">parent=${esc(r.parent_run_id || '-')} · depth=${esc(r.depth || 0)}</div>
+    ${summary ? `<div class="child-agent-desc">${esc(String(summary).slice(0, 300))}</div>` : ''}
+    <div class="child-agent-actions"><button data-runtime-result="${esc(id)}">结果</button></div>
+  </div>`;
+}
+
 function renderPanel() {
   const body = $('child-window-body');
   if (!body) return;
@@ -242,13 +258,28 @@ function renderPanel() {
     return;
   }
   const rows = state.tab === 'tasks' ? state.tasks : state.agents;
-  if (!rows.length) {
+  const runtimeRows = state.tab === 'agents' ? (state.runtimeChildren || []) : [];
+  if (!rows.length && !runtimeRows.length) {
     body.innerHTML = state.tab === 'tasks' ?
-      '<div class="child-empty">没有后台任务</div>' :
-      '<div class="child-empty">还没有子智能体<br>让主 AGI 派一个任务试试</div>';
+      '<div class="child-empty">暂无后台任务</div>' :
+      '<div class="child-empty">暂无子任务<br>让主 AGI 派生一个子任务试试</div>';
     return;
   }
-  body.innerHTML = rows.map((a) => agentCard(a, state.tab)).join('');
+  body.innerHTML = runtimeRows.map(runtimeCard).join('') + rows.map((a) => agentCard(a, state.tab)).join('');
+  body.querySelectorAll('[data-runtime-result]').forEach((btn) => {
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        const data = await getJSON(`/agent-runtime/runs/${encodeURIComponent(btn.dataset.runtimeResult)}`);
+        const card = btn.closest('[data-runtime-card]');
+        let pre = card.querySelector('.child-result');
+        if (!pre) { pre = document.createElement('pre'); pre.className = 'child-result'; card.appendChild(pre); }
+        const out = typeof data.result === 'string' ? data.result : JSON.stringify(data.result || {}, null, 2);
+        pre.textContent = out.slice(0, 4000);
+        pre.style.cssText = 'white-space:pre-wrap;background:#f8fafc;border-radius:8px;padding:8px;font-size:10px;color:#475569;max-height:220px;overflow:auto;';
+      } catch (e) { btn.textContent = '加载失败'; }
+    };
+  });
   body.querySelectorAll('[data-act="messages"]').forEach((btn) => {
     btn.onclick = async () => {
       btn.disabled = true;
@@ -359,6 +390,15 @@ export async function refreshChildWindow() {
     state.localWorker = (local.workers || [])[0] || null;
     state.overview = overview.agents || [];
     state.backlog = backlog.backlog || [];
+    state.runtimeChildren = [];
+    try {
+      const cid = (window.chatState && window.chatState.conversationId) ||
+                  (() => { try { return JSON.parse(localStorage.getItem('sases_active_chat') || 'null'); } catch (e) { return null; } })();
+      if (cid) {
+        const rt = await getJSON('/agent-runtime/conversations/' + encodeURIComponent(cid) + '/children');
+        state.runtimeChildren = rt.children || [];
+      }
+    } catch (e) {}
     renderChildWindow();
   } catch (e) {
     const body = $('child-window-body');

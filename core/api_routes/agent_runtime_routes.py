@@ -43,3 +43,16 @@ def cancel(run_id: int, user_id: int = Depends(_user)):
         raise HTTPException(status_code=404, detail="run not found")
     agent_runtime.cancel(run_id, user_id)
     return {"ok": True}
+
+
+@router.get("/conversations/{conversation_id}/children")
+def conversation_children(conversation_id: int, user_id: int = Depends(_user)):
+    with db_cursor() as cur:
+        cur.execute("SELECT user_id FROM conversations WHERE id=?", (int(conversation_id),))
+        conv = cur.fetchone()
+        if not conv or int(conv["user_id"] or 0) != int(user_id):
+            raise HTTPException(status_code=404, detail="conversation not found")
+        cur.execute("SELECT id,parent_run_id,root_run_id,role,depth,status,goal,result,created_at,finished_at "
+                    "FROM supervisor_runs WHERE conversation_id=? AND (parent_run_id IS NOT NULL OR role='child') "
+                    "ORDER BY id DESC LIMIT 100", (int(conversation_id),))
+        return {"children": [dict(r) for r in cur.fetchall()]}
