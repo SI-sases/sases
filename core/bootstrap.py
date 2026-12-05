@@ -944,6 +944,8 @@ def create_app() -> FastAPI:
     app.include_router(device_command_routes.router)
     app.include_router(telemetry_routes.router)
     app.include_router(control_routes.router)
+    from .api_routes import agent_runtime_routes
+    app.include_router(agent_runtime_routes.router)
     app.include_router(engineering_routes.router)
     app.include_router(device_grant_routes.router)
     app.include_router(message_routes.router)

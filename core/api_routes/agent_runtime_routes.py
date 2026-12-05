@@ -1,0 +1,45 @@
+"""Read-only root/child run state for the chat UI."""
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jose import JWTError, jwt
+
+from ..auth_service import SECRET_KEY
+from ..db import db_cursor
+from ..services import agent_runtime
+
+router = APIRouter(prefix="/agent-runtime", tags=["agent-runtime"])
+security = HTTPBearer()
+
+
+def _user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> int:
+    try:
+        return int(jwt.decode(credentials.credentials, SECRET_KEY, algorithms=["HS256"]).get("sub"))
+    except (JWTError, ValueError):
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+
+@router.get("/runs/{run_id}")
+def get_run(run_id: int, user_id: int = Depends(_user)):
+    run = agent_runtime.get(run_id)
+    if not run or int(run.get("user_id") or 0) != int(user_id):
+        raise HTTPException(status_code=404, detail="run not found")
+    return {k: run.get(k) for k in ("id", "parent_run_id", "root_run_id", "role", "depth", "status", "result")}
+
+
+@router.get("/runs/{run_id}/children")
+def children(run_id: int, user_id: int = Depends(_user)):
+    run = agent_runtime.get(run_id)
+    if not run or int(run.get("user_id") or 0) != int(user_id):
+        raise HTTPException(status_code=404, detail="run not found")
+    with db_cursor() as cur:
+        cur.execute("SELECT id,status,role,depth,goal,result FROM supervisor_runs WHERE parent_run_id=? ORDER BY id", (int(run_id),))
+        return {"children": [dict(r) for r in cur.fetchall()]}
+
+
+@router.post("/runs/{run_id}/cancel")
+def cancel(run_id: int, user_id: int = Depends(_user)):
+    run = agent_runtime.get(run_id)
+    if not run or int(run.get("user_id") or 0) != int(user_id):
+        raise HTTPException(status_code=404, detail="run not found")
+    agent_runtime.cancel(run_id, user_id)
+    return {"ok": True}
