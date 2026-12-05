@@ -116,8 +116,14 @@ def accrue(user_id: int, request_id: str, total_tokens: int, origin_node: str = 
 def _enqueue_hive_sync(user_id: int, request_id: str, tokens: int, reward: int, origin_node: str) -> None:
     try:
         from .hive_event_service import enqueue
-        payload = {"user_id": int(user_id), "request_id": request_id, "tokens": int(tokens),
-                   "reward": int(reward), "origin_node": origin_node, "msg_id": "src-" + request_id}
+        _sases = ""
+        with db_cursor() as _cur:
+            _cur.execute("SELECT sases_id FROM users WHERE id=?", (int(user_id),))
+            _row = _cur.fetchone()
+            _sases = _row["sases_id"] if _row else ""
+        payload = {"user_id": int(user_id), "sases_id": _sases, "request_id": request_id,
+                   "tokens": int(tokens), "reward": int(reward), "origin_node": origin_node,
+                   "msg_id": "src-" + request_id}
         eid = "source_credit:" + str(request_id)
         enqueue({"event_id": eid, "idempotency_key": eid, "origin_node": origin_node,
                  "aggregate_type": "source_credit", "aggregate_id": str(request_id),
@@ -126,9 +132,23 @@ def _enqueue_hive_sync(user_id: int, request_id: str, tokens: int, reward: int, 
         print("[source-credit] hive enqueue failed: " + str(exc))
 
 
-def apply_remote(user_id: int, request_id: str, tokens: int, reward: int, origin_node: str = "") -> dict:
+def apply_remote(user_id: int, request_id: str, tokens: int, reward: int, origin_node: str = "", sases_id: str = "") -> dict:
     """Apply an already-computed reward from another node, idempotent by request_id."""
     ensure_schema()
+    if sases_id:
+        with db_cursor() as _uc:
+            _uc.execute("SELECT id FROM users WHERE sases_id=?", (str(sases_id),))
+            _urow = _uc.fetchone()
+        if not _urow:
+            _shadow = "remote_" + str(sases_id)[-6:]
+            with db_cursor(commit=True) as _sc:
+                _sc.execute("INSERT OR IGNORE INTO users (username,password_hash,sases_id,credits) VALUES(?, 'shadow', ?, 0)",
+                            (_shadow, str(sases_id)))
+            with db_cursor() as _uc2:
+                _uc2.execute("SELECT id FROM users WHERE sases_id=?", (str(sases_id),))
+                _urow = _uc2.fetchone()
+        if _urow:
+            user_id = int(_urow["id"])
     rid = str(request_id or "").strip()
     if not rid:
         return {"ok": False, "reason": "missing_request_id"}

@@ -257,6 +257,7 @@ def sync_source_credit(body: dict):
             int(body.get("tokens") or 0),
             int(body.get("reward") or 0),
             str(body.get("origin_node") or ""),
+            str(body.get("sases_id") or ""),
         )
     except Exception as exc:
         return {"ok": False, "error": str(exc)}
