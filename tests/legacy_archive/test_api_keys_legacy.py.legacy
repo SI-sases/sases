@@ -42,7 +42,7 @@ def test_add_api_key_updates_existing_provider(temp_api_env):
 
 def test_list_api_keys_masks_key(temp_api_env):
     uid = temp_api_env
-    auth.add_api_key(uid, "openai", "sk-abcdefghijklmnop", priority=1)
+    auth.add_api_key(uid, "openai", "sk-REDACTED", priority=1)
     keys = auth.list_api_keys(uid)
     assert len(keys) == 1
     assert keys[0]["masked_key"] == "****mnop"

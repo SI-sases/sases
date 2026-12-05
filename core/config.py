@@ -1,5 +1,6 @@
 # core/config.py
 import os
+import secrets
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -85,7 +86,7 @@ PROVIDER_ALIASES = {
 }
 
 # ========== 安全与密钥 ==========
-SASES_SECRET_KEY = os.environ.get("SASES_SECRET_KEY", "sases-dev-secret-key")
+SASES_SECRET_KEY = os.environ.get("SASES_SECRET_KEY") or secrets.token_urlsafe(32)
 SIGN_KEY_FILE = os.environ.get("SIGN_KEY_FILE", "secret_key.bin")
 API_KEY_ENCRYPTION_KEY_FILE = os.environ.get("API_KEY_ENCRYPTION_KEY_FILE", "api_key_encryption.key")
 NODE_TOKEN = os.environ.get("SASES_NODE_TOKEN", "")
