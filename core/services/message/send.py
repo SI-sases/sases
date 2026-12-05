@@ -1439,7 +1439,7 @@ async def send_message(
                 # 直达通道：单工具任务不走 swarm（v0.32.0）
                 try:
                     from . import direct_channel as _dc
-                    if not _numbered_prefix_matched and (agent_mode or '').strip().lower() != 'fast':
+                    if not _numbered_prefix_matched and ((agent_mode or '').strip().lower() != 'fast' or _dc.is_local_path_request(content)):
                         _dc_ok, _dc_reply = await _dc.try_direct(content, user_id=user_id, conversation_id=conversation_id)
                     else:
                         _dc_ok, _dc_reply = False, ""

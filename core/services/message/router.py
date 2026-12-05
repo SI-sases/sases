@@ -20,12 +20,16 @@ def normalize_prefix(content):
 def should_fast(agent_mode, content, enabled_tool_ids=None):
     """C4: 默认 fast；只有显式 strict / 高风险才走四角色。"""
     mode = (agent_mode or "").strip().lower()
+    s = (content or "").strip()
+    if re.search(r"[A-Za-z]:[\\/]", s) and any(k in s for k in ("看", "读", "查看", "第")):
+        return False
     if mode == "strict":
         return False
     if mode == "fast":
         return True
-    s = (content or "").strip()
     if not s or s.startswith("#"):
+        return False
+    if re.search(r"[A-Za-z]:[\\/]", s) and any(k in s for k in ("看", "读", "查看", "第")):
         return False
     if any(k in s for k in ("严格", "四角色", "strict", "Strict")):
         return False

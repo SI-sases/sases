@@ -21,6 +21,50 @@ LOG_FILE = os.path.join(LOG_DIR, "direct_channel.jsonl")
 LOG_KEEP_DAYS = 30
 _last_cleanup_date = None
 
+
+_WIN_ABS_RE = re.compile(r"([A-Za-z]:[\\/][^\n\r，。；;]*?)(?=这个路径|路径|里面|中|第|$)")
+
+
+def _extract_abs_path(content: str) -> str:
+    m = _WIN_ABS_RE.search(content or "")
+    if not m:
+        return ""
+    return m.group(1).strip().rstrip(" 的里面中路径")
+
+
+def _line_no(content: str):
+    m = re.search(r"第\s*(\d+)\s*行", content or "")
+    return int(m.group(1)) if m else None
+
+
+def local_path_intent(content: str):
+    """Deterministically route a local absolute path read request."""
+    path = _extract_abs_path(content)
+    if not path:
+        return None
+    line = _line_no(content)
+    if os.path.isdir(path):
+        if line:
+            hint = (content or "").lower()
+            names = []
+            try:
+                names = [n for n in os.listdir(path) if os.path.isfile(os.path.join(path, n))]
+            except Exception:
+                names = []
+            prefer = [n for n in names if any(k in n.lower() for k in ("clash", "config", "vpn", "配置")) and os.path.splitext(n)[1].lower() in (".txt", ".yaml", ".yml", ".conf", ".json", ".ini")]
+            if len(prefer) == 1:
+                return {"direct": True, "tool": "file_read",
+                        "params": {"file_path": os.path.join(path, prefer[0]), "lines": [line]}}
+        return {"direct": True, "tool": "dir_tree", "params": {"path": path}}
+    return {"direct": True, "tool": "file_read",
+            "params": {"file_path": path, "lines": [line] if line else None}}
+
+
+def is_local_path_request(content: str) -> bool:
+    return bool(_extract_abs_path(content))
+
+
+
 DIRECT_TOOLS = {
     "file_read": "读文件内容",
     "dir_tree": "列目录树",
@@ -300,6 +344,11 @@ async def try_direct(content: str, user_id=None, conversation_id=None):
     if any(kw in content for kw in _explicit_tool_call) or content.lstrip().startswith('调用 harness'):
         return False, ""
     
+    _local = local_path_intent(content)
+    if _local:
+        print(f"[direct] local path -> {_local['tool']}")
+        result = await execute_direct(_local["tool"], _local["params"])
+        return True, result
     if not _should_try_direct(content):
         return False, ""
     # 先强判（不走 LLM）
