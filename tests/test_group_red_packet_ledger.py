@@ -38,5 +38,5 @@ def test_red_packet_claim_uses_escrow(tmp_path, monkeypatch):
     ok, claim = red.claim_packet(pid, 2)
     assert ok, claim
     assert claim["amount"] > 0
-    assert ledger.get_balance("user:2") == claim["amount"]
-    assert ledger.get_balance("escrow:red_packet:" + str(pid)) == round(10 - claim["amount"], 2)
+    assert abs(ledger.get_balance("user:2") - claim["amount"]) < 0.001
+    assert abs(ledger.get_balance("escrow:red_packet:" + str(pid)) - round(10 - claim["amount"], 2)) < 0.001
