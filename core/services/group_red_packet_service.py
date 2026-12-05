@@ -3,6 +3,7 @@ import random
 import json
 from datetime import datetime, timedelta
 from ..db import db_cursor
+from . import credit_ledger_service as _ledger
 
 
 def _now():
@@ -53,15 +54,20 @@ def create_packet(group_id, user_id, total_amount, total_count, message='', sour
                 return False, '群池可用余额不足'
     expires = (_now() + timedelta(hours=24)).isoformat()
     with db_cursor(commit=True) as cur:
-        if source_type == 'user':
-            cur.execute('UPDATE users SET credits = credits - ? WHERE id=?', (total_amount, user_id))
-        elif source_type == 'group_pool':
-            cur.execute('UPDATE groups SET credits = credits - ? WHERE id=?', (total_amount, group_id))
         cur.execute(
             'INSERT INTO group_red_packets (group_id, sender_id, source_type, total_amount, total_count, remaining_amount, message, status, expires_at, packet_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             (group_id, user_id, source_type, total_amount, total_count, total_amount, message, 'active', expires, packet_type)
         )
         packet_id = cur.lastrowid
+        escrow = 'escrow:red_packet:' + str(packet_id)
+        if source_type == 'group_pool':
+            _ledger.ensure_group_account_cur(cur, group_id)
+            _ledger.hold_cur(cur, 'group:' + str(group_id), escrow, total_amount, 'red_packet', str(packet_id), 'red_packet:' + str(packet_id) + ':hold')
+            _ledger.sync_group_projection_cur(cur, group_id)
+        else:
+            _ledger.ensure_user_account_cur(cur, user_id)
+            _ledger.hold_cur(cur, 'user:' + str(user_id), escrow, total_amount, 'red_packet', str(packet_id), 'red_packet:' + str(packet_id) + ':hold')
+            _ledger.sync_user_projection_cur(cur, user_id)
     packet = {'id': packet_id, 'sender_id': user_id, 'total_amount': total_amount,
               'total_count': total_count, 'message': message, 'source_type': source_type, 'packet_type': packet_type}
     with db_cursor(commit=True) as cur:
@@ -121,7 +127,13 @@ def claim_packet(packet_id, user_id):
     new_count = int(p['claimed_count']) + 1
     new_status = 'empty' if new_count >= int(p['total_count']) else 'active'
     with db_cursor(commit=True) as cur:
-        cur.execute('UPDATE users SET credits = credits + ? WHERE id=?', (amount, user_id))
+        escrow = 'escrow:red_packet:' + str(packet_id)
+        if _ledger.balance_cur(cur, escrow) >= amount:
+            _ledger.ensure_user_account_cur(cur, user_id)
+            _ledger.settle_cur(cur, escrow, 'user:' + str(user_id), amount, 'red_packet', str(packet_id), 'red_packet:' + str(packet_id) + ':claim:' + str(user_id))
+            _ledger.sync_user_projection_cur(cur, user_id)
+        else:
+            cur.execute('UPDATE users SET credits = credits + ? WHERE id=?', (amount, user_id))
         cur.execute(
             'UPDATE group_red_packets SET claimed_count=?, remaining_amount=?, status=? WHERE id=?',
             (new_count, new_remaining, new_status, packet_id)
@@ -189,12 +201,21 @@ def expire_packets():
             expired.append(p['id'])
             continue
         with db_cursor(commit=True) as cur:
-            if p['source_type'] == 'group_pool':
-                cur.execute('UPDATE groups SET credits = credits + ? WHERE id=?', (remaining, p['group_id']))
-                cur.execute('INSERT INTO group_credit_log (group_id, user_id, amount, tx_type, detail) VALUES (?, ?, ?, ?, ?)',
-                            (p['group_id'], None, remaining, 'red_packet_refund', '红包过期退回群池 #' + str(p['id'])))
+            escrow = 'escrow:red_packet:' + str(p['id'])
+            if _ledger.balance_cur(cur, escrow) > 0:
+                if p['source_type'] == 'group_pool':
+                    _ledger.ensure_group_account_cur(cur, p['group_id'])
+                    _ledger.refund_cur(cur, escrow, 'group:' + str(p['group_id']), remaining, 'red_packet', str(p['id']), 'red_packet:' + str(p['id']) + ':expire')
+                    _ledger.sync_group_projection_cur(cur, p['group_id'])
+                else:
+                    _ledger.ensure_user_account_cur(cur, p['sender_id'])
+                    _ledger.refund_cur(cur, escrow, 'user:' + str(p['sender_id']), remaining, 'red_packet', str(p['id']), 'red_packet:' + str(p['id']) + ':expire')
+                    _ledger.sync_user_projection_cur(cur, p['sender_id'])
             else:
-                cur.execute('UPDATE users SET credits = credits + ? WHERE id=?', (remaining, p['sender_id']))
+                if p['source_type'] == 'group_pool':
+                    cur.execute('UPDATE groups SET credits = credits + ? WHERE id=?', (remaining, p['group_id']))
+                else:
+                    cur.execute('UPDATE users SET credits = credits + ? WHERE id=?', (remaining, p['sender_id']))
             cur.execute("UPDATE group_red_packets SET status='expired' WHERE id=?", (p['id'],))
         expired.append(p['id'])
     return expired
