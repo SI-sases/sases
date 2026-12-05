@@ -1,5 +1,5 @@
 # core/api_routes/credit_routes.py
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel
 from typing import Optional
@@ -58,7 +58,7 @@ async def reconcile_me(user_id: int = Depends(get_current_user)):
 
 
 @router.post("/transfer")
-async def transfer_credits(body: TransferRequest, user_id: int = Depends(get_current_user)):
+async def transfer_credits(body: TransferRequest, request: Request, user_id: int = Depends(get_current_user)):
     from ..db import db_cursor
     from ..services import cross_node_transfer_service, hive_event_service
     from datetime import datetime
@@ -84,7 +84,7 @@ async def transfer_credits(body: TransferRequest, user_id: int = Depends(get_cur
     hive_event_service.enqueue({"event_id": "credit_transfer:" + txid, "idempotency_key": "credit_transfer:" + txid,
                                 "origin_node": sender_sases, "aggregate_type": "credit_transfer",
                                 "aggregate_id": txid, "sequence": 0,
-                                "payload": {"tx_id": txid, "idempotency_key": "credit_transfer:" + txid,
+                                "payload": {"reply_url": str(request.base_url).rstrip("/"), "tx_id": txid, "idempotency_key": "credit_transfer:" + txid,
                                             "sender_sases_id": sender_sases, "target_sases_id": body.target_sases_id,
                                             "amount": float(body.amount), "credit_protocol": credit_protocol.PROTOCOL,
                                             "created_at": datetime.now().isoformat()}})

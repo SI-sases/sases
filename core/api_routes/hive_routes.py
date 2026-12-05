@@ -621,14 +621,25 @@ async def sync_transfer(body: dict):
             _ledger.post_transfer_cur(cur, "mint:transfer", "user:" + str(_uid), float(_amt),
                                       "cross_transfer", tx_id, tx_id + ":recv")
             _ledger.sync_user_projection_cur(cur, _uid)
+        ack_env = {"event_id": "credit_transfer_ack:" + tx_id,
+                   "idempotency_key": "credit_transfer_ack:" + tx_id, "origin_node": _ts,
+                   "aggregate_type": "credit_transfer_ack", "aggregate_id": tx_id, "sequence": 0,
+                   "payload": {"tx_id": tx_id, "sender_sases_id": _ss, "target_sases_id": _ts}}
+        reply = str(body.get("reply_url") or "").rstrip("/")
+        if reply.startswith(("http://", "https://")):
+            try:
+                import httpx
+                async with httpx.AsyncClient(timeout=5, trust_env=False) as _cl:
+                    _r = await _cl.post(reply + "/hive/sync/event", json=ack_env)
+                    if 200 <= _r.status_code < 300:
+                        return {"status": "ok", "tx_id": tx_id, "credited": float(_amt), "ack": "direct"}
+            except Exception as _e:
+                print("[sync_transfer] direct ack failed: " + str(_e))
         try:
-            hive_event_service.enqueue({"event_id": "credit_transfer_ack:" + tx_id,
-                "idempotency_key": "credit_transfer_ack:" + tx_id, "origin_node": _ts,
-                "aggregate_type": "credit_transfer_ack", "aggregate_id": tx_id, "sequence": 0,
-                "payload": {"tx_id": tx_id, "sender_sases_id": _ss, "target_sases_id": _ts}})
+            hive_event_service.enqueue(ack_env)
         except Exception as _e:
             print("[sync_transfer] ack enqueue failed: " + str(_e))
-        return {"status": "ok", "tx_id": tx_id, "credited": float(_amt)}
+        return {"status": "ok", "tx_id": tx_id, "credited": float(_amt), "ack": "outbox"}
     if _ss == _ts:
         return {"status": "error", "msg": "cannot transfer to self"}
 
