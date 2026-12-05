@@ -191,8 +191,9 @@ async def send_message(
     # UX-1: 意图识别（用户不用写 # 前缀）
     try:
         from .. import intent_service as _intent_svc
-        _ir = _intent_svc.route_intent(content)
-        print("[intent] " + str(_ir))
+        _ir = _intent_svc.route_intent(content) if str(content).lstrip().startswith("#") else {}
+        if _ir:
+            print("[intent] " + str(_ir))
         if _ir.get("intent") == "schedule" and not content.lstrip().startswith("#5"):
             _snap = {"apis": enabled_api_ids or [], "tools": enabled_tool_ids or [], "skills": enabled_skill_ids or [], "mcp": enabled_mcp_ids or []}
             if _ir.get("normalized"):
@@ -333,8 +334,9 @@ async def send_message(
     # =======================
 
     # AgentRuntime root path (opt-in). Legacy remains the default until verified.
-    _use_agent_runtime = (os.getenv("SASES_AGENT_RUNTIME", "legacy").strip().lower() == "agent_loop"
-                          and not force_strict)
+    _is_hash_command = str(content).lstrip().startswith("#")
+    _use_agent_runtime = (os.getenv("SASES_AGENT_RUNTIME", "agent_loop").strip().lower() == "agent_loop"
+                          and not _is_hash_command and not force_strict)
     if _use_agent_runtime and not conversation_id:
         try:
             conversation_id = create_conversation(user_id, agent_id or "sases_assistant", "对话")
