@@ -11,7 +11,7 @@ nav b{color:#2563eb}nav span{cursor:pointer;padding:8px}.view{display:none;paddi
 #chat header{justify-content:flex-start;gap:10px}#msgs{flex:1;overflow:auto;padding:12px}
 .msg{max-width:80%;margin:8px 0;padding:9px 12px;border-radius:12px;background:#fff;white-space:pre-wrap;word-break:break-word}
 .msg.me{margin-left:auto;background:#2563eb;color:#fff}.compose{display:flex;gap:8px;padding:8px;background:#fff;border-top:1px solid #e5e7eb}
-.att-img{max-width:220px;max-height:220px;border-radius:8px;display:block;margin-top:6px}#toast{position:fixed;top:8px;left:12px;right:12px;z-index:20;background:#111827;color:#fff;padding:10px 12px;border-radius:10px;font-size:14px;display:none;box-shadow:0 4px 12px rgba(0,0,0,.25)}.compose input{flex:1;border:1px solid #d1d5db;border-radius:8px;padding:10px;font-size:15px}
+.att-img{max-width:220px;max-height:220px;border-radius:8px;display:block;margin-top:6px;cursor:pointer}#img-viewer{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:100;display:none;align-items:center;justify-content:center}#img-viewer img{max-width:96%;max-height:96%}#toast{position:fixed;top:8px;left:12px;right:12px;z-index:20;background:#111827;color:#fff;padding:10px 12px;border-radius:10px;font-size:14px;display:none;box-shadow:0 4px 12px rgba(0,0,0,.25)}.compose input{flex:1;border:1px solid #d1d5db;border-radius:8px;padding:10px;font-size:15px}
 </style><link rel="manifest" href="/static/manifest.json">
 <meta name="theme-color" content="#007aff">
 </head><body>
@@ -22,6 +22,7 @@ nav b{color:#2563eb}nav span{cursor:pointer;padding:8px}.view{display:none;paddi
 <div id="view-me" class="view"><div id="me"><div class="empty">加载中...</div></div></div>
 <nav><span data-tab="messages" class="tab active"><b>消息</b></span><span data-tab="agents" class="tab">智能体</span><span data-tab="discover" class="tab">发现</span><span data-tab="me" class="tab">我的</span></nav>
 <div id="toast"></div>
+<div id="img-viewer"><img alt=""></div>
 <div id="chat"><header><button id="back">返回</button><h1 id="chat-title">会话</h1></header><div id="msgs"></div><div class="compose"><button id="attach" title="附件">📎</button><input type="file" id="file" style="display:none"><span id="attach-status" style="font-size:11px;color:#6b7280;align-self:center"></span><input id="input" placeholder="输入消息..."><button id="send">发送</button></div></div>
 <script>
 function tokenValid(t){try{const p=JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));return !p.exp||p.exp*1000>Date.now()+60000;}catch(e){return false;}}
@@ -36,7 +37,7 @@ async function load(){const list=$('list');try{const d=await api('/messages/conv
   const _deep=new URLSearchParams(location.search).get('c');if(_deep){const _el=list.querySelector('.item[data-id="'+_deep+'"]');if(_el)_el.click();}}catch(e){list.innerHTML='<div class="empty">网络错误: '+esc(e.message)+'</div>';}}
 
 function attachmentsHtml(m){try{let a=m.attachments;if(!a)return '';if(typeof a==='string')a=JSON.parse(a);if(!Array.isArray(a))return '';return a.map(function(x){if((x.mime_type||'').indexOf('image/')===0)return '<img class="att-img" data-id="'+esc(x.file_id)+'" alt="'+esc(x.original_name||'')+'">';return '<div><a href="#" class="att" data-id="'+esc(x.file_id)+'">📎 '+esc(x.original_name||'附件')+'</a></div>';}).join('');}catch(e){return '';}}
-function bindAtts(){document.querySelectorAll('.att').forEach(function(a){a.onclick=async function(ev){ev.preventDefault();try{const r=await fetch('/upload/attachments/'+a.dataset.id,{headers:{Authorization:'Bearer '+token}});if(!r.ok)throw new Error('HTTP '+r.status);const b=await r.blob();const u=URL.createObjectURL(b);window.open(u,'_blank');}catch(e){alert('附件打开失败: '+e.message);}};});document.querySelectorAll('.att-img').forEach(async function(img){try{const r=await fetch('/upload/attachments/'+img.dataset.id,{headers:{Authorization:'Bearer '+token}});if(r.ok){img.src=URL.createObjectURL(await r.blob());}}catch(e){}});}
+function bindAtts(){document.querySelectorAll('.att').forEach(function(a){a.onclick=async function(ev){ev.preventDefault();try{const r=await fetch('/upload/attachments/'+a.dataset.id,{headers:{Authorization:'Bearer '+token}});if(!r.ok)throw new Error('HTTP '+r.status);const b=await r.blob();const u=URL.createObjectURL(b);window.open(u,'_blank');}catch(e){alert('附件打开失败: '+e.message);}};});document.querySelectorAll('.att-img').forEach(async function(img){try{const r=await fetch('/upload/attachments/'+img.dataset.id,{headers:{Authorization:'Bearer '+token}});if(r.ok){img.src=URL.createObjectURL(await r.blob());img.onclick=function(){var v=$('img-viewer');v.querySelector('img').src=img.src;v.style.display='flex';};}}catch(e){}});}
 function paint(arr){$('msgs').innerHTML=(arr||[]).map(function(m){return '<div class="msg '+(m.sender==='user'?'me':'')+'">'+esc(m.content)+attachmentsHtml(m)+'</div>';}).join('');bindAtts();$('msgs').scrollTop=$('msgs').scrollHeight;}
 
 async function openChat(id,title){cid=id;$('chat-title').textContent=title;$('chat').classList.add('show');$('msgs').innerHTML='加载中...';try{const d=await api('/messages/conversations/'+id+'/messages');const arr=d.messages||[];paint(arr);}catch(e){$('msgs').textContent='加载失败: '+e.message;}}
@@ -154,7 +155,8 @@ function connectWS(){
    if(d.type==='new_message'||d.type==='sases_new_message'){
     showToast('新消息: '+String(d.preview||d.content||'').slice(0,80));
     if(cid && String(d.conversation_id||'')===String(cid)){ openChat(cid,$('chat-title').textContent); }
-    else { load(); }
+    else { $('img-viewer').onclick=function(){$('img-viewer').style.display='none';};
+load(); }
     if(document.hidden && window.Notification && Notification.permission==='granted'){
      try{new Notification('SASES',{body:(d.preview||d.content||'新消息'),icon:'/static/icon-192.png'});}catch(e){}
     }
