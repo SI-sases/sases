@@ -31,7 +31,7 @@ def _peer_applied(tx_id: str) -> bool | None:
 
 def main() -> int:
     import os
-    cutoff = (datetime.now() - timedelta(minutes=10)).isoformat()
+    cutoff = (datetime.now() - timedelta(minutes=30)).isoformat()
     with db_cursor() as cur:
         cur.execute("SELECT tx_id FROM cross_node_transfers WHERE status='pending' AND created_at < ?", (cutoff,))
         ids = [r["tx_id"] for r in cur.fetchall()]
@@ -42,8 +42,9 @@ def main() -> int:
             xt.ack(tx_id)
             settled += 1
         elif os.environ.get("SASES_CROSS_TRANSFER_AUTO_REFUND", "").lower() in ("1", "true", "yes"):
-            xt.refund(tx_id)
-            refunded += 1
+            if _peer_applied(tx_id) is False:
+                xt.refund(tx_id)
+                refunded += 1
     print({"settled": settled, "refunded": refunded})
     return 0
 

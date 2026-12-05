@@ -622,6 +622,14 @@ async def sync_transfer(body: dict):
         if _target_node and str(_hive_cfg.HIVE_NODE_ID) != _target_node:
             return {"status": "ignored", "reason": "not target node", "tx_id": str(body.get("tx_id"))}
         tx_id = str(body.get("tx_id"))
+        _created = str(body.get("created_at") or "")
+        if _created:
+            try:
+                from datetime import datetime as _dt, timedelta as _td
+                if _dt.now() - _dt.fromisoformat(_created) > _td(minutes=15):
+                    return {"status": "expired", "tx_id": tx_id, "reason": "transfer event too old"}
+            except Exception:
+                pass
         from ..services import credit_ledger_service as _ledger
         import sqlite3 as _sqlite3
         _duplicate = False
