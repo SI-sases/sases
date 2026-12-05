@@ -156,4 +156,3 @@ MAX_STEPS = int(os.environ.get("SASES_MAX_STEPS", "8"))
 # ====================================================
 
 
-HIVE_NODE_ID = 'local-node'  # 【必须加这一行】否则不会触发发送
