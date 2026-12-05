@@ -51,3 +51,11 @@ def test_index_capability_settings_stay_in_app():
     assert "cap-modal" in page
     assert "openCapabilitySettings" in page
     assert "location.href='/static/capabilities.html'" not in page
+
+
+def test_personality_capsule_is_wired():
+    main = (ROOT / "modules" / "main.js").read_text(encoding="utf-8")
+    pill = (ROOT / "modules" / "api_pill.js").read_text(encoding="utf-8")
+    assert "api_pill.js" in main
+    assert "personality-pill" in pill
+    assert "openPersonalityPanel" in pill

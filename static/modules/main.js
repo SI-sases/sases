@@ -2,6 +2,7 @@ console.log('[main] loaded');
 // static/modules/main.js
 // 会话胶囊：后台任务 / 子智能体 / 权限
 import './session_pills.js?v=20261204';
+import './api_pill.js';
 import './frontend_errors.js?v=20261133';
 import './agi_approval.js?v=20261134';
 import { initChildWindow } from './child_window.js?v=20261142';
