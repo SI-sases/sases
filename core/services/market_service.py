@@ -1,5 +1,6 @@
 # core/services/market_service.py
 from ..db import db_cursor
+from . import credit_ledger_service as _ledger
 
 
 def create_order(user_id: int, order_type: str, description: str, price: float):
@@ -52,31 +53,29 @@ def accept_order(user_id: int, order_id: int):
             raise ValueError("不能接自己的订单")
 
         price = order["price"]
-        cur.execute("SELECT credits FROM users WHERE id=?", (user_id,))
-        acceptor = cur.fetchone()
-        if not acceptor or acceptor["credits"] < price:
-            raise ValueError("积分不足")
-
-        # 根据订单类型，买方是发布者还是接单者
-        # buy_compute：发布者用积分购买算力，接单者提供算力，接单者获得积分
-        # sell_compute：发布者出售算力，接单者用积分购买，发布者获得积分
         if order["order_type"] == "buy_compute":
-            # 买方是发布者，卖方是接单者
-            buyer_id = order["user_id"]
-            seller_id = user_id
+            buyer_id, seller_id = order["user_id"], user_id
         elif order["order_type"] == "sell_compute":
-            # 卖方是发布者，买方是接单者
-            buyer_id = user_id
-            seller_id = order["user_id"]
+            buyer_id, seller_id = user_id, order["user_id"]
         else:
             raise ValueError("未知订单类型")
+        cur.execute("SELECT credits FROM users WHERE id=?", (buyer_id,))
+        buyer = cur.fetchone()
+        if not buyer or buyer["credits"] < price:
+            raise ValueError("积分不足")
 
         provider_income = price * 0.95
         platform_fee = price * 0.05
 
         with db_cursor(commit=True) as cur2:
-            cur2.execute("UPDATE users SET credits = credits - ? WHERE id=?", (price, buyer_id))
-            cur2.execute("UPDATE users SET credits = credits + ? WHERE id=?", (provider_income, seller_id))
+            _ledger.ensure_user_account_cur(cur2, buyer_id)
+            _ledger.ensure_user_account_cur(cur2, seller_id)
+            _ledger.post_transfer_cur(cur2, 'user:' + str(buyer_id), 'user:' + str(seller_id), provider_income,
+                                      'market', str(order_id), 'market:' + str(order_id) + ':seller')
+            _ledger.post_transfer_cur(cur2, 'user:' + str(buyer_id), 'platform:fee', platform_fee,
+                                      'market', str(order_id), 'market:' + str(order_id) + ':fee')
+            _ledger.sync_user_projection_cur(cur2, buyer_id)
+            _ledger.sync_user_projection_cur(cur2, seller_id)
             cur2.execute("UPDATE market_orders SET status='completed', accepted_by=? WHERE id=?", (user_id, order_id))
             cur2.execute("""
                 INSERT INTO contribution_log (user_id, action, event_type, points, detail)
