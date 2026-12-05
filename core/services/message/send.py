@@ -367,23 +367,27 @@ async def send_message(
                 timeout_seconds=timeout_seconds,
             )
             _rt_reply = ((_rt.get("loop") or {}).get("content") or "").strip()
-            if _rt_reply:
-                with db_cursor(commit=True) as _cur_rt:
-                    _cur_rt.execute(
-                        "INSERT INTO messages (conversation_id, sender, content, sender_agent_id, msg_type, attachments) VALUES (?, 'assistant', ?, ?, ?, ?)",
-                        (conversation_id, _rt_reply, sender_agent_id or 'sases_assistant_2', msg_type, _att_str))
-                    _cur_rt.execute("UPDATE conversations SET updated_at=? WHERE id=?",
-                                    (datetime.now().isoformat(), conversation_id))
-                return {
-                    "conversation_id": conversation_id,
-                    "user_message": content,
-                    "assistant_reply": _rt_reply,
-                    "agent_id": agent_id,
-                    "sender_agent_id": sender_agent_id,
-                    "mode": mode,
-                    "agent_runtime": "agent_loop",
-                    "run_id": _rt.get("run_id"),
-                }
+            print("[agent_runtime] completed run_id=" + str(_rt.get("run_id")) +
+                  " status=" + str(_rt.get("status")) + " reply_len=" + str(len(_rt_reply)))
+            if not _rt_reply:
+                # Do not fall through to the legacy supervisor; that creates a duplicate reply.
+                _rt_reply = "执行完成，但没有生成文本结果。"
+            with db_cursor(commit=True) as _cur_rt:
+                _cur_rt.execute(
+                    "INSERT INTO messages (conversation_id, sender, content, sender_agent_id, msg_type, attachments) VALUES (?, 'assistant', ?, ?, ?, ?)",
+                    (conversation_id, _rt_reply, sender_agent_id or 'sases_assistant_2', msg_type, _att_str))
+                _cur_rt.execute("UPDATE conversations SET updated_at=? WHERE id=?",
+                                (datetime.now().isoformat(), conversation_id))
+            return {
+                "conversation_id": conversation_id,
+                "user_message": content,
+                "assistant_reply": _rt_reply,
+                "agent_id": agent_id,
+                "sender_agent_id": sender_agent_id,
+                "mode": mode,
+                "agent_runtime": "agent_loop",
+                "run_id": _rt.get("run_id"),
+            }
         except Exception as _e_rt:
             print("[agent_runtime] root path failed, falling back to legacy: " + str(_e_rt))
 
