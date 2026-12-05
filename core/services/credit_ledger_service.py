@@ -309,3 +309,20 @@ def backfill_hash_chain():
             prev_hash = h
             changed += 1
         return changed
+
+
+def rebuild_projections():
+    """Rebuild credit_accounts balances from the append-only credit_ledger."""
+    with db_cursor(commit=True) as cur:
+        _ensure(cur)
+        cur.execute("SELECT account FROM credit_accounts")
+        accounts = [r["account"] for r in cur.fetchall()]
+        cur.execute("UPDATE credit_accounts SET balance=0, updated_at=?", (datetime.now().isoformat(),))
+        cur.execute("SELECT from_account,to_account,amount FROM credit_ledger ORDER BY seq,id")
+        for row in cur.fetchall():
+            for acct, delta in ((row["from_account"], -float(row["amount"])), (row["to_account"], float(row["amount"]))):
+                cur.execute("INSERT OR IGNORE INTO credit_accounts(account,asset_type,balance,updated_at) VALUES(?,?,0,?)",
+                            (acct, "credits", datetime.now().isoformat()))
+                cur.execute("UPDATE credit_accounts SET balance=balance+?, updated_at=? WHERE account=?",
+                            (delta, datetime.now().isoformat(), acct))
+        return len(accounts)

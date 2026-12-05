@@ -42,3 +42,13 @@ def test_backfill_and_events(tmp_path, monkeypatch):
     from core.hive import api
     out=api.hive_ledger_events(0, 10)
     assert len(out["events"])==2 and out["next_seq"]==2
+
+
+def test_rebuild_projections(tmp_path, monkeypatch):
+    path=str(tmp_path/'r.db'); _setup(path); monkeypatch.setattr(db,'DB_PATH',path)
+    led.post_transfer('mint:test','user:1',10,'grant','1','k1')
+    led.post_transfer('user:1','user:2',4,'spend','2','k2')
+    c=sqlite3.connect(path); c.execute("UPDATE credit_accounts SET balance=0"); c.commit(); c.close()
+    led.rebuild_projections()
+    assert led.get_balance('user:1')==6
+    assert led.get_balance('user:2')==4
