@@ -26,3 +26,10 @@ def test_parse_structured_result():
     data = mod._parse_structured('{"summary":"ok","findings":[1]}', {"summary": "string"})
     assert data["summary"] == "ok"
     assert mod._parse_structured("not json", {"summary": "string"}) is None
+
+
+def test_validate_result_schema():
+    assert mod._validate_schema({"summary": "ok"}, {"summary": "string"}) == []
+    errors = mod._validate_schema({"summary": 1}, {"summary": "string"})
+    assert errors and errors[0].startswith("type:summary")
+    assert mod._validate_schema({}, {"summary": "string"}) == ["missing:summary"]

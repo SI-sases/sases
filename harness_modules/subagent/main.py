@@ -59,6 +59,25 @@ def _parse_structured(content, schema):
         return None
 
 
+
+
+def _validate_schema(data, schema):
+    """Validate top-level schema type hints; returns a list of errors."""
+    if not isinstance(data, dict) or not isinstance(schema, dict):
+        return []
+    mapping = {"string": str, "array": list, "object": dict, "number": (int, float),
+               "integer": int, "boolean": bool}
+    errors = []
+    for key, typ in schema.items():
+        if key not in data:
+            errors.append("missing:" + str(key))
+            continue
+        expected = mapping.get(str(typ).lower())
+        if expected and not isinstance(data[key], expected):
+            errors.append("type:" + str(key) + " expected " + str(typ))
+    return errors
+
+
 def run(params):
     goal = str((params or {}).get("goal") or "").strip()
     if not goal:
@@ -112,7 +131,9 @@ def run(params):
                         ("completed" if loop.get("status") == "ok" else "failed",
                          _json_res.dumps({"status": loop.get("status"), "summary": _content_res[:8000],
                                           "schema": (params or {}).get("result_schema"),
-                                          "structured": _parse_structured(_content_res, (params or {}).get("result_schema"))}, ensure_ascii=False),
+                                          "structured": _parse_structured(_content_res, (params or {}).get("result_schema")),
+                                          "schema_errors": _validate_schema(_parse_structured(_content_res, (params or {}).get("result_schema")),
+                                                                           (params or {}).get("result_schema"))}, ensure_ascii=False),
                          rid))
             _content = str(loop.get("content") or "").strip()
             if _content:
