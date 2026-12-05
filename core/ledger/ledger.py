@@ -15,7 +15,8 @@ ANCHOR_TABLES = [
 # 同步用：从节点镜像全量官方账本
 SYNC_TABLES = [
     ("credit_ledger",    ["id", "transaction_id", "idempotency_key", "business_type", "business_id",
-                          "from_account", "to_account", "amount", "asset_type", "detail", "created_at"]),
+                          "from_account", "to_account", "amount", "asset_type", "detail", "created_at",
+                          "seq", "prev_hash", "hash"]),
     ("transactions",     ["id", "sender_id", "receiver_id", "amount", "tx_type", "status"]),
     ("contribution_log", ["id", "user_id", "event_type", "points"]),
     ("groups",           ["id", "name", "owner_id"]),

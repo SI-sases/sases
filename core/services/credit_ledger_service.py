@@ -30,8 +30,16 @@ def _ensure(cur):
         amount REAL NOT NULL,
         asset_type TEXT NOT NULL DEFAULT 'credits',
         detail TEXT NOT NULL DEFAULT '',
-        created_at TEXT NOT NULL)""")
+        created_at TEXT NOT NULL,
+        seq INTEGER,
+        prev_hash TEXT,
+        hash TEXT)""")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_credit_ledger_business ON credit_ledger(business_type,business_id)")
+    cur.execute("PRAGMA table_info(credit_ledger)")
+    _cols = {r[1] for r in cur.fetchall()}
+    for _col, _decl in (("seq", "INTEGER"), ("prev_hash", "TEXT"), ("hash", "TEXT")):
+        if _col not in _cols:
+            cur.execute(f"ALTER TABLE credit_ledger ADD COLUMN {_col} {_decl}")
 
 
 def _account(cur, key: str, asset_type: str = "credits"):
@@ -68,10 +76,18 @@ def post_transfer_cur(cur, from_account: str, to_account: str, amount: float,
                 (from_bal - amount, now, from_account))
     cur.execute("UPDATE credit_accounts SET balance=?,updated_at=? WHERE account=?",
                 (to_bal + amount, now, to_account))
+    cur.execute("SELECT seq,hash FROM credit_ledger ORDER BY seq DESC,id DESC LIMIT 1")
+    _last = cur.fetchone()
+    _seq = int((_last["seq"] if _last and _last["seq"] is not None else 0) or 0) + 1
+    _prev = (_last["hash"] if _last else "") or ""
+    import hashlib as _hashlib
+    _payload = "|".join([str(_prev), txid, from_account, to_account, str(amount), key])
+    _hash = _hashlib.sha256(_payload.encode("utf-8")).hexdigest()
     cur.execute("""INSERT INTO credit_ledger(transaction_id,idempotency_key,business_type,business_id,
-        from_account,to_account,amount,asset_type,detail,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+        from_account,to_account,amount,asset_type,detail,created_at,seq,prev_hash,hash)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (txid, key, business_type, business_id, from_account, to_account,
-                 amount, asset_type, detail[:1000], now))
+                 amount, asset_type, detail[:1000], now, _seq, _prev, _hash))
     return {"ok": True, "duplicate": False, "transaction_id": txid,
             "from_balance": from_bal - amount, "to_balance": to_bal + amount}
 
