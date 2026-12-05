@@ -441,7 +441,6 @@ async def send_message(
 
     # #0 清锁（最先拦截，绕过所有锁检查）
     if isinstance(content, str) and content.strip().startswith('#0'):
-        import os
         import threading
         import time
         try:
