@@ -48,6 +48,10 @@
     "result_schema": {
       "type": "object",
       "desc": "期望结果结构"
+    },
+    "role": {
+      "type": "string",
+      "desc": "log_analyst/code_reviewer/frontend_checker/tester"
     }
   }
 }

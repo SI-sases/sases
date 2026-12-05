@@ -33,3 +33,9 @@ def test_validate_result_schema():
     errors = mod._validate_schema({"summary": 1}, {"summary": "string"})
     assert errors and errors[0].startswith("type:summary")
     assert mod._validate_schema({}, {"summary": "string"}) == ["missing:summary"]
+
+
+def test_subagent_roles_are_read_only():
+    assert mod._role_spec("log_analyst")["tools"] == ["file_read", "grep_code", "dir_tree"]
+    assert mod._role_spec("code_reviewer") is not None
+    assert mod._role_spec("unknown") is None

@@ -7,6 +7,32 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 
 
 
+
+
+ROLE_SPECS = {
+    "log_analyst": {
+        "prompt": "你是日志分析子代理。只读日志，找出错误、时间线、根因，输出简洁结论。",
+        "tools": ["file_read", "grep_code", "dir_tree"],
+    },
+    "code_reviewer": {
+        "prompt": "你是代码审查子代理。只读代码，指出风险、回归点、缺失测试，不修改文件。",
+        "tools": ["file_read", "grep_code", "dir_tree"],
+    },
+    "frontend_checker": {
+        "prompt": "你是前端检查子代理。只读前端文件，检查入口、样式、缓存、交互回归。",
+        "tools": ["file_read", "grep_code", "dir_tree"],
+    },
+    "tester": {
+        "prompt": "你是测试子代理。只读代码和测试，给出可执行测试建议与结果解读，不写文件。",
+        "tools": ["file_read", "grep_code", "dir_tree"],
+    },
+}
+
+
+def _role_spec(role):
+    return ROLE_SPECS.get(str(role or "").strip(), None)
+
+
 def _format_context(refs):
     """Build a bounded child prompt context from file/text refs."""
     import os
@@ -82,6 +108,9 @@ def run(params):
     goal = str((params or {}).get("goal") or "").strip()
     if not goal:
         return {"success": False, "error": "goal 不能为空"}
+    _role = _role_spec((params or {}).get("role"))
+    if _role:
+        goal = _role["prompt"] + "\n\n" + goal
     _ctx = _format_context((params or {}).get("context_refs") or [])
     if _ctx:
         goal = goal + "\n\n[CONTEXT]\n" + _ctx
@@ -121,7 +150,7 @@ def run(params):
         loop = asyncio.run(agent_loop.run(
             ctx["user_id"], cid, goal, max_steps=min(int((params or {}).get("max_steps") or 4), 6),
             run_id=rid, mode="fast",
-            allowed_tool_ids=[x for x in ((params or {}).get("tools") or ["file_read", "grep_code", "dir_tree"]) if x in ("file_read", "grep_code", "dir_tree")],
+            allowed_tool_ids=[x for x in ((params or {}).get("tools") or ((_role or {}).get("tools") if _role else ["file_read", "grep_code", "dir_tree"])) if x in ("file_read", "grep_code", "dir_tree")],
             agent_id=agent_id,
         ))
         with db_cursor(commit=True) as cur:
