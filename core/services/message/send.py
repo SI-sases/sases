@@ -366,7 +366,13 @@ async def send_message(
                         "mode": mode,
                         "direct_channel": True,
                     }
-                _use_agent_runtime = False
+                with db_cursor(commit=True) as _cur_dc_err:
+                    _cur_dc_err.execute(
+                        "INSERT INTO messages (conversation_id, sender, content, sender_agent_id, msg_type, attachments) VALUES (?, 'assistant', ?, ?, ?, ?)",
+                        (conversation_id, _dreply or "文件读取失败", sender_agent_id or 'sases_assistant_2', msg_type, _att_str))
+                return {"conversation_id": conversation_id, "user_message": content,
+                        "assistant_reply": _dreply or "文件读取失败", "agent_id": agent_id,
+                        "sender_agent_id": sender_agent_id, "mode": mode, "direct_channel": True}
         except Exception as _e_dc_rt:
             print("[direct] early route failed: " + str(_e_dc_rt))
     if _use_agent_runtime:
@@ -407,7 +413,18 @@ async def send_message(
                 "run_id": _rt.get("run_id"),
             }
         except Exception as _e_rt:
-            print("[agent_runtime] root path failed, falling back to legacy: " + str(_e_rt))
+            print("[agent_runtime] root path failed: " + str(_e_rt))
+            _err_reply = "AgentRuntime 执行失败: " + str(_e_rt)
+            try:
+                with db_cursor(commit=True) as _cur_rt_err:
+                    _cur_rt_err.execute(
+                        "INSERT INTO messages (conversation_id, sender, content, sender_agent_id, msg_type, attachments) VALUES (?, 'assistant', ?, ?, ?, ?)",
+                        (conversation_id, _err_reply, sender_agent_id or 'sases_assistant_2', msg_type, _att_str))
+            except Exception:
+                pass
+            return {"conversation_id": conversation_id, "user_message": content,
+                    "assistant_reply": _err_reply, "agent_id": agent_id,
+                    "sender_agent_id": sender_agent_id, "mode": mode, "agent_runtime": "error"}
 
     # A2: fast loop 默认入口（任务/普通消息都走，失败回退下面的旧路径）
     if conversation_id and not force_strict and _should_fast(agent_mode, content, enabled_tool_ids):
