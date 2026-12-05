@@ -33,11 +33,11 @@ def call(base: str, token: str, method: str, path: str, body=None):
         return json.loads(resp.read().decode("utf-8") or "{}")
 
 
-def execute(user_id: int, content: str, timeout: int = 300) -> str:
+def execute(user_id: int, content: str, timeout: int = 300, allowed_tools=None) -> str:
     from core.services import agent_loop, message_service
     cid = message_service.create_conversation(user_id, "sases_assistant", "跨设备任务")
     async def _go():
-        return await agent_loop.run(user_id, cid, content, max_steps=8, mode="fast")
+        return await agent_loop.run(user_id, cid, content, max_steps=8, mode="fast", allowed_tool_ids=allowed_tools)
     result = asyncio.run(asyncio.wait_for(_go(), timeout=max(30, int(timeout))))
     return str(result.get("content") or result.get("status") or "")[:8000]
 
@@ -50,6 +50,7 @@ def main() -> int:
     parser.add_argument("--interval", type=float, default=5.0)
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--timeout", type=int, default=300)
+    parser.add_argument("--allow-tools", default="")
     args = parser.parse_args()
     token = Path(args.token_file).read_text(encoding="utf-8").strip()
     uid = token_user_id(token)
@@ -74,7 +75,8 @@ def main() -> int:
                     continue
                 try:
                     call(args.server, token, "POST", f"/devices/commands/{cid}/progress", {"message": "执行中"})
-                    text = execute(uid, content, args.timeout)
+                    _allow = [x.strip() for x in str(args.allow_tools or "").split(",") if x.strip()] or None
+                    text = execute(uid, content, args.timeout, _allow)
                     call(args.server, token, "POST", f"/devices/commands/{cid}/result",
                          {"status": "done", "result": text})
                 except Exception as exc:
