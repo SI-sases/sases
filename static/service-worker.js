@@ -1,5 +1,5 @@
 // static/service-worker.js
-const CACHE_NAME = 'sases-cache-v130';
+const CACHE_NAME = 'sases-cache-v131';
 const STATIC_ASSETS = [
   '/static/index.html',
   '/static/favicon.svg',
@@ -65,25 +65,42 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/stats') ||
     url.pathname.startsWith('/auth') ||
     url.pathname.startsWith('/api') ||
-    url.pathname.startsWith('/seeds')
+    url.pathname.startsWith('/seeds') ||
+    url.pathname.startsWith('/devices') ||
+    url.pathname.startsWith('/transfer') ||
+    url.pathname.startsWith('/agi') ||
+    url.pathname.startsWith('/user') ||
+    url.pathname.startsWith('/friends') ||
+    url.pathname.startsWith('/health')
   ) {
     return;
   }
 
+  const networkFirst = event.request.method === 'GET' && (
+    event.request.destination === 'document' ||
+    url.pathname.endsWith('.html') ||
+    url.pathname.endsWith('.js')
+  );
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) {
-        return cached;
-      }
-      return fetch(event.request).then((response) => {
-        // 只缓存成功的 GET 请求
-        if (response.status === 200 && event.request.method === 'GET') {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        }
-        return response;
-      });
-    })
+    (networkFirst
+      ? fetch(event.request).then((response) => {
+          if (response.status === 200) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return response;
+        }).catch(() => caches.match(event.request))
+      : caches.match(event.request).then((cached) => {
+          if (cached) return cached;
+          return fetch(event.request).then((response) => {
+            if (response.status === 200 && event.request.method === 'GET') {
+              const clone = response.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+            }
+            return response;
+          });
+        })
+    )
   );
 });
 self.addEventListener('push', function (event) {
