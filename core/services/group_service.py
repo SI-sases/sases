@@ -472,12 +472,11 @@ def withdraw_stake(group_id, user_id):
         return False, '质押未满 30 天'
     with db_cursor(commit=True) as cur:
         escrow = 'escrow:stake:' + str(group_id) + ':' + str(user_id)
-        if _ledger.balance_cur(cur, escrow) >= total:
-            _ledger.ensure_user_account_cur(cur, user_id)
-            _ledger.refund_cur(cur, escrow, 'user:' + str(user_id), total, 'stake', str(group_id) + ':' + str(user_id), 'unstake:' + str(group_id) + ':' + str(user_id) + ':' + str(total))
-            _ledger.sync_user_projection_cur(cur, user_id)
-        else:
-            cur.execute('UPDATE users SET credits = credits + ? WHERE id=?', (total, user_id))
+        if _ledger.balance_cur(cur, escrow) < total:
+            return False, 'stake escrow missing'
+        _ledger.ensure_user_account_cur(cur, user_id)
+        _ledger.refund_cur(cur, escrow, 'user:' + str(user_id), total, 'stake', str(group_id) + ':' + str(user_id), 'unstake:' + str(group_id) + ':' + str(user_id) + ':' + str(total))
+        _ledger.sync_user_projection_cur(cur, user_id)
         cur.execute('UPDATE groups SET staked_credits = MAX(0, COALESCE(staked_credits, 0) - ?) WHERE id=?', (total, group_id))
         cur.execute("UPDATE group_stakes SET status='withdrawn', withdrawn_at=? WHERE group_id=? AND user_id=? AND status='active'", (now.isoformat(), group_id, user_id))
         cur.execute('INSERT INTO group_credit_log (group_id, user_id, amount, tx_type, detail) VALUES (?, ?, ?, ?, ?)', (group_id, user_id, -total, 'unstake', '提取质押'))

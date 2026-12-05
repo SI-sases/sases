@@ -6,11 +6,7 @@ SERVICES = ROOT / "core" / "services"
 
 # Legacy fallbacks only: these branches run when an old task/packet/stake has
 # no ledger escrow account. New code must use credit_ledger_service.
-EXPECTED = {
-    "group_red_packet_service.py": 3,
-    "group_task_service.py": 5,
-    "group_service.py": 1,
-}
+EXPECTED = {}
 
 
 def test_no_new_direct_credit_writes():
