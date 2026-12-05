@@ -1,0 +1,97 @@
+"""Double-entry credit ledger.
+
+This is the authoritative accounting primitive. Business code must move value
+through post_transfer/hold/settle/refund instead of updating users.credits
+directly.
+"""
+from __future__ import annotations
+
+import json
+import uuid
+from datetime import datetime
+
+from ..db import db_cursor
+
+
+def _ensure(cur):
+    cur.execute("""CREATE TABLE IF NOT EXISTS credit_accounts (
+        account TEXT PRIMARY KEY,
+        asset_type TEXT NOT NULL DEFAULT 'credits',
+        balance REAL NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL)""")
+    cur.execute("""CREATE TABLE IF NOT EXISTS credit_ledger (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        transaction_id TEXT NOT NULL UNIQUE,
+        idempotency_key TEXT NOT NULL UNIQUE,
+        business_type TEXT NOT NULL,
+        business_id TEXT NOT NULL DEFAULT '',
+        from_account TEXT NOT NULL,
+        to_account TEXT NOT NULL,
+        amount REAL NOT NULL,
+        asset_type TEXT NOT NULL DEFAULT 'credits',
+        detail TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL)""")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_credit_ledger_business ON credit_ledger(business_type,business_id)")
+
+
+def _account(cur, key: str, asset_type: str = "credits"):
+    cur.execute("INSERT OR IGNORE INTO credit_accounts(account,asset_type,balance,updated_at) VALUES(?,?,0,?)",
+                (key, asset_type, datetime.now().isoformat()))
+    cur.execute("SELECT balance FROM credit_accounts WHERE account=?", (key,))
+    return float(cur.fetchone()["balance"] or 0)
+
+
+def post_transfer(from_account: str, to_account: str, amount: float,
+                  business_type: str, business_id: str = "",
+                  idempotency_key: str = "", asset_type: str = "credits",
+                  detail: str = "") -> dict:
+    """Move value between accounts exactly once.
+
+    Returns {ok, duplicate, transaction_id, balances}. Raises ValueError for
+    invalid amounts or insufficient funds.
+    """
+    amount = float(amount)
+    if amount <= 0:
+        raise ValueError("amount must be positive")
+    if from_account == to_account:
+        raise ValueError("from and to accounts must differ")
+    key = idempotency_key or ("auto:" + uuid.uuid4().hex)
+    txid = "tx_" + uuid.uuid4().hex
+    now = datetime.now().isoformat()
+    with db_cursor(commit=True) as cur:
+        _ensure(cur)
+        cur.execute("SELECT transaction_id FROM credit_ledger WHERE idempotency_key=?", (key,))
+        row = cur.fetchone()
+        if row:
+            return {"ok": True, "duplicate": True, "transaction_id": row["transaction_id"]}
+        from_bal = _account(cur, from_account, asset_type)
+        to_bal = _account(cur, to_account, asset_type)
+        system_source = from_account.startswith("mint:") or from_account.startswith("external:")
+        if not system_source and from_bal + 1e-9 < amount:
+            raise ValueError("insufficient funds")
+        cur.execute("UPDATE credit_accounts SET balance=?,updated_at=? WHERE account=?",
+                    (from_bal - amount, now, from_account))
+        cur.execute("UPDATE credit_accounts SET balance=?,updated_at=? WHERE account=?",
+                    (to_bal + amount, now, to_account))
+        cur.execute("""INSERT INTO credit_ledger(transaction_id,idempotency_key,business_type,business_id,
+            from_account,to_account,amount,asset_type,detail,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                    (txid, key, business_type, business_id, from_account, to_account,
+                     amount, asset_type, detail[:1000], now))
+    return {"ok": True, "duplicate": False, "transaction_id": txid,
+            "from_balance": from_bal - amount, "to_balance": to_bal + amount}
+
+
+def get_balance(account: str, asset_type: str = "credits") -> float:
+    with db_cursor() as cur:
+        _ensure(cur)
+        cur.execute("SELECT balance FROM credit_accounts WHERE account=?", (account,))
+        row = cur.fetchone()
+        return float(row["balance"] or 0) if row else 0.0
+
+
+def history(account: str, limit: int = 50) -> list[dict]:
+    with db_cursor() as cur:
+        _ensure(cur)
+        cur.execute("""SELECT * FROM credit_ledger WHERE from_account=? OR to_account=?
+                       ORDER BY id DESC LIMIT ?""", (account, account, int(limit)))
+        return [dict(r) for r in cur.fetchall()]
