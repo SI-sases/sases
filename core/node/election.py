@@ -70,6 +70,11 @@ def check_higher_epoch_on_startup():
                 higher_node = [r[0] for r in rows if r[1] == max_epoch][0]
                 _election_state["current_epoch"] = max_epoch
                 _election_state["my_role"] = "slave"
+                try:
+                    from core.hive import fencing
+                    fencing.step_down(NODE_ID)
+                except Exception:
+                    pass
                 print(f"[election] startup: found higher epoch {max_epoch} at {higher_node}, downgrading to slave")
         finally:
             conn.close()
