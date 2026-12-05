@@ -315,14 +315,26 @@
     var m = document.getElementById('cap-modal');
     var f = document.getElementById('cap-modal-frame');
     if (!m || !f) return;
-    if (f.src.indexOf('/static/capabilities.html') === -1) f.src = '/static/capabilities.html?embed=1';
     m.style.display = 'flex';
+    if (!f.dataset.loaded) {
+      setTimeout(function () {
+        fetch('/static/capabilities.html?embed=1').then(function (r) { return r.text(); }).then(function (html) {
+          f.srcdoc = html;
+          f.dataset.loaded = '1';
+        }).catch(function () { f.srcdoc = '<p style="padding:20px">能力设置加载失败</p>'; });
+      }, 50);
+    }
   }
   window.openCapabilitySettings = openCapabilitySettings;
+  window.__openSasesCapabilityModal = openCapabilitySettings;
   var close = document.getElementById('cap-modal-close');
   if (close) close.onclick = function () { document.getElementById('cap-modal').style.display = 'none'; };
   var modal = document.getElementById('cap-modal');
   if (modal) modal.addEventListener('click', function (e) { if (e.target === modal) modal.style.display = 'none'; });
+  document.addEventListener('click', function (e) {
+    var menu = e.target && e.target.closest ? e.target.closest('#menu-external-api') : null;
+    if (menu) { e.preventDefault(); e.stopImmediatePropagation(); window.__openSasesCapabilityModal(); }
+  }, true);
   var pill = document.getElementById('api-pill');
   if (pill && !window.openCapabilityPanel) {
     pill.addEventListener('click', function (e) { e.stopPropagation(); openCapabilitySettings(); });
