@@ -8,6 +8,15 @@ from ..db import db_cursor
 
 
 def _ensure(cur):
+    cur.execute("""CREATE TABLE IF NOT EXISTS hive_outbox (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        event_id TEXT NOT NULL UNIQUE,
+        idempotency_key TEXT NOT NULL UNIQUE,
+        payload_json TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        sent_at TEXT,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        last_error TEXT)""")
     cur.execute("""CREATE TABLE IF NOT EXISTS hive_events (
         event_id TEXT PRIMARY KEY,
         origin_node TEXT NOT NULL DEFAULT '',
@@ -48,3 +57,38 @@ def list_events(limit: int = 100) -> list[dict]:
         _ensure(cur)
         cur.execute("SELECT * FROM hive_events ORDER BY rowid DESC LIMIT ?", (min(max(1, int(limit)), 500),))
         return [dict(r) for r in cur.fetchall()]
+
+
+def enqueue(event: dict) -> dict:
+    """Put an event in the outbox, idempotently, for a future dispatcher."""
+    event_id = str(event.get("event_id") or "").strip()
+    key = str(event.get("idempotency_key") or event_id).strip()
+    if not event_id or not key:
+        return {"ok": False, "error": "missing event_id/idempotency_key"}
+    now = datetime.now().isoformat()
+    with db_cursor(commit=True) as cur:
+        _ensure(cur)
+        cur.execute("SELECT id FROM hive_outbox WHERE event_id=? OR idempotency_key=?", (event_id, key))
+        row = cur.fetchone()
+        if row:
+            return {"ok": True, "duplicate": True, "outbox_id": row["id"]}
+        cur.execute("""INSERT INTO hive_outbox(event_id,idempotency_key,payload_json,created_at)
+                       VALUES(?,?,?,?)""", (event_id, key, json.dumps(event, ensure_ascii=False), now))
+        return {"ok": True, "duplicate": False, "outbox_id": cur.lastrowid}
+
+
+def pending(limit: int = 50) -> list[dict]:
+    with db_cursor() as cur:
+        _ensure(cur)
+        cur.execute("SELECT * FROM hive_outbox WHERE sent_at IS NULL ORDER BY id ASC LIMIT ?", (int(limit),))
+        return [dict(r) for r in cur.fetchall()]
+
+
+def mark_sent(outbox_id: int, error: str = "") -> None:
+    with db_cursor(commit=True) as cur:
+        _ensure(cur)
+        if error:
+            cur.execute("UPDATE hive_outbox SET attempts=attempts+1,last_error=? WHERE id=?", (error[:500], int(outbox_id)))
+        else:
+            cur.execute("UPDATE hive_outbox SET sent_at=?,attempts=attempts+1,last_error=NULL WHERE id=?",
+                        (datetime.now().isoformat(), int(outbox_id)))
