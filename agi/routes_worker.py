@@ -14,11 +14,16 @@ def handle_get(handler, path: str) -> bool:
     conn = sqlite3.connect(handler.agi.db_path)
     try:
         rows = worker.status(conn)
+        try:
+            counts = {str(r[0]): int(r[1]) for r in conn.execute(
+                "SELECT status,COUNT(*) FROM agi_agents GROUP BY status").fetchall()}
+        except Exception:
+            counts = {}
         if path.startswith("/local-worker/status"):
             rows = [w for w in rows if str(w.get("owner") or "").startswith("local")]
-            handler._send(200, {"workers": rows})
+            handler._send(200, {"workers": rows, "counts": counts})
         else:
-            handler._send(200, {"workers": rows})
+            handler._send(200, {"workers": rows, "counts": counts})
     finally:
         conn.close()
     return True
