@@ -26,7 +26,22 @@ def ensure_schema():
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL)""")
         cur.execute("CREATE INDEX IF NOT EXISTS idx_device_cmd_target ON device_commands(user_id,target_device,status)")
+        cur.execute("""CREATE TABLE IF NOT EXISTS device_command_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            command_id INTEGER,
+            user_id INTEGER,
+            event TEXT,
+            detail TEXT,
+            created_at TEXT NOT NULL)""")
     _ensure_columns()
+
+
+def _event(cur, user_id, command_id, event, detail=""):
+    try:
+        cur.execute("INSERT INTO device_command_events(command_id,user_id,event,detail,created_at) VALUES(?,?,?,?,?)",
+                    (int(command_id or 0), int(user_id or 0), str(event), str(detail or "")[:500], datetime.now().isoformat()))
+    except Exception:
+        pass
 
 
 def _ensure_columns():
@@ -53,11 +68,27 @@ def register(user_id: int, device_id: str, name: str = "", device_type: str = "d
     return {"device_id": device_id, "name": name or device_id, "device_type": device_type, "online": True}
 
 
+def heartbeat(user_id: int, device_id: str) -> dict:
+    ensure_schema()
+    now = datetime.now().isoformat()
+    with db_cursor(commit=True) as cur:
+        cur.execute("UPDATE user_devices SET last_seen=?,online=1 WHERE user_id=? AND device_id=?",
+                    (now, int(user_id), str(device_id)))
+    return {"ok": True, "device_id": device_id, "last_seen": now}
+
+
 def list_devices(user_id: int) -> list[dict]:
     ensure_schema()
     with db_cursor() as cur:
         cur.execute("SELECT device_id,name,device_type,online,last_seen FROM user_devices WHERE user_id=? ORDER BY last_seen DESC", (int(user_id),))
-        return [dict(r) for r in cur.fetchall()]
+        rows = [dict(r) for r in cur.fetchall()]
+    now = datetime.now()
+    for r in rows:
+        try:
+            r["online"] = (now - datetime.fromisoformat(str(r.get("last_seen") or ""))).total_seconds() < 180
+        except Exception:
+            r["online"] = False
+    return rows
 
 
 def add_command(user_id: int, target_device: str, content: str, source_device: str = "") -> dict:
@@ -68,6 +99,7 @@ def add_command(user_id: int, target_device: str, content: str, source_device: s
                     "VALUES(?,?,?,?,'pending',?,?)",
                     (int(user_id), source_device, target_device, content, now, now))
         cid = cur.lastrowid
+        _event(cur, user_id, cid, "queued", content)
     return {"id": cid, "target_device": target_device, "content": content, "status": "pending", "created_at": now}
 
 
@@ -92,6 +124,8 @@ def claim(user_id: int, command_id: int, device_id: str) -> bool:
         cur.execute("UPDATE device_commands SET status='running',updated_at=?,claimed_at=? "
                     "WHERE id=? AND user_id=? AND target_device=? AND status='pending'",
                     (now, now, int(command_id), int(user_id), device_id))
+        if cur.rowcount:
+            _event(cur, user_id, command_id, "claimed", device_id)
         return cur.rowcount > 0
 
 
@@ -111,6 +145,10 @@ def cancel(user_id: int, command_id: int) -> bool:
         cur.execute("UPDATE device_commands SET status='cancelled',updated_at=?,finished_at=? "
                     "WHERE id=? AND user_id=? AND status IN ('pending','running')",
                     (now, now, int(command_id), int(user_id)))
+        if cur.rowcount:
+            _event(cur, user_id, command_id, str(status), str(result or "")[:300])
+        if cur.rowcount:
+            _event(cur, user_id, command_id, "cancelled", "")
         return cur.rowcount > 0
 
 
@@ -121,3 +159,11 @@ def set_progress(user_id: int, command_id: int, text: str) -> bool:
         cur.execute("UPDATE device_commands SET progress=?,updated_at=? WHERE id=? AND user_id=? AND status IN ('pending','running')",
                     (str(text or "")[:500], now, int(command_id), int(user_id)))
         return cur.rowcount > 0
+
+
+def list_events(user_id: int, command_id: int) -> list[dict]:
+    ensure_schema()
+    with db_cursor() as cur:
+        cur.execute("SELECT id,command_id,event,detail,created_at FROM device_command_events WHERE user_id=? AND command_id=? ORDER BY id ASC",
+                    (int(user_id), int(command_id)))
+        return [dict(r) for r in cur.fetchall()]

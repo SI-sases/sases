@@ -24,6 +24,10 @@ class CommandBody(BaseModel):
     source_device: str = ""
 
 
+class HeartbeatBody(BaseModel):
+    device_id: str
+
+
 class ProgressBody(BaseModel):
     message: str = ""
 
@@ -44,6 +48,11 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
 @router.post("/register")
 def register(body: DeviceBody, user_id: int = Depends(get_current_user)):
     return device_command_service.register(user_id, body.device_id, body.name, body.device_type)
+
+
+@router.post("/heartbeat")
+def heartbeat(body: HeartbeatBody, user_id: int = Depends(get_current_user)):
+    return device_command_service.heartbeat(user_id, body.device_id)
 
 
 @router.get("")
@@ -79,6 +88,11 @@ def claim(command_id: int, device_id: str, user_id: int = Depends(get_current_us
 @router.post("/commands/{command_id}/progress")
 def progress(command_id: int, body: ProgressBody, user_id: int = Depends(get_current_user)):
     return {"ok": device_command_service.set_progress(user_id, command_id, body.message)}
+
+
+@router.get("/commands/{command_id}/events")
+def events(command_id: int, user_id: int = Depends(get_current_user)):
+    return {"events": device_command_service.list_events(user_id, command_id)}
 
 
 @router.post("/commands/{command_id}/cancel")

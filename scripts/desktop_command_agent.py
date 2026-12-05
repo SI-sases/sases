@@ -59,6 +59,10 @@ def main() -> int:
     print("[device] registered", args.device_id, "user", uid, flush=True)
     while True:
         try:
+            try:
+                call(args.server, token, "POST", "/devices/heartbeat", {"device_id": args.device_id})
+            except Exception:
+                pass
             data = call(args.server, token, "GET", f"/devices/commands?target_device={args.device_id}&status=pending")
             for cmd in data.get("commands") or []:
                 cid = int(cmd["id"])
