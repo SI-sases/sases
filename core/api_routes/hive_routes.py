@@ -543,6 +543,24 @@ async def pull_group_messages(sases_id: str):
         return {"messages": [dict(m) for m in msgs]}
 
 
+@router.post("/register")
+def hive_register(body: dict):
+    from ..node import identity
+    from ..node.registry import upsert_node, list_nodes
+    node_id = str(body.get("node_id") or "")
+    url = str(body.get("url") or "").rstrip("/")
+    role = str(body.get("role") or "slave")
+    public_key = str(body.get("public_key") or "")
+    signature = str(body.get("signature") or "")
+    if not node_id or not url or not public_key or not signature:
+        return {"ok": False, "error": "missing fields"}
+    msg = f"{node_id}:{url}:{role}"
+    if not identity.verify(public_key, signature, msg):
+        return {"ok": False, "error": "bad signature"}
+    upsert_node(node_id, public_key, url, role)
+    return {"ok": True, "nodes": list_nodes()}
+
+
 @router.post("/sync/register")
 async def sync_register(body: dict):
     """接收来自本地客户端的跨节点注册信息"""
