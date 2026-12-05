@@ -24,6 +24,10 @@ class CommandBody(BaseModel):
     source_device: str = ""
 
 
+class ProgressBody(BaseModel):
+    message: str = ""
+
+
 class ResultBody(BaseModel):
     status: str = "done"
     result: str = ""
@@ -70,6 +74,11 @@ def list_commands(target_device: str = "", status: str = "", user_id: int = Depe
 def claim(command_id: int, device_id: str, user_id: int = Depends(get_current_user)):
     ok = device_command_service.claim(user_id, command_id, device_id)
     return {"ok": ok}
+
+
+@router.post("/commands/{command_id}/progress")
+def progress(command_id: int, body: ProgressBody, user_id: int = Depends(get_current_user)):
+    return {"ok": device_command_service.set_progress(user_id, command_id, body.message)}
 
 
 @router.post("/commands/{command_id}/cancel")

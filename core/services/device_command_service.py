@@ -32,7 +32,7 @@ def ensure_schema():
 def _ensure_columns():
     with db_cursor() as cur:
         cols = {r[1] for r in cur.execute("PRAGMA table_info(device_commands)").fetchall()}
-        for name in ("claimed_at", "finished_at"):
+        for name in ("claimed_at", "finished_at", "progress"):
             if name not in cols:
                 try:
                     cur.execute(f"ALTER TABLE device_commands ADD COLUMN {name} TEXT")
@@ -73,7 +73,7 @@ def add_command(user_id: int, target_device: str, content: str, source_device: s
 
 def list_commands(user_id: int, target_device: str = "", status: str = "") -> list[dict]:
     ensure_schema()
-    sql = "SELECT id,source_device,target_device,content,status,result,created_at,updated_at FROM device_commands WHERE user_id=?"
+    sql = "SELECT id,source_device,target_device,content,status,result,progress,created_at,updated_at FROM device_commands WHERE user_id=?"
     args = [int(user_id)]
     if target_device:
         sql += " AND target_device=?"; args.append(target_device)
@@ -111,4 +111,13 @@ def cancel(user_id: int, command_id: int) -> bool:
         cur.execute("UPDATE device_commands SET status='cancelled',updated_at=?,finished_at=? "
                     "WHERE id=? AND user_id=? AND status IN ('pending','running')",
                     (now, now, int(command_id), int(user_id)))
+        return cur.rowcount > 0
+
+
+def set_progress(user_id: int, command_id: int, text: str) -> bool:
+    ensure_schema()
+    now = datetime.now().isoformat()
+    with db_cursor(commit=True) as cur:
+        cur.execute("UPDATE device_commands SET progress=?,updated_at=? WHERE id=? AND user_id=? AND status IN ('pending','running')",
+                    (str(text or "")[:500], now, int(command_id), int(user_id)))
         return cur.rowcount > 0

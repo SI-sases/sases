@@ -66,6 +66,7 @@ def main() -> int:
                 if not call(args.server, token, "POST", f"/devices/commands/{cid}/claim?device_id={args.device_id}").get("ok"):
                     print("claim failed", flush=True); continue
                 try:
+                    call(args.server, token, "POST", f"/devices/commands/{cid}/progress", {"message": "执行中"})
                     text = execute(uid, str(cmd.get("content") or ""), args.timeout)
                     call(args.server, token, "POST", f"/devices/commands/{cid}/result",
                          {"status": "done", "result": text})
