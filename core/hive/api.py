@@ -159,6 +159,21 @@ async def hive_broadcast_receive(body: dict):
 
 
 
+
+
+@router.get("/ledger/events")
+def hive_ledger_events(after_seq: int = 0, limit: int = 500):
+    """Incremental credit ledger feed for standby/replica sync."""
+    from core.db import db_cursor
+    limit = max(1, min(int(limit or 500), 2000))
+    with db_cursor() as cur:
+        cur.execute("SELECT id,transaction_id,idempotency_key,business_type,business_id,from_account,"
+                    "to_account,amount,asset_type,detail,created_at,seq,prev_hash,hash "
+                    "FROM credit_ledger WHERE seq > ? ORDER BY seq LIMIT ?", (int(after_seq), limit))
+        rows = [dict(r) for r in cur.fetchall()]
+    return {"node_id": NODE_ID, "events": rows, "next_seq": (rows[-1]["seq"] if rows else int(after_seq))}
+
+
 @router.get("/ledger")
 def hive_ledger():
     """返回全量账本（供 slave 同步用）。"""

@@ -19,3 +19,26 @@ def test_hash_chain_and_idempotency(tmp_path, monkeypatch):
     assert [r[0] for r in rows]==[1,2]
     assert rows[1][1]==rows[0][2]
     assert len(rows[1][2])==64
+
+
+def test_backfill_and_events(tmp_path, monkeypatch):
+    path=str(tmp_path/'legacy.db')
+    c=sqlite3.connect(path)
+    c.executescript("""
+    CREATE TABLE credit_accounts(account TEXT PRIMARY KEY, asset_type TEXT, balance REAL, updated_at TEXT);
+    CREATE TABLE credit_ledger(id INTEGER PRIMARY KEY AUTOINCREMENT, transaction_id TEXT UNIQUE,
+      idempotency_key TEXT UNIQUE, business_type TEXT, business_id TEXT, from_account TEXT, to_account TEXT,
+      amount REAL, asset_type TEXT, detail TEXT, created_at TEXT);
+    INSERT INTO credit_ledger(transaction_id,idempotency_key,business_type,business_id,from_account,to_account,amount,asset_type,detail,created_at)
+      VALUES('t1','k1','grant','','mint:test','user:1',1,'credits','','2026-01-01');
+    INSERT INTO credit_ledger(transaction_id,idempotency_key,business_type,business_id,from_account,to_account,amount,asset_type,detail,created_at)
+      VALUES('t2','k2','grant','','mint:test','user:1',2,'credits','','2026-01-02');
+    """)
+    c.commit(); c.close()
+    monkeypatch.setattr(db,'DB_PATH',path)
+    assert led.backfill_hash_chain()==2
+    c=sqlite3.connect(path); rows=c.execute("SELECT seq,prev_hash,hash FROM credit_ledger ORDER BY seq").fetchall(); c.close()
+    assert [r[0] for r in rows]==[1,2] and rows[1][1]==rows[0][2]
+    from core.hive import api
+    out=api.hive_ledger_events(0, 10)
+    assert len(out["events"])==2 and out["next_seq"]==2

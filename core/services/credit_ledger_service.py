@@ -282,3 +282,30 @@ def ledger_totals() -> dict:
             key = str(row["account"]).split(":", 1)[0] or "unknown"
             totals[key] = round(totals.get(key, 0.0) + float(row["balance"] or 0), 6)
     return {"totals": totals, "accounts": sum(1 for _ in totals)}
+
+
+def backfill_hash_chain():
+    """Backfill seq/prev_hash/hash for legacy rows without touching balances."""
+    import hashlib as _hashlib
+    with db_cursor(commit=True) as cur:
+        _ensure(cur)
+        cur.execute("SELECT id,transaction_id,idempotency_key,from_account,to_account,amount,seq,prev_hash,hash "
+                    "FROM credit_ledger ORDER BY id")
+        rows = cur.fetchall()
+        prev_hash = ""
+        seq = 0
+        changed = 0
+        for row in rows:
+            if row["hash"]:
+                prev_hash = row["hash"]
+                seq = int(row["seq"] or seq or 0)
+                continue
+            seq += 1
+            payload = "|".join([str(prev_hash), str(row["transaction_id"]), str(row["from_account"]),
+                                str(row["to_account"]), str(row["amount"]), str(row["idempotency_key"])])
+            h = _hashlib.sha256(payload.encode("utf-8")).hexdigest()
+            cur.execute("UPDATE credit_ledger SET seq=?,prev_hash=?,hash=? WHERE id=?",
+                        (seq, prev_hash, h, row["id"]))
+            prev_hash = h
+            changed += 1
+        return changed
