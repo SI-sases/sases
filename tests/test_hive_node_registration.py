@@ -23,3 +23,18 @@ def test_hive_register_requires_token(tmp_path, monkeypatch):
     assert bad.get("ok") is False
     good = hive_routes.hive_register(body, authorization="Bearer secret")
     assert good.get("ok") is True
+
+
+def test_register_http_header(monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    monkeypatch.setattr(identity, "verify", lambda *a, **k: True)
+    monkeypatch.setattr(registry, "upsert_node", lambda *a, **k: None)
+    monkeypatch.setattr(registry, "list_nodes", lambda *a, **k: [])
+    from core.hive import config as hive_config
+    monkeypatch.setattr(hive_config, "HIVE_TOKEN", "secret")
+    app = FastAPI(); app.include_router(hive_routes.router)
+    c = TestClient(app)
+    body = {"node_id": "n", "url": "http://x", "role": "slave", "public_key": "p", "signature": "s"}
+    assert c.post("/hive/register", json=body).json()["ok"] is False
+    assert c.post("/hive/register", json=body, headers={"Authorization": "Bearer secret"}).json()["ok"] is True

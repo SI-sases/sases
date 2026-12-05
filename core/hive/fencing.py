@@ -74,3 +74,15 @@ def apply_state(node_id: str, epoch: int, lease_until: str) -> dict:
                        lease_until=excluded.lease_until,updated_at=excluded.updated_at""",
                     (int(epoch), str(node_id), str(lease_until), now))
     return state()
+
+
+def rejection(method: str, path: str, node_id: str):
+    """Return fence state when a business write must be rejected, else None."""
+    if method.upper() not in ("POST", "PUT", "PATCH", "DELETE"):
+        return None
+    if str(path).startswith("/hive/"):
+        return None
+    s = state()
+    if s.get("active") and s.get("leader_id") != str(node_id):
+        return s
+    return None

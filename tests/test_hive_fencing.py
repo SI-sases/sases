@@ -20,3 +20,12 @@ def test_fence_apply_state_is_shared_shape(tmp_path, monkeypatch):
     fencing.apply_state("hz", 7, "2099-01-01T00:00:00")
     assert fencing.validate("hz", 7)
     assert not fencing.validate("peer", 7)
+
+
+def test_fence_rejection_only_for_writes(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "fence3.db"))
+    fencing.apply_state("hz", 9, "2099-01-01T00:00:00")
+    assert fencing.rejection("POST", "/group/create", "peer")["leader_id"] == "hz"
+    assert fencing.rejection("POST", "/group/create", "hz") is None
+    assert fencing.rejection("GET", "/group/create", "peer") is None
+    assert fencing.rejection("POST", "/hive/sync/event", "peer") is None
