@@ -134,7 +134,6 @@ export function initMe(force) {
         <span class="menu-label">${t('personal_knowledge')}</span>
         <span class="menu-arrow">›</span>
       </div>
-      <div class="me-menu-item" id="menu-devices"><span class="menu-icon">💻</span><span class="menu-label">我的设备</span><span class="menu-arrow">›</span></div>
       <div class="me-menu-item" id="menu-settings">
         <span class="menu-icon">⚙️</span>
         <span class="menu-label">${t('settings')}</span>
@@ -177,8 +176,6 @@ export function initMe(force) {
   if (_el_knowledge) _el_knowledge.addEventListener('click', openKnowledgeBase);
   const _el_contrib = document.getElementById('menu-contributions');
   if (_el_contrib) _el_contrib.addEventListener('click', openContributions);
-  const _el_devices = document.getElementById('menu-devices');
-  if (_el_devices) _el_devices.addEventListener('click', () => window.openMyDevices());
   const _el_settings = document.getElementById('menu-settings');
   if (_el_settings) _el_settings.addEventListener('click', () => {
     if (typeof window.openSettings === 'function') window.openSettings();

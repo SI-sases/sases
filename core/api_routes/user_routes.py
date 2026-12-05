@@ -61,6 +61,21 @@ async def get_user_profile(user_info = Depends(get_current_user)):
             data["ai_avatar_url"] = ""
         return data
 
+@router.get("/user/search")
+async def search_users(q: str = "", user_info = Depends(get_current_user)):
+    """Search other users by SASES ID, username or display name."""
+    q = str(q or "").strip()
+    if len(q) < 2:
+        return {"results": []}
+    _uid = user_info.get('id', user_info.get('user_id')) if isinstance(user_info, dict) else user_info
+    like = "%" + q + "%"
+    with db_cursor() as cur:
+        cur.execute("SELECT id, username, sases_id, display_name FROM users "
+                    "WHERE id<>? AND (sases_id LIKE ? OR username LIKE ? OR display_name LIKE ?) "
+                    "ORDER BY id DESC LIMIT 20", (_uid, like, like, like))
+        rows = [dict(r) for r in cur.fetchall()]
+    return {"results": rows}
+
 @router.put("/user/profile")
 async def update_user_profile(body: UpdateProfileRequest, user_info = Depends(get_current_user)):
     _uid = user_info.get('id', user_info.get('user_id')) if isinstance(user_info, dict) else user_info

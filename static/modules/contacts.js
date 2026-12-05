@@ -146,6 +146,20 @@ async function renderContacts(container) {
   container.innerHTML = `<div class="subpage-placeholder">${t('contacts_loading')}</div>`;
   await fetchAgents();
 
+  let deviceList = [];
+  try {
+    const _dt = localStorage.getItem('sases_token') || sessionStorage.getItem('sases_token');
+    if (_dt) {
+      await fetch('/devices/register', {method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+_dt}, body:JSON.stringify({device_id:'desktop',name:'电脑',device_type:'desktop'})});
+      const _dr = await fetch('/devices', {headers:{Authorization:'Bearer '+_dt}});
+      const _dj = await _dr.json();
+      deviceList = _dj.devices || [];
+    }
+  } catch (e) { deviceList = []; }
+  let devicesHtml = deviceList.length ? '<div class="me-menu">' + deviceList.map(function(d){
+    return '<div class="me-menu-item device-row" data-device-id="'+String(d.device_id||'')+'" style="cursor:pointer"><span class="menu-icon">'+(d.device_type==='mobile'?'📱':'💻')+'</span><span class="menu-label">'+String(d.name||d.device_id||'设备')+'<div style="font-size:12px;color:#999">'+String(d.device_type||'')+' · '+(d.online?'在线':'离线')+'</div></span><span class="menu-arrow">›</span></div>';
+  }).join('') + '</div>' : '<div class="me-menu-item" style="color:#999;">暂无设备</div>';
+
   let myAgentsHtml = '';
   if (myAgents.length === 0) {
     myAgentsHtml = `<div class="me-menu-item" style="color:#999;">${t('empty_agents')}</div>`;
@@ -204,6 +218,8 @@ async function renderContacts(container) {
       ${friendAgentsHtml}
       ${letterIndexHtml}
     </div>
+    <div class="section-title">我的设备</div>
+    ${devicesHtml}
   `;
 
   initPullToRefresh(container, async () => {
@@ -231,6 +247,13 @@ async function renderContacts(container) {
           if (typeof openGroupChatList === 'function') openGroupChatList();
           else window.openSubpage(t('ct_groups'), '<div class="me-menu" style="margin-top:10px;"><div class="me-menu-item"><span class="menu-label" style="padding:20px; display:block; text-align:center; color:#888;">' + t('ct_groups_wip') + '</span></div></div>', { returnAction: () => window.activateMainView('contacts') });
       }
+    });
+  });
+
+  container.querySelectorAll('.device-row').forEach(row => {
+    row.addEventListener('click', () => {
+      if (window.openSubpage) window.openSubpage('我的设备', '<div class="subpage-placeholder">正在打开我的设备...</div>');
+      window.location.href = '/static/transfer.html';
     });
   });
 
