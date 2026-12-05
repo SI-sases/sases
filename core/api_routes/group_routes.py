@@ -9,13 +9,6 @@ from ..auth_service import SECRET_KEY
 from ..services import group_service
 
 router = APIRouter(prefix="/group", tags=["group"])
-@router.post("/group/{group_id}/leave")
-async def api_leave_group(group_id: int):
-    return group_service.leave_group(group_id)
-
-@router.post("/group/{group_id}/dismiss")
-async def api_dismiss_group(group_id: int):
-    return group_service.dismiss_group(group_id)
 
 security = HTTPBearer()
 
@@ -50,6 +43,19 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
     except (JWTError, ValueError):
         raise HTTPException(status_code=401, detail="Invalid token")
     return user_id
+
+
+@router.post("/{group_id}/leave")
+def api_leave_group(group_id: int, user_id: int = Depends(get_current_user)):
+    return group_service.leave_group(group_id, user_id)
+
+
+@router.post("/{group_id}/dismiss")
+def api_dismiss_group(group_id: int, user_id: int = Depends(get_current_user)):
+    result = group_service.dismiss_group(group_id, user_id)
+    if not result.get("ok"):
+        raise HTTPException(status_code=403, detail=result.get("error") or "not owner")
+    return result
 
 
 @router.post("/create")

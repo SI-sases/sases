@@ -374,15 +374,20 @@ def leave_group(group_id: int, user_id: int):
     return {"ok": True}
 
 
-def dismiss_group(group_id: int):
-    # 校验群主权限由调用方传入的 user_id 完成；此处统一提交事务
-
-    """群主解散群聊"""
+def dismiss_group(group_id: int, user_id: int = 0):
+    """群主解散群聊；非群主拒绝。"""
+    with db_cursor() as cur:
+        cur.execute("SELECT owner_id FROM groups WHERE id=?", (group_id,))
+        row = cur.fetchone()
+        if not row:
+            return {"ok": False, "error": "group not found"}
+        if int(user_id or 0) != int(row["owner_id"] or 0):
+            return {"ok": False, "error": "not owner"}
     with db_cursor(commit=True) as cur:
         cur.execute("DELETE FROM group_messages WHERE group_id=?", (group_id,))
         cur.execute("DELETE FROM group_members WHERE group_id=?", (group_id,))
         cur.execute("DELETE FROM groups WHERE id=?", (group_id,))
-        return {"ok": True}
+    return {"ok": True}
 
 
 # ========== 蜂群模式：质押 ==========
