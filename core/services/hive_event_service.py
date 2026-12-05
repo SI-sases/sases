@@ -23,6 +23,17 @@ def _ensure(cur):
         aggregate_id TEXT NOT NULL,
         last_sequence INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY(aggregate_type,aggregate_id))""")
+    cur.execute("""CREATE TABLE IF NOT EXISTS hive_events_archive (
+        event_id TEXT PRIMARY KEY,
+        origin_node TEXT,
+        aggregate_type TEXT,
+        aggregate_id TEXT,
+        sequence INTEGER,
+        idempotency_key TEXT,
+        protocol TEXT,
+        payload_json TEXT,
+        created_at TEXT,
+        applied_at TEXT)""")
     cur.execute("""CREATE TABLE IF NOT EXISTS hive_dead_letters (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         event_id TEXT NOT NULL UNIQUE,
@@ -249,3 +260,21 @@ def record_sync(aggregate_type: str, body: dict, event_id: str = "") -> dict:
     return record_event({"event_id": eid, "idempotency_key": eid, "origin_node": str(body.get("origin_node") or ""),
                          "aggregate_type": aggregate_type, "aggregate_id": key, "sequence": int(body.get("sequence") or 0),
                          "payload": body})
+
+
+def archive_events(days: int = 30, limit: int = 1000) -> dict:
+    """Move old inbox events to an archive table; returns counts."""
+    from datetime import timedelta
+    cutoff = (datetime.now() - timedelta(days=max(1, int(days)))).isoformat()
+    with db_cursor(commit=True) as cur:
+        _ensure(cur)
+        cur.execute("SELECT * FROM hive_events WHERE created_at < ? ORDER BY rowid LIMIT ?", (cutoff, int(limit)))
+        rows = cur.fetchall()
+        for row in rows:
+            cur.execute("""INSERT OR IGNORE INTO hive_events_archive(event_id,origin_node,aggregate_type,aggregate_id,
+                sequence,idempotency_key,protocol,payload_json,created_at,applied_at) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                        (row["event_id"], row["origin_node"], row["aggregate_type"], row["aggregate_id"],
+                         row["sequence"], row["idempotency_key"], row["protocol"], row["payload_json"],
+                         row["created_at"], row["applied_at"]))
+            cur.execute("DELETE FROM hive_events WHERE event_id=?", (row["event_id"],))
+    return {"archived": len(rows), "cutoff": cutoff}

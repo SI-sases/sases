@@ -77,3 +77,12 @@ def test_hive_event_filter_and_detail(tmp_path, monkeypatch):
     hive_event_service.record_event({"event_id": "f2", "idempotency_key": "fk2", "aggregate_type": "message", "aggregate_id": "b"})
     assert len(hive_event_service.list_events(aggregate_type="credit")) == 1
     assert hive_event_service.get_event("f1")["payload_json"]
+
+def test_hive_event_archive(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "hive10.db"))
+    hive_event_service.record_event({"event_id": "old1", "idempotency_key": "oldk1", "aggregate_type": "credit"})
+    with db.db_cursor(commit=True) as cur:
+        cur.execute("UPDATE hive_events SET created_at='2020-01-01T00:00:00' WHERE event_id='old1'")
+    result = hive_event_service.archive_events(days=30)
+    assert result["archived"] == 1
+    assert hive_event_service.list_events() == []
