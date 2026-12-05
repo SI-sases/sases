@@ -1,5 +1,7 @@
+import uuid
 # core/services/agent_service.py
 from ..db import db_cursor
+from . import credit_ledger_service as _ledger
 
 def list_my_agents(user_id: int):
     agents = []
@@ -209,9 +211,16 @@ def call_agent(user_id: int, agent_id: str, query: str):
         provider_income = price * 0.95   # 提供方获得 95%
         platform_fee = price * 0.05     # 平台手续费 5%
 
+        call_key = uuid.uuid4().hex
         with db_cursor(commit=True) as cur2:
-            cur2.execute("UPDATE users SET credits = credits - ? WHERE id=?", (price, user_id))
-            cur2.execute("UPDATE users SET credits = credits + ? WHERE id=?", (provider_income, rel["provider_id"]))
+            _ledger.ensure_user_account_cur(cur2, user_id)
+            _ledger.ensure_user_account_cur(cur2, rel["provider_id"])
+            _ledger.post_transfer_cur(cur2, 'user:' + str(user_id), 'user:' + str(rel["provider_id"]), provider_income,
+                                      'agent_call', str(agent_id), 'agent:' + str(user_id) + ':' + str(agent_id) + ':' + call_key + ':provider')
+            _ledger.post_transfer_cur(cur2, 'user:' + str(user_id), 'platform:fee', platform_fee,
+                                      'agent_call', str(agent_id), 'agent:' + str(user_id) + ':' + str(agent_id) + ':' + call_key + ':fee')
+            _ledger.sync_user_projection_cur(cur2, user_id)
+            _ledger.sync_user_projection_cur(cur2, rel["provider_id"])
             # 平台手续费可以存入积分库或暂不处理
             cur2.execute("""
                 INSERT INTO contribution_log (user_id, action, event_type, points, model_source, model_id, detail)
