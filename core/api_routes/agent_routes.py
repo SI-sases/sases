@@ -126,6 +126,14 @@ async def send_friend_request(body: FriendRequest, user_id: int = Depends(get_cu
     else:
         raise HTTPException(status_code=400, detail="必须提供 target_sases_id 或 agent_id")
 
+@router.delete("/friends/{target_user_id}")
+def delete_friend(target_user_id: int, user_id: int = Depends(get_current_user)):
+    with db_cursor(commit=True) as cur:
+        cur.execute("DELETE FROM agent_friendships WHERE (user_id=? AND target_user_id=?) OR (user_id=? AND target_user_id=?)",
+                    (int(user_id), int(target_user_id), int(target_user_id), int(user_id)))
+    return {"ok": True}
+
+
 @router.get("/friend-requests")
 async def get_received_friend_requests(user_id: int = Depends(get_current_user)):
     requests = agent_service.get_received_friend_requests(user_id)
