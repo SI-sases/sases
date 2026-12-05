@@ -41,3 +41,12 @@ def test_hive_dispatch_dead_letters_after_retries(tmp_path, monkeypatch):
     for _ in range(5):
         hive_event_service.dispatch_once(peers=["mock://peer"], poster=lambda peer, payload: False)
     assert hive_event_service.pending() == []
+
+def test_hive_dead_letter_replay(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "hive6.db"))
+    hive_event_service.enqueue({"event_id": "r1", "idempotency_key": "rk1", "aggregate_type": "credit"})
+    for _ in range(5):
+        hive_event_service.dispatch_once(peers=["mock://peer"], poster=lambda p, x: False)
+    assert hive_event_service.dead_letters()
+    assert hive_event_service.replay_dead("r1")
+    assert hive_event_service.pending()

@@ -153,3 +153,25 @@ def dispatch_once(peers=None, poster=None, limit: int = 50) -> dict:
             else:
                 mark_sent(int(row["id"]), err)
     return {"sent": sent, "errors": errors, "peers": len(peers)}
+
+
+def replay_dead(event_id: str) -> bool:
+    """Move a dead-lettered event back to the outbox for another dispatch cycle."""
+    with db_cursor() as cur:
+        _ensure(cur)
+        cur.execute("SELECT payload_json FROM hive_dead_letters WHERE event_id=?", (str(event_id),))
+        row = cur.fetchone()
+        if not row:
+            return False
+    with db_cursor(commit=True) as cur:
+        _ensure(cur)
+        cur.execute("DELETE FROM hive_dead_letters WHERE event_id=?", (str(event_id),))
+        cur.execute("UPDATE hive_outbox SET sent_at=NULL,attempts=0,last_error=NULL WHERE event_id=?", (str(event_id),))
+    return True
+
+
+def dead_letters(limit: int = 100) -> list[dict]:
+    with db_cursor() as cur:
+        _ensure(cur)
+        cur.execute("SELECT * FROM hive_dead_letters ORDER BY id DESC LIMIT ?", (int(limit),))
+        return [dict(r) for r in cur.fetchall()]
