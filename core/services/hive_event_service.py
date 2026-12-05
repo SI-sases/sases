@@ -64,11 +64,32 @@ def record_event(event: dict) -> dict:
     return {"ok": True, "duplicate": False, "event_id": event_id}
 
 
-def list_events(limit: int = 100) -> list[dict]:
+def list_events(limit: int = 100, aggregate_type: str = "", aggregate_id: str = "") -> list[dict]:
     with db_cursor() as cur:
         _ensure(cur)
-        cur.execute("SELECT * FROM hive_events ORDER BY rowid DESC LIMIT ?", (min(max(1, int(limit)), 500),))
+        sql = "SELECT * FROM hive_events"
+        params = []
+        where = []
+        if aggregate_type:
+            where.append("aggregate_type=?")
+            params.append(str(aggregate_type))
+        if aggregate_id:
+            where.append("aggregate_id=?")
+            params.append(str(aggregate_id))
+        if where:
+            sql += " WHERE " + " AND ".join(where)
+        sql += " ORDER BY rowid DESC LIMIT ?"
+        params.append(min(max(1, int(limit)), 500))
+        cur.execute(sql, tuple(params))
         return [dict(r) for r in cur.fetchall()]
+
+
+def get_event(event_id: str) -> dict | None:
+    with db_cursor() as cur:
+        _ensure(cur)
+        cur.execute("SELECT * FROM hive_events WHERE event_id=?", (str(event_id),))
+        row = cur.fetchone()
+        return dict(row) if row else None
 
 
 def enqueue(event: dict) -> dict:

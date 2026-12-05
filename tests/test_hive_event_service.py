@@ -70,3 +70,10 @@ def test_hive_stats(tmp_path, monkeypatch):
     stats = hive_event_service.stats()
     assert stats["events"] == 1
     assert stats["pending"] == 1
+
+def test_hive_event_filter_and_detail(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "hive9.db"))
+    hive_event_service.record_event({"event_id": "f1", "idempotency_key": "fk1", "aggregate_type": "credit", "aggregate_id": "a", "payload": {"x": 1}})
+    hive_event_service.record_event({"event_id": "f2", "idempotency_key": "fk2", "aggregate_type": "message", "aggregate_id": "b"})
+    assert len(hive_event_service.list_events(aggregate_type="credit")) == 1
+    assert hive_event_service.get_event("f1")["payload_json"]

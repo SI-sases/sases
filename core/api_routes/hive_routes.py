@@ -190,9 +190,16 @@ def hive_ledger_summary():
 
 
 @router.get("/events")
-def hive_events(limit: int = 100):
+def hive_events(limit: int = 100, aggregate_type: str = "", aggregate_id: str = ""):
     from ..services import hive_event_service
-    return {"events": hive_event_service.list_events(limit)}
+    return {"events": hive_event_service.list_events(limit, aggregate_type, aggregate_id)}
+
+
+@router.get("/events/{event_id}")
+def hive_event_detail(event_id: str):
+    from ..services import hive_event_service
+    event = hive_event_service.get_event(event_id)
+    return {"event": event}
 
 
 @router.get("/dead-letters")
