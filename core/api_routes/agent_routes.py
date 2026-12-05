@@ -67,6 +67,8 @@ def block_user(target_user_id: int, user_id: int = Depends(get_current_user)):
     with db_cursor(commit=True) as cur:
         _ensure_blocks(cur)
         cur.execute("INSERT OR IGNORE INTO user_blocks(user_id,blocked_user_id,created_at) VALUES(?,?,?)", (int(user_id), int(target_user_id), __import__("datetime").datetime.now().isoformat()))
+        cur.execute("DELETE FROM agent_friendships WHERE (user_id=? AND target_user_id=?) OR (user_id=? AND target_user_id=?)",
+                    (int(user_id), int(target_user_id), int(target_user_id), int(user_id)))
     return {"ok": True}
 
 
