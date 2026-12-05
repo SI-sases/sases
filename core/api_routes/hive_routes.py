@@ -296,11 +296,15 @@ def hive_fence_acquire(body: dict):
     if res.get("ok"):
         import httpx
         for peer in (config.HIVE_PEERS or []):
-            try:
-                httpx.post(peer.rstrip("/") + "/hive/fence/sync", json=res,
-                           headers={"Authorization": "Bearer " + _hive_token}, timeout=3, trust_env=False)
-            except Exception:
-                pass
+            for _attempt in range(3):
+                try:
+                    _r = httpx.post(peer.rstrip("/") + "/hive/fence/sync", json=res,
+                                    headers={"Authorization": "Bearer " + _hive_token}, timeout=3, trust_env=False)
+                    if _r.status_code == 200:
+                        break
+                except Exception:
+                    import time
+                    time.sleep(0.2)
     return res
 
 
@@ -312,11 +316,15 @@ def hive_fence_step_down():
     res = fencing.step_down(config.HIVE_NODE_ID)
     import httpx
     for peer in (config.HIVE_PEERS or []):
-        try:
-            httpx.post(peer.rstrip("/") + "/hive/fence/sync", json={"leader_id": "", "epoch": 0, "lease_until": ""},
-                       headers={"Authorization": "Bearer " + _hive_token}, timeout=3, trust_env=False)
-        except Exception:
-            pass
+        for _attempt in range(3):
+            try:
+                _r = httpx.post(peer.rstrip("/") + "/hive/fence/sync", json={"leader_id": "", "epoch": 0, "lease_until": ""},
+                                headers={"Authorization": "Bearer " + _hive_token}, timeout=3, trust_env=False)
+                if _r.status_code == 200:
+                    break
+            except Exception:
+                import time
+                time.sleep(0.2)
     return res
 
 
