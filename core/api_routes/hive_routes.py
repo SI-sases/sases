@@ -1,6 +1,6 @@
 from fastapi import Request
 """蜂群节点信息路由（阶段 1）"""
-from fastapi import APIRouter
+from fastapi import APIRouter, Header
 from .. import config
 
 router = APIRouter(prefix="/hive", tags=["hive"])
@@ -544,7 +544,10 @@ async def pull_group_messages(sases_id: str):
 
 
 @router.post("/register")
-def hive_register(body: dict):
+def hive_register(body: dict, authorization: str = Header("")):
+    from ..hive.config import HIVE_TOKEN as _hive_token
+    if _hive_token and authorization != f"Bearer {_hive_token}":
+        return {"ok": False, "error": "invalid hive token"}
     from ..node import identity
     from ..node.registry import upsert_node, list_nodes
     node_id = str(body.get("node_id") or "")
