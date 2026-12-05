@@ -22,7 +22,7 @@ nav b{color:#2563eb}nav span{cursor:pointer;padding:8px}.view{display:none;paddi
 <div id="view-me" class="view"><div id="me"><div class="empty">加载中...</div></div></div>
 <nav><span data-tab="messages" class="tab active"><b>消息</b></span><span data-tab="agents" class="tab">智能体</span><span data-tab="discover" class="tab">发现</span><span data-tab="me" class="tab">我的</span></nav>
 <div id="toast"></div>
-<div id="chat"><header><button id="back">返回</button><h1 id="chat-title">会话</h1></header><div id="msgs"></div><div class="compose"><button id="attach" title="附件">📎</button><input type="file" id="file" style="display:none"><input id="input" placeholder="输入消息..."><button id="send">发送</button></div></div>
+<div id="chat"><header><button id="back">返回</button><h1 id="chat-title">会话</h1></header><div id="msgs"></div><div class="compose"><button id="attach" title="附件">📎</button><input type="file" id="file" style="display:none"><span id="attach-status" style="font-size:11px;color:#6b7280;align-self:center"></span><input id="input" placeholder="输入消息..."><button id="send">发送</button></div></div>
 <script>
 function tokenValid(t){try{const p=JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));return !p.exp||p.exp*1000>Date.now()+60000;}catch(e){return false;}}
 const token=sessionStorage.getItem('sases_token')||localStorage.getItem('sases_token');
@@ -42,19 +42,34 @@ function paint(arr){$('msgs').innerHTML=(arr||[]).map(function(m){return '<div c
 async function openChat(id,title){cid=id;$('chat-title').textContent=title;$('chat').classList.add('show');$('msgs').innerHTML='加载中...';try{const d=await api('/messages/conversations/'+id+'/messages');const arr=d.messages||[];paint(arr);}catch(e){$('msgs').textContent='加载失败: '+e.message;}}
 $('back').onclick=()=>{$('chat').classList.remove('show');cid=null;};
 
+
+function uploadWithProgress(url,payload,onProgress){
+ return new Promise(function(resolve,reject){
+  const xhr=new XMLHttpRequest(); xhr.open('POST',url); xhr.setRequestHeader('Content-Type','application/json'); xhr.setRequestHeader('Authorization','Bearer '+token);
+  xhr.upload.onprogress=function(e){if(e.lengthComputable&&onProgress)onProgress(Math.round(e.loaded/e.total*100));};
+  xhr.onload=function(){try{resolve(JSON.parse(xhr.responseText||'{}'));}catch(e){reject(new Error('bad response'));}};
+  xhr.onerror=function(){reject(new Error('network error'));};
+  xhr.send(JSON.stringify(payload));
+ });
+}
+
 $('attach').onclick=()=>$('file').click();
 $('file').onchange=async()=>{
  const f=$('file').files[0]; if(!f||!cid) return;
+ const st=$('attach-status'); st.textContent='读取 0%';
  const reader=new FileReader();
+ reader.onprogress=function(e){if(e.lengthComputable&&st)st.textContent='读取 '+Math.round(e.loaded/e.total*100)+'%';};
  reader.onload=async()=>{
   try{
    const b64=String(reader.result).split(',')[1]||'';
-   const up=await api('/upload/file',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({original_name:f.name,base64_data:b64})});
-   if(!up.success){alert('上传失败: '+(up.error||'unknown'));return;}
+   st.textContent='上传 0%';
+   const up=await uploadWithProgress('/upload/file',{original_name:f.name,base64_data:b64},function(p){st.textContent='上传 '+p+'%';});
+   if(!up.success){st.textContent='上传失败';alert('上传失败: '+(up.error||'unknown'));return;}
+   st.textContent='发送中...';
    await api('/messages/send',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({conversation_id:Number(cid),content:'[附件] '+f.name,attachments:[up]})});
    const d=await api('/messages/conversations/'+cid+'/messages');
-   paint(d.messages);
-  }catch(e){alert('附件发送失败: '+e.message);}
+   paint(d.messages); st.textContent='已发送'; setTimeout(function(){st.textContent='';},3000);
+  }catch(e){st.textContent='失败';alert('附件发送失败: '+e.message);}
   $('file').value='';
  };
  reader.readAsDataURL(f);
