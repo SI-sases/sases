@@ -23,7 +23,8 @@ def test_run_and_children(tmp_path, monkeypatch):
     conn = sqlite3.connect(path)
     conn.execute("INSERT INTO conversations(id,user_id) VALUES(1,1)")
     conn.execute("INSERT INTO supervisor_runs(id,user_id,conversation_id,goal,status,role,depth) VALUES(1,1,1,'root','completed','root',0)")
-    conn.execute("INSERT INTO supervisor_runs(id,user_id,conversation_id,goal,status,role,depth,parent_run_id,root_run_id,result) VALUES(2,1,1,'child','completed','child',1,1,1,'{\"summary\":\"ok\"}')")
+    conn.execute("INSERT INTO conversations(id,user_id) VALUES(2,1)")
+    conn.execute("INSERT INTO supervisor_runs(id,user_id,conversation_id,goal,status,role,depth,parent_run_id,root_run_id,result) VALUES(2,1,2,'child','completed','child',1,1,1,'{\"summary\":\"ok\"}')")
     conn.commit(); conn.close()
     assert routes.get_run(1, 1)["role"] == "root"
     assert routes.children(1, 1)["children"][0]["id"] == 2
