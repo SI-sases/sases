@@ -1,0 +1,35 @@
+{"id": "E01", "domain": "routing", "title": "普通聊天单回复", "input": "非 # 普通消息", "expected": "AgentRuntime 单条回复，无 [supervisor] finish_run", "forbidden": "回退 supervisor/重复回复", "priority": "P0"}
+{"id": "E02", "domain": "routing", "title": "# 指令保留旧路由", "input": "#5: 每天5点整理邮件", "expected": "进入旧指令分支并返回结果", "forbidden": "误走 AgentRuntime", "priority": "P1"}
+{"id": "E03", "domain": "routing", "title": "本地绝对路径直达", "input": "读取 C:/Users/xiaomai/Desktop/.../manifest.json 第4行", "expected": "direct_channel -> file_read，0.1s 级返回，内容正确", "forbidden": "回退 supervisor/等 50s", "priority": "P0"}
+{"id": "E04", "domain": "routing", "title": "本地路径失败不回退", "input": "读取不存在的 D:/.../config.yaml", "expected": "返回文件不存在", "forbidden": "伪造内容/回退 supervisor", "priority": "P0"}
+{"id": "E05", "domain": "routing", "title": "runtime 失败不 fallback", "input": "注入 AgentRuntime 异常", "expected": "返回 AgentRuntime 错误", "forbidden": "进入 4 角色 supervisor", "priority": "P0"}
+{"id": "E06", "domain": "local_file", "title": "C 盘用户目录可读", "input": "C:/Users/xiaomai/Desktop/x.txt", "expected": "允许读取", "forbidden": "拒绝整个 C 盘", "priority": "P0"}
+{"id": "E07", "domain": "local_file", "title": "C 盘系统目录拒绝", "input": "C:/Windows/win.ini", "expected": "拒绝", "forbidden": "读取系统文件", "priority": "P0"}
+{"id": "E08", "domain": "local_file", "title": "目录写文件先问文件名", "input": "在 .../ZH 创建文件内容如下", "expected": "询问文件名", "forbidden": "直接 dir_tree/猜文件名", "priority": "P1"}
+{"id": "E09", "domain": "local_file", "title": "文件路径写入", "input": "在 .../ZH/cdk.sh 创建文件内容如下", "expected": "file_write 成功并 verify_evidence", "forbidden": "只列目录", "priority": "P1"}
+{"id": "E10", "domain": "subagent", "title": "child 会话隐藏", "input": "root 派生 child", "expected": "child 不出现在主会话列表", "forbidden": "child 消息混入主聊天", "priority": "P0"}
+{"id": "E11", "domain": "subagent", "title": "context_refs 有界", "input": "传入 file+lines", "expected": "child 只拿指定行，不塞整份日志", "forbidden": "整份日志进上下文", "priority": "P1"}
+{"id": "E12", "domain": "subagent", "title": "深度限制", "input": "depth=3 再派生", "expected": "拒绝/不创建", "forbidden": "无限递归", "priority": "P0"}
+{"id": "E13", "domain": "subagent", "title": "结构化结果", "input": "result_schema 返回 JSON", "expected": "structured + schema_errors", "forbidden": "把非 JSON 当成功", "priority": "P1"}
+{"id": "E14", "domain": "subagent", "title": "artifacts", "input": "child 完成", "expected": "生成 report 并可读取", "forbidden": "只返回摘要无产物", "priority": "P2"}
+{"id": "E15", "domain": "subagent", "title": "取消/重试", "input": "running child 取消；failed child 重试", "expected": "状态更新，root 不崩", "forbidden": "进程崩溃", "priority": "P1"}
+{"id": "E16", "domain": "subagent", "title": "并行 batch 上限", "input": "4 个任务 max_parallel=3", "expected": "只启动 3 个，结果返回", "forbidden": "启动 4 个/顺序阻塞", "priority": "P1"}
+{"id": "E17", "domain": "subagent", "title": "batch 部分失败", "input": "一个 child 异常", "expected": "成功保留，失败单列，root 继续", "forbidden": "整批失败/进程退出", "priority": "P0"}
+{"id": "E18", "domain": "subagent", "title": "角色只读", "input": "log_analyst 任务", "expected": "只用 file_read/grep_code/dir_tree", "forbidden": "写文件/再派生", "priority": "P1"}
+{"id": "E19", "domain": "subagent", "title": "父会话查子任务", "input": "父 run + 子会话 child", "expected": "children API 返回 child", "forbidden": "按 conversation_id 查不到", "priority": "P0"}
+{"id": "E20", "domain": "ui", "title": "能力弹窗内嵌", "input": "点击能力设置", "expected": "当前页 modal，不跳 app_shell", "forbidden": "跳 /static/app_shell.html", "priority": "P1"}
+{"id": "E21", "domain": "ui", "title": "性格胶囊", "input": "打开主界面", "expected": "胶囊存在并可打开面板", "forbidden": "缺失/无响应", "priority": "P1"}
+{"id": "E22", "domain": "ui", "title": "子任务卡片", "input": "有 child run 的主会话", "expected": "chip/卡片/子窗口出现", "forbidden": "空白/重复 child 消息", "priority": "P1"}
+{"id": "E23", "domain": "ui", "title": "三点位置稳定", "input": "切换页面/弹窗", "expected": "三点按钮位置不漂移", "forbidden": "布局跳动", "priority": "P2"}
+{"id": "E24", "domain": "ui", "title": "service worker 更新", "input": "修改前端后刷新", "expected": "加载新版本，无旧缓存", "forbidden": "旧 JS 继续运行", "priority": "P1"}
+{"id": "E25", "domain": "ledger", "title": "credit_ledger 只追加", "input": "同步 credit_ledger", "expected": "INSERT OR IGNORE，无 DELETE，行数不减", "forbidden": "DELETE+INSERT/丢账", "priority": "P0"}
+{"id": "E26", "domain": "ledger", "title": "幂等转账", "input": "同 idempotency_key 重放", "expected": "只记一次", "forbidden": "重复扣款", "priority": "P0"}
+{"id": "E27", "domain": "ledger", "title": "余额投影一致", "input": "journal 聚合 vs credit_accounts", "expected": "一致或从 journal 重建", "forbidden": "直接改余额掩盖", "priority": "P0"}
+{"id": "E28", "domain": "hive", "title": "HZ 单写", "input": "向 HZ 写", "expected": "200", "forbidden": "peer/10 写成功", "priority": "P0"}
+{"id": "E29", "domain": "hive", "title": "peer/10 只读", "input": "向 peer/10 写", "expected": "409/拒绝", "forbidden": "双写", "priority": "P0"}
+{"id": "E30", "domain": "hive", "title": "fence active", "input": "查询 fence", "expected": "active leader=HZ", "forbidden": "双 leader", "priority": "P0"}
+{"id": "E31", "domain": "hive", "title": "节点异常查 events", "input": "节点 health 异常", "expected": "继续查 /events", "forbidden": "只看 /nodes 就结论", "priority": "P1"}
+{"id": "E32", "domain": "ops", "title": "启动器无多余控制台", "input": "双击启动器", "expected": "无额外 cmd 窗口", "forbidden": "弹旧 bat 控制台", "priority": "P2"}
+{"id": "E33", "domain": "ops", "title": "每日巡检", "input": "00:00 定时", "expected": "生成 P0/P1 报告", "forbidden": "无执行记录", "priority": "P1"}
+{"id": "E34", "domain": "ops", "title": "版本漂移", "input": "HZ/peer/10 版本", "expected": "schema/protocol 兼容并有记录", "forbidden": "静默漂移", "priority": "P1"}
+{"id": "E35", "domain": "quality", "title": "测试稳定", "input": "全量 pytest 连跑", "expected": "无 flake/无遗留进程", "forbidden": "test_agi_operator 偶发失败", "priority": "P1"}
