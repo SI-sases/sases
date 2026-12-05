@@ -19,7 +19,7 @@ nav b{color:#2563eb}nav span{cursor:pointer;padding:8px}.view{display:none;paddi
 </style><link rel="manifest" href="/static/manifest.json">
 <meta name="theme-color" content="#007aff">
 </head><body>
-<header><h1>消息</h1><button id="logout">退出</button></header>
+<header><h1>消息</h1><span id="ws-status" style="font-size:11px;color:#6b7280">连接中</span><button id="logout">退出</button></header>
 <div id="view-messages" class="view active"><div style="padding:8px 12px"><input id="searchConv" placeholder="搜索会话" style="width:100%;box-sizing:border-box;border:1px solid #d1d5db;border-radius:10px;padding:9px"></div><div id="list"><div class="empty">加载中...</div></div></div>
 <div id="view-agents" class="view"><div id="agents"><div class="empty">加载中...</div></div></div>
 <div id="view-discover" class="view"><div class="card"><h3>发现</h3><p>智能体市场、知识与能力入口。</p></div><div class="card"><h3>群组</h3><p><a href="/static/groups.html">打开群组</a></p></div><div class="card"><h3>好友</h3><p><a href="/static/friends.html">打开好友</a></p></div><div class="card"><h3>桌面版</h3><p><a href="/static/downloads/sases.zip">下载完整客户端</a></p></div></div>
@@ -179,6 +179,7 @@ function connectWS(){
  const proto=location.protocol==='https:'?'wss:':'ws:';
  try{
   const ws=new WebSocket(proto+'//'+location.host+'/ws/user/'+uid);
+  ws.onopen=function(){var s=$('ws-status');if(s){s.textContent='已连接';s.style.color='#059669';}};
   ws.onmessage=function(ev){
    let d={}; try{d=JSON.parse(ev.data);}catch(e){return;}
    if(d.type==='new_message'||d.type==='sases_new_message'){
@@ -191,8 +192,8 @@ load(); }
     }
    }
   };
-  ws.onclose=function(){setTimeout(connectWS,5000);};
- }catch(e){}
+  ws.onclose=function(){var s=$('ws-status');if(s){s.textContent='连接中';s.style.color='#d97706';}setTimeout(connectWS,5000);};
+ }catch(e){var s=$('ws-status');if(s)s.textContent='连接失败';}
 }
 
 api('/devices/register',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({device_id:'mobile',name:'手机',device_type:'mobile'})}).catch(function(){});
