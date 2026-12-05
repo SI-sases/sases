@@ -114,16 +114,14 @@ def accrue(user_id: int, request_id: str, total_tokens: int, origin_node: str = 
 
 
 def _enqueue_hive_sync(user_id: int, request_id: str, tokens: int, reward: int, origin_node: str) -> None:
-    master = str(os.environ.get("HIVE_MASTER") or "").rstrip("/")
-    if not master:
-        return
     try:
-        from .outbox import outbox_service
-        outbox_service.enqueue(
-            master + "/hive/sync/source-credit",
-            {"user_id": int(user_id), "request_id": request_id, "tokens": int(tokens),
-             "reward": int(reward), "origin_node": origin_node, "msg_id": "src-" + request_id},
-        )
+        from .hive_event_service import enqueue
+        payload = {"user_id": int(user_id), "request_id": request_id, "tokens": int(tokens),
+                   "reward": int(reward), "origin_node": origin_node, "msg_id": "src-" + request_id}
+        eid = "source_credit:" + str(request_id)
+        enqueue({"event_id": eid, "idempotency_key": eid, "origin_node": origin_node,
+                 "aggregate_type": "source_credit", "aggregate_id": str(request_id),
+                 "sequence": 0, "payload": payload})
     except Exception as exc:
         print("[source-credit] hive enqueue failed: " + str(exc))
 
