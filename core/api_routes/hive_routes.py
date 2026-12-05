@@ -93,6 +93,13 @@ def sync_member(body: dict):
         cur.execute("SELECT id FROM users WHERE sases_id=?", (_sases_id,))
         _u = cur.fetchone()
         if not _u:
+            _shadow = "remote_" + str(_sases_id)[-6:]
+            with db_cursor(commit=True) as _sc:
+                _sc.execute("INSERT OR IGNORE INTO users (username,password_hash,sases_id,credits) VALUES(?, 'shadow', ?, 0)",
+                            (_shadow, _sases_id))
+            cur.execute("SELECT id FROM users WHERE sases_id=?", (_sases_id,))
+            _u = cur.fetchone()
+        if not _u:
             return {'ok': False, 'error': 'user not found locally'}
         _uid = _u['id']
         cur.execute("SELECT id FROM group_members WHERE group_id=? AND user_id=?", (_local_gid, _uid))
@@ -100,7 +107,7 @@ def sync_member(body: dict):
             return {'ok': True, 'skipped': True}
     try:
         with db_cursor(commit=True) as cur2:
-            cur2.execute("INSERT INTO group_members (group_id, user_id, role) VALUES (?, ?, ?)", (_local_gid, _uid, _role))
+            cur2.execute("INSERT INTO group_members (group_id, user_id, role, user_sases_id) VALUES (?, ?, ?, ?)", (_local_gid, _uid, _role, _sases_id))
         return {'ok': True, 'created': True}
     except Exception as e:
         return {'ok': False, 'error': str(e)}
