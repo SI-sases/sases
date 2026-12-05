@@ -72,6 +72,11 @@ def claim(command_id: int, device_id: str, user_id: int = Depends(get_current_us
     return {"ok": ok}
 
 
+@router.post("/commands/{command_id}/cancel")
+def cancel(command_id: int, user_id: int = Depends(get_current_user)):
+    return {"ok": device_command_service.cancel(user_id, command_id)}
+
+
 @router.post("/commands/{command_id}/result")
 def result(command_id: int, body: ResultBody, user_id: int = Depends(get_current_user)):
     ok = device_command_service.finish(user_id, command_id, body.status, body.result)

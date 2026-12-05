@@ -26,6 +26,19 @@ def ensure_schema():
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL)""")
         cur.execute("CREATE INDEX IF NOT EXISTS idx_device_cmd_target ON device_commands(user_id,target_device,status)")
+    _ensure_columns()
+
+
+def _ensure_columns():
+    with db_cursor() as cur:
+        cols = {r[1] for r in cur.execute("PRAGMA table_info(device_commands)").fetchall()}
+        for name in ("claimed_at", "finished_at"):
+            if name not in cols:
+                try:
+                    cur.execute(f"ALTER TABLE device_commands ADD COLUMN {name} TEXT")
+                except Exception:
+                    pass
+    return
 
 
 def register(user_id: int, device_id: str, name: str = "", device_type: str = "desktop") -> dict:
@@ -76,9 +89,9 @@ def claim(user_id: int, command_id: int, device_id: str) -> bool:
     ensure_schema()
     now = datetime.now().isoformat()
     with db_cursor(commit=True) as cur:
-        cur.execute("UPDATE device_commands SET status='running',updated_at=? "
+        cur.execute("UPDATE device_commands SET status='running',updated_at=?,claimed_at=? "
                     "WHERE id=? AND user_id=? AND target_device=? AND status='pending'",
-                    (now, int(command_id), int(user_id), device_id))
+                    (now, now, int(command_id), int(user_id), device_id))
         return cur.rowcount > 0
 
 
@@ -86,6 +99,16 @@ def finish(user_id: int, command_id: int, status: str, result: str) -> bool:
     ensure_schema()
     now = datetime.now().isoformat()
     with db_cursor(commit=True) as cur:
-        cur.execute("UPDATE device_commands SET status=?,result=?,updated_at=? WHERE id=? AND user_id=?",
-                    (status, result[:8000], now, int(command_id), int(user_id)))
+        cur.execute("UPDATE device_commands SET status=?,result=?,updated_at=?,finished_at=? WHERE id=? AND user_id=?",
+                    (status, result[:8000], now, now, int(command_id), int(user_id)))
+        return cur.rowcount > 0
+
+
+def cancel(user_id: int, command_id: int) -> bool:
+    ensure_schema()
+    now = datetime.now().isoformat()
+    with db_cursor(commit=True) as cur:
+        cur.execute("UPDATE device_commands SET status='cancelled',updated_at=?,finished_at=? "
+                    "WHERE id=? AND user_id=? AND status IN ('pending','running')",
+                    (now, now, int(command_id), int(user_id)))
         return cur.rowcount > 0
