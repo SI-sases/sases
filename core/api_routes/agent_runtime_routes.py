@@ -89,3 +89,15 @@ async def retry(run_id: int, user_id: int = Depends(_user)):
         return await agent_runtime.retry_child(run_id, user_id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/runs/{run_id}/children/batch")
+async def children_batch(run_id: int, body: dict, user_id: int = Depends(_user)):
+    run = agent_runtime.get(run_id)
+    if not run or int(run.get("user_id") or 0) != int(user_id):
+        raise HTTPException(status_code=404, detail="run not found")
+    tasks = body.get("tasks") or []
+    if not isinstance(tasks, list) or not tasks:
+        raise HTTPException(status_code=400, detail="tasks required")
+    results = await agent_runtime.start_children(run_id, tasks, body.get("max_parallel") or 3)
+    return {"results": [r if not isinstance(r, Exception) else {"ok": False, "error": str(r)} for r in results]}

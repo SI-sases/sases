@@ -47,3 +47,15 @@ def test_retry_child(tmp_path, monkeypatch):
     child = __import__("asyncio").run(agent_runtime.start_child(root["run_id"], "child"))
     out = __import__("asyncio").run(agent_runtime.retry_child(child["run_id"], 1))
     assert out["status"] == "completed"
+
+
+def test_start_children_bounded(monkeypatch):
+    import asyncio
+    seen = []
+    async def fake_child(parent, goal, **kwargs):
+        seen.append(goal)
+        return {"run_id": goal, "status": "completed"}
+    monkeypatch.setattr(agent_runtime, "start_child", fake_child)
+    out = asyncio.run(agent_runtime.start_children(1, [{"goal": "a"}, {"goal": "b"}, {"goal": "c"}, {"goal": "d"}]))
+    assert len(out) == 3
+    assert len(seen) == 3

@@ -124,3 +124,13 @@ async def retry_child(run_id, user_id=None):
     except Exception as exc:
         _write_result(run_id, "failed", str(exc))
         raise
+
+
+async def start_children(parent_run_id, tasks, max_parallel=3):
+    """Run up to max_parallel child tasks with a bounded fan-out."""
+    import asyncio
+    sem = asyncio.Semaphore(max(1, min(int(max_parallel or 3), 3)))
+    async def one(task):
+        async with sem:
+            return await start_child(parent_run_id, **task)
+    return await asyncio.gather(*[one(t) for t in (tasks or [])[:3]], return_exceptions=True)
