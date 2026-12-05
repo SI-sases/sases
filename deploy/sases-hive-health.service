@@ -1,0 +1,7 @@
+[Unit]
+Description=Record SASES Hive health snapshot
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/sases_stage
+ExecStart=/root/sases/venv/bin/python /root/sases_stage/scripts/hive_health_report.py
