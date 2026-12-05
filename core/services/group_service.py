@@ -170,10 +170,42 @@ def toggle_group_pin(group_id: int, user_id: int, pinned: bool):
 
 
 
+def _ensure_announcement():
+    with db_cursor(commit=True) as cur:
+        cols = {r[1] for r in cur.execute("PRAGMA table_info(groups)").fetchall()}
+        if "announcement" not in cols:
+            try:
+                cur.execute("ALTER TABLE groups ADD COLUMN announcement TEXT")
+            except Exception:
+                pass
+
+
+def set_announcement(group_id: int, user_id: int, text: str):
+    _ensure_announcement()
+    with db_cursor(commit=True) as cur:
+        cur.execute("SELECT owner_id FROM groups WHERE id=?", (group_id,))
+        row = cur.fetchone()
+        if not row:
+            return False, "group not found"
+        if int(row["owner_id"] or 0) != int(user_id or 0):
+            return False, "not owner"
+        cur.execute("UPDATE groups SET announcement=? WHERE id=?", (str(text or "")[:2000], group_id))
+    return True, "ok"
+
+
+def get_announcement(group_id: int) -> str:
+    _ensure_announcement()
+    with db_cursor() as cur:
+        cur.execute("SELECT announcement FROM groups WHERE id=?", (group_id,))
+        row = cur.fetchone()
+        return (row["announcement"] or "") if row else ""
+
+
 def get_group_info(group_id: int):
     """获取群基本信息，包括模式和 global_group_id"""
+    _ensure_announcement()
     with db_cursor() as cur:
-        cur.execute("SELECT id, name, owner_id, mode, global_group_id, origin_node FROM groups WHERE id=?", (group_id,))
+        cur.execute("SELECT id, name, owner_id, mode, global_group_id, origin_node, announcement FROM groups WHERE id=?", (group_id,))
         row = cur.fetchone()
         if row:
             return dict(row)
