@@ -219,6 +219,15 @@ def reject_all(task_id, user_id, reason):
         cur.execute('UPDATE group_tasks SET status=?, reject_reason=? WHERE id=?', ('done', reason, task_id))
         cur.execute('INSERT INTO group_credit_log (group_id, user_id, amount, tx_type, detail) VALUES (?, ?, ?, ?, ?)', (t['group_id'], user_id, refund, 'task_refund', 'task_' + str(task_id) + ' refund 50%'))
         cur.execute('INSERT INTO group_credit_log (group_id, user_id, amount, tx_type, detail) VALUES (?, ?, ?, ?, ?)', (t['group_id'], None, pool_gets, 'task_penalty', 'task_' + str(task_id) + ' penalty 50%'))
+        cur.execute('SELECT global_group_id FROM groups WHERE id=?', (t['group_id'],))
+        _g = cur.fetchone(); gid = _g['global_group_id'] if _g else None
+        if gid:
+            from . import hive_event_service as _hive_events
+            _eid = 'group_task_status:' + str(t['global_task_id']) + ':done'
+            _hive_events.enqueue_cur(cur, {'event_id': _eid, 'idempotency_key': _eid, 'origin_node': _cfg.HIVE_NODE_ID,
+                'aggregate_type': 'group_task_status', 'aggregate_id': str(t['global_task_id']), 'sequence': 0,
+                'payload': {'global_group_id': gid, 'global_task_id': t['global_task_id'], 'status': 'done',
+                            'reason': reason, 'origin_node': _cfg.HIVE_NODE_ID}})
     return True, {'refund': refund, 'penalty': pool_gets}
 
 
@@ -238,6 +247,15 @@ def expire_overdue_tasks():
             _ledger.sync_user_projection_cur(cur, t['created_by'])
             cur.execute('UPDATE group_tasks SET status=? WHERE id=?', ('expired', t['id']))
             cur.execute('INSERT INTO group_credit_log (group_id, user_id, amount, tx_type, detail) VALUES (?, ?, ?, ?, ?)', (t['group_id'], t['created_by'], t['reward_credits'], 'task_expired_refund', 'task_' + str(t['id']) + ' expired refund'))
+            cur.execute('SELECT global_group_id FROM groups WHERE id=?', (t['group_id'],))
+            _g = cur.fetchone(); gid = _g['global_group_id'] if _g else None
+            if gid:
+                from . import hive_event_service as _hive_events
+                _eid = 'group_task_status:' + str(t['global_task_id']) + ':expired'
+                _hive_events.enqueue_cur(cur, {'event_id': _eid, 'idempotency_key': _eid, 'origin_node': _cfg.HIVE_NODE_ID,
+                    'aggregate_type': 'group_task_status', 'aggregate_id': str(t['global_task_id']), 'sequence': 0,
+                    'payload': {'global_group_id': gid, 'global_task_id': t['global_task_id'], 'status': 'expired',
+                                'reason': '', 'origin_node': _cfg.HIVE_NODE_ID}})
         expired.append(t['id'])
     return expired
 

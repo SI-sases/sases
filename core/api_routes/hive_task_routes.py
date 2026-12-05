@@ -94,3 +94,22 @@ def sync_task_result(body: dict):
         return {'ok': True, 'updated': True}
     except Exception as e:
         return {'ok': False, 'error': str(e)}
+
+
+@router.post('/sync/task-status')
+def sync_task_status(body: dict):
+    from ..db import db_cursor
+    gtid = str(body.get('global_task_id') or '')
+    status = str(body.get('status') or '')
+    if not gtid or not status:
+        return {'ok': False, 'error': 'missing params'}
+    with db_cursor(commit=True) as cur:
+        cur.execute("SELECT id FROM group_tasks WHERE global_task_id=?", (gtid,))
+        row = cur.fetchone()
+        if not row:
+            return {'ok': False, 'error': 'task not found'}
+        if status == 'done':
+            cur.execute("UPDATE group_tasks SET status='done', reject_reason=? WHERE id=?", (body.get('reason') or '', row['id']))
+        else:
+            cur.execute("UPDATE group_tasks SET status=? WHERE id=?", (status, row['id']))
+    return {'ok': True}
