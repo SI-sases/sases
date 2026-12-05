@@ -95,3 +95,27 @@ def history(account: str, limit: int = 50) -> list[dict]:
         cur.execute("""SELECT * FROM credit_ledger WHERE from_account=? OR to_account=?
                        ORDER BY id DESC LIMIT ?""", (account, account, int(limit)))
         return [dict(r) for r in cur.fetchall()]
+
+
+def hold(owner_account: str, escrow_account: str, amount: float,
+         business_type: str, business_id: str, idempotency_key: str = "",
+         asset_type: str = "credits") -> dict:
+    """Move owner funds into an escrow account for a business action."""
+    return post_transfer(owner_account, escrow_account, amount, business_type,
+                         business_id, idempotency_key, asset_type, "hold")
+
+
+def settle(escrow_account: str, to_account: str, amount: float,
+           business_type: str, business_id: str, idempotency_key: str = "",
+           asset_type: str = "credits") -> dict:
+    """Release escrowed funds to a payee exactly once."""
+    return post_transfer(escrow_account, to_account, amount, business_type,
+                         business_id, idempotency_key, asset_type, "settle")
+
+
+def refund(escrow_account: str, to_account: str, amount: float,
+           business_type: str, business_id: str, idempotency_key: str = "",
+           asset_type: str = "credits") -> dict:
+    """Return escrowed funds to the payer exactly once."""
+    return post_transfer(escrow_account, to_account, amount, business_type,
+                         business_id, idempotency_key, asset_type, "refund")

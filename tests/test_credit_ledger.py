@@ -22,3 +22,23 @@ def test_transfer_rejects_insufficient_funds(tmp_path, monkeypatch):
         assert "insufficient" in str(exc)
     else:
         raise AssertionError("expected insufficient funds")
+
+def test_hold_settle_and_refund(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "ledger.db"))
+    ledger.post_transfer("mint:credits", "user:3", 100, "genesis", "3", "genesis:user:3")
+    ledger.hold("user:3", "escrow:task:3", 100, "task", "3", "task:3:hold")
+    assert ledger.get_balance("escrow:task:3") == 100
+    ledger.settle("escrow:task:3", "user:4", 95, "task", "3", "task:3:settle-winner")
+    ledger.settle("escrow:task:3", "group:1", 5, "task", "3", "task:3:settle-pool")
+    assert ledger.get_balance("user:4") == 95
+    assert ledger.get_balance("group:1") == 5
+    assert ledger.get_balance("escrow:task:3") == 0
+
+
+def test_refund_returns_escrow(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "ledger.db"))
+    ledger.post_transfer("mint:credits", "user:5", 50, "genesis", "5", "genesis:user:5")
+    ledger.hold("user:5", "escrow:task:5", 50, "task", "5", "task:5:hold")
+    ledger.refund("escrow:task:5", "user:5", 50, "task", "5", "task:5:refund")
+    assert ledger.get_balance("user:5") == 50
+    assert ledger.get_balance("escrow:task:5") == 0
