@@ -271,6 +271,26 @@ def hive_alerts(limit: int = 100):
     return {"alerts": hive_alert_service.list_alerts(limit)}
 
 
+@router.get("/fence")
+def hive_fence():
+    from ..hive import fencing
+    return fencing.state()
+
+
+@router.post("/fence/acquire")
+def hive_fence_acquire(body: dict):
+    from ..hive import fencing
+    from .. import config
+    return fencing.acquire(config.HIVE_NODE_ID, int(body.get("ttl_seconds") or 30))
+
+
+@router.post("/fence/step-down")
+def hive_fence_step_down():
+    from ..hive import fencing
+    from .. import config
+    return fencing.step_down(config.HIVE_NODE_ID)
+
+
 @router.get("/resolve")
 def hive_resolve(sases_id: str):
     from ..db import db_cursor
