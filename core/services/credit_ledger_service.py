@@ -254,3 +254,15 @@ def reconcile_user(user_id: int) -> dict | None:
         if abs(balance - projected) <= 1e-6:
             return None
         return {"account": account, "ledger": balance, "projection": projected, "diff": round(balance - projected, 6)}
+
+
+def ledger_totals() -> dict:
+    """Aggregate balances by account namespace for cross-node reconciliation."""
+    totals = {}
+    with db_cursor() as cur:
+        _ensure(cur)
+        cur.execute("SELECT account,balance FROM credit_accounts")
+        for row in cur.fetchall():
+            key = str(row["account"]).split(":", 1)[0] or "unknown"
+            totals[key] = round(totals.get(key, 0.0) + float(row["balance"] or 0), 6)
+    return {"totals": totals, "accounts": sum(1 for _ in totals)}

@@ -75,3 +75,12 @@ def test_reconcile_groups_detects_drift(tmp_path, monkeypatch):
         cur.execute("UPDATE groups SET credits=99 WHERE id=1")
     drift = ledger.reconcile_groups()
     assert drift and drift[0]["account"] == "group:1"
+
+def test_ledger_totals_by_namespace(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "totals.db"))
+    ledger.post_transfer("mint:credits", "user:1", 10, "genesis", "1", "tot:1")
+    ledger.post_transfer("mint:credits", "group:1", 5, "genesis", "2", "tot:2")
+    totals = ledger.ledger_totals()["totals"]
+    assert totals["user"] == 10
+    assert totals["group"] == 5
+    assert totals["mint"] == -15

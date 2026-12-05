@@ -168,6 +168,12 @@ async def sync_group(body: dict):
         return {'ok': False, 'error': str(e)}
 
 
+@router.get("/ledger/summary")
+def hive_ledger_summary():
+    from ..services import credit_ledger_service
+    return credit_ledger_service.ledger_totals()
+
+
 @router.get("/status")
 def hive_event_status():
     from ..services import hive_event_service
