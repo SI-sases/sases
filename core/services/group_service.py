@@ -303,7 +303,7 @@ def send_group_message(group_id: int, sender_id: int, content: str, sender_agent
 
     if _global_msg_id and _global_gid and _cfg.HIVE_PEERS:
         try:
-            import httpx as _httpx
+            from . import hive_event_service as _hive_events
             _payload = {
                 'global_group_id': _global_gid,
                 'global_msg_id': _global_msg_id,
@@ -312,13 +312,15 @@ def send_group_message(group_id: int, sender_id: int, content: str, sender_agent
                 'content': content,
                 'origin_node': _cfg.HIVE_NODE_ID,
             }
-            for _peer in _cfg.HIVE_PEERS:
-                try:
-                    _httpx.post(_peer.rstrip('/') + '/hive/sync/message', json=_payload, timeout=3)
-                except Exception as _pe:
-                    print('[group] msg broadcast failed: ' + str(_pe))
+            _hive_events.enqueue({'event_id': 'group_message:' + str(_global_msg_id),
+                                  'idempotency_key': 'group_message:' + str(_global_msg_id),
+                                  'origin_node': _cfg.HIVE_NODE_ID,
+                                  'aggregate_type': 'group_message',
+                                  'aggregate_id': str(_global_msg_id),
+                                  'sequence': 0,
+                                  'payload': _payload})
         except Exception as _e:
-            print('[group] msg broadcast error: ' + str(_e))
+            print('[group] msg enqueue error: ' + str(_e))
     return True, "发送成功"
 
 

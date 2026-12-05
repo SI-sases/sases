@@ -201,10 +201,41 @@ def hive_event_status():
 
 
 @router.post("/sync/event")
-def sync_event(body: dict):
-    """Receive a generic idempotent Hive event envelope."""
+async def sync_event(body: dict):
+    """Receive a generic event and dispatch it to the matching legacy handler."""
     from ..services import hive_event_service
-    return hive_event_service.record_event(body)
+    recorded = hive_event_service.record_event(body)
+    if not recorded.get("ok") or recorded.get("duplicate"):
+        return recorded
+    payload = body.get("payload") if isinstance(body.get("payload"), dict) else {}
+    kind = str(body.get("aggregate_type") or "")
+    import inspect
+    handler = None
+    if kind == "group_message":
+        handler = sync_message(payload)
+    elif kind == "group":
+        handler = sync_group(payload)
+    elif kind == "group_member":
+        handler = sync_member(payload)
+    elif kind == "group_member_remove":
+        handler = sync_member_remove(payload)
+    elif kind == "friend_message":
+        handler = sync_friend_message(payload)
+    elif kind == "friend_request":
+        handler = sync_friend_request(payload)
+    elif kind == "friend_accept":
+        handler = sync_accept_friend(payload)
+    elif kind == "source_credit":
+        handler = sync_source_credit(payload)
+    elif kind == "credit_transfer":
+        handler = sync_transfer(payload)
+    elif kind in ("group_task", "group_task_submission", "group_task_result"):
+        from .hive_task_routes import sync_task, sync_submission, sync_task_result
+        handler = {"group_task": sync_task, "group_task_submission": sync_submission,
+                   "group_task_result": sync_task_result}[kind](payload)
+    if inspect.isawaitable(handler):
+        handler = await handler
+    return {**recorded, "dispatched": kind, "result": handler}
 
 
 @router.post("/sync/source-credit")
