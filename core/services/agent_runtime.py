@@ -101,3 +101,26 @@ def cancel(run_id, user_id=None):
             cur.execute("UPDATE supervisor_runs SET cancel_requested=1 WHERE id=?", (int(run_id),))
         return True
     return supervisor_service.cancel_run(int(run_id), int(user_id))
+
+
+async def retry_child(run_id, user_id=None):
+    """Clone a failed/cancelled child run and execute it again."""
+    row = _get(run_id)
+    if not row:
+        raise ValueError("run not found")
+    if user_id is not None and int(row.get("user_id") or 0) != int(user_id):
+        raise ValueError("run not found")
+    if str(row.get("role") or "") != "child":
+        raise ValueError("only child runs can be retried")
+    try:
+        result = await run_service.run_once(
+            int(row["user_id"]), int(row["conversation_id"]), str(row["goal"] or ""),
+            supervisor_id=str(row.get("supervisor_id") or "sases_assistant"),
+            run_id=int(run_id), resume=True,
+        )
+        _write_result(run_id, result.get("status"),
+                      (result.get("loop") or {}).get("content") or result.get("error"))
+        return {"run_id": run_id, "status": result.get("status"), "loop": result.get("loop")}
+    except Exception as exc:
+        _write_result(run_id, "failed", str(exc))
+        raise

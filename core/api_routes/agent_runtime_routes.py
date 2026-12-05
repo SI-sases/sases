@@ -81,3 +81,11 @@ def artifact_content(run_id: int, artifact_id: int, user_id: int = Depends(_user
         data = dict(row)
         data["content"] = (data.get("content") or "")[:200000]
         return data
+
+
+@router.post("/runs/{run_id}/retry")
+async def retry(run_id: int, user_id: int = Depends(_user)):
+    try:
+        return await agent_runtime.retry_child(run_id, user_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))

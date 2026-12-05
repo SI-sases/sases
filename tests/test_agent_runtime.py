@@ -39,3 +39,11 @@ def test_depth_limit(tmp_path, monkeypatch):
     agent_runtime._update(root["run_id"], depth=3)
     with pytest.raises(ValueError):
         __import__("asyncio").run(agent_runtime.start_child(root["run_id"], "too deep"))
+
+
+def test_retry_child(tmp_path, monkeypatch):
+    _setup(tmp_path, monkeypatch)
+    root = __import__("asyncio").run(agent_runtime.start_root(1, 1, "root"))
+    child = __import__("asyncio").run(agent_runtime.start_child(root["run_id"], "child"))
+    out = __import__("asyncio").run(agent_runtime.retry_child(child["run_id"], 1))
+    assert out["status"] == "completed"

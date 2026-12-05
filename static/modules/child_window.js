@@ -169,7 +169,8 @@ function runtimeCard(r) {
     <div class="child-agent-meta">parent=${esc(r.parent_run_id || '-')} · depth=${esc(r.depth || 0)}</div>
     ${summary ? `<div class="child-agent-desc">${esc(String(summary).slice(0, 300))}</div>` : ''}
     <div class="child-agent-actions"><button data-runtime-result="${esc(id)}">结果</button>
-      ${(r.status === 'running' || r.status === 'queued' || r.status === 'pending') ? `<button class="danger" data-runtime-cancel="${esc(id)}">取消</button>` : ''}</div>
+      ${(r.status === 'running' || r.status === 'queued' || r.status === 'pending') ? `<button class="danger" data-runtime-cancel="${esc(id)}">取消</button>` : ''}
+      ${(r.status === 'failed' || r.status === 'cancelled') ? `<button data-runtime-retry="${esc(id)}">重试</button>` : ''}</div>
   </div>`;
 }
 
@@ -305,6 +306,15 @@ function renderPanel() {
         await postJSON(`/agent-runtime/runs/${encodeURIComponent(btn.dataset.runtimeCancel)}/cancel`, {});
         await refreshChildWindow();
       } catch (e) { btn.textContent = '取消失败'; }
+    };
+  });
+  body.querySelectorAll('[data-runtime-retry]').forEach((btn) => {
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        await postJSON(`/agent-runtime/runs/${encodeURIComponent(btn.dataset.runtimeRetry)}/retry`, {});
+        await refreshChildWindow();
+      } catch (e) { btn.textContent = '重试失败'; }
     };
   });
   body.querySelectorAll('[data-act="messages"]').forEach((btn) => {
