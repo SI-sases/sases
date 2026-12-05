@@ -60,3 +60,17 @@ def active_or_canary(role):
         cur.execute("SELECT * FROM prompt_versions WHERE role=? AND status IN ('active','canary') ORDER BY CASE status WHEN 'canary' THEN 0 ELSE 1 END, version DESC LIMIT 1", (role,))
         row = cur.fetchone()
         return dict(row) if row else None
+
+
+def record_result(prompt_id, ok, min_runs=20, max_fail_rate=0.2):
+    with db_cursor(commit=True) as cur:
+        cur.execute("INSERT INTO prompt_canary_stats(prompt_version_id,ok,failed) VALUES (?,?,?) "
+                    "ON CONFLICT(prompt_version_id) DO UPDATE SET ok=ok+excluded.ok, failed=failed+excluded.failed, updated_at=CURRENT_TIMESTAMP",
+                    (int(prompt_id), 1 if ok else 0, 0 if ok else 1))
+        cur.execute("SELECT ok,failed FROM prompt_canary_stats WHERE prompt_version_id=?", (int(prompt_id),))
+        row = cur.fetchone()
+        total = int(row["ok"] or 0) + int(row["failed"] or 0)
+        if total >= int(min_runs) and int(row["failed"] or 0) / total > float(max_fail_rate):
+            cur.execute("UPDATE prompt_versions SET status='rolled_back' WHERE id=? AND status='canary'", (int(prompt_id),))
+            return True
+    return False

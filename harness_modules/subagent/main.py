@@ -191,6 +191,12 @@ def run(params):
                                 (rid, "report", _path, _content[:200000]))
                 except Exception:
                     pass
+        if _role and _role.get("_prompt_id"):
+            try:
+                from core.services import prompt_registry as _pr
+                _pr.record_result(_role["_prompt_id"], loop.get("status") == "ok")
+            except Exception:
+                pass
         return {"success": loop.get("status") == "ok",
                 "run_id": rid, "child_conversation_id": cid,
                 "result": str(loop.get("content") or "")[:4000],

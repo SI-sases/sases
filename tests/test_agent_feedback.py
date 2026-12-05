@@ -68,3 +68,22 @@ def test_eval_cases_crud(tmp_path, monkeypatch):
     cid=eval_service.create_case("log_analyst","log","line 4","must contain")
     rows=eval_service.list_cases("log_analyst")
     assert rows[0]["id"]==cid and rows[0]["expected"]=="line 4"
+
+
+def test_canary_stats_rollback(tmp_path, monkeypatch):
+    from core.services import prompt_registry
+    c=sqlite3.connect(str(tmp_path / "s.db"))
+    c.executescript("""
+    CREATE TABLE prompt_versions(id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT, version INTEGER, content TEXT,
+      reason TEXT, status TEXT, created_at TEXT);
+    CREATE TABLE prompt_canary_stats(prompt_version_id INTEGER PRIMARY KEY, ok INTEGER, failed INTEGER, updated_at TEXT);
+    """)
+    c.commit(); c.close()
+    monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "s.db"))
+    d=prompt_registry.create_draft("log_analyst","new","x")
+    prompt_registry.activate(d["id"])
+    with sqlite3.connect(str(tmp_path / "s.db")) as cc:
+        cc.execute("UPDATE prompt_versions SET status='canary' WHERE id=?", (d["id"],))
+    for _ in range(16):
+        prompt_registry.record_result(d["id"], False, min_runs=10, max_fail_rate=0.2)
+    assert prompt_registry.active("log_analyst") is None

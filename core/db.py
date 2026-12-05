@@ -274,6 +274,14 @@ def init_db():
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP)
         """)
 
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS prompt_canary_stats(
+                prompt_version_id INTEGER PRIMARY KEY,
+                ok INTEGER DEFAULT 0,
+                failed INTEGER DEFAULT 0,
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP)
+        """)
+
         # ========== 消息表 ==========
         cur.execute("""
             CREATE TABLE IF NOT EXISTS messages (
