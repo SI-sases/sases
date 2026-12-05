@@ -1,3 +1,4 @@
+import sqlite3
 import core.db as db
 from core.services import credit_ledger_service as ledger
 
@@ -50,3 +51,15 @@ def test_cursor_api_uses_caller_transaction(tmp_path, monkeypatch):
         ledger.hold_cur(cur, "user:6", "escrow:task:6", 20, "task", "6", "task:6:hold")
     assert ledger.get_balance("user:6") == 0
     assert ledger.get_balance("escrow:task:6") == 20
+
+def test_reconcile_detects_projection_drift(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "ledger.db"))
+    conn = sqlite3.connect(str(tmp_path / "ledger.db"))
+    conn.execute("CREATE TABLE users(id INTEGER PRIMARY KEY, credits REAL DEFAULT 0)")
+    conn.execute("INSERT INTO users(id,credits) VALUES(1,10)")
+    conn.commit(); conn.close()
+    ledger.post_transfer("mint:credits", "user:1", 5, "genesis", "1", "reconcile:user:1")
+    with db.db_cursor(commit=True) as cur:
+        cur.execute("UPDATE users SET credits=99 WHERE id=1")
+    drift = ledger.reconcile_users()
+    assert drift and drift[0]["account"] == "user:1"

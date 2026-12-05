@@ -193,3 +193,23 @@ def sync_group_projection_cur(cur, group_id: int) -> float:
     balance = balance_cur(cur, account)
     cur.execute("UPDATE groups SET credits=? WHERE id=?", (balance, int(group_id)))
     return balance
+
+
+def reconcile_users(limit: int = 500) -> list[dict]:
+    """Compare ledger user accounts with the users.credits read projection."""
+    out = []
+    with db_cursor() as cur:
+        _ensure(cur)
+        cur.execute("SELECT account,balance FROM credit_accounts WHERE account LIKE 'user:%' ORDER BY account LIMIT ?", (int(limit),))
+        for row in cur.fetchall():
+            try:
+                uid = int(str(row["account"]).split(":", 1)[1])
+            except Exception:
+                continue
+            cur.execute("SELECT credits FROM users WHERE id=?", (uid,))
+            u = cur.fetchone()
+            projected = float(u["credits"] or 0) if u else 0.0
+            balance = float(row["balance"] or 0)
+            if abs(balance - projected) > 1e-6:
+                out.append({"account": row["account"], "ledger": balance, "projection": projected, "diff": round(balance - projected, 6)})
+    return out
