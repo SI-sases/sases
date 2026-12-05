@@ -56,6 +56,9 @@ def apply_credit_events(events):
             if int(cur.fetchone()[0] or 0):
                 count += 1
                 last_hash = str(e.get("hash") or "")
+    if count:
+        from core.services import credit_ledger_service
+        credit_ledger_service.rebuild_projections()
     return count
 
 
