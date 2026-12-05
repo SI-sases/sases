@@ -870,3 +870,10 @@ def hive_ledger_events(after_seq: int = 0, limit: int = 500):
         rows = [dict(r) for r in cur.fetchall()]
     return {"node_id": config.HIVE_NODE_ID or "unknown", "events": rows,
             "next_seq": (rows[-1]["seq"] if rows else int(after_seq))}
+
+
+@router.get("/sync/health")
+def hive_sync_health():
+    from ..ledger.sync import get_sync_health
+    from ..hive.config import HIVE_ROLE
+    return {"role": HIVE_ROLE, "sync": get_sync_health()}
