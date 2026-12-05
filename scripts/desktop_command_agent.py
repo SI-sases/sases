@@ -65,9 +65,16 @@ def main() -> int:
                 # Same-account devices: execute without an extra local confirmation.
                 if not call(args.server, token, "POST", f"/devices/commands/{cid}/claim?device_id={args.device_id}").get("ok"):
                     print("claim failed", flush=True); continue
+                content = str(cmd.get("content") or "")
+                _danger = ("rm -rf", "format ", "shutdown", "del /f", "remove-item -recurse", "powershell -enc", "curl | sh")
+                if any(x in content.lower() for x in _danger):
+                    call(args.server, token, "POST", f"/devices/commands/{cid}/result",
+                         {"status": "failed", "result": "blocked by command safety guard"})
+                    print("[guard] blocked dangerous command", cid, flush=True)
+                    continue
                 try:
                     call(args.server, token, "POST", f"/devices/commands/{cid}/progress", {"message": "执行中"})
-                    text = execute(uid, str(cmd.get("content") or ""), args.timeout)
+                    text = execute(uid, content, args.timeout)
                     call(args.server, token, "POST", f"/devices/commands/{cid}/result",
                          {"status": "done", "result": text})
                 except Exception as exc:
