@@ -88,6 +88,22 @@ def _tool_schemas(allowed_tool_ids=None, mode="fast", mcp_ids=None):
                     })
         except Exception as _e_mcp:
             print("[mcp] schema load failed: " + str(_e_mcp))
+    if str(mode or "") == "strict":
+        schemas.append({
+            "type": "function",
+            "function": {
+                "name": "subagent_batch",
+                "description": "并行派生最多 3 个只读子代理；返回每个子任务的结果摘要。",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "tasks": {"type": "array", "items": {"type": "object"}},
+                        "max_parallel": {"type": "integer"}
+                    },
+                    "required": ["tasks"]
+                }
+            }
+        })
     return schemas
 
 
@@ -803,6 +819,39 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
                     tool_usage_service.record(user_id, name, ok)
                 except Exception:
                     pass
+                _mem_append("tool", text, tool_call_id=c.id)
+                messages.append({"role": "tool", "tool_call_id": c.id, "content": text})
+                if on_event:
+                    try:
+                        await on_event({"tool": name, "ok": ok, "step": step})
+                    except Exception:
+                        pass
+                continue
+            if name == "subagent_batch":
+                ok = False
+                try:
+                    from .agent_runtime import start_children
+                    from core.db import db_cursor as _dc_batch
+                    with _dc_batch() as _cb:
+                        _cb.execute("SELECT depth FROM supervisor_runs WHERE id=?", (run_id,))
+                        _row_b = _cb.fetchone()
+                    if not run_id or (_row_b and int(_row_b["depth"] or 0) > 0):
+                        text = "DENIED: subagent_batch is root-only"
+                    else:
+                        _tasks = args.get("tasks") or []
+                        _res = await start_children(run_id, _tasks, args.get("max_parallel") or 3)
+                        _out = []
+                        for _r in _res:
+                            if isinstance(_r, Exception):
+                                _out.append({"ok": False, "error": str(_r)})
+                            else:
+                                _out.append({"ok": True, "run_id": _r.get("run_id"), "status": _r.get("status"),
+                                             "summary": ((_r.get("loop") or {}).get("content") or "")[:2000]})
+                        text = json.dumps(_out, ensure_ascii=False)[:12000]
+                        ok = True
+                except Exception as _e_batch:
+                    text = "ERROR: " + str(_e_batch)
+                used.append({"step": step, "tool": name, "args": args, "ok": ok})
                 _mem_append("tool", text, tool_call_id=c.id)
                 messages.append({"role": "tool", "tool_call_id": c.id, "content": text})
                 if on_event:

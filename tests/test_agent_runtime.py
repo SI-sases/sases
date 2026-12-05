@@ -59,3 +59,9 @@ def test_start_children_bounded(monkeypatch):
     out = asyncio.run(agent_runtime.start_children(1, [{"goal": "a"}, {"goal": "b"}, {"goal": "c"}, {"goal": "d"}]))
     assert len(out) == 3
     assert len(seen) == 3
+
+
+def test_subagent_batch_tool_schema():
+    from core.services import agent_loop
+    schemas = agent_loop._tool_schemas(None, "strict")
+    assert any(s.get("function", {}).get("name") == "subagent_batch" for s in schemas)
