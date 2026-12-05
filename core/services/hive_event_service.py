@@ -1,0 +1,50 @@
+"""Idempotent Hive event inbox/outbox foundation."""
+from __future__ import annotations
+
+import json
+from datetime import datetime
+
+from ..db import db_cursor
+
+
+def _ensure(cur):
+    cur.execute("""CREATE TABLE IF NOT EXISTS hive_events (
+        event_id TEXT PRIMARY KEY,
+        origin_node TEXT NOT NULL DEFAULT '',
+        aggregate_type TEXT NOT NULL,
+        aggregate_id TEXT NOT NULL DEFAULT '',
+        sequence INTEGER NOT NULL DEFAULT 0,
+        idempotency_key TEXT NOT NULL UNIQUE,
+        protocol TEXT NOT NULL DEFAULT 'sases-credit-v1',
+        payload_json TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT NOT NULL,
+        applied_at TEXT)""")
+
+
+def record_event(event: dict) -> dict:
+    event_id = str(event.get("event_id") or "").strip()
+    key = str(event.get("idempotency_key") or event_id).strip()
+    aggregate_type = str(event.get("aggregate_type") or "").strip()
+    if not event_id or not key or not aggregate_type:
+        return {"ok": False, "error": "missing event_id/idempotency_key/aggregate_type"}
+    now = datetime.now().isoformat()
+    with db_cursor(commit=True) as cur:
+        _ensure(cur)
+        cur.execute("SELECT event_id FROM hive_events WHERE idempotency_key=? OR event_id=?", (key, event_id))
+        row = cur.fetchone()
+        if row:
+            return {"ok": True, "duplicate": True, "event_id": row["event_id"]}
+        cur.execute("""INSERT INTO hive_events(event_id,origin_node,aggregate_type,aggregate_id,
+            sequence,idempotency_key,protocol,payload_json,created_at) VALUES(?,?,?,?,?,?,?,?,?)""",
+                    (event_id, str(event.get("origin_node") or ""), aggregate_type,
+                     str(event.get("aggregate_id") or ""), int(event.get("sequence") or 0),
+                     key, str(event.get("protocol") or "sases-credit-v1"),
+                     json.dumps(event.get("payload") or {}, ensure_ascii=False), now))
+    return {"ok": True, "duplicate": False, "event_id": event_id}
+
+
+def list_events(limit: int = 100) -> list[dict]:
+    with db_cursor() as cur:
+        _ensure(cur)
+        cur.execute("SELECT * FROM hive_events ORDER BY rowid DESC LIMIT ?", (min(max(1, int(limit)), 500),))
+        return [dict(r) for r in cur.fetchall()]

@@ -168,6 +168,13 @@ async def sync_group(body: dict):
         return {'ok': False, 'error': str(e)}
 
 
+@router.post("/sync/event")
+def sync_event(body: dict):
+    """Receive a generic idempotent Hive event envelope."""
+    from ..services import hive_event_service
+    return hive_event_service.record_event(body)
+
+
 @router.post("/sync/source-credit")
 def sync_source_credit(body: dict):
     """Receive an idempotent source-credit accrual from a peer."""
