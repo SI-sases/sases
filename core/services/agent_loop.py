@@ -847,7 +847,14 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
                             else:
                                 _out.append({"ok": True, "run_id": _r.get("run_id"), "status": _r.get("status"),
                                              "summary": ((_r.get("loop") or {}).get("content") or "")[:2000]})
-                        text = json.dumps(_out, ensure_ascii=False)[:12000]
+                        _lines = ["[SUBAGENT_BATCH] 子任务汇总"]
+                        for _item in _out:
+                            if _item.get("ok"):
+                                _lines.append("- #" + str(_item.get("run_id")) + " " + str(_item.get("status")) +
+                                              ": " + str(_item.get("summary") or "")[:1500])
+                            else:
+                                _lines.append("- 失败: " + str(_item.get("error") or "")[:500])
+                        text = "\n".join(_lines)[:12000]
                         ok = True
                 except Exception as _e_batch:
                     text = "ERROR: " + str(_e_batch)
