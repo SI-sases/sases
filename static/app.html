@@ -368,5 +368,34 @@
   });
 })();
 </script>
+
+<script>
+(function(){
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function token(){return localStorage.getItem('sases_token')||sessionStorage.getItem('sases_token')||'';}
+  function refreshSubtaskCards(){
+    var box=document.getElementById('subtask-cards');
+    if(!box) return;
+    var cid=(window.chatState&&window.chatState.conversationId)||null;
+    if(!cid){box.style.display='none';return;}
+    fetch('/agent-runtime/conversations/'+encodeURIComponent(cid)+'/children',{headers:{Authorization:'Bearer '+token()}})
+      .then(function(r){return r.ok?r.json():{children:[]};}).then(function(d){
+        var rows=(d.children||[]).slice(-5).reverse();
+        if(!rows.length){box.style.display='none';box.innerHTML='';return;}
+        box.style.display='block';
+        box.innerHTML=rows.map(function(r){
+          var result=null; try{result=typeof r.result==='string'?JSON.parse(r.result):r.result;}catch(e){}
+          var summary=(result&&result.summary)||'';
+          return '<div class="child-agent-card" data-subtask-id="'+esc(r.id)+'" style="cursor:pointer;padding:8px 10px;margin:6px 0;">'+
+            '<div class="child-agent-top"><div class="child-agent-name">▣ 子任务 #'+esc(r.id)+'</div>'+
+            '<div class="child-agent-status">'+esc(r.status||'')+'</div></div>'+
+            '<div class="child-agent-desc" style="font-size:11px;color:#6b7280;">'+esc(String(summary).slice(0,180))+'</div></div>';
+        }).join('');
+        box.querySelectorAll('[data-subtask-id]').forEach(function(el){el.onclick=function(){var m=document.getElementById('menu-child-window');if(m)m.click();};});
+      }).catch(function(){box.style.display='none';});
+  }
+  window.addEventListener('load',function(){refreshSubtaskCards();setInterval(refreshSubtaskCards,5000);});
+})();
+</script>
 </body>
 </html>
