@@ -224,6 +224,23 @@ def init_db():
         """)
         cur.execute("CREATE INDEX IF NOT EXISTS idx_agent_artifacts_run ON agent_artifacts(run_id)")
 
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS agent_feedback(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                run_id INTEGER,
+                child_run_id INTEGER,
+                role TEXT,
+                failure_type TEXT,
+                severity TEXT,
+                evidence TEXT,
+                root_cause TEXT,
+                proposal TEXT,
+                status TEXT DEFAULT 'open',
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP)
+        """)
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_agent_feedback_run ON agent_feedback(run_id)")
+
         # ========== 消息表 ==========
         cur.execute("""
             CREATE TABLE IF NOT EXISTS messages (

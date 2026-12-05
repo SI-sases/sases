@@ -76,3 +76,13 @@ def test_child_uses_hidden_conversation(tmp_path, monkeypatch):
     child = __import__("asyncio").run(agent_runtime.start_child(root["run_id"], "child"))
     row = agent_runtime.get(child["run_id"])
     assert row["conversation_id"] != 1
+
+
+def test_child_failure_does_not_raise_batch(monkeypatch):
+    import asyncio
+    async def boom(parent, goal, **kwargs):
+        raise RuntimeError("child failed")
+    monkeypatch.setattr(agent_runtime, "start_child", boom)
+    out = asyncio.run(agent_runtime.start_children(1, [{"goal": "a"}, {"goal": "b"}]))
+    assert len(out) == 2
+    assert all(isinstance(x, Exception) for x in out)
