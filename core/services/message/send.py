@@ -348,9 +348,27 @@ async def send_message(
         try:
             from . import direct_channel as _dc_rt
             if _dc_rt.is_local_path_request(content):
+                _dok, _dreply = await _dc_rt.try_direct(content, user_id=user_id, conversation_id=conversation_id)
+                if _dok:
+                    _persist_user_turn(conversation_id, content, sender_agent_id, msg_type, _att_str)
+                    with db_cursor(commit=True) as _cur_dc_rt:
+                        _cur_dc_rt.execute(
+                            "INSERT INTO messages (conversation_id, sender, content, sender_agent_id, msg_type, attachments) VALUES (?, 'assistant', ?, ?, ?, ?)",
+                            (conversation_id, _dreply, sender_agent_id or 'sases_assistant_2', msg_type, _att_str))
+                        _cur_dc_rt.execute("UPDATE conversations SET updated_at=? WHERE id=?",
+                                           (datetime.now().isoformat(), conversation_id))
+                    return {
+                        "conversation_id": conversation_id,
+                        "user_message": content,
+                        "assistant_reply": _dreply,
+                        "agent_id": agent_id,
+                        "sender_agent_id": sender_agent_id,
+                        "mode": mode,
+                        "direct_channel": True,
+                    }
                 _use_agent_runtime = False
-        except Exception:
-            pass
+        except Exception as _e_dc_rt:
+            print("[direct] early route failed: " + str(_e_dc_rt))
     if _use_agent_runtime:
         try:
             from .agent_runtime import start_root

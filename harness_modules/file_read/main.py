@@ -18,7 +18,9 @@ def _safe_path(p):
     if not p:
         return None
     p = p.replace(BACKSLASH, '/').strip()
-    if not _is_external(p):
+    _home_norm = os.path.abspath(os.path.expanduser("~")).replace(BACKSLASH, "/").rstrip("/").lower()
+    _under_home = p.lower().startswith(_home_norm + "/")
+    if not _is_external(p) and not _under_home:
         if p.startswith('/') or (len(p) > 1 and p[1] == ':'):
             _root_norm = REPO_ROOT.replace(BACKSLASH, '/').rstrip('/').lower()
             if not p.lower().startswith(_root_norm + '/'):

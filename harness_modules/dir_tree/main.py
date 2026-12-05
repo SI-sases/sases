@@ -10,7 +10,8 @@ def _safe_path(p):
         return '.'
     p = p.replace(BACKSLASH, '/').strip().rstrip('/')
     if len(p) > 1 and p[1] == ':':
-        if p[0].upper() == 'C':
+        _home = os.path.abspath(os.path.expanduser("~")).replace(BACKSLASH, "/").rstrip("/").lower()
+        if p[0].upper() == 'C' and not p.lower().startswith(_home + "/"):
             return None
         return p
     if p.startswith('/'):

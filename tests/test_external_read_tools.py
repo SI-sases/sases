@@ -24,3 +24,11 @@ def test_file_read_allows_external_non_c_path():
     mod = _load("file_read")
     assert mod._safe_path("D:/xiaomai/翻墙") == "D:/xiaomai/翻墙"
     assert mod._safe_path("C:/Windows") is None
+
+
+def test_user_home_c_path_is_allowed():
+    import os
+    home = os.path.abspath(os.path.expanduser("~")).replace("\\", "/")
+    mod = _load("file_read")
+    assert mod._safe_path(home + "/Desktop/manifest.json") == home + "/Desktop/manifest.json"
+    assert mod._safe_path("C:/Windows/win.ini") is None

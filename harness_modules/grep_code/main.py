@@ -76,8 +76,10 @@ def run(params):
     path = params.get('path', '.')
     safe = path.replace(BACKSLASH, '/').strip() if path else '.'
     if os.path.isabs(safe):
-        if len(safe) > 1 and safe[1] == ':' and safe[0].upper() == 'C':
-            return {'success': False, 'error': 'path 不合法'}
+        if len(safe) > 1 and safe[1] == ':':
+            _home = os.path.abspath(os.path.expanduser("~")).replace(BACKSLASH, "/").rstrip("/").lower()
+            if safe[0].upper() == 'C' and not safe.lower().startswith(_home + "/"):
+                return {'success': False, 'error': 'path 不合法'}
         _scan_root, _scan_rel = os.path.abspath(safe), '.'
         if not os.path.exists(_scan_root):
             return {'success': False, 'error': 'path 不存在: ' + safe}

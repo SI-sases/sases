@@ -22,14 +22,14 @@ LOG_KEEP_DAYS = 30
 _last_cleanup_date = None
 
 
-_WIN_ABS_RE = re.compile(r"([A-Za-z]:[\\/][^\n\r，。；;]*?)(?=这个路径|路径|里面|中|第|$)")
+_WIN_ABS_RE = re.compile(r"([A-Za-z]:[\\/][^\n\r，。；;]*?)(?=这个路径|这个文件|文件|路径|里面|中|第|$)")
 
 
 def _extract_abs_path(content: str) -> str:
     m = _WIN_ABS_RE.search(content or "")
     if not m:
         return ""
-    return m.group(1).strip().rstrip(" 的里面中路径")
+    return m.group(1).strip().rstrip(" 的里面中路径文件")
 
 
 def _line_no(content: str):
@@ -42,6 +42,10 @@ def local_path_intent(content: str):
     path = _extract_abs_path(content)
     if not path:
         return None
+    if not os.path.exists(path) and "的" in path:
+        _alt = path.replace("的", "/")
+        if os.path.exists(_alt):
+            path = _alt
     line = _line_no(content)
     if os.path.isdir(path):
         if line:
