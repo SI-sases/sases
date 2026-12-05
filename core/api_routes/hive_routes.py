@@ -877,3 +877,17 @@ def hive_sync_health():
     from ..ledger.sync import get_sync_health
     from ..hive.config import HIVE_ROLE
     return {"role": HIVE_ROLE, "sync": get_sync_health()}
+
+
+@router.get("/standby/download")
+def hive_standby_download(authorization: str = Header("")):
+    import os
+    from fastapi import HTTPException
+    from fastapi.responses import FileResponse
+    expected = os.environ.get("HIVE_TOKEN", "")
+    if expected and authorization != "Bearer " + expected:
+        raise HTTPException(status_code=401, detail="invalid hive token")
+    path = os.environ.get("SASES_STANDBY_DB", "/root/sases_backups/standby/users.db")
+    if not os.path.exists(path):
+        raise HTTPException(status_code=404, detail="standby backup not found")
+    return FileResponse(path, filename="users.db", media_type="application/octet-stream")
