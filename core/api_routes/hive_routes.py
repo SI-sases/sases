@@ -245,7 +245,7 @@ async def sync_event(body: dict):
     """Receive a generic event and dispatch it to the matching legacy handler."""
     from ..services import hive_event_service
     recorded = hive_event_service.record_event(body)
-    if not recorded.get("ok") or recorded.get("duplicate"):
+    if not recorded.get("ok"):
         return recorded
     payload = body.get("payload") if isinstance(body.get("payload"), dict) else {}
     kind = str(body.get("aggregate_type") or "")
@@ -600,8 +600,13 @@ async def sync_transfer(body: dict):
     if body.get("tx_id"):
         tx_id = str(body.get("tx_id"))
         from ..services import credit_ledger_service as _ledger
+        import sqlite3 as _sqlite3
         with db_cursor(commit=True) as cur:
-            cur.execute("INSERT INTO sync_received (idempotency_key, received_at) VALUES (?, ?)", (_idem, datetime.now().isoformat()))
+            cur.execute("CREATE TABLE IF NOT EXISTS cross_transfer_inbox (tx_id TEXT PRIMARY KEY, created_at TEXT)")
+            try:
+                cur.execute("INSERT INTO cross_transfer_inbox(tx_id,created_at) VALUES(?,?)", (tx_id, datetime.now().isoformat()))
+            except _sqlite3.IntegrityError:
+                return {"status": "ok", "duplicate": True, "tx_id": tx_id}
             cur.execute("SELECT id FROM users WHERE sases_id=?", (_ts,))
             _u = cur.fetchone()
             if not _u:
