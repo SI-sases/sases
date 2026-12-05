@@ -46,6 +46,12 @@ async def get_ledger(limit: int = 50, user_id: int = Depends(get_current_user)):
     return {"account": account, "entries": credit_ledger_service.history(account, min(max(1, limit), 200))}
 
 
+@router.get("/reconcile")
+async def reconcile_me(user_id: int = Depends(get_current_user)):
+    drift = credit_ledger_service.reconcile_user(user_id)
+    return {"ok": drift is None, "drift": drift}
+
+
 @router.get("/history")
 async def get_history(limit: int = 50, user_id: int = Depends(get_current_user)):
     history = credit_service.get_history(user_id, limit)

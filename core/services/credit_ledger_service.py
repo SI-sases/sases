@@ -237,3 +237,20 @@ def reconcile_groups(limit: int = 500) -> list[dict]:
 
 def reconcile_all() -> dict:
     return {"users": reconcile_users(), "groups": reconcile_groups()}
+
+
+def reconcile_user(user_id: int) -> dict | None:
+    account = "user:" + str(int(user_id))
+    with db_cursor() as cur:
+        _ensure(cur)
+        cur.execute("SELECT balance FROM credit_accounts WHERE account=?", (account,))
+        row = cur.fetchone()
+        if not row:
+            return None
+        cur.execute("SELECT credits FROM users WHERE id=?", (int(user_id),))
+        u = cur.fetchone()
+        projected = float(u["credits"] or 0) if u else 0.0
+        balance = float(row["balance"] or 0)
+        if abs(balance - projected) <= 1e-6:
+            return None
+        return {"account": account, "ledger": balance, "projection": projected, "diff": round(balance - projected, 6)}
