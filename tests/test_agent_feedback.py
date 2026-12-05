@@ -23,3 +23,18 @@ def test_record_and_classify(tmp_path, monkeypatch):
     assert items[0]["failure_type"] == "timeout"
     assert fb.update_status(fid, "resolved")
     assert fb.list_items("resolved")[0]["id"] == fid
+
+
+def test_prompt_registry_draft_activate(tmp_path, monkeypatch):
+    from core.services import prompt_registry
+    c=sqlite3.connect(str(tmp_path / "p.db"))
+    c.executescript("""
+    CREATE TABLE prompt_versions(id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT, version INTEGER, content TEXT,
+      reason TEXT, status TEXT, created_at TEXT);
+    """)
+    c.commit(); c.close()
+    monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "p.db"))
+    d=prompt_registry.create_draft("log_analyst","new prompt","test")
+    assert d["status"]=="draft"
+    assert prompt_registry.activate(d["id"])
+    assert prompt_registry.active("log_analyst")["content"]=="new prompt"

@@ -30,7 +30,19 @@ ROLE_SPECS = {
 
 
 def _role_spec(role):
-    return ROLE_SPECS.get(str(role or "").strip(), None)
+    key = str(role or "").strip()
+    spec = ROLE_SPECS.get(key)
+    if not spec:
+        return None
+    try:
+        from core.services import prompt_registry
+        active = prompt_registry.active(key)
+        if active and active.get("content"):
+            spec = dict(spec)
+            spec["prompt"] = active["content"]
+    except Exception:
+        pass
+    return spec
 
 
 def _format_context(refs):
