@@ -55,8 +55,8 @@ def delete_user(user_id):
         cur.execute("DELETE FROM users WHERE id=?", (user_id,))
 
 def update_user_credits(user_id, amount):
-    with db_cursor(commit=True) as cur:
-        cur.execute("UPDATE users SET credits = credits + ? WHERE id=?", (amount, user_id))
+    from .services.credit_service import add_credit
+    return add_credit(user_id, amount, "auth adjustment", "auth_service")
 
 def add_credits(user_id, amount):
     return update_user_credits(user_id, amount)
