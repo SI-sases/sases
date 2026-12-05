@@ -334,7 +334,7 @@ async def send_message(
 
     # AgentRuntime root path (opt-in). Legacy remains the default until verified.
     _use_agent_runtime = (os.getenv("SASES_AGENT_RUNTIME", "legacy").strip().lower() == "agent_loop"
-                          and conversation_id and not force_strict)
+                          and not force_strict)
     if _use_agent_runtime and not conversation_id:
         try:
             conversation_id = create_conversation(user_id, agent_id or "sases_assistant", "对话")
