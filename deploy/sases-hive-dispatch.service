@@ -1,0 +1,8 @@
+[Unit]
+Description=Dispatch pending SASES Hive outbox events
+After=network.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/sases_stage
+ExecStart=/root/sases/venv/bin/python /root/sases_stage/scripts/hive_dispatch.py
