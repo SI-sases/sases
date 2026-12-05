@@ -20,11 +20,16 @@ def _ensure(cur):
         target_sases TEXT NOT NULL,
         amount REAL NOT NULL,
         status TEXT NOT NULL DEFAULT 'pending',
+        idempotency_key TEXT NOT NULL DEFAULT '',
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL)""")
+    cur.execute("PRAGMA table_info(cross_node_transfers)")
+    cols = {r["name"] for r in cur.fetchall()}
+    if "idempotency_key" not in cols:
+        cur.execute("ALTER TABLE cross_node_transfers ADD COLUMN idempotency_key TEXT NOT NULL DEFAULT ''")
 
 
-def create(sender_user_id: int, sender_sases: str, target_sases: str, amount: float) -> dict:
+def create(sender_user_id: int, sender_sases: str, target_sases: str, amount: float, idempotency_key: str = "") -> dict:
     amount = float(amount)
     if amount <= 0:
         raise ValueError("amount must be positive")
@@ -34,13 +39,18 @@ def create(sender_user_id: int, sender_sases: str, target_sases: str, amount: fl
     now = datetime.now().isoformat()
     with db_cursor(commit=True) as cur:
         _ensure(cur)
+        if idempotency_key:
+            cur.execute("SELECT * FROM cross_node_transfers WHERE idempotency_key=?", (str(idempotency_key),))
+            existing = cur.fetchone()
+            if existing:
+                return {"ok": True, "duplicate": True, "tx_id": existing["tx_id"], "status": existing["status"], "amount": existing["amount"]}
         _ledger.ensure_user_account_cur(cur, sender_user_id)
         _ledger.hold_cur(cur, "user:" + str(sender_user_id), "escrow:transfer:" + tx_id,
                          amount, "cross_transfer", tx_id, tx_id + ":hold")
         _ledger.sync_user_projection_cur(cur, sender_user_id)
         cur.execute("""INSERT INTO cross_node_transfers(tx_id,sender_user_id,sender_sases,target_sases,
-            amount,status,created_at,updated_at) VALUES(?,?,?,?,?,'pending',?,?)""",
-                    (tx_id, int(sender_user_id), str(sender_sases or ""), str(target_sases), amount, now, now))
+            amount,status,idempotency_key,created_at,updated_at) VALUES(?,?,?,?,?,'pending',?,?,?)""",
+                    (tx_id, int(sender_user_id), str(sender_sases or ""), str(target_sases), amount, str(idempotency_key or ""), now, now))
     return {"ok": True, "tx_id": tx_id, "status": "pending", "amount": amount}
 
 

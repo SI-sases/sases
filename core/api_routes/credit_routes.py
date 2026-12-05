@@ -16,6 +16,7 @@ security = HTTPBearer()
 class TransferRequest(BaseModel):
     target_sases_id: str
     amount: float
+    idempotency_key: str | None = None
 
 
 class ExchangeRequest(BaseModel):
@@ -93,7 +94,7 @@ async def transfer_credits(body: TransferRequest, request: Request, user_id: int
     if _os.environ.get("SASES_CROSS_TRANSFER_ENABLED", "").lower() not in ("1", "true", "yes"):
         raise HTTPException(status_code=503, detail="cross-node transfer is disabled until ack routing is verified")
     try:
-        created = cross_node_transfer_service.create(user_id, sender_sases, body.target_sases_id, body.amount)
+        created = cross_node_transfer_service.create(user_id, sender_sases, body.target_sases_id, body.amount, body.idempotency_key or "")
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     txid = created["tx_id"]

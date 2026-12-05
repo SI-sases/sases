@@ -31,3 +31,12 @@ def test_cross_transfer_refund(tmp_path, monkeypatch):
     assert xt.refund(created["tx_id"])["status"] == "refunded"
     assert ledger.get_balance("user:1") == 100
     assert ledger.get_balance("escrow:transfer:" + created["tx_id"]) == 0
+
+def test_cross_transfer_idempotency(tmp_path, monkeypatch):
+    _setup(tmp_path, monkeypatch)
+    a = xt.create(1, "sases_a", "sases_b", 5, "same-key")
+    b = xt.create(1, "sases_a", "sases_b", 5, "same-key")
+    assert a["tx_id"] == b["tx_id"]
+    assert b["duplicate"] is True
+    from core.services import credit_ledger_service as l
+    assert l.get_balance("user:1") == 95
