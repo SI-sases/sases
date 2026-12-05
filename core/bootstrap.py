@@ -813,7 +813,7 @@ def create_app() -> FastAPI:
 
         # ========== 主节点：转发请求验证 ==========
         # 当选 master：本地处理（转发请求需先验签）
-        if _current_role == "master" and request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        if request.method in ("POST", "PUT", "PATCH", "DELETE") and not path.startswith("/hive/"):
             try:
                 from core.hive import fencing
                 from core.hive.config import NODE_ID as _fence_node
