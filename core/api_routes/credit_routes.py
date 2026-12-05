@@ -60,15 +60,32 @@ async def reconcile_me(user_id: int = Depends(get_current_user)):
 @router.post("/transfer")
 async def transfer_credits(body: TransferRequest, user_id: int = Depends(get_current_user)):
     from ..db import db_cursor
+    from ..services import cross_node_transfer_service, hive_event_service
+    from datetime import datetime
     with db_cursor() as cur:
         cur.execute("SELECT id FROM users WHERE sases_id=?", (body.target_sases_id,))
         row = cur.fetchone()
-    if not row:
-        raise HTTPException(status_code=400, detail="remote transfer not enabled")
+        cur.execute("SELECT sases_id FROM users WHERE id=?", (user_id,))
+        sender = cur.fetchone()
+    sender_sases = sender["sases_id"] if sender else ""
+    if row:
+        try:
+            return credit_service.transfer_local(user_id, int(row["id"]), body.amount)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
     try:
-        return credit_service.transfer_local(user_id, int(row["id"]), body.amount)
+        created = cross_node_transfer_service.create(user_id, sender_sases, body.target_sases_id, body.amount)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    txid = created["tx_id"]
+    hive_event_service.enqueue({"event_id": "credit_transfer:" + txid, "idempotency_key": "credit_transfer:" + txid,
+                                "origin_node": sender_sases, "aggregate_type": "credit_transfer",
+                                "aggregate_id": txid, "sequence": 0,
+                                "payload": {"tx_id": txid, "idempotency_key": "credit_transfer:" + txid,
+                                            "sender_sases_id": sender_sases, "target_sases_id": body.target_sases_id,
+                                            "amount": float(body.amount), "credit_protocol": credit_protocol.PROTOCOL,
+                                            "created_at": datetime.now().isoformat()}})
+    return {"ok": True, "status": "pending", "tx_id": txid}
 
 
 @router.get("/history")

@@ -269,6 +269,8 @@ async def sync_event(body: dict):
         handler = sync_source_credit(payload)
     elif kind == "credit_transfer":
         handler = sync_transfer(payload)
+    elif kind == "credit_transfer_ack":
+        handler = sync_transfer_ack(payload)
     elif kind in ("group_task", "group_task_submission", "group_task_result"):
         from .hive_task_routes import sync_task, sync_submission, sync_task_result
         handler = {"group_task": sync_task, "group_task_submission": sync_submission,
@@ -559,6 +561,15 @@ async def pull_friend_status(sases_id: str):
         return {"friends": [dict(f) for f in friends]}
 
 
+@router.post("/sync/transfer-ack")
+async def sync_transfer_ack(body: dict):
+    from ..services import cross_node_transfer_service
+    tx_id = str(body.get("tx_id") or "")
+    if not tx_id:
+        return {"status": "error", "msg": "missing tx_id"}
+    return cross_node_transfer_service.ack(tx_id)
+
+
 @router.post("/sync/transfer")
 async def sync_transfer(body: dict):
     """接收 peer 转账。idempotency_key 去重。自动创建影子用户。"""
@@ -586,6 +597,33 @@ async def sync_transfer(body: dict):
         return {"status": "error", "msg": "amount must be positive"}
     if _ct not in ("credits", "compute"):
         return {"status": "error", "msg": "invalid credit_type"}
+    if body.get("tx_id"):
+        tx_id = str(body.get("tx_id"))
+        from ..services import credit_ledger_service as _ledger
+        with db_cursor(commit=True) as cur:
+            cur.execute("INSERT INTO sync_received (idempotency_key, received_at) VALUES (?, ?)", (_idem, datetime.now().isoformat()))
+            cur.execute("SELECT id FROM users WHERE sases_id=?", (_ts,))
+            _u = cur.fetchone()
+            if not _u:
+                cur.execute("INSERT OR IGNORE INTO users (username,password_hash,sases_id,credits) VALUES(?, 'shadow', ?, 0)",
+                            ("remote_" + str(_ts)[-6:], _ts))
+                cur.execute("SELECT id FROM users WHERE sases_id=?", (_ts,))
+                _u = cur.fetchone()
+            if not _u:
+                return {"status": "error", "msg": "target not found"}
+            _uid = _u["id"]
+            _ledger.ensure_user_account_cur(cur, _uid)
+            _ledger.post_transfer_cur(cur, "mint:transfer", "user:" + str(_uid), float(_amt),
+                                      "cross_transfer", tx_id, tx_id + ":recv")
+            _ledger.sync_user_projection_cur(cur, _uid)
+        try:
+            hive_event_service.enqueue({"event_id": "credit_transfer_ack:" + tx_id,
+                "idempotency_key": "credit_transfer_ack:" + tx_id, "origin_node": _ts,
+                "aggregate_type": "credit_transfer_ack", "aggregate_id": tx_id, "sequence": 0,
+                "payload": {"tx_id": tx_id, "sender_sases_id": _ss, "target_sases_id": _ts}})
+        except Exception as _e:
+            print("[sync_transfer] ack enqueue failed: " + str(_e))
+        return {"status": "ok", "tx_id": tx_id, "credited": float(_amt)}
     if _ss == _ts:
         return {"status": "error", "msg": "cannot transfer to self"}
 
