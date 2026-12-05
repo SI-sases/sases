@@ -67,13 +67,14 @@
       var r=await fetch('/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u.value.trim(),password:p.value})});
       var d=await r.json();
       if(!r.ok){status.textContent=d.error||d.message||'登录失败';return;}
-      var store=(remember && remember.checked)?localStorage:sessionStorage;
+      var store=localStorage;
       store.setItem('sases_token',d.access_token);
       store.setItem('sases_username',d.username||u.value.trim());
       store.setItem('sases_user_id',d.user_id||'');
       store.setItem('sases_sas_id',d.sases_id||'');
       if(store===sessionStorage){localStorage.removeItem('sases_token');localStorage.removeItem('sases_username');localStorage.removeItem('sases_user_id');localStorage.removeItem('sases_sas_id');}
-      location.href='/static/app_shell.html';
+      var mobile=/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||window.innerWidth<900;
+      location.href = mobile ? '/static/app_shell.html' : '/static/app.html';
     }catch(e){status.textContent='网络错误: '+e.message;}
   });
 })();
