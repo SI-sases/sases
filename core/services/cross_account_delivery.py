@@ -105,11 +105,15 @@ async def deliver_to_linked_accounts(user_id, conversation_id, content, sender_a
                 _send_err = str(e)[:200]
             if not _send_ok:
                 try:
-                    from core.services.outbox.outbox_service import enqueue
-                    _ob_id = enqueue(f"{_master_url}/hive/sync/friend_message", _payload_to_send, extra_headers=_hdrs)
-                    print(f"[跨网投递] ⏳ 已进 outbox ({_ob_id[:8]}), worker 将自动重试。原因: {_send_err}")
+                    import uuid
+                    from core.services.hive_event_service import enqueue as _hive_enqueue
+                    _eid = "friend_message:" + uuid.uuid4().hex
+                    _hive_enqueue({"event_id": _eid, "idempotency_key": _eid,
+                                   "origin_node": _master_url, "aggregate_type": "friend_message",
+                                   "aggregate_id": _eid, "sequence": 0, "payload": _payload_to_send})
+                    print(f"[cross-network] queued as {_eid}")
                 except Exception as _eq:
-                    print(f"[跨网投递] ❌ outbox 入队失败: {_eq}")
+                    print(f"[cross-network] hive enqueue failed: {_eq}")
 
 
         # 只有本地用户才有 _msg_id，才需要走后续的 WS 广播和 A2A
