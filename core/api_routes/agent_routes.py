@@ -48,12 +48,43 @@ async def search_agents(q: str, include_self: bool = False, user_id: int = Depen
     results = agent_service.search_agents(user_id, q, include_self)
     return {"results": results}
 
+def _ensure_blocks(cur):
+    cur.execute("CREATE TABLE IF NOT EXISTS user_blocks (user_id INTEGER NOT NULL, blocked_user_id INTEGER NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(user_id,blocked_user_id))")
+
+
+@router.get("/blocks")
+def list_blocks(user_id: int = Depends(get_current_user)):
+    with db_cursor() as cur:
+        _ensure_blocks(cur)
+        cur.execute("SELECT b.blocked_user_id, u.username, u.sases_id FROM user_blocks b LEFT JOIN users u ON u.id=b.blocked_user_id WHERE b.user_id=? ORDER BY b.created_at DESC", (int(user_id),))
+        return {"blocks": [dict(r) for r in cur.fetchall()]}
+
+
+@router.post("/blocks/{target_user_id}")
+def block_user(target_user_id: int, user_id: int = Depends(get_current_user)):
+    if int(target_user_id) == int(user_id):
+        raise HTTPException(status_code=400, detail="cannot block yourself")
+    with db_cursor(commit=True) as cur:
+        _ensure_blocks(cur)
+        cur.execute("INSERT OR IGNORE INTO user_blocks(user_id,blocked_user_id,created_at) VALUES(?,?,?)", (int(user_id), int(target_user_id), __import__("datetime").datetime.now().isoformat()))
+    return {"ok": True}
+
+
+@router.delete("/blocks/{target_user_id}")
+def unblock_user(target_user_id: int, user_id: int = Depends(get_current_user)):
+    with db_cursor(commit=True) as cur:
+        _ensure_blocks(cur)
+        cur.execute("DELETE FROM user_blocks WHERE user_id=? AND blocked_user_id=?", (int(user_id), int(target_user_id)))
+    return {"ok": True}
+
+
 @router.post("/friend-request")
 async def send_friend_request(body: FriendRequest, user_id: int = Depends(get_current_user)):
     # 1. 如果传了 target_sases_id，说明是加真人好友
     if body.target_sases_id:
         try:
             with db_cursor(commit=True) as cur:
+                _ensure_blocks(cur)
                 cur.execute("SELECT id, username FROM users WHERE sases_id=?", (body.target_sases_id,))
                 target = cur.fetchone()
                 if not target:
@@ -75,6 +106,9 @@ async def send_friend_request(body: FriendRequest, user_id: int = Depends(get_cu
                     raise HTTPException(status_code=400, detail="不能添加自己为好友")
                 
                 _target_username = target["username"] if target["username"] else ""
+                cur.execute("SELECT 1 FROM user_blocks WHERE user_id=? AND blocked_user_id=?", (target_user_id, user_id))
+                if cur.fetchone():
+                    raise HTTPException(status_code=403, detail="blocked by target")
                 
                 # 本地留底（防止因重复添加报错导致后续不执行）
                 cur.execute("SELECT id FROM agent_friendships WHERE user_id=? AND target_user_id=?", (user_id, target_user_id))
