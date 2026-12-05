@@ -1,6 +1,7 @@
 """Idempotent Hive event inbox/outbox foundation."""
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import datetime
 
@@ -217,3 +218,13 @@ def stats() -> dict:
         cur.execute("SELECT MAX(created_at) AS t FROM hive_events")
         last = cur.fetchone()["t"]
     return {"events": events, "pending": pending_count, "dead_letters": dead, "last_event_at": last}
+
+
+def record_sync(aggregate_type: str, body: dict, event_id: str = "") -> dict:
+    """Record a legacy sync payload as a generic event with a stable key."""
+    key = (str(body.get("idempotency_key") or body.get("msg_id") or body.get("event_id")
+               or hashlib.sha256(json.dumps(body, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:32]))
+    eid = event_id or (str(aggregate_type) + ":" + key)
+    return record_event({"event_id": eid, "idempotency_key": eid, "origin_node": str(body.get("origin_node") or ""),
+                         "aggregate_type": aggregate_type, "aggregate_id": key, "sequence": int(body.get("sequence") or 0),
+                         "payload": body})

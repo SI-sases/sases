@@ -25,6 +25,8 @@ def hive_ping():
 async def sync_message(body: dict):
     """接收 peer 的群消息，写本地影子群消息。global_msg_id 去重。"""
     from ..db import db_cursor
+    from ..services import hive_event_service
+    hive_event_service.record_sync('group_message', body)
     _gid = body.get('global_group_id')
     _msg_id = body.get('global_msg_id')
     _content = body.get('content')
@@ -133,6 +135,8 @@ def sync_member_remove(body: dict):
 async def sync_group(body: dict):
     """接收 peer 的群创建通知，写本地影子群 + 写群主为成员"""
     from ..db import db_cursor
+    from ..services import hive_event_service
+    hive_event_service.record_sync('group', body)
     _gid = body.get('global_group_id')
     _origin = body.get('origin_node')
     _name = body.get('name') or '未命名群'
@@ -190,7 +194,8 @@ def sync_event(body: dict):
 @router.post("/sync/source-credit")
 def sync_source_credit(body: dict):
     """Receive an idempotent source-credit accrual from a peer."""
-    from ..services import source_credit_service
+    from ..services import source_credit_service, hive_event_service
+    hive_event_service.record_sync('source_credit', body)
     try:
         return source_credit_service.apply_remote(
             int(body.get("user_id") or 0),
@@ -464,6 +469,8 @@ async def pull_friend_status(sases_id: str):
 async def sync_transfer(body: dict):
     """接收 peer 转账。idempotency_key 去重。自动创建影子用户。"""
     from ..db import db_cursor
+    from ..services import hive_event_service
+    hive_event_service.record_sync('credit_transfer', body)
     from ..broadcast.ws_hub import broadcast_to_user
     from .. import credit_protocol
     from datetime import datetime
