@@ -813,17 +813,6 @@ def create_app() -> FastAPI:
 
         # ========== 主节点：转发请求验证 ==========
         # 当选 master：本地处理（转发请求需先验签）
-        if _current_role == "master" and request.method in ("POST", "PUT", "PATCH", "DELETE"):
-            try:
-                from core.hive import fencing
-                from core.hive.config import NODE_ID as _fence_node
-                _fs = fencing.state()
-                if _fs.get("active") and _fs.get("leader_id") != _fence_node:
-                    return _log_result(JSONResponse(
-                        {"error": "stale leader", "leader_id": _fs.get("leader_id"), "epoch": _fs.get("epoch")},
-                        status_code=409))
-            except Exception:
-                pass
         if _current_role == "master" and request.headers.get("X-Hive-Forwarded") != "true":
             try:
                 response = await call_next(request)
