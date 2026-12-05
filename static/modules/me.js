@@ -42,6 +42,7 @@ function _showWxEditModal(title, defaultValue, isMultiline = false, options = nu
 }
 
 // static/modules/me.js
+import { isCommunity } from './edition.js';
 import { api } from './api.js';
 import { t } from './me_i18n.js';
 
@@ -171,6 +172,12 @@ export function initMe(force) {
   document.getElementById('menu-wallet').addEventListener('click', () => {
     if (typeof window.openWallet === 'function') window.openWallet();
     else alert(t('wallet') + ' - ' + t('coming_soon'));
+  });
+  isCommunity().then((_c) => {
+    if (_c) {
+      const _w = document.getElementById('menu-wallet');
+      if (_w) _w.remove();
+    }
   });
   const _el_knowledge = document.getElementById('menu-knowledge');
   if (_el_knowledge) _el_knowledge.addEventListener('click', openKnowledgeBase);
@@ -540,5 +547,4 @@ function showDocContextMenu(x, y, sourceFile) {
     document.addEventListener('click', _close);
   }, 50);
 }
-
 

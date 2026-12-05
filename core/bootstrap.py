@@ -922,6 +922,8 @@ def create_app() -> FastAPI:
     from .api_routes import marketplace_routes
     app.include_router(marketplace_routes.router)
     app.include_router(seed_routes.router)
+    from .api_routes import edition_routes
+    app.include_router(edition_routes.router)
     from .services.edition import is_community
     if not is_community():
         from .api_routes import credit_routes
