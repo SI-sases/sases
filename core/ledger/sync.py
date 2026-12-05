@@ -112,6 +112,7 @@ async def sync_from_master():
                 else:
                     from core.db import db_cursor
                     with db_cursor(commit=True) as cur:
+                        cur.execute("PRAGMA defer_foreign_keys=ON")
                         for table, cols in LEDGER_TABLES:
                             _replace_table(cur, table, cols, ledger.get(table, []))
                     applied = await _pull_credit_events(client, source)
@@ -135,6 +136,7 @@ async def sync_from_authority(authority_url):
                 if ledger:
                     from core.db import db_cursor
                     with db_cursor(commit=True) as cur:
+                        cur.execute("PRAGMA defer_foreign_keys=ON")
                         for table, cols in LEDGER_TABLES:
                             _replace_table(cur, table, cols, ledger.get(table, []))
                     applied = await _pull_credit_events(client, authority_url)
