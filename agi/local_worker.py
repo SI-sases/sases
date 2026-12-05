@@ -169,9 +169,11 @@ def run_once(server: str, token: str, registry=None, base_url: str = "", owner: 
 
 def _worker_loop(args, token: str, registry, index: int) -> None:
     owner = "local-worker" + ("" if index == 0 else "-" + str(index))
+    failures = 0
     while True:
         try:
             outcome = run_once(args.server, token, owner=owner)
+            failures = 0
             _call(args.server, token, "POST", "/local-worker/status", {
                 "owner": owner,
                 "current_agent": outcome.get("agent_id"),
@@ -191,9 +193,13 @@ def _worker_loop(args, token: str, registry, index: int) -> None:
                 })
             except Exception:
                 pass
+            failures += 1
         if not args.loop:
             return
-        time.sleep(max(0.5, args.interval))
+        delay = max(0.5, args.interval)
+        if failures:
+            delay = min(30.0, delay * (2 ** min(failures, 5)))
+        time.sleep(delay)
 
 
 def main() -> int:
