@@ -73,6 +73,9 @@ async def transfer_credits(body: TransferRequest, user_id: int = Depends(get_cur
             return credit_service.transfer_local(user_id, int(row["id"]), body.amount)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+    import os as _os
+    if _os.environ.get("SASES_CROSS_TRANSFER_ENABLED", "").lower() not in ("1", "true", "yes"):
+        raise HTTPException(status_code=503, detail="cross-node transfer is disabled until ack routing is verified")
     try:
         created = cross_node_transfer_service.create(user_id, sender_sases, body.target_sases_id, body.amount)
     except ValueError as exc:
