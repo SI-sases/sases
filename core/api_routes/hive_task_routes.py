@@ -1,6 +1,7 @@
 """蜂群任务跨实例同步路由"""
 from fastapi import APIRouter
 from ..db import db_cursor
+from ..services import hive_event_service
 
 router = APIRouter(prefix="/hive", tags=["hive-task"])
 
@@ -17,6 +18,9 @@ def sync_task(body: dict):
         g = cur.fetchone()
         if not g:
             return {'ok': False, 'error': 'group not found'}
+        hive_event_service.record_event({'event_id': 'task:' + _gtid, 'idempotency_key': 'sync-task:' + _gtid,
+            'origin_node': str(body.get('origin_node') or ''), 'aggregate_type': 'group_task',
+            'aggregate_id': _gtid, 'sequence': int(body.get('sequence') or 0), 'payload': body})
         cur.execute("SELECT id FROM group_tasks WHERE global_task_id=?", (_gtid,))
         if cur.fetchone():
             return {'ok': True, 'skipped': True}
@@ -48,6 +52,9 @@ def sync_submission(body: dict):
         t = cur.fetchone()
         if not t:
             return {'ok': False, 'error': 'task not found'}
+        hive_event_service.record_event({'event_id': 'submission:' + _gsid, 'idempotency_key': 'sync-submission:' + _gsid,
+            'origin_node': str(body.get('origin_node') or ''), 'aggregate_type': 'group_task_submission',
+            'aggregate_id': _gsid, 'sequence': int(body.get('sequence') or 0), 'payload': body})
         cur.execute("SELECT id FROM group_task_submissions WHERE global_submission_id=?", (_gsid,))
         if cur.fetchone():
             return {'ok': True, 'skipped': True}
@@ -78,6 +85,9 @@ def sync_task_result(body: dict):
         t = cur.fetchone()
         if not t:
             return {'ok': False, 'error': 'task not found'}
+    hive_event_service.record_event({'event_id': 'task-result:' + _gtid, 'idempotency_key': 'sync-task-result:' + _gtid,
+        'origin_node': str(body.get('origin_node') or ''), 'aggregate_type': 'group_task_result',
+        'aggregate_id': _gtid, 'sequence': int(body.get('sequence') or 0), 'payload': body})
     try:
         with db_cursor(commit=True) as cur:
             cur.execute("UPDATE group_tasks SET status='done' WHERE id=?", (t['id'],))
