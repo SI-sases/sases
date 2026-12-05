@@ -9,7 +9,8 @@ header{height:56px;display:flex;align-items:center;gap:12px;padding:0 16px;backg
 <header><button onclick="location.href='/static/app_shell.html'">返回</button><h1>群组</h1></header>
 <div class="card" style="background:#fff;margin:10px 12px;border-radius:12px;padding:12px"><h3 style="margin:0 0 8px;font-size:15px">新建群组</h3><div style="display:flex;gap:8px"><input id="newGroup" placeholder="群名称" style="flex:1;border:1px solid #d1d5db;border-radius:8px;padding:9px"><button id="createGroup">创建</button></div></div>
 <div id="list"><div class="empty">加载中...</div></div>
-<div id="chat"><header><button id="back">返回</button><h1 id="title">群组</h1><button id="membersBtn">成员</button><button id="tasksBtn">任务</button><button id="annBtn">公告</button><button id="redBtn">红包</button><button id="modeBtn">模式</button><button id="inviteBtn">邀请</button><button id="leaveBtn">退出</button><button id="dismissBtn" style="background:#ef4444">解散</button></header><div id="redBox" style="display:none;background:#fff;margin:8px 12px;border-radius:10px;padding:8px;font-size:13px"></div>
+<div id="chat"><header><button id="back">返回</button><h1 id="title">群组</h1><button id="membersBtn">成员</button><button id="tasksBtn">任务</button><button id="annBtn">公告</button><button id="redBtn">红包</button><button id="modeBtn">模式</button><button id="settingsBtn">设置</button><button id="inviteBtn">邀请</button><button id="leaveBtn">退出</button><button id="dismissBtn" style="background:#ef4444">解散</button></header><div id="settingsBox" style="display:none;background:#fff;margin:8px 12px;border-radius:10px;padding:10px;font-size:13px"><h3 style="margin:0 0 8px;font-size:15px">群设置</h3><label>模式 <select id="setMode"><option value="normal">normal</option><option value="swarm">swarm</option></select></label><div style="margin-top:8px"><input id="setAnn" placeholder="群公告" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #d1d5db;border-radius:8px"></div><div style="margin-top:8px"><button id="saveSet">保存</button></div></div>
+<div id="redBox" style="display:none;background:#fff;margin:8px 12px;border-radius:10px;padding:8px;font-size:13px"></div>
 <div id="annBox" style="display:none;background:#fff;margin:8px 12px;border-radius:10px;padding:8px;font-size:13px"></div>
 <div id="tasksBox" style="display:none;background:#fff;margin:8px 12px;border-radius:10px;padding:8px;font-size:13px"></div>
 <div id="membersBox" style="display:none;background:#fff;margin:8px 12px;border-radius:10px;padding:8px;font-size:13px"></div><div id="msgs"></div><div class="compose"><input id="input" placeholder="输入群消息..."><button id="send">发送</button></div></div>
@@ -24,6 +25,10 @@ function paint(a){$('msgs').innerHTML=a.map(m=>'<div class="msg '+(String(m.send
 
 
 
+
+
+$('settingsBtn').onclick=async()=>{if(!gid)return;const box=$('settingsBox');if(box.style.display==='block'){box.style.display='none';return;}box.style.display='block';try{const d=await api('/group/'+gid+'/info');$('setMode').value=d.mode||'normal';$('setAnn').value=d.announcement||'';}catch(e){}};
+$('saveSet').onclick=async()=>{if(!gid)return;try{await api('/group/'+gid+'/mode',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({mode:$('setMode').value})});await api('/group/'+gid+'/announcement',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({content:$('setAnn').value})});alert('已保存');}catch(e){alert('保存失败: '+e.message);}};
 
 $('modeBtn').onclick=async()=>{if(!gid)return;const m=prompt('群模式：normal 或 swarm','normal');if(!m)return;try{await api('/group/'+gid+'/mode',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({mode:m})});alert('已切换: '+m);}catch(e){alert('切换失败: '+e.message);}};
 
