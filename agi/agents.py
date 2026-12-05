@@ -124,14 +124,18 @@ def finish(conn: sqlite3.Connection, agent_id: str, status: str = "done",
 
 
 def claim_next(conn: sqlite3.Connection, owner: str, ttl: int = 300,
-               exclude_local: bool = False) -> str | None:
+               exclude_local: bool = False, kinds: tuple[str, ...] | None = None) -> str | None:
     ensure_schema(conn)
     now = int(time.time())
     sql = "SELECT agent_id FROM agi_agents WHERE status='queued'"
+    params: list = []
     if exclude_local:
         sql += " AND node_id NOT IN ('local','desktop')"
+    if kinds:
+        sql += " AND kind IN (" + ",".join("?" for _ in kinds) + ")"
+        params.extend(kinds)
     sql += " ORDER BY created_at ASC LIMIT 1"
-    row = conn.execute(sql).fetchone()
+    row = conn.execute(sql, tuple(params)).fetchone()
     if not row:
         return None
     agent_id = row[0]

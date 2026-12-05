@@ -131,7 +131,7 @@ def run_once(server: str, token: str, registry=None, base_url: str = "", owner: 
         return approved
     listing = _call(server, token, "GET", "/agents")
     queued = [a for a in listing.get("agents", [])
-              if a.get("status") == "queued" and str(a.get("node_id") or "") in ("local", "desktop")]
+              if a.get("status") == "queued" and str(a.get("node_id") or "") in ("local", "desktop") and str(a.get("kind") or "subagent") == "subagent"]
     if not queued:
         return {"ok": True, "claimed": False}
     # local-runtime owns the single local lane; local-worker handles overflow only.
