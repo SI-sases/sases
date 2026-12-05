@@ -62,3 +62,11 @@ def test_hive_dispatch_respects_aggregate_sequence(tmp_path, monkeypatch):
     assert [x["event_id"] for x in hive_event_service.pending()] == ["s2"]
     hive_event_service.dispatch_once(peers=["mock://peer"], poster=lambda p, x: seen.append(x["event_id"]) or True)
     assert seen == ["s1", "s2"]
+
+def test_hive_stats(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "hive8.db"))
+    hive_event_service.record_event({"event_id": "st1", "idempotency_key": "stk1", "aggregate_type": "credit"})
+    hive_event_service.enqueue({"event_id": "st2", "idempotency_key": "stk2", "aggregate_type": "credit"})
+    stats = hive_event_service.stats()
+    assert stats["events"] == 1
+    assert stats["pending"] == 1

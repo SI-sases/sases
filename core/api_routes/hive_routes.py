@@ -168,6 +168,12 @@ async def sync_group(body: dict):
         return {'ok': False, 'error': str(e)}
 
 
+@router.get("/status")
+def hive_event_status():
+    from ..services import hive_event_service
+    return hive_event_service.stats()
+
+
 @router.post("/sync/event")
 def sync_event(body: dict):
     """Receive a generic idempotent Hive event envelope."""

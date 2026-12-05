@@ -203,3 +203,17 @@ def dead_letters(limit: int = 100) -> list[dict]:
         _ensure(cur)
         cur.execute("SELECT * FROM hive_dead_letters ORDER BY id DESC LIMIT ?", (int(limit),))
         return [dict(r) for r in cur.fetchall()]
+
+
+def stats() -> dict:
+    with db_cursor() as cur:
+        _ensure(cur)
+        cur.execute("SELECT COUNT(*) AS c FROM hive_events")
+        events = int(cur.fetchone()["c"] or 0)
+        cur.execute("SELECT COUNT(*) AS c FROM hive_outbox WHERE sent_at IS NULL")
+        pending_count = int(cur.fetchone()["c"] or 0)
+        cur.execute("SELECT COUNT(*) AS c FROM hive_dead_letters")
+        dead = int(cur.fetchone()["c"] or 0)
+        cur.execute("SELECT MAX(created_at) AS t FROM hive_events")
+        last = cur.fetchone()["t"]
+    return {"events": events, "pending": pending_count, "dead_letters": dead, "last_event_at": last}
