@@ -44,6 +44,10 @@
       "type": "int",
       "default": 300,
       "desc": "超时秒数"
+    },
+    "result_schema": {
+      "type": "object",
+      "desc": "期望结果结构"
     }
   }
 }

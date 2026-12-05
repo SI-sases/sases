@@ -65,10 +65,20 @@ def run(params):
                         (ctx["user_id"], "子任务"))
             cid = cur.lastrowid
             parent_id = ctx.get("run_id")
+            _depth = 0
+            _root_id = parent_id
+            if parent_id:
+                cur.execute("SELECT root_run_id,depth FROM supervisor_runs WHERE id=?", (parent_id,))
+                _p = cur.fetchone()
+                if _p:
+                    _depth = int(_p["depth"] or 0) + 1
+                    _root_id = _p["root_run_id"] or parent_id
+            if _depth > 3:
+                return {"success": False, "error": "子代理深度超过 3"}
             cur.execute("INSERT INTO supervisor_runs (user_id,conversation_id,supervisor_id,goal,status,"
                         "current_round,max_rounds,history,task_type,parent_run_id,root_run_id,role,depth) "
-                        "VALUES (?,?,?,?,'running',0,1,'[]','subagent',?,?, 'child', 0)",
-                        (ctx["user_id"], cid, "sases_assistant", goal, parent_id, parent_id))
+                        "VALUES (?,?,?,?,'running',0,1,'[]','subagent',?,?, 'child', ?)",
+                        (ctx["user_id"], cid, "sases_assistant", goal, parent_id, _root_id, _depth))
             rid = cur.lastrowid
             cur.execute("INSERT INTO messages (conversation_id, sender, content, msg_type) VALUES (?, 'user', ?, 'standard')",
                         (cid, goal))
@@ -83,7 +93,8 @@ def run(params):
             _content_res = str(loop.get("content") or "").strip()
             cur.execute("UPDATE supervisor_runs SET status=?, finished_at=datetime('now'), result=? WHERE id=?",
                         ("completed" if loop.get("status") == "ok" else "failed",
-                         _json_res.dumps({"status": loop.get("status"), "summary": _content_res[:8000]}, ensure_ascii=False),
+                         _json_res.dumps({"status": loop.get("status"), "summary": _content_res[:8000],
+                                          "schema": (params or {}).get("result_schema")}, ensure_ascii=False),
                          rid))
             _content = str(loop.get("content") or "").strip()
             if _content:
@@ -91,7 +102,8 @@ def run(params):
                             (cid, _content[:8000]))
         return {"success": loop.get("status") == "ok",
                 "run_id": rid, "child_conversation_id": cid,
-                "result": str(loop.get("content") or "")[:4000]}
+                "result": str(loop.get("content") or "")[:4000],
+                "result_schema": (params or {}).get("result_schema")}
     except Exception as e:
         return {"success": False, "error": str(e)}
     finally:
