@@ -332,6 +332,43 @@ async def send_message(
         }
     # =======================
 
+    # AgentRuntime root path (opt-in). Legacy remains the default until verified.
+    if os.getenv("SASES_AGENT_RUNTIME", "legacy").strip().lower() == "agent_loop" and conversation_id and not force_strict:
+        try:
+            from .agent_runtime import start_root
+            _persist_user_turn(conversation_id, content, sender_agent_id, msg_type, _att_str)
+            _rt = await start_root(
+                user_id, conversation_id, _ai_content,
+                supervisor_id=sender_agent_id or agent_id or "sases_assistant",
+                source="chat",
+                max_steps=(max_steps if (max_steps and max_steps > 0) else 8),
+                allowed_tool_ids=enabled_tool_ids,
+                permissions=permissions,
+                mcp_ids=enabled_mcp_ids,
+                budget_tokens=budget_tokens,
+                timeout_seconds=timeout_seconds,
+            )
+            _rt_reply = ((_rt.get("loop") or {}).get("content") or "").strip()
+            if _rt_reply:
+                with db_cursor(commit=True) as _cur_rt:
+                    _cur_rt.execute(
+                        "INSERT INTO messages (conversation_id, sender, content, sender_agent_id, msg_type, attachments) VALUES (?, 'assistant', ?, ?, ?, ?)",
+                        (conversation_id, _rt_reply, sender_agent_id or 'sases_assistant_2', msg_type, _att_str))
+                    _cur_rt.execute("UPDATE conversations SET updated_at=? WHERE id=?",
+                                    (datetime.now().isoformat(), conversation_id))
+                return {
+                    "conversation_id": conversation_id,
+                    "user_message": content,
+                    "assistant_reply": _rt_reply,
+                    "agent_id": agent_id,
+                    "sender_agent_id": sender_agent_id,
+                    "mode": mode,
+                    "agent_runtime": "agent_loop",
+                    "run_id": _rt.get("run_id"),
+                }
+        except Exception as _e_rt:
+            print("[agent_runtime] root path failed, falling back to legacy: " + str(_e_rt))
+
     # A2: fast loop 默认入口（任务/普通消息都走，失败回退下面的旧路径）
     if conversation_id and not force_strict and _should_fast(agent_mode, content, enabled_tool_ids):
         try:
