@@ -263,6 +263,17 @@ def init_db():
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP)
         """)
 
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS eval_cases(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                role TEXT NOT NULL,
+                input TEXT NOT NULL,
+                expected TEXT,
+                acceptance TEXT,
+                active INTEGER DEFAULT 1,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP)
+        """)
+
         # ========== 消息表 ==========
         cur.execute("""
             CREATE TABLE IF NOT EXISTS messages (

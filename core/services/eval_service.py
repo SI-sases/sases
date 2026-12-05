@@ -25,3 +25,27 @@ def passed(prompt_version_id, threshold=0.9):
     if total <= 0:
         return False
     return int(row.get("passed") or 0) / total >= float(threshold)
+
+
+def create_case(role, input_text, expected="", acceptance=""):
+    with db_cursor(commit=True) as cur:
+        cur.execute("INSERT INTO eval_cases(role,input,expected,acceptance) VALUES (?,?,?,?)",
+                    (str(role), str(input_text), str(expected), str(acceptance)))
+        return cur.lastrowid
+
+
+def list_cases(role=None, active_only=True):
+    with db_cursor() as cur:
+        sql = "SELECT * FROM eval_cases"
+        args = []
+        where = []
+        if role:
+            where.append("role=?")
+            args.append(role)
+        if active_only:
+            where.append("active=1")
+        if where:
+            sql += " WHERE " + " AND ".join(where)
+        sql += " ORDER BY id DESC LIMIT 500"
+        cur.execute(sql, args)
+        return [dict(r) for r in cur.fetchall()]

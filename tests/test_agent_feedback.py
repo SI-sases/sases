@@ -56,3 +56,15 @@ def test_eval_gate_and_canary(tmp_path, monkeypatch):
     eval_service.record(d["id"],9,1,"ok")
     assert prompt_registry.canary(d["id"]) is True
     assert prompt_registry.active_or_canary("log_analyst")["content"]=="new prompt"
+
+
+def test_eval_cases_crud(tmp_path, monkeypatch):
+    from core.services import eval_service
+    c=sqlite3.connect(str(tmp_path / "c.db")); c.executescript("""
+    CREATE TABLE eval_cases(id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT, input TEXT, expected TEXT,
+      acceptance TEXT, active INTEGER DEFAULT 1, created_at TEXT);
+    """); c.commit(); c.close()
+    monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "c.db"))
+    cid=eval_service.create_case("log_analyst","log","line 4","must contain")
+    rows=eval_service.list_cases("log_analyst")
+    assert rows[0]["id"]==cid and rows[0]["expected"]=="line 4"
