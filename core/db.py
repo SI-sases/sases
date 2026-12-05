@@ -253,6 +253,16 @@ def init_db():
         """)
         cur.execute("CREATE INDEX IF NOT EXISTS idx_prompt_role ON prompt_versions(role,status)")
 
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS eval_runs(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                prompt_version_id INTEGER,
+                passed INTEGER,
+                failed INTEGER,
+                details TEXT,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP)
+        """)
+
         # ========== 消息表 ==========
         cur.execute("""
             CREATE TABLE IF NOT EXISTS messages (

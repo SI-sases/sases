@@ -38,3 +38,21 @@ def test_prompt_registry_draft_activate(tmp_path, monkeypatch):
     assert d["status"]=="draft"
     assert prompt_registry.activate(d["id"])
     assert prompt_registry.active("log_analyst")["content"]=="new prompt"
+
+
+def test_eval_gate_and_canary(tmp_path, monkeypatch):
+    from core.services import prompt_registry, eval_service
+    c=sqlite3.connect(str(tmp_path / "e.db"))
+    c.executescript("""
+    CREATE TABLE prompt_versions(id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT, version INTEGER, content TEXT,
+      reason TEXT, status TEXT, created_at TEXT);
+    CREATE TABLE eval_runs(id INTEGER PRIMARY KEY AUTOINCREMENT, prompt_version_id INTEGER, passed INTEGER,
+      failed INTEGER, details TEXT, created_at TEXT);
+    """)
+    c.commit(); c.close()
+    monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "e.db"))
+    d=prompt_registry.create_draft("log_analyst","new prompt","test")
+    assert prompt_registry.canary(d["id"]) is False
+    eval_service.record(d["id"],9,1,"ok")
+    assert prompt_registry.canary(d["id"]) is True
+    assert prompt_registry.active_or_canary("log_analyst")["content"]=="new prompt"

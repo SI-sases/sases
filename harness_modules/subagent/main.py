@@ -36,7 +36,7 @@ def _role_spec(role):
         return None
     try:
         from core.services import prompt_registry
-        active = prompt_registry.active(key)
+        active = prompt_registry.active_or_canary(key)
         if active and active.get("content"):
             spec = dict(spec)
             spec["prompt"] = active["content"]
