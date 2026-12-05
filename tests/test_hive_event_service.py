@@ -93,3 +93,16 @@ def test_hive_alert_record(tmp_path, monkeypatch):
     from core.services import hive_alert_service
     assert hive_alert_service.record("test", {"x": 1})["ok"]
     assert hive_alert_service.list_alerts()[0]["payload_json"]
+
+
+def test_dispatch_respects_batch_limit(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "hive11.db"))
+    for i in range(51):
+        hive_event_service.enqueue({"event_id": f"b{i}", "idempotency_key": f"bk{i}", "aggregate_type": "credit"})
+    seen = []
+    first = hive_event_service.dispatch_once(peers=["mock://peer"], poster=lambda p, x: seen.append(x["event_id"]) or True, limit=50)
+    assert first["sent"] == 50
+    assert len(hive_event_service.pending()) == 1
+    second = hive_event_service.dispatch_once(peers=["mock://peer"], poster=lambda p, x: seen.append(x["event_id"]) or True, limit=50)
+    assert second["sent"] == 1
+    assert len(seen) == 51
