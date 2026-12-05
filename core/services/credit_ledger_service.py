@@ -41,15 +41,11 @@ def _account(cur, key: str, asset_type: str = "credits"):
     return float(cur.fetchone()["balance"] or 0)
 
 
-def post_transfer(from_account: str, to_account: str, amount: float,
-                  business_type: str, business_id: str = "",
-                  idempotency_key: str = "", asset_type: str = "credits",
-                  detail: str = "") -> dict:
-    """Move value between accounts exactly once.
-
-    Returns {ok, duplicate, transaction_id, balances}. Raises ValueError for
-    invalid amounts or insufficient funds.
-    """
+def post_transfer_cur(cur, from_account: str, to_account: str, amount: float,
+                      business_type: str, business_id: str = "",
+                      idempotency_key: str = "", asset_type: str = "credits",
+                      detail: str = "") -> dict:
+    """Post a transfer using the caller's transaction cursor."""
     amount = float(amount)
     if amount <= 0:
         raise ValueError("amount must be positive")
@@ -58,28 +54,35 @@ def post_transfer(from_account: str, to_account: str, amount: float,
     key = idempotency_key or ("auto:" + uuid.uuid4().hex)
     txid = "tx_" + uuid.uuid4().hex
     now = datetime.now().isoformat()
-    with db_cursor(commit=True) as cur:
-        _ensure(cur)
-        cur.execute("SELECT transaction_id FROM credit_ledger WHERE idempotency_key=?", (key,))
-        row = cur.fetchone()
-        if row:
-            return {"ok": True, "duplicate": True, "transaction_id": row["transaction_id"]}
-        from_bal = _account(cur, from_account, asset_type)
-        to_bal = _account(cur, to_account, asset_type)
-        system_source = from_account.startswith("mint:") or from_account.startswith("external:")
-        if not system_source and from_bal + 1e-9 < amount:
-            raise ValueError("insufficient funds")
-        cur.execute("UPDATE credit_accounts SET balance=?,updated_at=? WHERE account=?",
-                    (from_bal - amount, now, from_account))
-        cur.execute("UPDATE credit_accounts SET balance=?,updated_at=? WHERE account=?",
-                    (to_bal + amount, now, to_account))
-        cur.execute("""INSERT INTO credit_ledger(transaction_id,idempotency_key,business_type,business_id,
-            from_account,to_account,amount,asset_type,detail,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)""",
-                    (txid, key, business_type, business_id, from_account, to_account,
-                     amount, asset_type, detail[:1000], now))
+    _ensure(cur)
+    cur.execute("SELECT transaction_id FROM credit_ledger WHERE idempotency_key=?", (key,))
+    row = cur.fetchone()
+    if row:
+        return {"ok": True, "duplicate": True, "transaction_id": row["transaction_id"]}
+    from_bal = _account(cur, from_account, asset_type)
+    to_bal = _account(cur, to_account, asset_type)
+    system_source = from_account.startswith("mint:") or from_account.startswith("external:")
+    if not system_source and from_bal + 1e-9 < amount:
+        raise ValueError("insufficient funds")
+    cur.execute("UPDATE credit_accounts SET balance=?,updated_at=? WHERE account=?",
+                (from_bal - amount, now, from_account))
+    cur.execute("UPDATE credit_accounts SET balance=?,updated_at=? WHERE account=?",
+                (to_bal + amount, now, to_account))
+    cur.execute("""INSERT INTO credit_ledger(transaction_id,idempotency_key,business_type,business_id,
+        from_account,to_account,amount,asset_type,detail,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                (txid, key, business_type, business_id, from_account, to_account,
+                 amount, asset_type, detail[:1000], now))
     return {"ok": True, "duplicate": False, "transaction_id": txid,
             "from_balance": from_bal - amount, "to_balance": to_bal + amount}
 
+
+def post_transfer(from_account: str, to_account: str, amount: float,
+                  business_type: str, business_id: str = "",
+                  idempotency_key: str = "", asset_type: str = "credits",
+                  detail: str = "") -> dict:
+    with db_cursor(commit=True) as cur:
+        return post_transfer_cur(cur, from_account, to_account, amount, business_type,
+                                 business_id, idempotency_key, asset_type, detail)
 
 def get_balance(account: str, asset_type: str = "credits") -> float:
     with db_cursor() as cur:
@@ -119,3 +122,24 @@ def refund(escrow_account: str, to_account: str, amount: float,
     """Return escrowed funds to the payer exactly once."""
     return post_transfer(escrow_account, to_account, amount, business_type,
                          business_id, idempotency_key, asset_type, "refund")
+
+
+def hold_cur(cur, owner_account: str, escrow_account: str, amount: float,
+             business_type: str, business_id: str, idempotency_key: str = "",
+             asset_type: str = "credits") -> dict:
+    return post_transfer_cur(cur, owner_account, escrow_account, amount, business_type,
+                             business_id, idempotency_key, asset_type, "hold")
+
+
+def settle_cur(cur, escrow_account: str, to_account: str, amount: float,
+               business_type: str, business_id: str, idempotency_key: str = "",
+               asset_type: str = "credits") -> dict:
+    return post_transfer_cur(cur, escrow_account, to_account, amount, business_type,
+                             business_id, idempotency_key, asset_type, "settle")
+
+
+def refund_cur(cur, escrow_account: str, to_account: str, amount: float,
+               business_type: str, business_id: str, idempotency_key: str = "",
+               asset_type: str = "credits") -> dict:
+    return post_transfer_cur(cur, escrow_account, to_account, amount, business_type,
+                             business_id, idempotency_key, asset_type, "refund")

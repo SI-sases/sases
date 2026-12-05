@@ -42,3 +42,11 @@ def test_refund_returns_escrow(tmp_path, monkeypatch):
     ledger.refund("escrow:task:5", "user:5", 50, "task", "5", "task:5:refund")
     assert ledger.get_balance("user:5") == 50
     assert ledger.get_balance("escrow:task:5") == 0
+
+def test_cursor_api_uses_caller_transaction(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "ledger.db"))
+    ledger.post_transfer("mint:credits", "user:6", 20, "genesis", "6", "genesis:user:6")
+    with db.db_cursor(commit=True) as cur:
+        ledger.hold_cur(cur, "user:6", "escrow:task:6", 20, "task", "6", "task:6:hold")
+    assert ledger.get_balance("user:6") == 0
+    assert ledger.get_balance("escrow:task:6") == 20
