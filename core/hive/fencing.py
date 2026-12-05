@@ -62,3 +62,15 @@ def step_down(node_id: str) -> dict:
         cur.execute("UPDATE cluster_meta SET leader_id='',lease_until='',updated_at=? WHERE id=1 AND leader_id=?",
                     (datetime.now().isoformat(), str(node_id)))
     return {"ok": True}
+
+
+def apply_state(node_id: str, epoch: int, lease_until: str) -> dict:
+    now = datetime.now().isoformat()
+    with db_cursor(commit=True) as cur:
+        _ensure(cur)
+        cur.execute("""INSERT INTO cluster_meta(id,epoch,leader_id,lease_until,updated_at)
+                       VALUES(1,?,?,?,?)
+                       ON CONFLICT(id) DO UPDATE SET epoch=excluded.epoch,leader_id=excluded.leader_id,
+                       lease_until=excluded.lease_until,updated_at=excluded.updated_at""",
+                    (int(epoch), str(node_id), str(lease_until), now))
+    return state()

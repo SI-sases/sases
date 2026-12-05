@@ -816,7 +816,7 @@ def create_app() -> FastAPI:
         if request.method in ("POST", "PUT", "PATCH", "DELETE") and not path.startswith("/hive/"):
             try:
                 from core.hive import fencing
-                from core.hive.config import NODE_ID as _fence_node
+                from core.config import HIVE_NODE_ID as _fence_node
                 _fs = fencing.state()
                 if _fs.get("active") and _fs.get("leader_id") != _fence_node:
                     return _log_result(JSONResponse(

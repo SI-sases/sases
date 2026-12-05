@@ -277,18 +277,47 @@ def hive_fence():
     return fencing.state()
 
 
+@router.post("/fence/sync")
+def hive_fence_sync(body: dict, authorization: str = Header("")):
+    from ..hive.config import HIVE_TOKEN as _hive_token
+    if _hive_token and authorization != f"Bearer {_hive_token}":
+        return {"ok": False, "error": "invalid hive token"}
+    from ..hive import fencing
+    return fencing.apply_state(str(body.get("leader_id") or ""), int(body.get("epoch") or 0),
+                               str(body.get("lease_until") or ""))
+
+
 @router.post("/fence/acquire")
 def hive_fence_acquire(body: dict):
     from ..hive import fencing
     from .. import config
-    return fencing.acquire(config.HIVE_NODE_ID, int(body.get("ttl_seconds") or 30))
+    from ..hive.config import HIVE_TOKEN as _hive_token
+    res = fencing.acquire(config.HIVE_NODE_ID, int(body.get("ttl_seconds") or 30))
+    if res.get("ok"):
+        import httpx
+        for peer in (config.HIVE_PEERS or []):
+            try:
+                httpx.post(peer.rstrip("/") + "/hive/fence/sync", json=res,
+                           headers={"Authorization": "Bearer " + _hive_token}, timeout=3, trust_env=False)
+            except Exception:
+                pass
+    return res
 
 
 @router.post("/fence/step-down")
 def hive_fence_step_down():
     from ..hive import fencing
     from .. import config
-    return fencing.step_down(config.HIVE_NODE_ID)
+    from ..hive.config import HIVE_TOKEN as _hive_token
+    res = fencing.step_down(config.HIVE_NODE_ID)
+    import httpx
+    for peer in (config.HIVE_PEERS or []):
+        try:
+            httpx.post(peer.rstrip("/") + "/hive/fence/sync", json={"leader_id": "", "epoch": 0, "lease_until": ""},
+                       headers={"Authorization": "Bearer " + _hive_token}, timeout=3, trust_env=False)
+        except Exception:
+            pass
+    return res
 
 
 @router.get("/resolve")
