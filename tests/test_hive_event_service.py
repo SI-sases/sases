@@ -26,3 +26,18 @@ def test_hive_outbox_is_idempotent(tmp_path, monkeypatch):
     assert first["ok"] and not first["duplicate"]
     assert second["duplicate"]
     assert len(hive_event_service.pending()) == 1
+
+def test_hive_dispatch_marks_sent(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "hive4.db"))
+    hive_event_service.enqueue({"event_id": "d1", "idempotency_key": "dk1", "aggregate_type": "credit", "payload": {"x": 1}})
+    result = hive_event_service.dispatch_once(peers=["mock://peer"], poster=lambda peer, payload: True)
+    assert result["sent"] == 1
+    assert hive_event_service.pending() == []
+
+
+def test_hive_dispatch_dead_letters_after_retries(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "hive5.db"))
+    hive_event_service.enqueue({"event_id": "d2", "idempotency_key": "dk2", "aggregate_type": "credit"})
+    for _ in range(5):
+        hive_event_service.dispatch_once(peers=["mock://peer"], poster=lambda peer, payload: False)
+    assert hive_event_service.pending() == []

@@ -17,6 +17,12 @@ def _ensure(cur):
         sent_at TEXT,
         attempts INTEGER NOT NULL DEFAULT 0,
         last_error TEXT)""")
+    cur.execute("""CREATE TABLE IF NOT EXISTS hive_dead_letters (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        event_id TEXT NOT NULL UNIQUE,
+        payload_json TEXT NOT NULL,
+        error TEXT,
+        created_at TEXT NOT NULL)""")
     cur.execute("""CREATE TABLE IF NOT EXISTS hive_events (
         event_id TEXT PRIMARY KEY,
         origin_node TEXT NOT NULL DEFAULT '',
@@ -92,3 +98,58 @@ def mark_sent(outbox_id: int, error: str = "") -> None:
         else:
             cur.execute("UPDATE hive_outbox SET sent_at=?,attempts=attempts+1,last_error=NULL WHERE id=?",
                         (datetime.now().isoformat(), int(outbox_id)))
+
+
+def _post_event(peer: str, payload: dict) -> bool:
+    import urllib.request
+    req = urllib.request.Request(peer.rstrip("/") + "/hive/sync/event",
+                                 data=json.dumps(payload, ensure_ascii=False).encode(),
+                                 method="POST",
+                                 headers={"Content-Type": "application/json"})
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    with opener.open(req, timeout=8) as resp:
+        return 200 <= resp.status < 300
+
+
+def dispatch_once(peers=None, poster=None, limit: int = 50) -> dict:
+    """Send pending outbox events to peers; retry with attempts, then dead-letter."""
+    if peers is None:
+        from .. import config
+        peers = list(config.HIVE_PEERS or [])
+    poster = poster or _post_event
+    sent = 0
+    errors = 0
+    with db_cursor() as cur:
+        _ensure(cur)
+        cur.execute("SELECT * FROM hive_outbox WHERE sent_at IS NULL ORDER BY id ASC LIMIT ?", (int(limit),))
+        rows = cur.fetchall()
+    for row in rows:
+        payload = json.loads(row["payload_json"] or "{}")
+        ok = True
+        err = ""
+        for peer in peers:
+            try:
+                if not poster(peer, payload):
+                    ok = False
+                    err = "peer returned failure"
+                    break
+            except Exception as exc:
+                ok = False
+                err = f"{type(exc).__name__}: {exc}"
+                break
+        if ok:
+            mark_sent(int(row["id"]))
+            sent += 1
+        else:
+            errors += 1
+            attempts = int(row["attempts"] or 0) + 1
+            if attempts >= 5:
+                with db_cursor(commit=True) as cur:
+                    _ensure(cur)
+                    cur.execute("INSERT OR IGNORE INTO hive_dead_letters(event_id,payload_json,error,created_at) VALUES(?,?,?,?)",
+                                (row["event_id"], row["payload_json"], err[:500], datetime.now().isoformat()))
+                    cur.execute("UPDATE hive_outbox SET attempts=?,sent_at=?,last_error=? WHERE id=?",
+                                (attempts, datetime.now().isoformat(), err[:500], int(row["id"])))
+            else:
+                mark_sent(int(row["id"]), err)
+    return {"sent": sent, "errors": errors, "peers": len(peers)}
