@@ -5,10 +5,50 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 
+
+
+def _format_context(refs):
+    """Build a bounded child prompt context from file/text refs."""
+    import os
+    out = []
+    for ref in (refs or [])[:8]:
+        if not isinstance(ref, dict):
+            continue
+        typ = str(ref.get("type") or "")
+        if typ == "text":
+            out.append(str(ref.get("content") or "")[:20000])
+            continue
+        if typ == "file":
+            path = os.path.abspath(str(ref.get("path") or ""))
+            low = path.lower()
+            if not path or any(x in low for x in (".env", "users.db", "secret_key", "api_key")) or low.endswith((".key", ".pem", ".db")):
+                out.append("[file skipped: " + path + "]")
+                continue
+            try:
+                with open(path, "r", encoding="utf-8", errors="replace") as fh:
+                    lines = fh.readlines()
+                spec = str(ref.get("lines") or "").strip()
+                if spec and "-" in spec:
+                    a, b = spec.split("-", 1)
+                    start, end = int(a), int(b)
+                    selected = lines[max(0, start - 1):max(0, end)]
+                else:
+                    selected = lines
+                text = "".join(selected)
+                limit = min(int(ref.get("max_bytes") or 200000), 2000000)
+                out.append("FILE " + path + "\n" + text[:limit])
+            except Exception as exc:
+                out.append("[file error: " + path + ": " + str(exc) + "]")
+    return "\n\n".join(out)[:400000]
+
+
 def run(params):
     goal = str((params or {}).get("goal") or "").strip()
     if not goal:
         return {"success": False, "error": "goal 不能为空"}
+    _ctx = _format_context((params or {}).get("context_refs") or [])
+    if _ctx:
+        goal = goal + "\n\n[CONTEXT]\n" + _ctx
     from core.services.run_context import get_current
     from core.services.capacity_service import acquire_subagent_slot, release_subagent_slot
     ctx = get_current()
@@ -35,7 +75,7 @@ def run(params):
         loop = asyncio.run(agent_loop.run(
             ctx["user_id"], cid, goal, max_steps=min(int((params or {}).get("max_steps") or 4), 6),
             run_id=rid, mode="fast",
-            allowed_tool_ids=["file_read", "grep_code", "dir_tree"],
+            allowed_tool_ids=[x for x in ((params or {}).get("tools") or ["file_read", "grep_code", "dir_tree"]) if x in ("file_read", "grep_code", "dir_tree")],
             agent_id=agent_id,
         ))
         with db_cursor(commit=True) as cur:
