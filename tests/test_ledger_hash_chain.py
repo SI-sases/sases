@@ -65,3 +65,14 @@ def test_sync_cursor_and_snapshot(tmp_path, monkeypatch):
     assert led.get_sync_cursor('peer-a')==1
     from core.hive import api
     assert api.hive_ledger_snapshot()['seq']==1
+
+
+def test_apply_credit_events_append_only(tmp_path, monkeypatch):
+    path=str(tmp_path/'e.db'); _setup(path); monkeypatch.setattr(db,'DB_PATH',path)
+    led.post_transfer('mint:test','user:1',10,'grant','1','k1')
+    c=sqlite3.connect(path); row=c.execute("SELECT hash,seq FROM credit_ledger").fetchone(); c.close()
+    event={"transaction_id":"t2","idempotency_key":"k2","business_type":"grant","from_account":"mint:test",
+           "to_account":"user:1","amount":2,"seq":2,"prev_hash":row[0],"hash":"h2"}
+    from core.ledger import sync
+    assert sync.apply_credit_events([event])==1
+    assert sync.apply_credit_events([event])==0
