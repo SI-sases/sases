@@ -298,26 +298,26 @@ def send_group_message(group_id: int, sender_id: int, content: str, sender_agent
                 _sender_sases_id = _ru['sases_id']
             cur.execute("INSERT INTO group_messages (group_id, sender_id, content, global_msg_id, origin_node, msg_type, attachments) VALUES (?, ?, ?, ?, ?, ?, ?)", (group_id, sender_id, content, _global_msg_id, _cfg.HIVE_NODE_ID if _global_msg_id else None, 'standard', None))
 
-    if _global_msg_id and _global_gid and _cfg.HIVE_PEERS:
-        try:
-            from . import hive_event_service as _hive_events
-            _payload = {
-                'global_group_id': _global_gid,
-                'global_msg_id': _global_msg_id,
-                'sender_sases_id': _sender_sases_id,
-                'sender_agent_id': sender_agent_id,
-                'content': content,
-                'origin_node': _cfg.HIVE_NODE_ID,
-            }
-            _hive_events.enqueue({'event_id': 'group_message:' + str(_global_msg_id),
-                                  'idempotency_key': 'group_message:' + str(_global_msg_id),
-                                  'origin_node': _cfg.HIVE_NODE_ID,
-                                  'aggregate_type': 'group_message',
-                                  'aggregate_id': str(_global_msg_id),
-                                  'sequence': 0,
-                                  'payload': _payload})
-        except Exception as _e:
-            print('[group] msg enqueue error: ' + str(_e))
+        if _global_msg_id and _global_gid and _cfg.HIVE_PEERS:
+            try:
+                from . import hive_event_service as _hive_events
+                _payload = {
+                    'global_group_id': _global_gid,
+                    'global_msg_id': _global_msg_id,
+                    'sender_sases_id': _sender_sases_id,
+                    'sender_agent_id': sender_agent_id,
+                    'content': content,
+                    'origin_node': _cfg.HIVE_NODE_ID,
+                }
+                _hive_events.enqueue_cur(cur, {'event_id': 'group_message:' + str(_global_msg_id),
+                                      'idempotency_key': 'group_message:' + str(_global_msg_id),
+                                      'origin_node': _cfg.HIVE_NODE_ID,
+                                      'aggregate_type': 'group_message',
+                                      'aggregate_id': str(_global_msg_id),
+                                      'sequence': 0,
+                                      'payload': _payload})
+            except Exception as _e:
+                print('[group] msg enqueue error: ' + str(_e))
     return True, "发送成功"
 
 

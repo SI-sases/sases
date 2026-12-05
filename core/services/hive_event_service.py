@@ -103,22 +103,27 @@ def get_event(event_id: str) -> dict | None:
         return dict(row) if row else None
 
 
-def enqueue(event: dict) -> dict:
-    """Put an event in the outbox, idempotently, for a future dispatcher."""
+def enqueue_cur(cur, event: dict) -> dict:
+    """Enqueue using an existing transaction cursor."""
     event_id = str(event.get("event_id") or "").strip()
     key = str(event.get("idempotency_key") or event_id).strip()
     if not event_id or not key:
         return {"ok": False, "error": "missing event_id/idempotency_key"}
     now = datetime.now().isoformat()
+    _ensure(cur)
+    cur.execute("SELECT id FROM hive_outbox WHERE event_id=? OR idempotency_key=?", (event_id, key))
+    row = cur.fetchone()
+    if row:
+        return {"ok": True, "duplicate": True, "outbox_id": row["id"]}
+    cur.execute("""INSERT INTO hive_outbox(event_id,idempotency_key,payload_json,created_at)
+                   VALUES(?,?,?,?)""", (event_id, key, json.dumps(event, ensure_ascii=False), now))
+    return {"ok": True, "duplicate": False, "outbox_id": cur.lastrowid}
+
+
+def enqueue(event: dict) -> dict:
+    """Put an event in the outbox, idempotently, for a future dispatcher."""
     with db_cursor(commit=True) as cur:
-        _ensure(cur)
-        cur.execute("SELECT id FROM hive_outbox WHERE event_id=? OR idempotency_key=?", (event_id, key))
-        row = cur.fetchone()
-        if row:
-            return {"ok": True, "duplicate": True, "outbox_id": row["id"]}
-        cur.execute("""INSERT INTO hive_outbox(event_id,idempotency_key,payload_json,created_at)
-                       VALUES(?,?,?,?)""", (event_id, key, json.dumps(event, ensure_ascii=False), now))
-        return {"ok": True, "duplicate": False, "outbox_id": cur.lastrowid}
+        return enqueue_cur(cur, event)
 
 
 def pending(limit: int = 50) -> list[dict]:
