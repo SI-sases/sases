@@ -16,6 +16,14 @@ from core.db import db_cursor
 from core.services import credit_ledger_service, hive_event_service
 
 
+def _peer_version(peer: str):
+    import urllib.request, json
+    req = urllib.request.Request(peer.rstrip("/") + "/version", headers={"Accept": "application/json"})
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    with opener.open(req, timeout=5) as resp:
+        return json.loads(resp.read().decode() or "{}")
+
+
 def _peer_summary(peer: str):
     req = urllib.request.Request(peer.rstrip("/") + "/hive/ledger/summary",
                                  headers={"Accept": "application/json"})
@@ -41,7 +49,10 @@ def main() -> int:
             diff = {k: {"local": local.get(k, 0), "remote": remote.get(k, 0)}
                     for k in keys
                     if abs(float(local.get(k, 0)) - float(remote.get(k, 0))) > 1e-6}
-            peers.append({"peer": peer, "ok": not diff, "diff": diff})
+            ver = _peer_version(peer)
+            peers.append({"peer": peer, "ok": not diff, "diff": diff,
+                          "schema_version": ver.get("schema_version"),
+                          "commit": ver.get("commit")})
         except Exception as exc:
             peers.append({"peer": peer, "ok": False, "error": f"{type(exc).__name__}: {exc}"})
     snapshot = {"at": datetime.now().isoformat(), "node": config.HIVE_NODE_ID,
@@ -52,7 +63,8 @@ def main() -> int:
     log.parent.mkdir(parents=True, exist_ok=True)
     with log.open("a", encoding="utf-8") as f:
         f.write(line + "\n")
-    bad = stats.get("dead_letters", 0) > 0 or any(not p.get("ok") for p in peers)
+    schemas = {p.get("schema_version") for p in peers if p.get("schema_version") is not None}
+    bad = stats.get("dead_letters", 0) > 0 or any(not p.get("ok") for p in peers) or len(schemas) > 1
     if bad:
         hook = os.environ.get("SASES_HIVE_ALERT_WEBHOOK", "").strip()
         if hook:
