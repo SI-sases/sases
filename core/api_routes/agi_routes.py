@@ -52,7 +52,11 @@ def _main_agi_token() -> str:
     if token:
         return token
     path = Path(os.environ.get("SASES_AGI_TOKEN_FILE", str(Path("data") / "agi.token")))
-    return path.read_text(encoding="utf-8").strip() if path.exists() else ""
+    if path.exists():
+        return path.read_text(encoding="utf-8").strip()
+    # The fleet/provisioning token is installed under this name on the HZ host.
+    fallback = Path("data") / "agi.fleet.token"
+    return fallback.read_text(encoding="utf-8").strip() if fallback.exists() else ""
 
 
 def _main_request(method: str, path: str, body: dict | None = None) -> dict:

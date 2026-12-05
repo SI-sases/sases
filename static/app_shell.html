@@ -107,10 +107,12 @@ async function loadAgents(){
   var d=await api('/agents/list'); var a=d.agents||[];
   var dv=await api('/devices'); var ds=dv.devices||[];
   var fv=await api('/agents/friends'); var fs=fv.friends||[];
+  var sv={}; try{sv=await Promise.race([api('/agi/agents'),new Promise(function(res){setTimeout(function(){res({});},2000);})]);}catch(e){} var runs=(sv.agents||[]).filter(function(x){return ['active','queued','running','needs_approval'].indexOf(String(x.status))>=0;}).slice(-10);
   var devHtml='<div class="card"><h3 class="sec-head" data-target="dev-sec">我的设备 <span>▾</span></h3><div id="dev-sec">'+(ds.length?ds.map(function(x){return '<div class="dev-card" data-device="'+esc(x.device_id)+'" style="padding:8px 0;cursor:pointer">'+(x.device_type==='mobile'?'📱 ':'💻 ')+esc(x.name||x.device_id)+' <span style="color:#9ca3af">'+(x.online?'在线':'离线')+'</span></div>';}).join(''):'<p style="color:#9ca3af">暂无设备</p>')+'</div></div>';
   var agHtml='<div class="card"><h3 class="sec-head" data-target="ag-sec">我的智能体 <span>▾</span></h3><div id="ag-sec">'+(a.length?a.map(x=>'<div style="padding:8px 0"><b>'+esc(x.name||x.agent_id)+'</b><div style="color:#6b7280;font-size:12px">'+esc(x.description||x.provider||'')+'</div></div>').join(''):'<div class="empty">暂无智能体</div>')+'</div></div>';
   var frHtml='<div class="card"><h3 class="sec-head" data-target="fr-sec">好友智能体 <span>▾</span></h3><div id="fr-sec">'+(fs.length?fs.map(x=>'<div style="padding:8px 0"><b>'+esc(x.name||x.agent_id)+'</b><div style="color:#6b7280;font-size:12px">'+esc(x.description||'')+'</div></div>').join(''):'<div class="empty">暂无好友智能体</div>')+'</div></div>';
-  box.innerHTML=devHtml+agHtml+frHtml;
+  var runHtml='<div class="card"><h3 class="sec-head" data-target="run-sec">子任务 <span>▾</span></h3><div id="run-sec">'+(runs.length?runs.map(function(x){return '<div style="padding:8px 0"><b>'+esc(x.name||x.agent_id)+'</b> <span style="color:#6b7280">'+esc(x.status)+'</span><div style="color:#6b7280;font-size:12px">'+esc(String(x.goal||'').slice(0,80))+'</div><button class="cancelRun" data-id="'+esc(x.agent_id)+'" style="background:#ef4444;padding:2px 6px;font-size:11px;margin-top:4px">取消</button></div>';}).join(''):'<div class="empty">暂无运行中的子任务</div>')+'</div></div>';
+  box.innerHTML=devHtml+agHtml+frHtml+runHtml;
   box.querySelectorAll('.dev-card').forEach(function(el){el.onclick=function(){location.href='/static/transfer.html';};});
   box.querySelectorAll('.sec-head').forEach(function(h){h.style.cursor='pointer';h.onclick=function(){var x=document.getElementById(h.dataset.target);if(!x)return;var show=x.style.display==='none';x.style.display=show?'':'none';h.querySelector('span').textContent=show?'▾':'▸';};});
  }catch(e){box.innerHTML='<div class="empty">加载失败</div>';}
