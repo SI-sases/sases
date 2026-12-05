@@ -19,7 +19,7 @@ const token=(sessionStorage.getItem('sases_token')||localStorage.getItem('sases_
 async function api(p,o){const r=await fetch(p,Object.assign({headers:{Authorization:'Bearer '+token}},o||{}));if(r.status===401){localStorage.clear();location.href='/static/login.html';}return r.json();}
 let gid=null;
 async function load(){try{const d=await api('/group/list');const a=d.groups||[];$('list').innerHTML=a.length?a.map(g=>'<div class="item" data-id="'+g.id+'" data-name="'+esc(g.name)+'"><div class="name">'+esc(g.name)+'</div><div class="small">'+g.member_count+' 人 · 未读 '+g.unread_count+'</div></div>').join(''):'<div class="empty">暂无群组</div>';$('list').querySelectorAll('.item').forEach(el=>el.onclick=()=>openG(el.dataset.id,el.dataset.name));}catch(e){$('list').innerHTML='<div class="empty">加载失败</div>';}}
-async function openG(id,name){gid=id;$('title').textContent=name;$('chat').classList.add('show');$('msgs').innerHTML='加载中...';try{const d=await api('/group/'+id+'/messages');paint(d.messages||[]);loadRedPackets();}catch(e){$('msgs').textContent='加载失败';}}
+async function openG(id,name){gid=id;$('title').textContent=name;$('chat').classList.add('show');$('msgs').innerHTML='加载中...';try{const d=await api('/group/'+id+'/messages');paint(d.messages||[]);loadRedPackets();try{const an=await api('/group/'+id+'/announcement');if(an.announcement){const b=$('annBox');b.style.display='block';b.textContent='公告：'+an.announcement;}}catch(e){}}catch(e){$('msgs').textContent='加载失败';}}
 function paint(a){$('msgs').innerHTML=a.map(m=>'<div class="msg '+(String(m.sender_id||'')===String(localStorage.getItem('sases_user_id')||'')?'me':'')+'">'+esc(m.content)+'</div>').join('');$('msgs').scrollTop=$('msgs').scrollHeight;}
 
 
