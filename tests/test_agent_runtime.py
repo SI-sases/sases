@@ -10,12 +10,15 @@ def _setup(tmp_path, monkeypatch):
     monkeypatch.setattr(db, "DB_PATH", path)
     conn = sqlite3.connect(path)
     conn.executescript("""
+    CREATE TABLE conversations(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, title TEXT,
+      hidden INTEGER DEFAULT 0, is_subagent INTEGER DEFAULT 0);
     CREATE TABLE supervisor_runs(
       id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, conversation_id INTEGER, supervisor_id TEXT,
       goal TEXT, status TEXT, current_round INTEGER, max_rounds INTEGER, credits_used INTEGER,
       history TEXT, created_at TEXT, finished_at TEXT, task_type TEXT, parent_run_id INTEGER,
       root_run_id INTEGER, role TEXT, depth INTEGER, result TEXT, cancel_requested INTEGER DEFAULT 0);
     """)
+    conn.execute("INSERT INTO conversations(id,user_id,title) VALUES(1,1,'root')")
     conn.commit(); conn.close()
     async def fake_run(user_id, conversation_id, goal, **kwargs):
         return {"run_id": kwargs.get("run_id"), "status": "completed", "loop": {"content": "ok"}}
@@ -65,3 +68,11 @@ def test_subagent_batch_tool_schema():
     from core.services import agent_loop
     schemas = agent_loop._tool_schemas(None, "strict")
     assert any(s.get("function", {}).get("name") == "subagent_batch" for s in schemas)
+
+
+def test_child_uses_hidden_conversation(tmp_path, monkeypatch):
+    _setup(tmp_path, monkeypatch)
+    root = __import__("asyncio").run(agent_runtime.start_root(1, 1, "root"))
+    child = __import__("asyncio").run(agent_runtime.start_child(root["run_id"], "child"))
+    row = agent_runtime.get(child["run_id"])
+    assert row["conversation_id"] != 1

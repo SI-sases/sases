@@ -61,7 +61,11 @@ async def start_child(parent_run_id, goal, tools=None, context_refs=None, budget
     if len(_children(parent_run_id)) >= MAX_CHILDREN:
         raise ValueError("max children exceeded")
     root_id = int(parent.get("root_run_id") or parent_run_id)
-    run_id = supervisor_service.create_run(int(parent["user_id"]), int(parent["conversation_id"]),
+    with db_cursor(commit=True) as _cc:
+        _cc.execute("INSERT INTO conversations(user_id,title,hidden,is_subagent) VALUES (?,?,1,1)",
+                    (int(parent["user_id"]), "子任务"))
+        child_conversation_id = _cc.lastrowid
+    run_id = supervisor_service.create_run(int(parent["user_id"]), int(child_conversation_id),
                                            str(parent.get("supervisor_id") or "sases_assistant"), str(goal),
                                            task_type="child", max_rounds=10)
     _update(run_id, parent_run_id=int(parent_run_id), root_run_id=root_id, role="child", depth=depth)
