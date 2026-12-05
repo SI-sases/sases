@@ -243,6 +243,22 @@ def hive_transfer_status(tx_id: str):
         return {"tx_id": str(tx_id), "applied": cur.fetchone() is not None}
 
 
+@router.post("/sync/group-dismiss")
+def sync_group_dismiss(body: dict):
+    from ..db import db_cursor
+    _gid = str(body.get("global_group_id") or "")
+    if not _gid:
+        return {"ok": False, "error": "missing global_group_id"}
+    with db_cursor(commit=True) as cur:
+        cur.execute("SELECT id FROM groups WHERE global_group_id=?", (_gid,))
+        g = cur.fetchone()
+        if g:
+            cur.execute("DELETE FROM group_messages WHERE group_id=?", (g["id"],))
+            cur.execute("DELETE FROM group_members WHERE group_id=?", (g["id"],))
+            cur.execute("DELETE FROM groups WHERE id=?", (g["id"],))
+    return {"ok": True, "dismissed": bool(g)}
+
+
 @router.get("/resolve")
 def hive_resolve(sases_id: str):
     from ..db import db_cursor
@@ -278,6 +294,8 @@ async def sync_event(body: dict):
         handler = sync_member(payload)
     elif kind == "group_member_remove":
         handler = sync_member_remove(payload)
+    elif kind == "group_dismiss":
+        handler = sync_group_dismiss(payload)
     elif kind == "friend_message":
         handler = sync_friend_message(payload)
     elif kind == "friend_request":

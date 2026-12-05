@@ -427,9 +427,19 @@ def dismiss_group(group_id: int, user_id: int = 0):
         if int(user_id or 0) != int(row["owner_id"] or 0):
             return {"ok": False, "error": "not owner"}
     with db_cursor(commit=True) as cur:
+        cur.execute("SELECT global_group_id FROM groups WHERE id=?", (group_id,))
+        _g = cur.fetchone()
+        _gg = _g['global_group_id'] if _g else None
         cur.execute("DELETE FROM group_messages WHERE group_id=?", (group_id,))
         cur.execute("DELETE FROM group_members WHERE group_id=?", (group_id,))
         cur.execute("DELETE FROM groups WHERE id=?", (group_id,))
+        if _gg:
+            from . import hive_event_service as _hive_events
+            from .. import config as _cfg
+            _hive_events.enqueue_cur(cur, {'event_id': 'group_dismiss:' + str(_gg),
+                'idempotency_key': 'group_dismiss:' + str(_gg), 'origin_node': _cfg.HIVE_NODE_ID,
+                'aggregate_type': 'group_dismiss', 'aggregate_id': str(_gg), 'sequence': 0,
+                'payload': {'global_group_id': _gg, 'origin_node': _cfg.HIVE_NODE_ID}})
     return {"ok": True}
 
 
