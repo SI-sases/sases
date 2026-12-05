@@ -13,3 +13,9 @@ def test_login_has_desktop_and_mobile_entries():
 def test_app_html_uses_built_bundle():
     text = (ROOT / "app.html").read_text(encoding="utf-8")
     assert "dist/app.min.js" in text
+
+
+def test_mobile_transfer_is_extracted():
+    shell = (ROOT / "app_shell.html").read_text(encoding="utf-8")
+    assert "mobile_transfer.js" in shell
+    assert (ROOT / "modules" / "mobile_transfer.js").exists()
