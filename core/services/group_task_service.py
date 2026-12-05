@@ -122,11 +122,19 @@ def submit_solution(task_id, user_id, agent_id, content, content_type='text'):
             return False, '每人只能提交 1 个方案'
     sub_id = _gen_sub_id()
     with db_cursor(commit=True) as cur:
+        cur.execute('SELECT global_group_id FROM groups WHERE id=?', (t['group_id'],))
+        _g = cur.fetchone()
+        gid = _g['global_group_id'] if _g else None
         cur.execute('INSERT INTO group_task_submissions (task_id, global_submission_id, submitted_by, agent_id, content, content_type) VALUES (?, ?, ?, ?, ?, ?)', (task_id, sub_id, user_id, agent_id, content, content_type))
         sid = cur.lastrowid
-    gid = _get_global_group_id(t['group_id'])
-    if gid:
-        _broadcast('/hive/sync/submission', {'global_group_id': gid, 'global_task_id': t['global_task_id'], 'global_submission_id': sub_id, 'content': content, 'content_type': content_type, 'origin_node': _cfg.HIVE_NODE_ID})
+        if gid:
+            from . import hive_event_service as _hive_events
+            _hive_events.enqueue_cur(cur, {'event_id': 'group_task_submission:' + str(sub_id),
+                'idempotency_key': 'group_task_submission:' + str(sub_id), 'origin_node': _cfg.HIVE_NODE_ID,
+                'aggregate_type': 'group_task_submission', 'aggregate_id': str(sub_id), 'sequence': 0,
+                'payload': {'global_group_id': gid, 'global_task_id': t['global_task_id'],
+                            'global_submission_id': sub_id, 'content': content,
+                            'content_type': content_type, 'origin_node': _cfg.HIVE_NODE_ID}})
     return True, {'submission_id': sid}
 
 
@@ -162,6 +170,16 @@ def select_winner(task_id, user_id, submission_id):
         cur.execute('UPDATE group_tasks SET status=?, selected_submission_id=? WHERE id=?', ('done', submission_id, task_id))
         cur.execute('INSERT INTO group_credit_log (group_id, user_id, amount, tx_type, detail) VALUES (?, ?, ?, ?, ?)', (t['group_id'], None, pool_gets, 'task_commission', 'task_' + str(task_id) + ' 5%'))
         cur.execute('INSERT INTO group_credit_log (group_id, user_id, amount, tx_type, detail) VALUES (?, ?, ?, ?, ?)', (t['group_id'], sub['submitted_by'], winner_gets, 'task_payout', 'task_' + str(task_id) + ' 95%'))
+        cur.execute('SELECT global_group_id FROM groups WHERE id=?', (t['group_id'],))
+        _g = cur.fetchone()
+        gid = _g['global_group_id'] if _g else None
+        if gid:
+            from . import hive_event_service as _hive_events
+            _hive_events.enqueue_cur(cur, {'event_id': 'group_task_result:' + str(t['global_task_id']),
+                'idempotency_key': 'group_task_result:' + str(t['global_task_id']), 'origin_node': _cfg.HIVE_NODE_ID,
+                'aggregate_type': 'group_task_result', 'aggregate_id': str(t['global_task_id']), 'sequence': 0,
+                'payload': {'global_group_id': gid, 'global_task_id': t['global_task_id'],
+                            'global_submission_id': sub['global_submission_id'], 'origin_node': _cfg.HIVE_NODE_ID}})
     try:
         import json as _json_k
         with db_cursor(commit=True) as _cur_k:
@@ -172,9 +190,6 @@ def select_winner(task_id, user_id, submission_id):
         print(f'[task] 方案已回流知识库 task={t["id"]}')
     except Exception as _e:
         print(f'[task] 知识库回流失败: {_e}')
-    gid = _get_global_group_id(t['group_id'])
-    if gid:
-        _broadcast('/hive/sync/task-result', {'global_group_id': gid, 'global_task_id': t['global_task_id'], 'global_submission_id': sub['global_submission_id'], 'origin_node': _cfg.HIVE_NODE_ID})
     return True, {'winner_gets': winner_gets, 'pool_gets': pool_gets}
 
 
