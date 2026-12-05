@@ -23,16 +23,22 @@ def _validate_path(file_path):
     if not file_path or not isinstance(file_path, str):
         raise ValueError("缺少 file_path")
     p = file_path.replace("\\", "/").strip()
-    if p.startswith("/") or (len(p) > 1 and p[1] == ":"):
-        raise ValueError(f"禁止绝对路径: {p}")
+    home = os.path.abspath(os.path.expanduser("~")).replace("\\", "/").rstrip("/").lower()
+    absolute = bool(p.startswith("/") or (len(p) > 1 and p[1] == ":"))
+    if absolute:
+        if not p.lower().startswith(home + "/"):
+            raise ValueError("只允许写入当前用户目录: " + p)
+        low = p.lower()
+        if any(x in low for x in (".ssh", "appdata", "windows", "program files", ".env", "users.db")):
+            raise ValueError("禁止写入敏感路径: " + p)
+        return p
     if ".." in p.split("/"):
-        raise ValueError(f"禁止路径穿越: {p}")
+        raise ValueError("禁止路径穿越: " + p)
     if not any(p.startswith(d) for d in ALLOWED_DIRS):
-        raise ValueError(f"只允许写入：{' / '.join(ALLOWED_DIRS)}，收到: {p}")
+        raise ValueError("只允许写入: " + " / ".join(ALLOWED_DIRS) + "，收到: " + p)
     if p in SELF_PROTECTED_FILES:
-        raise ValueError(f"禁止修改受保护文件: {p}")
+        raise ValueError("禁止修改受保护文件: " + p)
     return p
-
 
 def run(params):
     _content = params.get("content") or params.get("new_content") or params.get("text") or ""
@@ -47,13 +53,14 @@ def run(params):
     abs_path = os.path.abspath(safe_path)
 
     # P1: 先读后写 / 版本校验（新建文件放行）
-    try:
-        from core.services import fs_policy
-        _ok_fs, _code_fs, _msg_fs = fs_policy.check_modify(params.get("_run_id"), safe_path)
-        if not _ok_fs:
-            return {"success": False, "code": _code_fs, "error": _msg_fs}
-    except Exception as _e_fs:
-        print("[file_write] fs_policy 失败: " + str(_e_fs))
+    if not os.path.isabs(safe_path):
+        try:
+            from core.services import fs_policy
+            _ok_fs, _code_fs, _msg_fs = fs_policy.check_modify(params.get("_run_id"), safe_path)
+            if not _ok_fs:
+                return {"success": False, "code": _code_fs, "error": _msg_fs}
+        except Exception as _e_fs:
+            print("[file_write] fs_policy 失败: " + str(_e_fs))
 
     existed = os.path.exists(abs_path)
     old_length = 0
@@ -86,7 +93,7 @@ def run(params):
         "old_length": old_length,
         "new_length": len(content),
         "backup": backup_path,
-        "restart_required": safe_path.startswith("core/"),
+        "restart_required": (not os.path.isabs(safe_path)) and safe_path.startswith("core/"),
     }
 
     # 自动语法检查

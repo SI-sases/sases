@@ -32,3 +32,15 @@ def test_user_home_c_path_is_allowed():
     mod = _load("file_read")
     assert mod._safe_path(home + "/Desktop/manifest.json") == home + "/Desktop/manifest.json"
     assert mod._safe_path("C:/Windows/win.ini") is None
+
+
+def test_file_write_allows_user_home_only():
+    import os
+    home = os.path.abspath(os.path.expanduser("~")).replace("\\", "/")
+    mod = _load("file_write")
+    assert mod._validate_path(home + "/Desktop/x.txt") == home + "/Desktop/x.txt"
+    try:
+        mod._validate_path("C:/Windows/x.txt")
+        assert False
+    except ValueError:
+        pass

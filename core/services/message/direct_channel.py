@@ -22,7 +22,7 @@ LOG_KEEP_DAYS = 30
 _last_cleanup_date = None
 
 
-_WIN_ABS_RE = re.compile(r"([A-Za-z]:[\\/][^\n\r，。；;]*?)(?=这个路径|这个文件|文件|路径|里面|中|第|$)")
+_WIN_ABS_RE = re.compile(r"([A-Za-z]:[\\/][^\n\r，。；;]*?)(?=这个路径|这个文件|文件|路径|创建|新建|写入|保存|生成|里面|中|第|$)")
 
 
 def _extract_abs_path(content: str) -> str:
@@ -37,6 +37,16 @@ def _line_no(content: str):
     return int(m.group(1)) if m else None
 
 
+
+
+def _write_body(content: str):
+    for marker in ("内容如下", "内容：", "内容:"):
+        if marker in content:
+            body = content.split(marker, 1)[1]
+            return body.lstrip("\n\r :：")
+    return ""
+
+
 def local_path_intent(content: str):
     """Deterministically route a local absolute path read request."""
     path = _extract_abs_path(content)
@@ -46,6 +56,12 @@ def local_path_intent(content: str):
         _alt = path.replace("的", "/")
         if os.path.exists(_alt):
             path = _alt
+    _body = _write_body(content)
+    if _body and any(k in content for k in ("创建", "新建", "写入", "保存", "生成")):
+        if os.path.isdir(path):
+            return {"direct": True, "tool": "answer",
+                    "params": {"text": "目录已存在，但你没有给文件名。请补充完整文件路径，例如 " + path + "/cdk.sh"}}
+        return {"direct": True, "tool": "file_write", "params": {"file_path": path, "content": _body}}
     line = _line_no(content)
     if os.path.isdir(path):
         if line:
@@ -351,6 +367,8 @@ async def try_direct(content: str, user_id=None, conversation_id=None):
     _local = local_path_intent(content)
     if _local:
         print(f"[direct] local path -> {_local['tool']}")
+        if _local["tool"] == "answer":
+            return True, str(_local.get("params", {}).get("text") or "")
         result = await execute_direct(_local["tool"], _local["params"])
         return True, result
     if not _should_try_direct(content):
@@ -366,6 +384,8 @@ async def try_direct(content: str, user_id=None, conversation_id=None):
         return False, ""
     tool = dec["tool"]
     params = dec.get("params", {})
+    if tool == "answer":
+        return True, str(params.get("text") or "")
     print(f"[direct] 直达 {tool} params={params}")
     _start = time.time()
     result = await execute_direct(tool, params)

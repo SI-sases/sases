@@ -33,3 +33,20 @@ def test_try_direct_executes_local_intent(monkeypatch):
     ok, result = asyncio.run(dc.try_direct(PROMPT))
     assert ok and result == "line3"
     assert calls[0][0] == "file_read"
+
+
+def test_write_intent_requires_filename_for_directory():
+    import os
+    home = os.path.abspath(os.path.expanduser("~")).replace("\\", "/")
+    prompt = "帮我在" + home + "/Desktop/ZH创建一个文件内容如下\nhello"
+    intent = dc.local_path_intent(prompt)
+    assert intent["tool"] == "answer"
+
+
+def test_write_intent_for_file_returns_file_write():
+    import os
+    home = os.path.abspath(os.path.expanduser("~")).replace("\\", "/")
+    prompt = "帮我在" + home + "/Desktop/x.txt创建一个文件内容如下\nhello"
+    intent = dc.local_path_intent(prompt)
+    assert intent["tool"] == "file_write"
+    assert intent["params"]["content"].startswith("hello")
