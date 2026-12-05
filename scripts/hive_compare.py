@@ -22,14 +22,28 @@ def fetch(peer: str) -> dict:
         return json.loads(resp.read().decode() or "{}")
 
 
+def fetch_status(peer: str) -> dict:
+    req = urllib.request.Request(peer.rstrip("/") + "/hive/status", headers={"Accept": "application/json"})
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    with opener.open(req, timeout=8) as resp:
+        return json.loads(resp.read().decode() or "{}")
+
+
+def local_events() -> dict:
+    from core.services.hive_event_service import stats
+    return stats()
+
+
 def main() -> int:
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument("--peer", action="append", default=[])
+    parser.add_argument("--events", action="store_true")
     args = parser.parse_args()
     local = ledger_totals().get("totals", {})
     peers = args.peer or list(config.HIVE_PEERS or [])
     mismatches = []
+    event_report = []
     for peer in peers:
         try:
             remote = fetch(peer).get("totals", {})
@@ -41,7 +55,17 @@ def main() -> int:
                 for k in keys if abs(float(local.get(k, 0)) - float(remote.get(k, 0))) > 1e-6}
         if diff:
             mismatches.append({"peer": peer, "diff": diff})
-    print(json.dumps({"local": local, "mismatches": mismatches}, ensure_ascii=False))
+        if args.events:
+            try:
+                status = fetch_status(peer)
+                local_status = local_events()
+                event_report.append({"peer": peer, "event_status": {"local": local_status, "remote": status}})
+            except Exception as exc:
+                event_report.append({"peer": peer, "event_error": str(exc)})
+    out = {"local": local, "mismatches": mismatches}
+    if args.events:
+        out["events"] = event_report
+    print(json.dumps(out, ensure_ascii=False))
     return 1 if mismatches else 0
 
 
