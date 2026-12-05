@@ -112,9 +112,9 @@ async function loadAgents(){
  try{
   function _wt(p,ms){return Promise.race([p,new Promise(function(res){setTimeout(function(){res({});},ms);})]);}
   var _all=await Promise.all([
-    api('/agents/list').catch(function(){return {};}),
-    api('/devices').catch(function(){return {};}),
-    api('/agents/friends').catch(function(){return {};}),
+    _wt(api('/agents/list'),15000).catch(function(){return {};}),
+    _wt(api('/devices'),15000).catch(function(){return {};}),
+    _wt(api('/agents/friends'),15000).catch(function(){return {};}),
     _wt(api('/agi/agents'),2000).catch(function(){return {};}),
     _wt(api('/agi/worker/status'),1500).catch(function(){return {};}),
     _wt(api('/agi/background-tasks'),1500).catch(function(){return {};})
