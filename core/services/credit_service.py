@@ -116,3 +116,27 @@ def deduct_credits(user_id: int, amount: float, reason: str = "", detail: str = 
             cur.execute("INSERT INTO credit_pool (amount, source, created_at) VALUES (?, ?, ?)",
                         (pool_part, reason or "deduct", stamp))
     return True
+
+
+def transfer_local(sender_id: int, target_id: int, amount: float) -> dict:
+    """Transfer credits between two users on this node through the ledger."""
+    amount = float(amount)
+    if amount <= 0:
+        raise ValueError("amount must be positive")
+    if int(sender_id) == int(target_id):
+        raise ValueError("cannot transfer to yourself")
+    with db_cursor(commit=True) as cur:
+        _ledger.ensure_user_account_cur(cur, sender_id)
+        _ledger.ensure_user_account_cur(cur, target_id)
+        key = "transfer:" + str(sender_id) + ":" + str(target_id) + ":" + datetime.now().isoformat()
+        result = _ledger.post_transfer_cur(cur, "user:" + str(sender_id), "user:" + str(target_id),
+                                           amount, "transfer", str(target_id), key)
+        _ledger.sync_user_projection_cur(cur, sender_id)
+        _ledger.sync_user_projection_cur(cur, target_id)
+        cur.execute("""INSERT INTO contribution_log (user_id, action, event_type, points, detail, created_at)
+                       VALUES (?, '转账支出', 'transfer', ?, ?, ?)""",
+                    (sender_id, -amount, "to user:" + str(target_id), datetime.now().isoformat()))
+        cur.execute("""INSERT INTO contribution_log (user_id, action, event_type, points, detail, created_at)
+                       VALUES (?, '转账收入', 'transfer', ?, ?, ?)""",
+                    (target_id, amount, "from user:" + str(sender_id), datetime.now().isoformat()))
+    return result

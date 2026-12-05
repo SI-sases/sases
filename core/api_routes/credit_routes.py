@@ -13,6 +13,11 @@ router = APIRouter(prefix="/credits", tags=["credits"])
 security = HTTPBearer()
 
 
+class TransferRequest(BaseModel):
+    target_sases_id: str
+    amount: float
+
+
 class ExchangeRequest(BaseModel):
     credits: float
 
@@ -50,6 +55,20 @@ async def get_ledger(limit: int = 50, user_id: int = Depends(get_current_user)):
 async def reconcile_me(user_id: int = Depends(get_current_user)):
     drift = credit_ledger_service.reconcile_user(user_id)
     return {"ok": drift is None, "drift": drift}
+
+
+@router.post("/transfer")
+async def transfer_credits(body: TransferRequest, user_id: int = Depends(get_current_user)):
+    from ..db import db_cursor
+    with db_cursor() as cur:
+        cur.execute("SELECT id FROM users WHERE sases_id=?", (body.target_sases_id,))
+        row = cur.fetchone()
+    if not row:
+        raise HTTPException(status_code=400, detail="remote transfer not enabled")
+    try:
+        return credit_service.transfer_local(user_id, int(row["id"]), body.amount)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.get("/history")

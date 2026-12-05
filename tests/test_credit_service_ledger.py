@@ -38,3 +38,19 @@ def test_deduct_splits_pool_and_burn(tmp_path, monkeypatch):
     assert ledger.get_balance("user:1") == 80
     assert ledger.get_balance("platform:pool") == 10
     assert ledger.get_balance("platform:burn") == 10
+
+def test_local_transfer_uses_ledger(tmp_path, monkeypatch):
+    path = str(tmp_path / "transfer.db")
+    monkeypatch.setattr(db, "DB_PATH", path)
+    conn = sqlite3.connect(path)
+    conn.executescript("""
+    CREATE TABLE users(id INTEGER PRIMARY KEY, credits REAL DEFAULT 0);
+    CREATE TABLE contribution_log(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, action TEXT,
+      event_type TEXT, points REAL, detail TEXT, created_at TEXT);
+    """)
+    conn.execute("INSERT INTO users(id,credits) VALUES(1,100)")
+    conn.execute("INSERT INTO users(id,credits) VALUES(2,0)")
+    conn.commit(); conn.close()
+    credit_service.transfer_local(1, 2, 10)
+    assert ledger.get_balance("user:1") == 90
+    assert ledger.get_balance("user:2") == 10
