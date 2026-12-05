@@ -1,3 +1,4 @@
+import uuid
 # core/services/credit_service.py
 from ..db import db_cursor
 from . import credit_ledger_service as _ledger
@@ -33,10 +34,10 @@ def add_credit(user_id: int, amount: float, action: str = "手动调整", detail
         _ledger.ensure_user_account_cur(cur, user_id)
         if amount > 0:
             _ledger.post_transfer_cur(cur, "mint:credits", "user:" + str(user_id), amount,
-                                      "manual", "", "manual:" + str(user_id) + ":" + datetime.now().isoformat())
+                                      "manual", "", "manual:" + str(user_id) + ":" + uuid.uuid4().hex)
         elif amount < 0:
             _ledger.post_transfer_cur(cur, "user:" + str(user_id), "mint:credits", abs(amount),
-                                      "manual", "", "manual:" + str(user_id) + ":" + datetime.now().isoformat())
+                                      "manual", "", "manual:" + str(user_id) + ":" + uuid.uuid4().hex)
         _ledger.sync_user_projection_cur(cur, user_id)
         cur.execute("""
             INSERT INTO contribution_log (user_id, action, event_type, points, detail, created_at)
@@ -91,12 +92,27 @@ def get_pool_history(limit: int = 50):
 
 
 def deduct_credits(user_id: int, amount: float, reason: str = "", detail: str = ""):
-    """扣减积分，50% 存入积分库（v0.20）"""
-    _amt = abs(amount)
-    result = add_credit(user_id, -_amt, action=reason or "扣减", detail=detail, event_type="deduct")
-    if result and _amt > 0:
-        try:
-            _add_to_pool(_amt * 0.5, source=reason or "deduct")
-        except Exception as _pe:
-            print(f'[credit] 存入积分库失败: {_pe}')
-    return result
+    """扣减积分；50% 进入平台积分池，50% 销毁（v0.20）。"""
+    amt = abs(float(amount))
+    if amt <= 0:
+        return True
+    pool_part = round(amt * 0.5, 6)
+    burn_part = round(amt - pool_part, 6)
+    with db_cursor(commit=True) as cur:
+        _ledger.ensure_user_account_cur(cur, user_id)
+        stamp = datetime.now().isoformat()
+        if pool_part > 0:
+            _ledger.post_transfer_cur(cur, "user:" + str(user_id), "platform:pool", pool_part,
+                                      "deduct", "", "deduct:" + str(user_id) + ":" + uuid.uuid4().hex + ":pool")
+        if burn_part > 0:
+            _ledger.post_transfer_cur(cur, "user:" + str(user_id), "platform:burn", burn_part,
+                                      "deduct", "", "deduct:" + str(user_id) + ":" + uuid.uuid4().hex + ":burn")
+        _ledger.sync_user_projection_cur(cur, user_id)
+        cur.execute("""
+            INSERT INTO contribution_log (user_id, action, event_type, points, detail, created_at)
+            VALUES (?, ?, 'deduct', ?, ?, ?)
+        """, (user_id, reason or "扣减", -amt, detail, stamp))
+        if pool_part > 0:
+            cur.execute("INSERT INTO credit_pool (amount, source, created_at) VALUES (?, ?, ?)",
+                        (pool_part, reason or "deduct", stamp))
+    return True
