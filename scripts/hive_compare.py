@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import urllib.request
 from pathlib import Path
@@ -65,7 +66,19 @@ def main() -> int:
     out = {"local": local, "mismatches": mismatches}
     if args.events:
         out["events"] = event_report
-    print(json.dumps(out, ensure_ascii=False))
+    text = json.dumps(out, ensure_ascii=False)
+    print(text)
+    if mismatches:
+        hook = os.environ.get("SASES_HIVE_ALERT_WEBHOOK", "").strip()
+        if hook:
+            try:
+                import urllib.request
+                req = urllib.request.Request(hook, data=text.encode(), method="POST",
+                                             headers={"Content-Type": "application/json"})
+                opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                opener.open(req, timeout=8).read()
+            except Exception as exc:
+                print("[hive-compare] alert webhook failed: " + str(exc))
     return 1 if mismatches else 0
 
 
