@@ -14,6 +14,7 @@ ANCHOR_TABLES = [
 
 # 同步用：从节点镜像全量官方账本
 SYNC_TABLES = [
+    ("credit_accounts", ["account", "asset_type", "balance", "updated_at"]),
     ("credit_ledger",    ["id", "transaction_id", "idempotency_key", "business_type", "business_id",
                           "from_account", "to_account", "amount", "asset_type", "detail", "created_at",
                           "seq", "prev_hash", "hash"]),
@@ -37,7 +38,7 @@ def compute_ledger_hash():
         total = 0
         for table, cols in ANCHOR_TABLES:
             try:
-                cur.execute(f"SELECT {','.join(cols)} FROM {table} ORDER BY id")
+                cur.execute(f"SELECT {','.join(cols)} FROM {table} ORDER BY rowid")
                 rows = [tuple(r) for r in cur.fetchall()]
             except Exception:
                 rows = []
@@ -59,7 +60,7 @@ def get_full_ledger():
         snapshot = {}
         for table, cols in SYNC_TABLES:
             try:
-                cur.execute(f"SELECT {','.join(cols)} FROM {table} ORDER BY id")
+                cur.execute(f"SELECT {','.join(cols)} FROM {table} ORDER BY rowid")
                 rows = [tuple(r) for r in cur.fetchall()]
             except Exception:
                 rows = []

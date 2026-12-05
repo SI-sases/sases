@@ -847,3 +847,26 @@ async def sync_transfer(body: dict):
     except Exception as e:
         print("[sync_transfer] write msg error:", e)
     return {"status": "ok", "tx_id": _tx, "created": True}
+
+
+@router.get("/ledger/snapshot")
+def hive_ledger_snapshot():
+    from ..db import db_cursor
+    from ..ledger.ledger import get_full_ledger
+    with db_cursor() as cur:
+        cur.execute("SELECT COALESCE(MAX(seq),0) FROM credit_ledger")
+        seq = int(cur.fetchone()[0] or 0)
+    return {"node_id": config.HIVE_NODE_ID or "unknown", "seq": seq, "ledger": get_full_ledger()}
+
+
+@router.get("/ledger/events")
+def hive_ledger_events(after_seq: int = 0, limit: int = 500):
+    from ..db import db_cursor
+    limit = max(1, min(int(limit or 500), 2000))
+    with db_cursor() as cur:
+        cur.execute("SELECT id,transaction_id,idempotency_key,business_type,business_id,from_account,"
+                    "to_account,amount,asset_type,detail,created_at,seq,prev_hash,hash "
+                    "FROM credit_ledger WHERE seq > ? ORDER BY seq LIMIT ?", (int(after_seq), limit))
+        rows = [dict(r) for r in cur.fetchall()]
+    return {"node_id": config.HIVE_NODE_ID or "unknown", "events": rows,
+            "next_seq": (rows[-1]["seq"] if rows else int(after_seq))}
