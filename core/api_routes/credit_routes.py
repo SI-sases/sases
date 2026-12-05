@@ -91,6 +91,15 @@ async def transfer_credits(body: TransferRequest, request: Request, user_id: int
     return {"ok": True, "status": "pending", "tx_id": txid}
 
 
+@router.get("/transfer/{tx_id}")
+async def transfer_status(tx_id: str, user_id: int = Depends(get_current_user)):
+    from ..services import cross_node_transfer_service
+    tx = cross_node_transfer_service.get(tx_id)
+    if not tx or int(tx.get("sender_user_id") or 0) != int(user_id):
+        raise HTTPException(status_code=404, detail="transfer not found")
+    return tx
+
+
 @router.get("/history")
 async def get_history(limit: int = 50, user_id: int = Depends(get_current_user)):
     history = credit_service.get_history(user_id, limit)
