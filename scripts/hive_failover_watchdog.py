@@ -36,6 +36,15 @@ def main():
     if os.environ.get("SASES_FAILOVER_CONFIRM") != "YES":
         print("refusing: SASES_FAILOVER_CONFIRM != YES")
         return 3
+    # Quorum guard: if the third node still sees an active HZ lease, do not split-brain.
+    try:
+        third = httpx.get("http://10.0.0.3:8001/hive/fence", trust_env=False, timeout=5).json()
+        if third.get("active") and third.get("leader_id") == "hz-10.0.0.1":
+            print("refusing: third node still sees active HZ lease", third.get("lease_until"))
+            return 5
+    except Exception as exc:
+        print("refusing: third node quorum unavailable", exc)
+        return 5
     r = httpx.post(PEER + "/hive/fence/acquire", json={"ttl_seconds": 300}, trust_env=False, timeout=10)
     print("acquire", r.status_code, r.text[:300])
     return 0 if r.status_code == 200 else 4
