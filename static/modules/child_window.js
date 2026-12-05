@@ -377,9 +377,9 @@ function renderPanel() {
 export async function refreshChildWindow() {
   try {
     const [agents, tasks, approvals, local, overview, backlog] = await Promise.all([
-      getJSON('/agi/agents'),
-      getJSON('/agi/background-tasks'),
-      getJSON('/agi/approvals'),
+      getJSON('/agi/agents').catch(() => ({ agents: [] })),
+      getJSON('/agi/background-tasks').catch(() => ({ tasks: [] })),
+      getJSON('/agi/approvals').catch(() => ({ approvals: [] })),
       getJSON('/agi/local-worker/status').catch(() => ({ workers: [] })),
       getJSON('/agi/observability/agents').catch(() => ({ agents: [] })),
       getJSON('/agi/backlog').catch(() => ({ backlog: [] }))
