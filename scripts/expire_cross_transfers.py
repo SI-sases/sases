@@ -13,6 +13,10 @@ from core.services import cross_node_transfer_service as xt
 
 
 def main() -> int:
+    import os
+    if os.environ.get("SASES_CROSS_TRANSFER_AUTO_REFUND", "").lower() not in ("1", "true", "yes"):
+        print({"refunded": 0, "skipped": "auto refund disabled"})
+        return 0
     cutoff = (datetime.now() - timedelta(minutes=10)).isoformat()
     with db_cursor() as cur:
         cur.execute("SELECT tx_id FROM cross_node_transfers WHERE status='pending' AND created_at < ?", (cutoff,))
