@@ -31,3 +31,9 @@ def test_groups_page_is_extracted():
     page = (ROOT / "groups.html").read_text(encoding="utf-8")
     assert "mobile_groups.js" in page
     assert (ROOT / "modules" / "mobile_groups.js").exists()
+
+
+def test_mobile_conversations_are_extracted():
+    shell = (ROOT / "app_shell.html").read_text(encoding="utf-8")
+    assert "mobile_messages.js" in shell
+    assert (ROOT / "modules" / "mobile_messages.js").exists()
