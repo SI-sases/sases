@@ -104,6 +104,7 @@
           </button>
         </div>
         <div class="top-title" id="top-title">消息</div>
+        <button id="subtask-chip" class="param-pill" style="display:none;margin-left:8px;cursor:pointer;" title="查看子任务">子任务 <span id="subtask-count">0</span></button>
         <div class="top-actions" id="top-actions">
           <button id="top-search-btn" class="top-action-btn" aria-label="搜索">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="1.5" stroke-linecap="round">
@@ -341,6 +342,29 @@
   if (pill && !window.openCapabilityPanel) {
     pill.addEventListener('click', function (e) { e.stopPropagation(); openCapabilitySettings(); });
   }
+})();
+</script>
+
+<script>
+(function(){
+  function token(){ return localStorage.getItem('sases_token') || sessionStorage.getItem('sases_token') || ''; }
+  function refresh(){
+    var chip=document.getElementById('subtask-chip'), n=document.getElementById('subtask-count');
+    if(!chip||!n) return;
+    var cid=(window.chatState&&window.chatState.conversationId)||null;
+    if(!cid){ chip.style.display='none'; return; }
+    fetch('/agent-runtime/conversations/'+encodeURIComponent(cid)+'/children',{headers:{Authorization:'Bearer '+token()}})
+      .then(r=>r.ok?r.json():{children:[]}).then(d=>{
+        var c=(d.children||[]).length;
+        n.textContent=String(c);
+        chip.style.display=c?'inline-flex':'none';
+      }).catch(()=>{chip.style.display='none';});
+  }
+  window.addEventListener('load',function(){
+    var chip=document.getElementById('subtask-chip');
+    if(chip) chip.onclick=function(){ var m=document.getElementById('menu-child-window'); if(m)m.click(); };
+    refresh(); setInterval(refresh,5000);
+  });
 })();
 </script>
 </body>
