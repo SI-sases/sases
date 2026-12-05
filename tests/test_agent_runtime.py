@@ -1,0 +1,41 @@
+import sqlite3
+import pytest
+
+import core.db as db
+from core.services import agent_runtime
+
+
+def _setup(tmp_path, monkeypatch):
+    path = str(tmp_path / "agents.db")
+    monkeypatch.setattr(db, "DB_PATH", path)
+    conn = sqlite3.connect(path)
+    conn.executescript("""
+    CREATE TABLE supervisor_runs(
+      id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, conversation_id INTEGER, supervisor_id TEXT,
+      goal TEXT, status TEXT, current_round INTEGER, max_rounds INTEGER, credits_used INTEGER,
+      history TEXT, created_at TEXT, finished_at TEXT, task_type TEXT, parent_run_id INTEGER,
+      root_run_id INTEGER, role TEXT, depth INTEGER, result TEXT, cancel_requested INTEGER DEFAULT 0);
+    """)
+    conn.commit(); conn.close()
+    async def fake_run(user_id, conversation_id, goal, **kwargs):
+        return {"run_id": kwargs.get("run_id"), "status": "completed", "loop": {"content": "ok"}}
+    monkeypatch.setattr(agent_runtime.run_service, "run_once", fake_run)
+
+
+def test_start_root_and_child(tmp_path, monkeypatch):
+    _setup(tmp_path, monkeypatch)
+    root = __import__("asyncio").run(agent_runtime.start_root(1, 1, "root task"))
+    assert root["status"] == "completed"
+    assert agent_runtime.get(root["run_id"])["role"] == "root"
+    child = __import__("asyncio").run(agent_runtime.start_child(root["run_id"], "child task"))
+    assert child["depth"] == 1
+    assert agent_runtime.get(child["run_id"])["parent_run_id"] == root["run_id"]
+    assert agent_runtime.result(child["run_id"])["summary"] == "ok"
+
+
+def test_depth_limit(tmp_path, monkeypatch):
+    _setup(tmp_path, monkeypatch)
+    root = __import__("asyncio").run(agent_runtime.start_root(1, 1, "root"))
+    agent_runtime._update(root["run_id"], depth=3)
+    with pytest.raises(ValueError):
+        __import__("asyncio").run(agent_runtime.start_child(root["run_id"], "too deep"))
