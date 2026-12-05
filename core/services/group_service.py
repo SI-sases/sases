@@ -27,22 +27,14 @@ def create_group(name: str, owner_id: int):
             pass
         cur.execute("INSERT INTO group_members (group_id, user_id, role, origin_node, user_sases_id) VALUES (?, ?, 'owner', ?, ?)",
                     (group_id, owner_id, _origin_node, _owner_sases_id))
-    if _global_gid and _cfg.HIVE_MODE != 'off' and _cfg.HIVE_PEERS:
-        try:
-            import httpx as _httpx
-            _payload = {
-                'global_group_id': _global_gid,
-                'origin_node': _origin_node,
-                'name': name,
-                'owner_sases_id': _owner_sases_id,
-                'mode': 'normal',
-            }
+        if _global_gid and _cfg.HIVE_MODE != 'off' and _cfg.HIVE_PEERS:
             from . import hive_event_service as _hive_events
-            _hive_events.enqueue({'event_id': 'group:' + str(_global_gid), 'idempotency_key': 'group:' + str(_global_gid),
+            _payload = {'global_group_id': _global_gid, 'origin_node': _origin_node, 'name': name,
+                        'owner_sases_id': _owner_sases_id, 'mode': 'normal'}
+            _hive_events.enqueue_cur(cur, {'event_id': 'group:' + str(_global_gid),
+                                  'idempotency_key': 'group:' + str(_global_gid),
                                   'origin_node': _origin_node, 'aggregate_type': 'group',
                                   'aggregate_id': str(_global_gid), 'sequence': 0, 'payload': _payload})
-        except Exception as _e:
-            print('[group] hive broadcast error: ' + str(_e))
     return group_id
 
 
