@@ -36,3 +36,6 @@ def test_run_and_children(tmp_path, monkeypatch):
     conn.execute("INSERT INTO agent_artifacts(id,run_id,kind,path) VALUES(1,2,'report','data/subagent/2.md')")
     conn.commit(); conn.close()
     assert routes.artifacts(2, 1)["artifacts"][0]["kind"] == "report"
+
+
+    assert routes.artifact_content(2, 1, 1)["kind"] == "report"

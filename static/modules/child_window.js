@@ -277,6 +277,23 @@ function renderPanel() {
         const out = typeof data.result === 'string' ? data.result : JSON.stringify(data.result || {}, null, 2);
         pre.textContent = out.slice(0, 4000);
         pre.style.cssText = 'white-space:pre-wrap;background:#f8fafc;border-radius:8px;padding:8px;font-size:10px;color:#475569;max-height:220px;overflow:auto;';
+        try {
+          const art = await getJSON(`/agent-runtime/runs/${encodeURIComponent(btn.dataset.runtimeResult)}/artifacts`);
+          (art.artifacts || []).forEach(function (a) {
+            const b = document.createElement('button');
+            b.textContent = '查看报告';
+            b.style.cssText = 'margin:6px 4px 0 0;font-size:11px;';
+            b.onclick = async function () {
+              b.disabled = true;
+              try {
+                const d = await getJSON(`/agent-runtime/runs/${encodeURIComponent(btn.dataset.runtimeResult)}/artifacts/${encodeURIComponent(a.id)}`);
+                pre.textContent = String(d.content || '').slice(0, 20000);
+                pre.style.maxHeight = '360px';
+              } catch (e) { b.textContent = '读取失败'; }
+            };
+            card.appendChild(b);
+          });
+        } catch (e) {}
       } catch (e) { btn.textContent = '加载失败'; }
     };
   });

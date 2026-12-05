@@ -66,3 +66,18 @@ def artifacts(run_id: int, user_id: int = Depends(_user)):
     with db_cursor() as cur:
         cur.execute("SELECT id,kind,path,created_at FROM agent_artifacts WHERE run_id=? ORDER BY id", (int(run_id),))
         return {"artifacts": [dict(r) for r in cur.fetchall()]}
+
+
+@router.get("/runs/{run_id}/artifacts/{artifact_id}")
+def artifact_content(run_id: int, artifact_id: int, user_id: int = Depends(_user)):
+    run = agent_runtime.get(run_id)
+    if not run or int(run.get("user_id") or 0) != int(user_id):
+        raise HTTPException(status_code=404, detail="run not found")
+    with db_cursor() as cur:
+        cur.execute("SELECT id,kind,path,content,created_at FROM agent_artifacts WHERE id=? AND run_id=?", (int(artifact_id), int(run_id)))
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="artifact not found")
+        data = dict(row)
+        data["content"] = (data.get("content") or "")[:200000]
+        return data
