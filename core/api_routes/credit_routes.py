@@ -124,6 +124,12 @@ async def transfer_retry(tx_id: str, request: Request, user_id: int = Depends(ge
     return {"ok": True, "queued": eid}
 
 
+@router.get("/transfers")
+async def transfer_list(user_id: int = Depends(get_current_user), limit: int = 50):
+    from ..services import cross_node_transfer_service
+    return {"transfers": cross_node_transfer_service.list_for_user(user_id, limit)}
+
+
 @router.get("/transfer/{tx_id}")
 async def transfer_status(tx_id: str, user_id: int = Depends(get_current_user)):
     from ..services import cross_node_transfer_service

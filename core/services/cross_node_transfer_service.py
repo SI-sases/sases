@@ -87,3 +87,11 @@ def get(tx_id: str) -> dict | None:
         cur.execute("SELECT * FROM cross_node_transfers WHERE tx_id=?", (str(tx_id),))
         row = cur.fetchone()
         return dict(row) if row else None
+
+
+def list_for_user(user_id: int, limit: int = 50) -> list[dict]:
+    with db_cursor() as cur:
+        _ensure(cur)
+        cur.execute("SELECT * FROM cross_node_transfers WHERE sender_user_id=? ORDER BY rowid DESC LIMIT ?",
+                    (int(user_id), min(max(1, int(limit)), 200)))
+        return [dict(r) for r in cur.fetchall()]
