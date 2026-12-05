@@ -4,7 +4,7 @@
     "search_text"
   ],
   "name": "代码搜索",
-  "description": "在项目中搜索关键词",
+  "description": "在文件中搜索；支持项目相对路径，也支持本机非 C 盘绝对路径（如 D:/...）。",
   "version": "1.0.0",
   "capabilities": [
     "grep_code"

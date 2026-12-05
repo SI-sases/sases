@@ -9,7 +9,11 @@ def _safe_path(p):
     if not p or p == '.':
         return '.'
     p = p.replace(BACKSLASH, '/').strip().rstrip('/')
-    if p.startswith('/') or (len(p) > 1 and p[1] == ':'):
+    if len(p) > 1 and p[1] == ':':
+        if p[0].upper() == 'C':
+            return None
+        return p
+    if p.startswith('/'):
         return None
     if '..' in p.split('/'):
         return None
@@ -42,7 +46,11 @@ def run(params):
     safe = _safe_path(path)
     if safe is None:
         return {'success': False, 'error': 'path 不合法'}
-    abs_path = os.path.join(REPO_ROOT, safe) if safe != '.' else REPO_ROOT
+    if os.path.isabs(safe):
+        scan_root, scan_rel = os.path.abspath(safe), '.'
+    else:
+        scan_root, scan_rel = REPO_ROOT, safe
+    abs_path = scan_root if scan_rel == '.' else os.path.join(scan_root, scan_rel)
     if not os.path.exists(abs_path):
         return {'success': False, 'error': '路径不存在: ' + str(path)}
     if not os.path.isdir(abs_path):
@@ -51,7 +59,7 @@ def run(params):
     if max_depth < 1 or max_depth > 4:
         max_depth = 2
     lines = []
-    _walk(REPO_ROOT, safe, 1, max_depth, lines)
+    _walk(scan_root, scan_rel, 1, max_depth, lines)
     if len(lines) > 300:
         lines = lines[:300] + ['...(已截断，共 ' + str(len(lines)) + ' 项)']
     return {'success': True, 'path': safe, 'max_depth': max_depth, 'tree': chr(10).join(lines)}

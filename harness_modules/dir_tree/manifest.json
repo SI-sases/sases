@@ -4,7 +4,7 @@
     "list_files"
   ],
   "name": "目录树",
-  "description": "列出目录树结构",
+  "description": "列出目录树；支持项目相对路径，也支持本机非 C 盘绝对路径（如 D:/...）。",
   "version": "1.0.0",
   "capabilities": [
     "dir_tree"

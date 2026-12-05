@@ -75,19 +75,23 @@ def run(params):
         return {'success': False, 'error': 'pattern 太长（>100）'}
     path = params.get('path', '.')
     safe = path.replace(BACKSLASH, '/').strip() if path else '.'
-    if safe.startswith('/') or (len(safe) > 1 and safe[1] == ':'):
-        return {'success': False, 'error': 'path 不合法'}
-    if '..' in safe.split('/'):
-        return {'success': False, 'error': 'path 不合法'}
-    # v0.36.1: 路径自动补全
-    _resolved, _resolve_err, _candidates = _resolve_path(safe)
-    if _resolve_err:
-        if _candidates and len(_candidates) > 1:
-            return {'success': False, 'error': _resolve_err, 'candidates': _candidates}
-        return {'success': False, 'error': _resolve_err}
-    if _resolved != safe:
-        print(f'[grep_code] path "{safe}" 未找到，自动解析为 "{_resolved}"')
-        safe = _resolved
+    if os.path.isabs(safe):
+        if len(safe) > 1 and safe[1] == ':' and safe[0].upper() == 'C':
+            return {'success': False, 'error': 'path 不合法'}
+        _scan_root, _scan_rel = os.path.abspath(safe), '.'
+        if not os.path.exists(_scan_root):
+            return {'success': False, 'error': 'path 不存在: ' + safe}
+    else:
+        if '..' in safe.split('/'):
+            return {'success': False, 'error': 'path 不合法'}
+        _resolved, _resolve_err, _candidates = _resolve_path(safe)
+        if _resolve_err:
+            if _candidates and len(_candidates) > 1:
+                return {'success': False, 'error': _resolve_err, 'candidates': _candidates}
+            return {'success': False, 'error': _resolve_err}
+        if _resolved != safe:
+            safe = _resolved
+        _scan_root, _scan_rel = REPO_ROOT, safe
     file_ext = params.get('file_ext', '').strip()
     if file_ext and not file_ext.startswith('.'):
         file_ext = '.' + file_ext
@@ -105,7 +109,7 @@ def run(params):
         _regex = None
     matches = []
     scanned = 0
-    for full, rel in _iter_files(REPO_ROOT, safe, file_ext):
+    for full, rel in _iter_files(_scan_root, _scan_rel, file_ext):
         scanned += 1
         if scanned > 2000:
             break
