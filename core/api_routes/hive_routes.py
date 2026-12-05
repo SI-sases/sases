@@ -234,6 +234,14 @@ def hive_dead_letter_replay(event_id: str):
     return {"ok": hive_event_service.replay_dead(event_id)}
 
 
+@router.get("/resolve")
+def hive_resolve(sases_id: str):
+    from ..db import db_cursor
+    with db_cursor() as cur:
+        cur.execute("SELECT id FROM users WHERE sases_id=?", (str(sases_id),))
+        return {"sases_id": str(sases_id), "exists": cur.fetchone() is not None}
+
+
 @router.get("/status")
 def hive_event_status():
     from ..services import hive_event_service

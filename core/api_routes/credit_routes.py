@@ -73,6 +73,20 @@ async def transfer_credits(body: TransferRequest, request: Request, user_id: int
             return credit_service.transfer_local(user_id, int(row["id"]), body.amount)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+    import httpx as _httpx
+    from .. import config as _cfg
+    _found = False
+    for _peer in (_cfg.HIVE_PEERS or []):
+        try:
+            _r = _httpx.get(_peer.rstrip("/") + "/hive/resolve", params={"sases_id": body.target_sases_id},
+                            timeout=3, trust_env=False)
+            if _r.status_code == 200 and _r.json().get("exists"):
+                _found = True
+                break
+        except Exception:
+            continue
+    if not _found:
+        raise HTTPException(status_code=404, detail="target account not found on any peer")
     import os as _os
     if _os.environ.get("SASES_CROSS_TRANSFER_ENABLED", "").lower() not in ("1", "true", "yes"):
         raise HTTPException(status_code=503, detail="cross-node transfer is disabled until ack routing is verified")
