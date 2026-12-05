@@ -51,18 +51,26 @@ def publish_task(group_id, user_id, title, description, category, reward):
     deadline = (datetime.utcnow() + timedelta(hours=48)).isoformat()
     try:
         with db_cursor(commit=True) as cur:
+            cur.execute('SELECT global_group_id FROM groups WHERE id=?', (group_id,))
+            _g = cur.fetchone()
+            gid = _g['global_group_id'] if _g else None
             cur.execute('INSERT INTO group_tasks (group_id, global_task_id, title, description, task_category, created_by, reward_credits, status, judging_deadline, origin_node) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', (group_id, gtask_id, title, description, category, user_id, reward, 'open', deadline, _cfg.HIVE_NODE_ID))
             task_id = cur.lastrowid
             _ledger.ensure_user_account_cur(cur, user_id)
             _ledger.hold_cur(cur, 'user:' + str(user_id), 'escrow:task:' + str(task_id), reward, 'task', str(task_id), 'task:' + str(task_id) + ':hold')
             _ledger.sync_user_projection_cur(cur, user_id)
             cur.execute('INSERT INTO group_credit_log (group_id, user_id, amount, tx_type, detail) VALUES (?, ?, ?, ?, ?)', (group_id, user_id, reward, 'task_escrow', 'task_id=' + str(task_id)))
+            if gid:
+                from . import hive_event_service as _hive_events
+                _hive_events.enqueue_cur(cur, {'event_id': 'group_task:' + str(gtask_id),
+                    'idempotency_key': 'group_task:' + str(gtask_id), 'origin_node': _cfg.HIVE_NODE_ID,
+                    'aggregate_type': 'group_task', 'aggregate_id': str(gtask_id), 'sequence': 0,
+                    'payload': {'global_group_id': gid, 'global_task_id': gtask_id, 'title': title,
+                                'description': description, 'task_category': category,
+                                'reward_credits': reward, 'origin_node': _cfg.HIVE_NODE_ID}})
     except ValueError:
         return False, 'insufficient credits'
 
-    gid = _get_global_group_id(group_id)
-    if gid:
-        _broadcast('/hive/sync/task', {'global_group_id': gid, 'global_task_id': gtask_id, 'title': title, 'description': description, 'task_category': category, 'reward_credits': reward, 'origin_node': _cfg.HIVE_NODE_ID})
     import json as _json
     _card_payload = _json.dumps({'task_id': task_id, 'title': title, 'reward': reward, 'status': 'open'}, ensure_ascii=False)
     _card_msg = '[TASK_CARD]:' + _card_payload
