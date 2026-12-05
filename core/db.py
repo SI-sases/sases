@@ -213,6 +213,17 @@ def init_db():
         _ensure_column(cur, "conversations", "hidden", "INTEGER DEFAULT 0")
         _ensure_column(cur, "conversations", "is_subagent", "INTEGER DEFAULT 0")
 
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS agent_artifacts(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                run_id INTEGER NOT NULL,
+                kind TEXT,
+                path TEXT,
+                content TEXT,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP)
+        """)
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_agent_artifacts_run ON agent_artifacts(run_id)")
+
         # ========== 消息表 ==========
         cur.execute("""
             CREATE TABLE IF NOT EXISTS messages (

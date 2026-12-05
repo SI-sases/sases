@@ -100,6 +100,17 @@ def run(params):
             if _content:
                 cur.execute("INSERT INTO messages (conversation_id, sender, content, msg_type) VALUES (?, 'assistant', ?, 'standard')",
                             (cid, _content[:8000]))
+                try:
+                    import os as _os_art
+                    _dir = _os_art.path.join("data", "subagent")
+                    _os_art.makedirs(_dir, exist_ok=True)
+                    _path = _os_art.path.join(_dir, str(rid) + ".md")
+                    with open(_path, "w", encoding="utf-8") as _fh:
+                        _fh.write(_content[:200000])
+                    cur.execute("INSERT INTO agent_artifacts(run_id,kind,path,content) VALUES (?,?,?,?)",
+                                (rid, "report", _path, _content[:200000]))
+                except Exception:
+                    pass
         return {"success": loop.get("status") == "ok",
                 "run_id": rid, "child_conversation_id": cid,
                 "result": str(loop.get("content") or "")[:4000],

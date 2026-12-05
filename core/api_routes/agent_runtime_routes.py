@@ -56,3 +56,13 @@ def conversation_children(conversation_id: int, user_id: int = Depends(_user)):
                     "FROM supervisor_runs WHERE conversation_id=? AND (parent_run_id IS NOT NULL OR role='child') "
                     "ORDER BY id DESC LIMIT 100", (int(conversation_id),))
         return {"children": [dict(r) for r in cur.fetchall()]}
+
+
+@router.get("/runs/{run_id}/artifacts")
+def artifacts(run_id: int, user_id: int = Depends(_user)):
+    run = agent_runtime.get(run_id)
+    if not run or int(run.get("user_id") or 0) != int(user_id):
+        raise HTTPException(status_code=404, detail="run not found")
+    with db_cursor() as cur:
+        cur.execute("SELECT id,kind,path,created_at FROM agent_artifacts WHERE run_id=? ORDER BY id", (int(run_id),))
+        return {"artifacts": [dict(r) for r in cur.fetchall()]}

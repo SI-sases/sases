@@ -7,6 +7,7 @@ from core.api_routes import agent_runtime_routes as routes
 def _setup(path):
     conn = sqlite3.connect(path)
     conn.executescript("""
+    CREATE TABLE agent_artifacts(id INTEGER PRIMARY KEY, run_id INTEGER, kind TEXT, path TEXT, content TEXT, created_at TEXT);
     CREATE TABLE conversations(id INTEGER PRIMARY KEY, user_id INTEGER);
     CREATE TABLE supervisor_runs(id INTEGER PRIMARY KEY, user_id INTEGER, conversation_id INTEGER,
       supervisor_id TEXT, goal TEXT, status TEXT, current_round INTEGER, max_rounds INTEGER,
@@ -29,3 +30,9 @@ def test_run_and_children(tmp_path, monkeypatch):
 
 
     assert routes.conversation_children(1, 1)["children"][0]["id"] == 2
+
+
+    conn = sqlite3.connect(path)
+    conn.execute("INSERT INTO agent_artifacts(id,run_id,kind,path) VALUES(1,2,'report','data/subagent/2.md')")
+    conn.commit(); conn.close()
+    assert routes.artifacts(2, 1)["artifacts"][0]["kind"] == "report"
