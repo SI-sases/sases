@@ -86,3 +86,10 @@ def test_hive_event_archive(tmp_path, monkeypatch):
     result = hive_event_service.archive_events(days=30)
     assert result["archived"] == 1
     assert hive_event_service.list_events() == []
+
+def test_hive_alert_record(tmp_path, monkeypatch):
+    import core.db as db
+    monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "alerts.db"))
+    from core.services import hive_alert_service
+    assert hive_alert_service.record("test", {"x": 1})["ok"]
+    assert hive_alert_service.list_alerts()[0]["payload_json"]

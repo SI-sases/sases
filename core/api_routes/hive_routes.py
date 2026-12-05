@@ -259,6 +259,18 @@ def sync_group_dismiss(body: dict):
     return {"ok": True, "dismissed": bool(g)}
 
 
+@router.post("/alerts")
+async def hive_alert(body: dict):
+    from ..services import hive_alert_service
+    return hive_alert_service.record("webhook", body)
+
+
+@router.get("/alerts")
+def hive_alerts(limit: int = 100):
+    from ..services import hive_alert_service
+    return {"alerts": hive_alert_service.list_alerts(limit)}
+
+
 @router.get("/resolve")
 def hive_resolve(sases_id: str):
     from ..db import db_cursor
