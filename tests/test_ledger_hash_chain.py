@@ -52,3 +52,16 @@ def test_rebuild_projections(tmp_path, monkeypatch):
     led.rebuild_projections()
     assert led.get_balance('user:1')==6
     assert led.get_balance('user:2')==4
+
+
+def test_sync_cursor_and_snapshot(tmp_path, monkeypatch):
+    path=str(tmp_path/'c.db'); _setup(path); monkeypatch.setattr(db,'DB_PATH',path)
+    c=sqlite3.connect(path)
+    c.execute("CREATE TABLE ledger_sync_cursors(peer TEXT PRIMARY KEY,last_seq INTEGER,updated_at TEXT)")
+    c.commit(); c.close()
+    led.post_transfer('mint:test','user:1',10,'grant','1','k1')
+    assert led.get_sync_cursor('peer-a')==0
+    led.set_sync_cursor('peer-a',1)
+    assert led.get_sync_cursor('peer-a')==1
+    from core.hive import api
+    assert api.hive_ledger_snapshot()['seq']==1

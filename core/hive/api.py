@@ -161,6 +161,18 @@ async def hive_broadcast_receive(body: dict):
 
 
 
+
+
+@router.get("/ledger/snapshot")
+def hive_ledger_snapshot():
+    """Full ledger snapshot plus the seq needed for incremental catch-up."""
+    from core.db import db_cursor
+    with db_cursor() as cur:
+        cur.execute("SELECT COALESCE(MAX(seq),0) FROM credit_ledger")
+        seq = int(cur.fetchone()[0] or 0)
+    return {"node_id": NODE_ID, "seq": seq, "ledger": get_full_ledger()}
+
+
 @router.get("/ledger/events")
 def hive_ledger_events(after_seq: int = 0, limit: int = 500):
     """Incremental credit ledger feed for standby/replica sync."""

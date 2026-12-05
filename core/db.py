@@ -282,6 +282,13 @@ def init_db():
                 updated_at TEXT DEFAULT CURRENT_TIMESTAMP)
         """)
 
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS ledger_sync_cursors(
+                peer TEXT PRIMARY KEY,
+                last_seq INTEGER DEFAULT 0,
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP)
+        """)
+
         # ========== 消息表 ==========
         cur.execute("""
             CREATE TABLE IF NOT EXISTS messages (

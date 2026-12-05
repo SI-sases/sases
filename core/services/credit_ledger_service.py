@@ -326,3 +326,18 @@ def rebuild_projections():
                 cur.execute("UPDATE credit_accounts SET balance=balance+?, updated_at=? WHERE account=?",
                             (delta, datetime.now().isoformat(), acct))
         return len(accounts)
+
+
+def get_sync_cursor(peer):
+    with db_cursor() as cur:
+        cur.execute("SELECT last_seq FROM ledger_sync_cursors WHERE peer=?", (str(peer),))
+        row = cur.fetchone()
+        return int(row["last_seq"] or 0) if row else 0
+
+
+def set_sync_cursor(peer, seq):
+    with db_cursor(commit=True) as cur:
+        cur.execute("INSERT INTO ledger_sync_cursors(peer,last_seq,updated_at) VALUES (?,?,CURRENT_TIMESTAMP) "
+                    "ON CONFLICT(peer) DO UPDATE SET last_seq=excluded.last_seq, updated_at=CURRENT_TIMESTAMP",
+                    (str(peer), int(seq)))
+        return int(seq)
