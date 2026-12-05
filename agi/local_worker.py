@@ -35,6 +35,18 @@ def _call(server: str, token: str, method: str, path: str, body: dict | None = N
         return json.loads(resp.read().decode("utf-8") or "{}")
 
 
+def _local_runtime_online(server: str, token: str) -> bool:
+    try:
+        data = _call(server, token, "GET", "/local-worker/status")
+        now = time.time()
+        for w in data.get("workers") or []:
+            if w.get("owner") == "local-runtime" and now - float(w.get("last_seen") or 0) < 60:
+                return True
+    except Exception:
+        pass
+    return False
+
+
 def _execute(server: str, token: str, registry, agent_id: str, steps: list[dict],
              goal: str, on_step=None, defer_finish: bool = False,
              should_continue=None, owner: str = "local-worker") -> dict:
@@ -122,6 +134,9 @@ def run_once(server: str, token: str, registry=None, base_url: str = "", owner: 
               if a.get("status") == "queued" and str(a.get("node_id") or "") in ("local", "desktop")]
     if not queued:
         return {"ok": True, "claimed": False}
+    # local-runtime owns the single local lane; local-worker handles overflow only.
+    if len(queued) <= 1 and _local_runtime_online(server, token):
+        return {"ok": True, "claimed": False, "deferred_to": "local-runtime"}
     agent = queued[0]
     agent_id = str(agent.get("agent_id") or "")
     if not _call(server, token, "POST", f"/agents/{agent_id}/claim",
