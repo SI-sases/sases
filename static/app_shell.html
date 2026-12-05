@@ -94,7 +94,7 @@ $('file').onchange=async()=>{
  $('file').value='';
 };
 
-$('send').onclick=async()=>{const text=$('input').value.trim();if(!text||!cid)return;$('input').value='';try{await api('/messages/send',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({conversation_id:Number(cid),content:text})});const d=await api('/messages/conversations/'+cid+'/messages');paint(d.messages);}catch(e){alert('发送失败: '+e.message);}};
+$('send').onclick=async()=>{const text=$('input').value.trim();if(!text||!cid)return;try{await api('/messages/send',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({conversation_id:Number(cid),content:text})});$('input').value='';const d=await api('/messages/conversations/'+cid+'/messages');paint(d.messages);}catch(e){$('input').value=text;alert('发送失败，内容已保留: '+e.message);}};
 $('input').addEventListener('keypress',e=>{if(e.key==='Enter')$('send').click();});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/static/service-worker.js',{scope:'/static/',updateViaCache:'none'}).catch(()=>{});
 
