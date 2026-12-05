@@ -36,6 +36,12 @@ def main():
     if os.environ.get("SASES_FAILOVER_CONFIRM") != "YES":
         print("refusing: SASES_FAILOVER_CONFIRM != YES")
         return 3
+    # Best-effort HZ write freeze via fence step-down before peer takeover.
+    try:
+        sd = httpx.post(HZ + "/hive/fence/step-down", trust_env=False, timeout=5)
+        print("hz step-down", sd.status_code, sd.text[:120])
+    except Exception as exc:
+        print("hz step-down unavailable", exc)
     # Quorum guard: if the third node still sees an active HZ lease, do not split-brain.
     try:
         third = httpx.get("http://10.0.0.3:8001/hive/fence", trust_env=False, timeout=5).json()
