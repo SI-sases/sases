@@ -210,6 +210,8 @@ def init_db():
         _ensure_column(cur, "conversations", "target_user_id", "INTEGER")
         _ensure_column(cur, "conversations", "is_friend_chat", "INTEGER DEFAULT 0")
         _ensure_column(cur, "conversations", "friend_mode", "TEXT DEFAULT 'normal'")
+        _ensure_column(cur, "conversations", "hidden", "INTEGER DEFAULT 0")
+        _ensure_column(cur, "conversations", "is_subagent", "INTEGER DEFAULT 0")
 
         # ========== 消息表 ==========
         cur.execute("""

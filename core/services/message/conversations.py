@@ -14,7 +14,7 @@ def list_conversations(user_id: int):
                    (SELECT sender_agent_id FROM messages WHERE conversation_id=c.id ORDER BY id DESC LIMIT 1) as last_sender_agent_id
             FROM conversations c
             LEFT JOIN model_configs mc ON c.agent_id = mc.id
-            WHERE c.user_id=?
+            WHERE c.user_id=? AND (c.hidden IS NULL OR c.hidden=0)
             ORDER BY c.is_pinned DESC, c.updated_at DESC
         """, (user_id,))
         rows = cur.fetchall()

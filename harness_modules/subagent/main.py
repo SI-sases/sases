@@ -21,13 +21,14 @@ def run(params):
         from core.db import db_cursor
         from core.services import agent_loop
         with db_cursor(commit=True) as cur:
-            cur.execute("INSERT INTO conversations (user_id,title) VALUES (?,?)",
+            cur.execute("INSERT INTO conversations (user_id,title,hidden,is_subagent) VALUES (?,?,1,1)",
                         (ctx["user_id"], "子任务"))
             cid = cur.lastrowid
             parent_id = ctx.get("run_id")
             cur.execute("INSERT INTO supervisor_runs (user_id,conversation_id,supervisor_id,goal,status,"
-                        "current_round,max_rounds,history,task_type,parent_run_id) VALUES (?,?,?,?,'running',0,1,'[]','subagent',?)",
-                        (ctx["user_id"], cid, "sases_assistant", goal, parent_id))
+                        "current_round,max_rounds,history,task_type,parent_run_id,root_run_id,role,depth) "
+                        "VALUES (?,?,?,?,'running',0,1,'[]','subagent',?,?, 'child', 0)",
+                        (ctx["user_id"], cid, "sases_assistant", goal, parent_id, parent_id))
             rid = cur.lastrowid
             cur.execute("INSERT INTO messages (conversation_id, sender, content, msg_type) VALUES (?, 'user', ?, 'standard')",
                         (cid, goal))
@@ -38,8 +39,12 @@ def run(params):
             agent_id=agent_id,
         ))
         with db_cursor(commit=True) as cur:
-            cur.execute("UPDATE supervisor_runs SET status=?, finished_at=datetime('now') WHERE id=?",
-                        ("completed" if loop.get("status") == "ok" else "failed", rid))
+            import json as _json_res
+            _content_res = str(loop.get("content") or "").strip()
+            cur.execute("UPDATE supervisor_runs SET status=?, finished_at=datetime('now'), result=? WHERE id=?",
+                        ("completed" if loop.get("status") == "ok" else "failed",
+                         _json_res.dumps({"status": loop.get("status"), "summary": _content_res[:8000]}, ensure_ascii=False),
+                         rid))
             _content = str(loop.get("content") or "").strip()
             if _content:
                 cur.execute("INSERT INTO messages (conversation_id, sender, content, msg_type) VALUES (?, 'assistant', ?, 'standard')",
