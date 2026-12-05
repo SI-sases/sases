@@ -77,6 +77,8 @@ async def sync_message(body: dict):
 def sync_member(body: dict):
     """接收 peer 的成员邀请通知，写本地影子群成员"""
     from ..db import db_cursor
+    from ..services import hive_event_service
+    hive_event_service.record_sync('group_member', body)
     _gid = body.get('global_group_id')
     _sases_id = body.get('member_sases_id')
     _role = body.get('role') or 'member'
@@ -108,6 +110,8 @@ def sync_member(body: dict):
 def sync_member_remove(body: dict):
     """接收 peer 的成员移除通知"""
     from ..db import db_cursor
+    from ..services import hive_event_service
+    hive_event_service.record_sync('group_member_remove', body)
     _gid = body.get('global_group_id')
     _sases_id = body.get('member_sases_id')
     if not _gid or not _sases_id:
@@ -249,6 +253,8 @@ async def hive_relay(request: Request):
 @router.post("/sync/friend_message")
 async def sync_friend_message(body: dict):
     from ..db import db_cursor
+    from ..services import hive_event_service
+    hive_event_service.record_sync('friend_message', body)
     from ..broadcast.ws_hub import broadcast_to_user
     import json
     
@@ -297,6 +303,8 @@ async def sync_friend_message(body: dict):
 @router.post("/sync/friend_request")
 async def sync_friend_request(body: dict):
     from ..db import db_cursor
+    from ..services import hive_event_service
+    hive_event_service.record_sync('friend_request', body)
     from ..broadcast.ws_hub import broadcast_to_user
     
     target_sases_id = body.get("target_sases_id")
@@ -431,6 +439,8 @@ async def pull_friend_requests(sases_id: str):
 @router.post("/sync/accept_friend")
 async def sync_accept_friend(body: dict):
     from ..db import db_cursor
+    from ..services import hive_event_service
+    hive_event_service.record_sync('friend_accept', body)
     _sender = body.get("sender_sases_id")
     _target = body.get("target_sases_id")
     with db_cursor(commit=True) as cur:
