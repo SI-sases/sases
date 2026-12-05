@@ -333,7 +333,16 @@ async def send_message(
     # =======================
 
     # AgentRuntime root path (opt-in). Legacy remains the default until verified.
-    if os.getenv("SASES_AGENT_RUNTIME", "legacy").strip().lower() == "agent_loop" and conversation_id and not force_strict:
+    _use_agent_runtime = (os.getenv("SASES_AGENT_RUNTIME", "legacy").strip().lower() == "agent_loop"
+                          and conversation_id and not force_strict)
+    if _use_agent_runtime:
+        try:
+            from . import direct_channel as _dc_rt
+            if _dc_rt.is_local_path_request(content):
+                _use_agent_runtime = False
+        except Exception:
+            pass
+    if _use_agent_runtime:
         try:
             from .agent_runtime import start_root
             _persist_user_turn(conversation_id, content, sender_agent_id, msg_type, _att_str)
