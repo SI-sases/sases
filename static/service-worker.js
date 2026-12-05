@@ -1,7 +1,8 @@
 // static/service-worker.js
-const CACHE_NAME = 'sases-cache-v131';
+const CACHE_NAME = 'sases-cache-v132';
 const STATIC_ASSETS = [
   '/static/index.html',
+  '/static/offline.html',
   '/static/favicon.svg',
   '/static/modules/main.js',
   '/static/modules/api.js',
@@ -89,7 +90,7 @@ self.addEventListener('fetch', (event) => {
             caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
           }
           return response;
-        }).catch(() => caches.match(event.request))
+        }).catch(() => caches.match(event.request).then(function(r){return r || (event.request.destination === 'document' ? caches.match('/static/offline.html') : undefined);}))
       : caches.match(event.request).then((cached) => {
           if (cached) return cached;
           return fetch(event.request).then((response) => {
