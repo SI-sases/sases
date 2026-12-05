@@ -1,0 +1,10 @@
+[Unit]
+Description=Run SASES HZ standby backup every 5 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+Unit=sases-standby-backup.service
+
+[Install]
+WantedBy=timers.target

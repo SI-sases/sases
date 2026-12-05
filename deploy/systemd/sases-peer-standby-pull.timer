@@ -1,0 +1,10 @@
+[Unit]
+Description=Run peer standby pull every 5 minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=5min
+Unit=sases-peer-standby-pull.service
+
+[Install]
+WantedBy=timers.target

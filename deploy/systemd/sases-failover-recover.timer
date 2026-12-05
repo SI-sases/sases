@@ -1,0 +1,10 @@
+[Unit]
+Description=Run SASES failover recovery check every 2 minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=2min
+Unit=sases-failover-recover.service
+
+[Install]
+WantedBy=timers.target
