@@ -20,3 +20,9 @@ def test_sensitive_file_is_skipped(tmp_path):
     p.write_text("SECRET=1\n", encoding="utf-8")
     out = mod._format_context([{"type": "file", "path": str(p)}])
     assert "skipped" in out.lower()
+
+
+def test_parse_structured_result():
+    data = mod._parse_structured('{"summary":"ok","findings":[1]}', {"summary": "string"})
+    assert data["summary"] == "ok"
+    assert mod._parse_structured("not json", {"summary": "string"}) is None

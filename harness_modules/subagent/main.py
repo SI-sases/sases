@@ -42,6 +42,23 @@ def _format_context(refs):
     return "\n\n".join(out)[:400000]
 
 
+
+
+def _parse_structured(content, schema):
+    """Best-effort JSON extraction when a result schema is requested."""
+    if not isinstance(schema, dict) or not schema:
+        return None
+    import json, re
+    text = str(content or "").strip()
+    text = re.sub(r"^```(?:json)?\s*", "", text)
+    text = re.sub(r"\s*```$", "", text)
+    try:
+        data = json.loads(text)
+        return data if isinstance(data, dict) else None
+    except Exception:
+        return None
+
+
 def run(params):
     goal = str((params or {}).get("goal") or "").strip()
     if not goal:
@@ -94,7 +111,8 @@ def run(params):
             cur.execute("UPDATE supervisor_runs SET status=?, finished_at=datetime('now'), result=? WHERE id=?",
                         ("completed" if loop.get("status") == "ok" else "failed",
                          _json_res.dumps({"status": loop.get("status"), "summary": _content_res[:8000],
-                                          "schema": (params or {}).get("result_schema")}, ensure_ascii=False),
+                                          "schema": (params or {}).get("result_schema"),
+                                          "structured": _parse_structured(_content_res, (params or {}).get("result_schema"))}, ensure_ascii=False),
                          rid))
             _content = str(loop.get("content") or "").strip()
             if _content:
