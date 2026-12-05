@@ -25,3 +25,9 @@ def test_friends_page_is_extracted():
     page = (ROOT / "friends.html").read_text(encoding="utf-8")
     assert "mobile_friends.js" in page
     assert (ROOT / "modules" / "mobile_friends.js").exists()
+
+
+def test_groups_page_is_extracted():
+    page = (ROOT / "groups.html").read_text(encoding="utf-8")
+    assert "mobile_groups.js" in page
+    assert (ROOT / "modules" / "mobile_groups.js").exists()
