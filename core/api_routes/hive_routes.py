@@ -237,9 +237,11 @@ def hive_dead_letter_replay(event_id: str):
 @router.get("/resolve")
 def hive_resolve(sases_id: str):
     from ..db import db_cursor
+    from .. import config
     with db_cursor() as cur:
         cur.execute("SELECT id FROM users WHERE sases_id=?", (str(sases_id),))
-        return {"sases_id": str(sases_id), "exists": cur.fetchone() is not None}
+        return {"sases_id": str(sases_id), "exists": cur.fetchone() is not None,
+                "node_id": config.HIVE_NODE_ID}
 
 
 @router.get("/status")
@@ -606,6 +608,10 @@ async def sync_transfer(body: dict):
     if _ct not in ("credits", "compute"):
         return {"status": "error", "msg": "invalid credit_type"}
     if body.get("tx_id"):
+        from .. import config as _hive_cfg
+        _target_node = str(body.get("target_node") or "")
+        if _target_node and str(_hive_cfg.HIVE_NODE_ID) != _target_node:
+            return {"status": "ignored", "reason": "not target node", "tx_id": str(body.get("tx_id"))}
         tx_id = str(body.get("tx_id"))
         from ..services import credit_ledger_service as _ledger
         import sqlite3 as _sqlite3

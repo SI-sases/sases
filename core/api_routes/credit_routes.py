@@ -76,12 +76,14 @@ async def transfer_credits(body: TransferRequest, request: Request, user_id: int
     import httpx as _httpx
     from .. import config as _cfg
     _found = False
+    _target_node = ""
     for _peer in (_cfg.HIVE_PEERS or []):
         try:
             _r = _httpx.get(_peer.rstrip("/") + "/hive/resolve", params={"sases_id": body.target_sases_id},
                             timeout=3, trust_env=False)
             if _r.status_code == 200 and _r.json().get("exists"):
                 _found = True
+                _target_node = str(_r.json().get("node_id") or "")
                 break
         except Exception:
             continue
@@ -98,7 +100,7 @@ async def transfer_credits(body: TransferRequest, request: Request, user_id: int
     hive_event_service.enqueue({"event_id": "credit_transfer:" + txid, "idempotency_key": "credit_transfer:" + txid,
                                 "origin_node": sender_sases, "aggregate_type": "credit_transfer",
                                 "aggregate_id": txid, "sequence": 0,
-                                "payload": {"reply_url": str(request.base_url).rstrip("/"), "tx_id": txid, "idempotency_key": "credit_transfer:" + txid,
+                                "payload": {"reply_url": str(request.base_url).rstrip("/"), "target_node": _target_node, "tx_id": txid, "idempotency_key": "credit_transfer:" + txid,
                                             "sender_sases_id": sender_sases, "target_sases_id": body.target_sases_id,
                                             "amount": float(body.amount), "credit_protocol": credit_protocol.PROTOCOL,
                                             "created_at": datetime.now().isoformat()}})
