@@ -168,7 +168,8 @@ function runtimeCard(r) {
     <div class="child-agent-goal">${esc(r.goal || '')}</div>
     <div class="child-agent-meta">parent=${esc(r.parent_run_id || '-')} · depth=${esc(r.depth || 0)}</div>
     ${summary ? `<div class="child-agent-desc">${esc(String(summary).slice(0, 300))}</div>` : ''}
-    <div class="child-agent-actions"><button data-runtime-result="${esc(id)}">结果</button></div>
+    <div class="child-agent-actions"><button data-runtime-result="${esc(id)}">结果</button>
+      ${(r.status === 'running' || r.status === 'queued' || r.status === 'pending') ? `<button class="danger" data-runtime-cancel="${esc(id)}">取消</button>` : ''}</div>
   </div>`;
 }
 
@@ -295,6 +296,15 @@ function renderPanel() {
           });
         } catch (e) {}
       } catch (e) { btn.textContent = '加载失败'; }
+    };
+  });
+  body.querySelectorAll('[data-runtime-cancel]').forEach((btn) => {
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        await postJSON(`/agent-runtime/runs/${encodeURIComponent(btn.dataset.runtimeCancel)}/cancel`, {});
+        await refreshChildWindow();
+      } catch (e) { btn.textContent = '取消失败'; }
     };
   });
   body.querySelectorAll('[data-act="messages"]').forEach((btn) => {
