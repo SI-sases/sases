@@ -71,7 +71,8 @@ async def search_users(q: str = "", user_info = Depends(get_current_user)):
     like = "%" + q + "%"
     with db_cursor() as cur:
         cur.execute("SELECT id, username, sases_id, display_name FROM users "
-                    "WHERE id<>? AND (sases_id LIKE ? OR username LIKE ? OR display_name LIKE ?) "
+                    "WHERE id<>? AND COALESCE(password_hash,'')<>'shadow' "
+                    "AND (sases_id LIKE ? OR username LIKE ? OR display_name LIKE ?) "
                     "ORDER BY id DESC LIMIT 20", (_uid, like, like, like))
         rows = [dict(r) for r in cur.fetchall()]
     return {"results": rows}
