@@ -105,3 +105,15 @@ def list_for_user(user_id: int, limit: int = 50) -> list[dict]:
         cur.execute("SELECT * FROM cross_node_transfers WHERE sender_user_id=? ORDER BY rowid DESC LIMIT ?",
                     (int(user_id), min(max(1, int(limit)), 200)))
         return [dict(r) for r in cur.fetchall()]
+
+
+def list_all(status: str = "", limit: int = 100) -> list[dict]:
+    with db_cursor() as cur:
+        _ensure(cur)
+        if status:
+            cur.execute("SELECT * FROM cross_node_transfers WHERE status=? ORDER BY rowid DESC LIMIT ?",
+                        (str(status), min(max(1, int(limit)), 500)))
+        else:
+            cur.execute("SELECT * FROM cross_node_transfers ORDER BY rowid DESC LIMIT ?",
+                        (min(max(1, int(limit)), 500),))
+        return [dict(r) for r in cur.fetchall()]

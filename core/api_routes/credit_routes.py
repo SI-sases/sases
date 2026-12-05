@@ -142,6 +142,34 @@ async def transfer_status(tx_id: str, user_id: int = Depends(get_current_user)):
     return tx
 
 
+def _admin(request: Request):
+    import os
+    expected = os.environ.get("SASES_ADMIN_TOKEN", "").strip()
+    if not expected or request.headers.get("X-SASES-Admin-Token", "") != expected:
+        raise HTTPException(status_code=403, detail="admin token required")
+
+
+@router.get("/admin/transfers")
+async def admin_transfers(request: Request, status: str = "", limit: int = 100):
+    _admin(request)
+    from ..services import cross_node_transfer_service
+    return {"transfers": cross_node_transfer_service.list_all(status, limit)}
+
+
+@router.post("/admin/transfers/{tx_id}/settle")
+async def admin_transfer_settle(tx_id: str, request: Request):
+    _admin(request)
+    from ..services import cross_node_transfer_service
+    return cross_node_transfer_service.ack(tx_id)
+
+
+@router.post("/admin/transfers/{tx_id}/refund")
+async def admin_transfer_refund(tx_id: str, request: Request):
+    _admin(request)
+    from ..services import cross_node_transfer_service
+    return cross_node_transfer_service.refund(tx_id)
+
+
 @router.get("/history")
 async def get_history(limit: int = 50, user_id: int = Depends(get_current_user)):
     history = credit_service.get_history(user_id, limit)
