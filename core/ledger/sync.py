@@ -77,14 +77,23 @@ async def sync_from_master():
                     if not rows:
                         continue
                     # 全量替换：先删后插（数据量小，简化逻辑）
-                    cur.execute(f"DELETE FROM {table}")
+                    if table == "credit_ledger":
+                        cur.execute(f"SELECT COUNT(*) FROM {table}")
+                        _before = int(cur.fetchone()[0])
+                    else:
+                        cur.execute(f"DELETE FROM {table}")
                     placeholders = ",".join(["?"] * len(cols))
                     col_list = ",".join(cols)
                     for row in rows:
                         cur.execute(
-                            f"INSERT INTO {table} ({col_list}) VALUES ({placeholders})",
+                            f"INSERT {'OR IGNORE ' if table == 'credit_ledger' else ''}INTO {table} ({col_list}) VALUES ({placeholders})",
                             tuple(row),
                         )
+                    if table == "credit_ledger":
+                        cur.execute(f"SELECT COUNT(*) FROM {table}")
+                        _after = int(cur.fetchone()[0])
+                        if _after < _before:
+                            raise RuntimeError("credit_ledger append-only violation")
             print(f"[hive-sync] synced from master, {sum(len(v) for v in ledger.values())} rows")
             _mark_sync_ok()
         except Exception as e:
@@ -113,14 +122,23 @@ async def sync_from_authority(authority_url):
                         rows = ledger.get(table, [])
                         if not rows:
                             continue
-                        cur.execute(f'DELETE FROM {table}')
+                        if table == 'credit_ledger':
+                            cur.execute(f'SELECT COUNT(*) FROM {table}')
+                            _before = int(cur.fetchone()[0])
+                        else:
+                            cur.execute(f'DELETE FROM {table}')
                         placeholders = ','.join(['?'] * len(cols))
                         col_list = ','.join(cols)
                         for row in rows:
                             cur.execute(
-                                f'INSERT INTO {table} ({col_list}) VALUES ({placeholders})',
+                                f"INSERT {'OR IGNORE ' if table == 'credit_ledger' else ''}INTO {table} ({col_list}) VALUES ({placeholders})",
                                 tuple(row),
                             )
+                        if table == 'credit_ledger':
+                            cur.execute(f'SELECT COUNT(*) FROM {table}')
+                            _after = int(cur.fetchone()[0])
+                            if _after < _before:
+                                raise RuntimeError('credit_ledger append-only violation')
                 total = sum(len(v) for v in ledger.values())
                 print(f'[hive-master-sync] synced from authority, {total} rows')
                 _mark_sync_ok()
