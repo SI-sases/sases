@@ -6,7 +6,7 @@ from typing import Optional
 from jose import jwt, JWTError
 
 from ..auth_service import SECRET_KEY
-from ..services import credit_service, source_credit_service
+from ..services import credit_service, source_credit_service, credit_ledger_service
 from .. import credit_protocol
 
 router = APIRouter(prefix="/credits", tags=["credits"])
@@ -38,6 +38,12 @@ async def get_balance(user_id: int = Depends(get_current_user)):
     if balance is None:
         raise HTTPException(status_code=404, detail="用户不存在")
     return {"balance": balance}
+
+
+@router.get("/ledger")
+async def get_ledger(limit: int = 50, user_id: int = Depends(get_current_user)):
+    account = "user:" + str(int(user_id))
+    return {"account": account, "entries": credit_ledger_service.history(account, min(max(1, limit), 200))}
 
 
 @router.get("/history")

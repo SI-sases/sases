@@ -94,7 +94,9 @@ $('file').onchange=async()=>{
  $('file').value='';
 };
 
-$('send').onclick=async()=>{const text=$('input').value.trim();if(!text||!cid)return;try{await api('/messages/send',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({conversation_id:Number(cid),content:text})});$('input').value='';const d=await api('/messages/conversations/'+cid+'/messages');paint(d.messages);}catch(e){$('input').value=text;alert('发送失败，内容已保留: '+e.message);}};
+$('send').onclick=async()=>{const text=$('input').value.trim();if(!text||!cid)return;try{await api('/messages/send',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({conversation_id:Number(cid),content:text})});$('input').value='';const d=await api('/messages/conversations/'+cid+'/messages');paint(d.messages);}catch(e){var q=[];try{q=JSON.parse(localStorage.getItem('sases_pending_msgs')||'[]');}catch(x){}q.push({cid:Number(cid),text:text,ts:Date.now()});localStorage.setItem('sases_pending_msgs',JSON.stringify(q));alert('发送失败，已加入待发送，联网后自动重试');}};
+async function flushPending(){var q=[];try{q=JSON.parse(localStorage.getItem('sases_pending_msgs')||'[]');}catch(e){return;}if(!q.length)return;var keep=[];for(var i=0;i<q.length;i++){try{await api('/messages/send',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({conversation_id:Number(q[i].cid),content:q[i].text})});}catch(e){keep.push(q[i]);}}localStorage.setItem('sases_pending_msgs',JSON.stringify(keep));if(cid){try{const d=await api('/messages/conversations/'+cid+'/messages');paint(d.messages);}catch(e){}}}
+window.addEventListener('online',flushPending);setTimeout(flushPending,2000);
 $('input').addEventListener('keypress',e=>{if(e.key==='Enter')$('send').click();});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/static/service-worker.js',{scope:'/static/',updateViaCache:'none'}).catch(()=>{});
 
@@ -165,9 +167,9 @@ async function loadDevices(){
 
 async function loadMe(){
  var box=document.getElementById('me');
- try{var b=await api('/credits/balance');var s=await api('/credits/source/balance');box.innerHTML='<div class="card"><h3>'+esc(localStorage.getItem('sases_username')||'我的')+'</h3><p>种子积分: '+esc(b.balance ?? 0)+'</p><p>源积分: '+esc(s.balance ?? 0)+'</p></div><div class="card"><p><button id="pushbtn" style="margin:6px 0">开启通知</button> <span id="pushstatus"></span></p><p><a href="/static/login.html" onclick="localStorage.clear()">退出登录</a></p></div>';}
+ try{var b=await api('/credits/balance');var s=await api('/credits/source/balance');box.innerHTML='<div class="card"><h3>'+esc(localStorage.getItem('sases_username')||'我的')+'</h3><p>种子积分: '+esc(b.balance ?? 0)+'</p><p>源积分: '+esc(s.balance ?? 0)+'</p></div><div class="card"><p><button id="pushbtn" style="margin:6px 0">开启通知</button> <span id="pushstatus"></span></p><p><a href="/static/login.html" onclick="localStorage.clear()">退出登录</a></p></div>'+'<div class="card"><h3>积分流水</h3><div id="ledgerBox" class="small">加载中...</div></div>';}
  catch(e){box.innerHTML='<div class="empty">加载失败</div>';}
- var pb=document.getElementById('pushbtn'); if(pb) pb.onclick=subscribePush; refreshPushStatus();
+ var pb=document.getElementById('pushbtn'); if(pb) pb.onclick=subscribePush; refreshPushStatus();api('/credits/ledger?limit=10').then(function(d){var box=document.getElementById('ledgerBox');if(!box)return;var a=d.entries||[];box.innerHTML=a.length?a.map(function(x){return '<div style="padding:4px 0">'+esc(x.business_type||'')+' '+esc(x.amount)+' <span style="color:#9ca3af">'+esc(x.created_at||'')+'</span></div>';}).join(''):'暂无流水';}).catch(function(){var box=document.getElementById('ledgerBox');if(box)box.textContent='加载失败';});
 }
 
 
