@@ -183,6 +183,26 @@ async def sync_group(body: dict):
         return {'ok': False, 'error': str(e)}
 
 
+@router.get("/reconcile")
+async def hive_reconcile():
+    import httpx
+    from .. import config
+    from ..services import credit_ledger_service
+    local = credit_ledger_service.ledger_totals().get("totals", {})
+    out = []
+    for peer in (config.HIVE_PEERS or []):
+        try:
+            r = httpx.get(peer.rstrip("/") + "/hive/ledger/summary", timeout=5, trust_env=False)
+            remote = r.json().get("totals", {}) if r.status_code == 200 else {}
+            keys = set(local) | set(remote)
+            diff = {k: {"local": local.get(k, 0), "remote": remote.get(k, 0)}
+                    for k in keys if abs(float(local.get(k, 0)) - float(remote.get(k, 0))) > 1e-6}
+            out.append({"peer": peer, "ok": not diff, "diff": diff})
+        except Exception as exc:
+            out.append({"peer": peer, "ok": False, "error": f"{type(exc).__name__}: {exc}"})
+    return {"local": local, "peers": out}
+
+
 @router.get("/ledger/summary")
 def hive_ledger_summary():
     from ..services import credit_ledger_service
