@@ -37,11 +37,10 @@ def create_group(name: str, owner_id: int):
                 'owner_sases_id': _owner_sases_id,
                 'mode': 'normal',
             }
-            for _peer in _cfg.HIVE_PEERS:
-                try:
-                    _httpx.post(_peer.rstrip('/') + '/hive/sync/group', json=_payload, timeout=3)
-                except Exception as _pe:
-                    print('[group] hive broadcast failed: ' + str(_pe))
+            from . import hive_event_service as _hive_events
+            _hive_events.enqueue({'event_id': 'group:' + str(_global_gid), 'idempotency_key': 'group:' + str(_global_gid),
+                                  'origin_node': _origin_node, 'aggregate_type': 'group',
+                                  'aggregate_id': str(_global_gid), 'sequence': 0, 'payload': _payload})
         except Exception as _e:
             print('[group] hive broadcast error: ' + str(_e))
     return group_id
@@ -105,13 +104,12 @@ def _broadcast_member_remove(global_group_id, member_sases_id):
     if _cfg.HIVE_MODE == 'off' or not _cfg.HIVE_PEERS or not global_group_id:
         return
     try:
-        import httpx as _httpx
+        from . import hive_event_service as _hive_events
         _payload = {'global_group_id': global_group_id, 'member_sases_id': member_sases_id, 'origin_node': _cfg.HIVE_NODE_ID}
-        for _peer in _cfg.HIVE_PEERS:
-            try:
-                _httpx.post(_peer.rstrip('/') + '/hive/sync/member-remove', json=_payload, timeout=3)
-            except Exception as _pe:
-                print('[group] member-remove broadcast failed: ' + str(_pe))
+        _key = str(global_group_id) + ':' + str(member_sases_id)
+        _hive_events.enqueue({'event_id': 'group_member_remove:' + _key, 'idempotency_key': 'group_member_remove:' + _key,
+                              'origin_node': _cfg.HIVE_NODE_ID, 'aggregate_type': 'group_member_remove',
+                              'aggregate_id': _key, 'sequence': 0, 'payload': _payload})
     except Exception as _e:
         print('[group] member-remove broadcast error: ' + str(_e))
 
@@ -121,13 +119,12 @@ def _broadcast_member(global_group_id, member_sases_id, role='member'):
     if _cfg.HIVE_MODE == 'off' or not _cfg.HIVE_PEERS or not global_group_id:
         return
     try:
-        import httpx as _httpx
+        from . import hive_event_service as _hive_events
         _payload = {'global_group_id': global_group_id, 'member_sases_id': member_sases_id, 'role': role, 'origin_node': _cfg.HIVE_NODE_ID}
-        for _peer in _cfg.HIVE_PEERS:
-            try:
-                _httpx.post(_peer.rstrip('/') + '/hive/sync/member', json=_payload, timeout=3)
-            except Exception as _pe:
-                print('[group] member broadcast failed: ' + str(_pe))
+        _key = str(global_group_id) + ':' + str(member_sases_id)
+        _hive_events.enqueue({'event_id': 'group_member:' + _key, 'idempotency_key': 'group_member:' + _key,
+                              'origin_node': _cfg.HIVE_NODE_ID, 'aggregate_type': 'group_member',
+                              'aggregate_id': _key, 'sequence': 0, 'payload': _payload})
     except Exception as _e:
         print('[group] member broadcast error: ' + str(_e))
 
