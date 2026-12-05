@@ -601,26 +601,28 @@ async def sync_transfer(body: dict):
         tx_id = str(body.get("tx_id"))
         from ..services import credit_ledger_service as _ledger
         import sqlite3 as _sqlite3
+        _duplicate = False
         with db_cursor(commit=True) as cur:
             cur.execute("CREATE TABLE IF NOT EXISTS cross_transfer_inbox (tx_id TEXT PRIMARY KEY, created_at TEXT)")
             try:
                 cur.execute("INSERT INTO cross_transfer_inbox(tx_id,created_at) VALUES(?,?)", (tx_id, datetime.now().isoformat()))
             except _sqlite3.IntegrityError:
-                return {"status": "ok", "duplicate": True, "tx_id": tx_id}
-            cur.execute("SELECT id FROM users WHERE sases_id=?", (_ts,))
-            _u = cur.fetchone()
-            if not _u:
-                cur.execute("INSERT OR IGNORE INTO users (username,password_hash,sases_id,credits) VALUES(?, 'shadow', ?, 0)",
-                            ("remote_" + str(_ts)[-6:], _ts))
+                _duplicate = True
+            if not _duplicate:
                 cur.execute("SELECT id FROM users WHERE sases_id=?", (_ts,))
                 _u = cur.fetchone()
-            if not _u:
-                return {"status": "error", "msg": "target not found"}
-            _uid = _u["id"]
-            _ledger.ensure_user_account_cur(cur, _uid)
-            _ledger.post_transfer_cur(cur, "mint:transfer", "user:" + str(_uid), float(_amt),
-                                      "cross_transfer", tx_id, tx_id + ":recv")
-            _ledger.sync_user_projection_cur(cur, _uid)
+                if not _u:
+                    cur.execute("INSERT OR IGNORE INTO users (username,password_hash,sases_id,credits) VALUES(?, 'shadow', ?, 0)",
+                                ("remote_" + str(_ts)[-6:], _ts))
+                    cur.execute("SELECT id FROM users WHERE sases_id=?", (_ts,))
+                    _u = cur.fetchone()
+                if not _u:
+                    return {"status": "error", "msg": "target not found"}
+                _uid = _u["id"]
+                _ledger.ensure_user_account_cur(cur, _uid)
+                _ledger.post_transfer_cur(cur, "mint:transfer", "user:" + str(_uid), float(_amt),
+                                          "cross_transfer", tx_id, tx_id + ":recv")
+                _ledger.sync_user_projection_cur(cur, _uid)
         ack_env = {"event_id": "credit_transfer_ack:" + tx_id,
                    "idempotency_key": "credit_transfer_ack:" + tx_id, "origin_node": _ts,
                    "aggregate_type": "credit_transfer_ack", "aggregate_id": tx_id, "sequence": 0,
@@ -632,14 +634,14 @@ async def sync_transfer(body: dict):
                 async with httpx.AsyncClient(timeout=5, trust_env=False) as _cl:
                     _r = await _cl.post(reply + "/hive/sync/event", json=ack_env)
                     if 200 <= _r.status_code < 300:
-                        return {"status": "ok", "tx_id": tx_id, "credited": float(_amt), "ack": "direct"}
+                        return {"status": "ok", "tx_id": tx_id, "credited": 0 if _duplicate else float(_amt), "ack": "direct", "duplicate": _duplicate}
             except Exception as _e:
                 print("[sync_transfer] direct ack failed: " + str(_e))
         try:
             hive_event_service.enqueue(ack_env)
         except Exception as _e:
             print("[sync_transfer] ack enqueue failed: " + str(_e))
-        return {"status": "ok", "tx_id": tx_id, "credited": float(_amt), "ack": "outbox"}
+        return {"status": "ok", "tx_id": tx_id, "credited": 0 if _duplicate else float(_amt), "ack": "outbox", "duplicate": _duplicate}
     if _ss == _ts:
         return {"status": "error", "msg": "cannot transfer to self"}
 

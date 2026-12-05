@@ -91,6 +91,25 @@ async def transfer_credits(body: TransferRequest, request: Request, user_id: int
     return {"ok": True, "status": "pending", "tx_id": txid}
 
 
+@router.post("/transfer/{tx_id}/retry")
+async def transfer_retry(tx_id: str, request: Request, user_id: int = Depends(get_current_user)):
+    from ..services import cross_node_transfer_service, hive_event_service
+    tx = cross_node_transfer_service.get(tx_id)
+    if not tx or int(tx.get("sender_user_id") or 0) != int(user_id):
+        raise HTTPException(status_code=404, detail="transfer not found")
+    if tx.get("status") != "pending":
+        raise HTTPException(status_code=400, detail="transfer is not pending")
+    import uuid
+    eid = "credit_transfer:" + str(tx_id) + ":retry:" + uuid.uuid4().hex
+    hive_event_service.enqueue({"event_id": eid, "idempotency_key": eid, "origin_node": tx.get("sender_sases") or "",
+        "aggregate_type": "credit_transfer", "aggregate_id": str(tx_id), "sequence": 0,
+        "payload": {"reply_url": str(request.base_url).rstrip("/"), "tx_id": str(tx_id),
+                    "idempotency_key": "credit_transfer:" + str(tx_id),
+                    "sender_sases_id": tx.get("sender_sases") or "", "target_sases_id": tx.get("target_sases") or "",
+                    "amount": float(tx.get("amount") or 0), "credit_protocol": credit_protocol.PROTOCOL}})
+    return {"ok": True, "queued": eid}
+
+
 @router.get("/transfer/{tx_id}")
 async def transfer_status(tx_id: str, user_id: int = Depends(get_current_user)):
     from ..services import cross_node_transfer_service
