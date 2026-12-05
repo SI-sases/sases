@@ -1,0 +1,15 @@
+{
+  "id": "verify_evidence",
+  "name": "验证证据",
+  "description": "校验文件某一行是否等于期望值；用于 root 验收子代理结果。",
+  "version": "1.0.0",
+  "capabilities": ["evidence"],
+  "permissions": ["restricted_file_read"],
+  "entrypoint": "main.py",
+  "node_type": "harness",
+  "params": {
+    "path": {"type": "string", "required": true, "desc": "文件路径"},
+    "line": {"type": "int", "required": true, "desc": "行号"},
+    "expected": {"type": "string", "required": true, "desc": "期望包含的文本"}
+  }
+}
