@@ -234,6 +234,15 @@ def hive_dead_letter_replay(event_id: str):
     return {"ok": hive_event_service.replay_dead(event_id)}
 
 
+@router.get("/transfer-status")
+def hive_transfer_status(tx_id: str):
+    from ..db import db_cursor
+    with db_cursor() as cur:
+        cur.execute("CREATE TABLE IF NOT EXISTS cross_transfer_inbox (tx_id TEXT PRIMARY KEY, created_at TEXT)")
+        cur.execute("SELECT tx_id FROM cross_transfer_inbox WHERE tx_id=?", (str(tx_id),))
+        return {"tx_id": str(tx_id), "applied": cur.fetchone() is not None}
+
+
 @router.get("/resolve")
 def hive_resolve(sases_id: str):
     from ..db import db_cursor
