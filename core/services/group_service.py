@@ -70,8 +70,14 @@ def invite_to_group(group_id: int, inviter_id: int, invitee: str):
                 cur2.execute("INSERT INTO group_members (group_id, user_id, origin_node, user_sases_id) VALUES (?, ?, ?, ?)", (group_id, target_user_id, _origin, _target_sases))
                 cur2.execute("SELECT global_group_id FROM groups WHERE id=?", (group_id,))
                 _gg = cur2.fetchone()
-            if _gg and _gg['global_group_id']:
-                _broadcast_member(_gg['global_group_id'], _target_sases, 'member')
+                if _gg and _gg['global_group_id'] and _target_sases:
+                    from . import hive_event_service as _hive_events
+                    _key = str(_gg['global_group_id']) + ':' + str(_target_sases)
+                    _hive_events.enqueue_cur(cur2, {'event_id': 'group_member:' + _key,
+                        'idempotency_key': 'group_member:' + _key, 'origin_node': _origin,
+                        'aggregate_type': 'group_member', 'aggregate_id': _key, 'sequence': 0,
+                        'payload': {'global_group_id': _gg['global_group_id'], 'member_sases_id': _target_sases,
+                                    'role': 'member', 'origin_node': _origin}})
             return True, "邀请用户成功"
 
         cur.execute("""
@@ -346,6 +352,8 @@ def get_group_credits(group_id: int):
 
 def remove_member_from_group(group_id: int, remover_id: int, member_identifier: str):
     """移除群成员（仅群主可操作）"""
+    from .. import config as _cfg
+    _origin = _cfg.HIVE_NODE_ID
     with db_cursor() as cur:
         cur.execute("SELECT owner_id FROM groups WHERE id=?", (group_id,))
         group = cur.fetchone()
@@ -373,8 +381,14 @@ def remove_member_from_group(group_id: int, remover_id: int, member_identifier: 
             cur2.execute("DELETE FROM group_members WHERE id=?", (member["id"],))
             cur2.execute("SELECT global_group_id FROM groups WHERE id=?", (group_id,))
             _gg = cur2.fetchone()
-        if _member_sases and _gg and _gg['global_group_id']:
-            _broadcast_member_remove(_gg['global_group_id'], _member_sases)
+            if _member_sases and _gg and _gg['global_group_id']:
+                from . import hive_event_service as _hive_events
+                _key = str(_gg['global_group_id']) + ':' + str(_member_sases)
+                _hive_events.enqueue_cur(cur2, {'event_id': 'group_member_remove:' + _key,
+                    'idempotency_key': 'group_member_remove:' + _key, 'origin_node': _origin,
+                    'aggregate_type': 'group_member_remove', 'aggregate_id': _key, 'sequence': 0,
+                    'payload': {'global_group_id': _gg['global_group_id'], 'member_sases_id': _member_sases,
+                                'origin_node': _origin}})
         return True, "移除成功"
 
 
@@ -393,8 +407,13 @@ def leave_group(group_id: int, user_id: int):
             _gg = _g['global_group_id']
     with db_cursor(commit=True) as cur:
         cur.execute("DELETE FROM group_members WHERE group_id=? AND user_id=?", (group_id, user_id))
-    if _sases and _gg:
-        _broadcast_member_remove(_gg, _sases)
+        if _sases and _gg:
+            from . import hive_event_service as _hive_events
+            _key = str(_gg) + ':' + str(_sases)
+            _hive_events.enqueue_cur(cur, {'event_id': 'group_member_remove:' + _key,
+                'idempotency_key': 'group_member_remove:' + _key, 'origin_node': None,
+                'aggregate_type': 'group_member_remove', 'aggregate_id': _key, 'sequence': 0,
+                'payload': {'global_group_id': _gg, 'member_sases_id': _sases, 'origin_node': None}})
     return {"ok": True}
 
 
