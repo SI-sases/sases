@@ -37,3 +37,10 @@ def test_mobile_conversations_are_extracted():
     shell = (ROOT / "app_shell.html").read_text(encoding="utf-8")
     assert "mobile_messages.js" in shell
     assert (ROOT / "modules" / "mobile_messages.js").exists()
+
+
+def test_capability_settings_stay_in_app_modal():
+    page = (ROOT / "app.html").read_text(encoding="utf-8")
+    assert "cap-modal" in page
+    assert "openCapabilitySettings" in page
+    assert "capabilities.html?embed=1" in page

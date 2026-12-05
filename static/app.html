@@ -297,5 +297,36 @@
   </div>
 <!-- 版本号已提升至 20261031，强制清除 Edge 浏览器缓存 -->
 <script src="/static/dist/app.min.js?v=20261205"></script>
+
+<!-- Capability settings as an in-app modal; never navigate to the mobile pages. -->
+<div id="cap-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9999;align-items:center;justify-content:center;">
+  <div style="width:min(560px,94vw);height:min(760px,88vh);background:#fff;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.25);">
+    <div style="height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid #eef0f4;flex:0 0 auto;">
+      <b style="font-size:15px;">能力设置</b>
+      <button id="cap-modal-close" style="border:0;background:#f3f4f6;border-radius:8px;padding:6px 10px;cursor:pointer;">关闭</button>
+    </div>
+    <iframe id="cap-modal-frame" title="能力设置" style="flex:1;width:100%;border:0;background:#f7f9fc;" src="about:blank"></iframe>
+  </div>
+</div>
+<script>
+(function () {
+  function openCapabilitySettings() {
+    var m = document.getElementById('cap-modal');
+    var f = document.getElementById('cap-modal-frame');
+    if (!m || !f) return;
+    if (f.src.indexOf('/static/capabilities.html') === -1) f.src = '/static/capabilities.html?embed=1';
+    m.style.display = 'flex';
+  }
+  window.openCapabilitySettings = openCapabilitySettings;
+  var close = document.getElementById('cap-modal-close');
+  if (close) close.onclick = function () { document.getElementById('cap-modal').style.display = 'none'; };
+  var modal = document.getElementById('cap-modal');
+  if (modal) modal.addEventListener('click', function (e) { if (e.target === modal) modal.style.display = 'none'; });
+  var pill = document.getElementById('api-pill');
+  if (pill && !window.openCapabilityPanel) {
+    pill.addEventListener('click', function (e) { e.stopPropagation(); openCapabilitySettings(); });
+  }
+})();
+</script>
 </body>
 </html>
