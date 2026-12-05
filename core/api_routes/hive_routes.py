@@ -182,6 +182,18 @@ def hive_ledger_summary():
     return credit_ledger_service.ledger_totals()
 
 
+@router.get("/dead-letters")
+def hive_dead_letters(limit: int = 100):
+    from ..services import hive_event_service
+    return {"dead_letters": hive_event_service.dead_letters(limit)}
+
+
+@router.post("/dead-letters/{event_id}/replay")
+def hive_dead_letter_replay(event_id: str):
+    from ..services import hive_event_service
+    return {"ok": hive_event_service.replay_dead(event_id)}
+
+
 @router.get("/status")
 def hive_event_status():
     from ..services import hive_event_service
