@@ -154,7 +154,7 @@ def _post_event(peer: str, payload: dict) -> bool:
         return 200 <= resp.status < 300
 
 
-def dispatch_once(peers=None, poster=None, limit: int = 50) -> dict:
+def dispatch_once(peers=None, poster=None, limit: int = 200) -> dict:
     """Send pending outbox events to peers; retry with attempts, then dead-letter."""
     if peers is None:
         from .. import config
