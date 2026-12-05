@@ -153,9 +153,9 @@ def run_once(server: str, token: str, registry=None, base_url: str = "", owner: 
 
 
 def _worker_loop(args, token: str, registry, index: int) -> None:
+    owner = "local-worker" + ("" if index == 0 else "-" + str(index))
     while True:
         try:
-            owner = "local-worker" + ("" if index == 0 else "-" + str(index))
             outcome = run_once(args.server, token, owner=owner)
             _call(args.server, token, "POST", "/local-worker/status", {
                 "owner": owner,
@@ -164,7 +164,18 @@ def _worker_loop(args, token: str, registry, index: int) -> None:
             })
             print(json.dumps(outcome, ensure_ascii=False), flush=True)
         except Exception as exc:  # noqa: BLE001
-            print(json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}"}, ensure_ascii=False), flush=True)
+            error = f"{type(exc).__name__}: {exc}"
+            print(json.dumps({"ok": False, "error": error}, ensure_ascii=False), flush=True)
+            # Keep the worker visible to the control plane even when polling fails.
+            try:
+                _call(args.server, token, "POST", "/local-worker/status", {
+                    "owner": owner,
+                    "current_agent": None,
+                    "claimed": False,
+                    "error": error[:500],
+                })
+            except Exception:
+                pass
         if not args.loop:
             return
         time.sleep(max(0.5, args.interval))
