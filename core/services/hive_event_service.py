@@ -17,6 +17,11 @@ def _ensure(cur):
         sent_at TEXT,
         attempts INTEGER NOT NULL DEFAULT 0,
         last_error TEXT)""")
+    cur.execute("""CREATE TABLE IF NOT EXISTS hive_outbox_state (
+        aggregate_type TEXT NOT NULL,
+        aggregate_id TEXT NOT NULL,
+        last_sequence INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY(aggregate_type,aggregate_id))""")
     cur.execute("""CREATE TABLE IF NOT EXISTS hive_dead_letters (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         event_id TEXT NOT NULL UNIQUE,
@@ -125,6 +130,22 @@ def dispatch_once(peers=None, poster=None, limit: int = 50) -> dict:
         rows = cur.fetchall()
     for row in rows:
         payload = json.loads(row["payload_json"] or "{}")
+        agg_type = str(payload.get("aggregate_type") or "")
+        agg_id = str(payload.get("aggregate_id") or "")
+        seq = int(payload.get("sequence") or 0)
+        if seq and agg_type and agg_id:
+            with db_cursor() as cur:
+                _ensure(cur)
+                cur.execute("SELECT last_sequence FROM hive_outbox_state WHERE aggregate_type=? AND aggregate_id=?", (agg_type, agg_id))
+                state = cur.fetchone()
+            last_seq = int(state["last_sequence"] or 0) if state else 0
+            if seq <= last_seq:
+                mark_sent(int(row["id"]))
+                sent += 1
+                continue
+            if seq > last_seq + 1:
+                # Wait for the earlier event in this aggregate.
+                continue
         ok = True
         err = ""
         for peer in peers:
@@ -138,6 +159,13 @@ def dispatch_once(peers=None, poster=None, limit: int = 50) -> dict:
                 err = f"{type(exc).__name__}: {exc}"
                 break
         if ok:
+            if seq and agg_type and agg_id:
+                with db_cursor(commit=True) as cur:
+                    _ensure(cur)
+                    cur.execute("""INSERT INTO hive_outbox_state(aggregate_type,aggregate_id,last_sequence)
+                                   VALUES(?,?,?) ON CONFLICT(aggregate_type,aggregate_id)
+                                   DO UPDATE SET last_sequence=excluded.last_sequence""",
+                                (agg_type, agg_id, seq))
             mark_sent(int(row["id"]))
             sent += 1
         else:

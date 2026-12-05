@@ -50,3 +50,15 @@ def test_hive_dead_letter_replay(tmp_path, monkeypatch):
     assert hive_event_service.dead_letters()
     assert hive_event_service.replay_dead("r1")
     assert hive_event_service.pending()
+
+def test_hive_dispatch_respects_aggregate_sequence(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "hive7.db"))
+    base = {"aggregate_type": "credit", "aggregate_id": "acct-1"}
+    hive_event_service.enqueue(dict(base, event_id="s2", idempotency_key="sk2", sequence=2))
+    hive_event_service.enqueue(dict(base, event_id="s1", idempotency_key="sk1", sequence=1))
+    seen = []
+    hive_event_service.dispatch_once(peers=["mock://peer"], poster=lambda p, x: seen.append(x["event_id"]) or True)
+    assert seen == ["s1"]
+    assert [x["event_id"] for x in hive_event_service.pending()] == ["s2"]
+    hive_event_service.dispatch_once(peers=["mock://peer"], poster=lambda p, x: seen.append(x["event_id"]) or True)
+    assert seen == ["s1", "s2"]
