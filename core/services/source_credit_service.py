@@ -108,8 +108,18 @@ def accrue(user_id: int, request_id: str, total_tokens: int, origin_node: str = 
             cur.execute("SELECT balance FROM user_compute_balance WHERE user_id=?", (int(user_id),))
             r = cur.fetchone()
             bal = int(r["balance"]) if r else 0
-    if reward:
-        _enqueue_hive_sync(user_id, rid, tokens, reward, str(origin_node or ""))
+        if reward:
+            from .hive_event_service import enqueue_cur
+            cur.execute("SELECT sases_id FROM users WHERE id=?", (int(user_id),))
+            _row = cur.fetchone()
+            _sases = _row["sases_id"] if _row else ""
+            payload = {"user_id": int(user_id), "sases_id": _sases, "request_id": rid,
+                       "tokens": int(tokens), "reward": int(reward), "origin_node": str(origin_node or ""),
+                       "msg_id": "src-" + rid}
+            eid = "source_credit:" + str(rid)
+            enqueue_cur(cur, {"event_id": eid, "idempotency_key": eid, "origin_node": str(origin_node or ""),
+                              "aggregate_type": "source_credit", "aggregate_id": str(rid),
+                              "sequence": 0, "payload": payload})
     return {"ok": True, "reward": reward, "carry_tokens": carry, "balance": bal}
 
 
