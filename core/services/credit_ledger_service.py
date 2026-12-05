@@ -143,3 +143,53 @@ def refund_cur(cur, escrow_account: str, to_account: str, amount: float,
                asset_type: str = "credits") -> dict:
     return post_transfer_cur(cur, escrow_account, to_account, amount, business_type,
                              business_id, idempotency_key, asset_type, "refund")
+
+
+def ensure_user_account_cur(cur, user_id: int, asset_type: str = "credits") -> str:
+    """Create the user's ledger account from the current users.credits projection."""
+    account = "user:" + str(int(user_id))
+    _ensure(cur)
+    cur.execute("SELECT 1 FROM credit_accounts WHERE account=?", (account,))
+    if cur.fetchone():
+        return account
+    cur.execute("SELECT credits FROM users WHERE id=?", (int(user_id),))
+    row = cur.fetchone()
+    balance = float(row["credits"] or 0) if row else 0.0
+    cur.execute("INSERT OR IGNORE INTO credit_accounts(account,asset_type,balance,updated_at) VALUES(?,?,?,?)",
+                (account, asset_type, balance, datetime.now().isoformat()))
+    return account
+
+
+def ensure_group_account_cur(cur, group_id: int, asset_type: str = "credits") -> str:
+    account = "group:" + str(int(group_id))
+    _ensure(cur)
+    cur.execute("SELECT 1 FROM credit_accounts WHERE account=?", (account,))
+    if cur.fetchone():
+        return account
+    cur.execute("SELECT credits FROM groups WHERE id=?", (int(group_id),))
+    row = cur.fetchone()
+    balance = float(row["credits"] or 0) if row else 0.0
+    cur.execute("INSERT OR IGNORE INTO credit_accounts(account,asset_type,balance,updated_at) VALUES(?,?,?,?)",
+                (account, asset_type, balance, datetime.now().isoformat()))
+    return account
+
+
+def balance_cur(cur, account: str) -> float:
+    _ensure(cur)
+    cur.execute("SELECT balance FROM credit_accounts WHERE account=?", (account,))
+    row = cur.fetchone()
+    return float(row["balance"] or 0) if row else 0.0
+
+
+def sync_user_projection_cur(cur, user_id: int) -> float:
+    account = "user:" + str(int(user_id))
+    balance = balance_cur(cur, account)
+    cur.execute("UPDATE users SET credits=? WHERE id=?", (balance, int(user_id)))
+    return balance
+
+
+def sync_group_projection_cur(cur, group_id: int) -> float:
+    account = "group:" + str(int(group_id))
+    balance = balance_cur(cur, account)
+    cur.execute("UPDATE groups SET credits=? WHERE id=?", (balance, int(group_id)))
+    return balance
