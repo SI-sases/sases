@@ -1,5 +1,5 @@
 // static/service-worker.js
-const CACHE_NAME = 'sases-cache-v99';
+const CACHE_NAME = 'sases-cache-v100';
 const STATIC_ASSETS = [
   '/static/index.html',
   '/static/favicon.svg',
