@@ -247,9 +247,11 @@ def stats() -> dict:
         pending_count = int(cur.fetchone()["c"] or 0)
         cur.execute("SELECT COUNT(*) AS c FROM hive_dead_letters")
         dead = int(cur.fetchone()["c"] or 0)
+        cur.execute("SELECT COUNT(*) AS c FROM hive_events_archive")
+        archived = int(cur.fetchone()["c"] or 0)
         cur.execute("SELECT MAX(created_at) AS t FROM hive_events")
         last = cur.fetchone()["t"]
-    return {"events": events, "pending": pending_count, "dead_letters": dead, "last_event_at": last}
+    return {"events": events, "pending": pending_count, "dead_letters": dead, "archived": archived, "last_event_at": last}
 
 
 def record_sync(aggregate_type: str, body: dict, event_id: str = "") -> dict:
