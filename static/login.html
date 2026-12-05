@@ -67,7 +67,7 @@
       var r=await fetch('/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u.value.trim(),password:p.value})});
       var d=await r.json();
       if(!r.ok){status.textContent=d.error||d.message||'登录失败';return;}
-      var store=localStorage;
+      var store=(remember && remember.checked)?localStorage:sessionStorage;
       store.setItem('sases_token',d.access_token);
       store.setItem('sases_username',d.username||u.value.trim());
       store.setItem('sases_user_id',d.user_id||'');
