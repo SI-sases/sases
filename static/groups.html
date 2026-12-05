@@ -50,6 +50,18 @@ $('annBtn').onclick=async()=>{if(!gid)return;try{const d=await api('/group/'+gid
 
 $('tasksBtn').onclick=async()=>{const box=$('tasksBox');if(box.style.display==='block'){box.style.display='none';return;}if(!gid)return;box.style.display='block';box.textContent='加载中...';try{const d=await api('/group/'+gid+'/tasks');const a=d.tasks||[];box.innerHTML='<button id="publishTask" style="margin-bottom:6px">发布任务</button>'+(a.length?a.map(x=>'<div style="padding:4px 0">#'+x.id+' '+esc(x.title||x.content||'任务')+' · '+esc(x.status||'')+' <button class="submitTask" data-id="'+x.id+'" style="background:#2563eb;padding:2px 6px;font-size:11px">提交</button><button class="taskDetail" data-id="'+x.id+'" style="padding:2px 6px;font-size:11px">详情</button></div>').join(''):'<div>暂无任务</div>');var pb=document.getElementById('publishTask');if(pb)pb.onclick=async function(){var title=prompt('任务标题');if(!title)return;var reward=prompt('奖励积分（至少10）','10')||'10';try{await api('/group/'+gid+'/tasks/publish',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({title:title,description:'',category:'general',reward:Number(reward)})});alert('任务已发布');$('tasksBtn').click();$('tasksBtn').click();}catch(e){alert('发布失败: '+e.message);}};}catch(e){box.textContent='加载失败';}};
 
+$('tasksBox').addEventListener('click', async function(ev){
+ var st=ev.target.closest('.submitTask');
+ if(st){var txt=prompt('提交内容');if(!txt)return;try{await api('/group/tasks/'+st.dataset.id+'/submit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({content:txt,content_type:'text'})});alert('已提交');st.disabled=true;}catch(e){alert('提交失败: '+e.message);}return;}
+ var td=ev.target.closest('.taskDetail');
+ if(td){try{var d=await api('/group/tasks/'+td.dataset.id);var s=d.submissions||[];var h='<b>#'+d.id+' '+esc(d.title||'')+'</b><div>状态: '+esc(d.status||'')+'</div><div>奖励: '+esc(d.reward_credits||0)+'</div>';s.forEach(function(x){h+='<div style="padding:6px 0;border-top:1px solid #eee">#'+x.id+' '+esc(x.submitter_name||'匿名')+': '+esc(String(x.content||'').slice(0,120))+(d.status==='open'?' <button class="selectSub" data-task="'+d.id+'" data-sub="'+x.id+'" style="background:#2563eb;padding:2px 6px;font-size:11px">选标</button>':'')+'</div>';});if(d.status==='open')h+='<button class="rejectTask" data-task="'+d.id+'" style="background:#ef4444;margin-top:6px">拒绝全部</button>';h+='<button class="closeTaskDetail" style="margin-top:6px">关闭</button>';$('tasksBox').innerHTML=h;}catch(e){alert('详情失败: '+e.message);}return;}
+ var ss=ev.target.closest('.selectSub');
+ if(ss){try{await api('/group/tasks/'+ss.dataset.task+'/select',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({submission_id:Number(ss.dataset.sub)})});alert('已选标');$('tasksBtn').click();$('tasksBtn').click();}catch(e){alert('选标失败: '+e.message);}return;}
+ var rj=ev.target.closest('.rejectTask');
+ if(rj){var reason=prompt('拒绝原因','不符合要求');if(reason===null)return;try{await api('/group/tasks/'+rj.dataset.task+'/reject',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({reason:reason})});alert('已拒绝');$('tasksBtn').click();$('tasksBtn').click();}catch(e){alert('拒绝失败: '+e.message);}return;}
+ if(ev.target.closest('.closeTaskDetail')){$('tasksBtn').click();$('tasksBtn').click();}
+});
+
 $('membersBtn').onclick=async()=>{
  const box=$('membersBox');
  if(box.style.display==='block'){box.style.display='none';return;}
