@@ -171,7 +171,7 @@
           <div id="chat-messages" class="chat-messages"></div>
 
           <div id="param-bar" class="param-bar">
-            <div id="api-pill" onclick="if(!window.openCapabilitySettings && !window.__openExternalApiPage){location.href='/static/capabilities.html'}" class="param-pill" title="选择能力" style="cursor:pointer;">🧩 能力</div>
+            <div id="api-pill" onclick="window.openCapabilitySettings?window.openCapabilitySettings():void 0" class="param-pill" title="选择能力" style="cursor:pointer;">🧩 能力</div>
             <span id="capsule-settings-btn" class="param-pill" title="设置" style="cursor:pointer; margin-left: auto;">⋯</span>
           </div>
           <div class="chat-input-area">
@@ -269,7 +269,7 @@
             <span>性格</span>
             <span class="menu-arrow">›</span>
           </div>
-          <div class="side-menu-item" id="menu-external-api" onclick="if(!window.openCapabilitySettings && !window.__openExternalApiPage){location.href='/static/capabilities.html'}">
+          <div class="side-menu-item" id="menu-external-api" onclick="window.openCapabilitySettings?window.openCapabilitySettings():void 0">
             <span class="menu-icon">🧩</span>
             <span>能力</span>
             <span class="menu-arrow">›</span>
@@ -297,5 +297,32 @@
   </div>
 <!-- 版本号已提升至 20261031，强制清除 Edge 浏览器缓存 -->
   <script src="/static/modules/boot.js?v=20261204"></script>
+
+<!-- Capability settings stay in-app; no navigation to mobile pages. -->
+<div id="cap-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9999;align-items:center;justify-content:center;">
+  <div style="width:min(560px,94vw);height:min(760px,88vh);background:#fff;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.25);">
+    <div style="height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid #eef0f4;flex:0 0 auto;">
+      <b style="font-size:15px;">能力设置</b>
+      <button id="cap-modal-close" style="border:0;background:#f3f4f6;border-radius:8px;padding:6px 10px;cursor:pointer;">关闭</button>
+    </div>
+    <iframe id="cap-modal-frame" title="能力设置" style="flex:1;width:100%;border:0;background:#f7f9fc;" src="about:blank"></iframe>
+  </div>
+</div>
+<script>
+(function () {
+  function openCapabilitySettings() {
+    var m = document.getElementById('cap-modal');
+    var f = document.getElementById('cap-modal-frame');
+    if (!m || !f) return;
+    if (f.src.indexOf('/static/capabilities.html') === -1) f.src = '/static/capabilities.html?embed=1';
+    m.style.display = 'flex';
+  }
+  window.openCapabilitySettings = openCapabilitySettings;
+  var close = document.getElementById('cap-modal-close');
+  if (close) close.onclick = function () { document.getElementById('cap-modal').style.display = 'none'; };
+  var modal = document.getElementById('cap-modal');
+  if (modal) modal.addEventListener('click', function (e) { if (e.target === modal) modal.style.display = 'none'; });
+})();
+</script>
 </body>
 </html>

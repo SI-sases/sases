@@ -44,3 +44,10 @@ def test_capability_settings_stay_in_app_modal():
     assert "cap-modal" in page
     assert "openCapabilitySettings" in page
     assert "capabilities.html?embed=1" in page
+
+
+def test_index_capability_settings_stay_in_app():
+    page = (ROOT / "index.html").read_text(encoding="utf-8")
+    assert "cap-modal" in page
+    assert "openCapabilitySettings" in page
+    assert "location.href='/static/capabilities.html'" not in page
