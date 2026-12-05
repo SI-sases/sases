@@ -1,5 +1,6 @@
 # core/services/credit_service.py
 from ..db import db_cursor
+from . import credit_ledger_service as _ledger
 from datetime import datetime
 
 
@@ -27,8 +28,16 @@ def get_history(user_id: int, limit: int = 50):
 
 def add_credit(user_id: int, amount: float, action: str = "手动调整", detail: str = "", event_type: str = "manual"):
     """增加积分（或负数扣减），并写入日志"""
+    amount = float(amount)
     with db_cursor(commit=True) as cur:
-        cur.execute("UPDATE users SET credits = credits + ? WHERE id=?", (amount, user_id))
+        _ledger.ensure_user_account_cur(cur, user_id)
+        if amount > 0:
+            _ledger.post_transfer_cur(cur, "mint:credits", "user:" + str(user_id), amount,
+                                      "manual", "", "manual:" + str(user_id) + ":" + datetime.now().isoformat())
+        elif amount < 0:
+            _ledger.post_transfer_cur(cur, "user:" + str(user_id), "mint:credits", abs(amount),
+                                      "manual", "", "manual:" + str(user_id) + ":" + datetime.now().isoformat())
+        _ledger.sync_user_projection_cur(cur, user_id)
         cur.execute("""
             INSERT INTO contribution_log (user_id, action, event_type, points, detail, created_at)
             VALUES (?, ?, ?, ?, ?, ?)
