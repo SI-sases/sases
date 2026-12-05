@@ -11,6 +11,9 @@ from core.node.identity import get_public_key_b64, sign
 
 def _my_url(port_env='SASES_PORT'):
     import os
+    explicit = (os.environ.get("SASES_NODE_URL") or os.environ.get("SASES_PUBLIC_URL") or "").strip()
+    if explicit:
+        return explicit.rstrip("/")
     port = os.environ.get(port_env, '8001')
     return f"http://127.0.0.1:{port}"
 
