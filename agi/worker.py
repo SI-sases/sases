@@ -41,7 +41,9 @@ def ensure_status(conn: sqlite3.Connection) -> None:
 def status(conn: sqlite3.Connection) -> list[dict]:
     ensure_status(conn)
     rows = conn.execute("SELECT owner,last_seen,last_result FROM agi_worker_status ORDER BY last_seen DESC").fetchall()
-    return [{"owner": r[0], "last_seen": r[1], "last_result": r[2]} for r in rows]
+    now = int(__import__("time").time())
+    return [{"owner": r[0], "last_seen": r[1], "online": (now - int(r[1] or 0)) < 180,
+             "last_result": r[2]} for r in rows]
 
 
 def record_status(conn: sqlite3.Connection, owner: str, result: dict[str, Any]) -> None:
