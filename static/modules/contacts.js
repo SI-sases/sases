@@ -211,16 +211,32 @@ async function renderContacts(container) {
       <div class="me-menu-item" data-entry="api-agent"> ${t('api_agent')}</div>
       <div class="me-menu-item" data-entry="group-chat">&#128101; ${t('group_chat')}</div>
     </div>
-    <div class="section-title">${t('my_agents')}</div>
-    ${myAgentsHtml}
-    <div class="section-title">${t('friend_agents')}</div>
-    <div class="friend-list-wrapper">
-      ${friendAgentsHtml}
-      ${letterIndexHtml}
+    <div class="section-title">我的设备 <button class="sec-toggle" data-target="sec-devices" style="border:0;background:none;font-size:16px;cursor:pointer">▾</button></div>
+    <div id="sec-devices">${devicesHtml}</div>
+    <div class="section-title">${t('my_agents')} <button class="sec-toggle" data-target="sec-my-agents" style="border:0;background:none;font-size:16px;cursor:pointer">▾</button></div>
+    <div id="sec-my-agents">${myAgentsHtml}</div>
+    <div class="section-title">${t('friend_agents')} <button class="sec-toggle" data-target="sec-friend-agents" style="border:0;background:none;font-size:16px;cursor:pointer">▾</button></div>
+    <div id="sec-friend-agents">
+      <div class="friend-list-wrapper">
+        ${friendAgentsHtml}
+        ${letterIndexHtml}
+      </div>
     </div>
-    <div class="section-title">我的设备</div>
-    ${devicesHtml}
   `;
+
+  container.querySelectorAll('.sec-toggle').forEach(btn => {
+    const target = document.getElementById(btn.dataset.target);
+    const key = 'sases_sec_' + btn.dataset.target;
+    try { if (localStorage.getItem(key) === '0' && target) { target.style.display = 'none'; btn.textContent = '▸'; } } catch (e) {}
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!target) return;
+      const show = target.style.display === 'none';
+      target.style.display = show ? '' : 'none';
+      btn.textContent = show ? '▾' : '▸';
+      try { localStorage.setItem(key, show ? '1' : '0'); } catch (e) {}
+    });
+  });
 
   initPullToRefresh(container, async () => {
     await renderContacts(container);
