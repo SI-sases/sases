@@ -6,6 +6,8 @@ import shlex
 import subprocess
 from pathlib import Path
 
+from .path_policy import check as _check_path, root as _policy_root
+
 
 ALLOWED = {"dir", "ls", "pwd", "echo", "type", "cat", "git"}
 ALLOWED_WRITE = {"mkdir", "copy", "move"}
@@ -14,7 +16,15 @@ FORBIDDEN = set("|;&><`$\\\n\r\t")
 
 
 def _root() -> Path:
-    return Path(os.environ.get("SASES_FS_ROOT", os.getcwd())).resolve()
+    return _policy_root()
+
+
+def _validate_paths(tokens):
+    for token in tokens[1:]:
+        if not token or token.startswith("-"):
+            continue
+        if any(ch in token for ch in ("/", "\\", ":")) or token.startswith(".."):
+            _check_path(token)
 
 
 def run(args: dict) -> dict:
@@ -38,6 +48,8 @@ def run(args: dict) -> dict:
     for token in tokens[1:]:
         if any(ch in FORBIDDEN for ch in token):
             return {"ok": False, "error": "unsafe character"}
+    if tokens[0].lower() != "git":
+        _validate_paths(tokens)
     if tokens[0].lower() == "pwd":
         return {"ok": True, "returncode": 0, "output": str(_root()), "truncated": False,
                 "cwd": str(_root())}
@@ -70,6 +82,7 @@ def run_write(args: dict) -> dict:
     for token in tokens[1:]:
         if any(ch in FORBIDDEN for ch in token):
             return {"ok": False, "error": "unsafe character"}
+    _validate_paths(tokens)
     cmd = tokens
     if os.name == "nt" and tokens[0].lower() in {"mkdir", "copy", "move"}:
         cmd = ["cmd.exe", "/d", "/c"] + tokens

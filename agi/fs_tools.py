@@ -10,15 +10,15 @@ import os
 import re
 from pathlib import Path
 
+from .path_policy import check as _check_path, root as _policy_root
+
 
 def _root() -> Path:
-    return Path(os.environ.get("SASES_FS_ROOT", os.getcwd())).resolve()
+    return _policy_root()
 
 
 def _safe(path: str) -> Path:
-    target = (_root() / str(path or ".")).resolve() if not os.path.isabs(str(path)) else Path(path).resolve()
-    if target != _root() and _root() not in target.parents:
-        raise PermissionError("path escapes SASES_FS_ROOT")
+    target = _check_path(path)
     parts = {p.lower() for p in target.parts}
     if parts & {".git", "node_modules", "venv312", "__pycache__"}:
         raise PermissionError("sensitive directory")
