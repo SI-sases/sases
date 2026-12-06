@@ -433,6 +433,19 @@ async function promptSendMessage(payload) {
     const data = await er.json().catch(() => ({}));
     for (const ev of (data.events || [])) {
       lastSeq = Math.max(lastSeq, Number(ev.seq) || 0);
+      if (ev.type === 'tool_call') {
+        const _p = ev.payload || {};
+        try { window.dispatchEvent(new CustomEvent('sases_task_trace', { detail: {
+          conversation_id: cid, tool: _p.name || 'tool', text: '调用中'
+        } })); } catch (e) {}
+      }
+      if (ev.type === 'tool_result') {
+        const _p = ev.payload || {};
+        try { window.dispatchEvent(new CustomEvent('sases_task_trace', { detail: {
+          conversation_id: cid, tool: _p.tool_call_id || 'tool',
+          ok: true, text: String(_p.content || '').slice(0, 100)
+        } })); } catch (e) {}
+      }
       if (ev.type === 'final') { const _p = ev.payload || {}; return { assistant_reply: _p.reply || '', conversation_id: cid }; }
       if (ev.type === 'turn_end') { const _p = ev.payload || {}; return { assistant_reply: _p.status === 'cancelled' ? '已停止' : '', conversation_id: cid, stopped: true }; }
       if (ev.type === 'error') throw new Error((ev.payload || {}).error || '执行失败');
