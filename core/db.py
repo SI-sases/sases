@@ -370,6 +370,28 @@ def init_db():
         _ensure_column(cur, "messages", "attachments", "TEXT")
         _ensure_column(cur, "messages", "hlc_ts", "TEXT")
         _ensure_column(cur, "messages", "origin_node", "TEXT")
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS chat_turns(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                conversation_id INTEGER NOT NULL,
+                user_id INTEGER,
+                status TEXT DEFAULT 'running',
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                started_at TEXT,
+                finished_at TEXT)
+        """)
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS chat_events(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                conversation_id INTEGER NOT NULL,
+                turn_id INTEGER,
+                seq INTEGER NOT NULL,
+                type TEXT NOT NULL,
+                payload_json TEXT DEFAULT '{}',
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP)
+        """)
+        cur.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_chat_events_seq ON chat_events(conversation_id, seq)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_chat_turns_conv ON chat_turns(conversation_id, status)")
 
         # ========== 好友关系表 ==========
         cur.execute("""
