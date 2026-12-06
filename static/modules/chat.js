@@ -351,10 +351,12 @@ async function refreshChatMeta(agentId, isFriendChat) {
     if (m.provider) parts.push(m.provider);
     if (m.model_name) parts.push(m.model_name);
   }
+  parts.push(agentId === '__main_agi__' ? '主 AGI' : '普通 Agent');
   parts.push('#' + String(agentId).slice(-6));
-  el.textContent = '';
-  el.style.display = 'none';
+  el.textContent = parts.join(' · ');
+  el.style.display = 'block';
   el.title = t('chat.agent_info');
+  el.onclick = function (e) { e.stopPropagation(); openAgentSwitch(agentId); };
 }
 
 function openAgentSwitch(currentId) {
