@@ -245,6 +245,9 @@ async def stream_message(body: StreamMessageRequest, user_id: int = Depends(get_
                             (body.conversation_id, user_id))
                 _conv = cur.fetchone()
             _agent_id = _conv["agent_id"] if _conv else body.sender_agent_id
+            from ..services import chat_event_service as _ces
+            _turn_id = _ces.create_turn(body.conversation_id, user_id)
+            _ces.append_event(body.conversation_id, _turn_id, "user", {"content": body.content})
             _strict = (_explicit_exec
                        or _looks_like_task(_text)
                        or not _is_smalltalk(_text)
@@ -281,14 +284,30 @@ async def stream_message(body: StreamMessageRequest, user_id: int = Depends(get_
                     break
                 res = await _task
                 _persist_skills(body.conversation_id, body.enabled_skill_ids)
+                try:
+                    _ces.append_event(body.conversation_id, _turn_id, "final", {"reply": res.get("assistant_reply")})
+                    _ces.finish_turn(_turn_id, "completed")
+                except Exception:
+                    pass
                 yield _sse({"type": "final", "data": res})
                 return
 
             from ..services.chat_stream import stream_chat
             async for ev in stream_chat(user_id, body.conversation_id, body.content, body.quote_content,
                                         skill_ids=body.enabled_skill_ids):
+                if ev.get("type") == "final":
+                    try:
+                        _ces.append_event(body.conversation_id, _turn_id, "final", {"reply": ev.get("assistant_reply")})
+                        _ces.finish_turn(_turn_id, "completed")
+                    except Exception:
+                        pass
                 yield _sse(ev)
         except Exception as e:
+            try:
+                _ces.append_event(body.conversation_id, _turn_id, "error", {"error": str(e)})
+                _ces.finish_turn(_turn_id, "failed")
+            except Exception:
+                pass
             yield _sse({"type": "error", "error": str(e)})
 
     return StreamingResponse(gen(), media_type="text/event-stream",
@@ -298,6 +317,18 @@ async def stream_message(body: StreamMessageRequest, user_id: int = Depends(get_
 class CancelBody(BaseModel):
     run_id: int | None = None
     keep_inbox: bool = True
+
+
+@router.get("/{conversation_id}/events")
+async def list_chat_events(conversation_id: int, after_seq: int = 0, limit: int = 500,
+                           user=Depends(get_current_user)):
+    from ..db import db_cursor
+    from ..services import chat_event_service
+    with db_cursor() as cur:
+        cur.execute("SELECT 1 FROM conversations WHERE id=? AND user_id=?", (int(conversation_id), int(user)))
+        if not cur.fetchone():
+            raise HTTPException(status_code=404, detail="conversation not found")
+    return {"events": chat_event_service.list_events(conversation_id, after_seq=after_seq, limit=limit)}
 
 
 @router.post("/{conversation_id}/cancel")
