@@ -22,16 +22,34 @@ def get_capacity():
     return profile()
 
 
+def _build_info():
+    """Read build metadata written at packaging time."""
+    import json
+    path = os.environ.get("SASES_BUILD_INFO", "/app/BUILD_INFO.json")
+    try:
+        from pathlib import Path
+        p = Path(path)
+        if not p.exists():
+            p = Path("BUILD_INFO.json")
+        data = json.loads(p.read_text(encoding="utf-8"))
+        return str(data.get("commit") or ""), str(data.get("branch") or "")
+    except Exception:
+        return "", ""
+
+
 @router.get("/version")
 def get_version():
-    try:
-        commit = _git(["rev-parse", "--short", "HEAD"])
-    except Exception:
-        commit = "unknown"
-    try:
-        branch = _git(["rev-parse", "--abbrev-ref", "HEAD"])
-    except Exception:
-        branch = "unknown"
+    commit, branch = _build_info()
+    if not commit:
+        try:
+            commit = _git(["rev-parse", "--short", "HEAD"])
+        except Exception:
+            commit = "unknown"
+    if not branch:
+        try:
+            branch = _git(["rev-parse", "--abbrev-ref", "HEAD"])
+        except Exception:
+            branch = "unknown"
     db_path = os.environ.get("SASES_DB_PATH", "users.db")
     schema = "unknown"
     schema_version = 0
