@@ -294,6 +294,17 @@ def init_db():
         _ensure_column(cur, "agent_experiments", "approved_by", "TEXT")
         _ensure_column(cur, "agent_experiments", "prompt_version_id", "INTEGER")
 
+
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS agent_experiment_audit(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                experiment_id INTEGER NOT NULL,
+                action TEXT NOT NULL,
+                approved_by TEXT,
+                detail TEXT,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP)
+        """)
+
         cur.execute("""
             CREATE TABLE IF NOT EXISTS prompt_versions(
                 id INTEGER PRIMARY KEY AUTOINCREMENT,

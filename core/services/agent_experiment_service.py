@@ -88,6 +88,12 @@ def verdict(experiment_id, min_samples=30, min_lift=0.1, max_cost=1.2):
     return {"decision": "promote_candidate", "reason": "guardrails_passed"}
 
 
+
+def _audit(experiment_id, action, approved_by, detail=""):
+    with db_cursor(commit=True) as cur:
+        cur.execute("INSERT INTO agent_experiment_audit(experiment_id,action,approved_by,detail)"
+                    " VALUES (?,?,?,?)", (int(experiment_id), action, str(approved_by or ""), str(detail)))
+
 def promote(experiment_id, approved_by, apply_prompt=True):
     """Promote only after guardrails pass; requires explicit approver."""
     if not str(approved_by or "").strip():
@@ -111,6 +117,7 @@ def promote(experiment_id, approved_by, apply_prompt=True):
         cur.execute("UPDATE agent_experiments SET status='promoted', promoted_at=CURRENT_TIMESTAMP,"
                     " approved_by=?, prompt_version_id=? WHERE id=?",
                     (str(approved_by), prompt_id, int(experiment_id)))
+    _audit(experiment_id, "promote", approved_by, str(prompt_id or ""))
     return {"ok": True, "prompt_version_id": prompt_id, "approved_by": approved_by}
 
 
@@ -126,6 +133,7 @@ def rollback(experiment_id, approved_by):
     prompt_registry.rollback(dict(row)["role"])
     with db_cursor(commit=True) as cur:
         cur.execute("UPDATE agent_experiments SET status='rolled_back' WHERE id=?", (int(experiment_id),))
+    _audit(experiment_id, "rollback", approved_by)
     return {"ok": True}
 
 

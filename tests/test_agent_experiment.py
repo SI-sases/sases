@@ -12,6 +12,8 @@ def _setup(path):
       promoted_at TEXT, approved_by TEXT, prompt_version_id INTEGER);
     CREATE TABLE prompt_versions(id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT, version INTEGER, content TEXT,
       reason TEXT, status TEXT, created_at TEXT);
+    CREATE TABLE agent_experiment_audit(id INTEGER PRIMARY KEY AUTOINCREMENT, experiment_id INTEGER, action TEXT,
+      approved_by TEXT, detail TEXT, created_at TEXT);
     CREATE TABLE agent_experiment_runs(id INTEGER PRIMARY KEY AUTOINCREMENT, experiment_id INTEGER, arm TEXT,
       run_id INTEGER, success INTEGER, score INTEGER, tokens INTEGER, duration_ms INTEGER, created_at TEXT);
     """)
@@ -49,6 +51,10 @@ def test_promote_and_rollback(tmp_path, monkeypatch):
     from core.services import prompt_registry
     assert prompt_registry.active("coder")["content"] == "new"
     assert ex.rollback(eid, "admin")["ok"] is True
+    c = sqlite3.connect(path)
+    actions = [r[0] for r in c.execute("SELECT action FROM agent_experiment_audit WHERE experiment_id=? ORDER BY id", (eid,))]
+    c.close()
+    assert actions == ["promote", "rollback"]
 
 
 def test_assign_stable(tmp_path, monkeypatch):
