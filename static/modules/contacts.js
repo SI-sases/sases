@@ -1,6 +1,6 @@
 // static/modules/contacts.js
 import { api } from './api.js';
-import { openChatWindow } from './chat.js';
+import { openChatWindow } from './chat.js?v=20261206b';
 import { openGroupChat } from './group_chat.js';
 import { initPullToRefresh } from './utils.js';
 import { resolveAvatarUrl } from './avatar.js';
