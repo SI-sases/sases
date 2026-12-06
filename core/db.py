@@ -393,6 +393,7 @@ def init_db():
         """)
         cur.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_chat_events_seq ON chat_events(conversation_id, seq)")
         cur.execute("CREATE INDEX IF NOT EXISTS idx_chat_turns_conv ON chat_turns(conversation_id, status)")
+        _ensure_column(cur, "chat_turns", "request_id", "TEXT")
         cur.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_chat_turns_request ON chat_turns(conversation_id, request_id) WHERE request_id IS NOT NULL")
         cur.execute("""
             CREATE TABLE IF NOT EXISTS chat_inbox(
