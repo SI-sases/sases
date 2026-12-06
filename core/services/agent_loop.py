@@ -250,6 +250,17 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
     except Exception as _e_mem:
         print("[memory] 注入失败: " + str(_e_mem))
     try:
+        import os as _os_pr
+        _role_pr = str(agent_id or supervisor_id or "")
+        if _role_pr and _os_pr.environ.get("SASES_PROMPT_RUNTIME", "1") != "0":
+            from .agent_prompt import suffix_for
+            _pr = suffix_for(_role_pr, "agent_loop", str(conversation_id))
+            if _pr.get("suffix"):
+                messages[0]["content"] += _pr["suffix"]
+                print("[prompt-runtime] role=" + _role_pr + " arm=" + str(_pr.get("arm")))
+    except Exception as _e_pr:
+        print("[prompt-runtime] failed: " + str(_e_pr))
+    try:
         from .agent_context import build_runtime_context
         _runtime = build_runtime_context(user_id, conversation_id, goal, mode)
         if _runtime:
@@ -1057,7 +1068,20 @@ async def run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=8
               mcp_ids=None):
     if mode == "strict" and _is_write_task(goal):
         async with _WRITE_LOCK:
-            return await _run(user_id, conversation_id, goal, allowed_tool_ids, max_steps,
-                              run_id, mode, resume, supervisor_id, on_event, skill_ids, permissions, agent_id, subagent_agent_id, multi_agent, budget_tokens, on_token, mcp_ids)
-    return await _run(user_id, conversation_id, goal, allowed_tool_ids, max_steps,
-                      run_id, mode, resume, supervisor_id, on_event, skill_ids, permissions, agent_id, subagent_agent_id, multi_agent, budget_tokens, on_token, mcp_ids)
+            result = await _run(user_id, conversation_id, goal, allowed_tool_ids, max_steps,
+                                run_id, mode, resume, supervisor_id, on_event, skill_ids, permissions, agent_id, subagent_agent_id, multi_agent, budget_tokens, on_token, mcp_ids)
+    else:
+        result = await _run(user_id, conversation_id, goal, allowed_tool_ids, max_steps,
+                            run_id, mode, resume, supervisor_id, on_event, skill_ids, permissions, agent_id, subagent_agent_id, multi_agent, budget_tokens, on_token, mcp_ids)
+    try:
+        _role_exp = str(agent_id or supervisor_id or "")
+        if _role_exp and isinstance(result, dict):
+            from .agent_experiment_service import assign as _assign_exp, record_run as _record_exp
+            _a = _assign_exp(_role_exp, "agent_loop", str(conversation_id))
+            if _a.get("experiment_id"):
+                _ok = str(result.get("status") or "") in ("ok", "completed", "partial")
+                _record_exp(_a["experiment_id"], _a["arm"], run_id, _ok,
+                            80 if _ok else 30, tokens=int(budget_tokens or 0))
+    except Exception as _e_exp:
+        print("[experiment] record failed: " + str(_e_exp))
+    return result

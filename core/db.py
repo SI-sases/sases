@@ -241,6 +241,70 @@ def init_db():
         """)
         cur.execute("CREATE INDEX IF NOT EXISTS idx_agent_feedback_run ON agent_feedback(run_id)")
 
+
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS agent_evidence(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                schema_version INTEGER DEFAULT 1,
+                child_run_id TEXT,
+                run_id INTEGER,
+                role TEXT,
+                task_type TEXT,
+                status TEXT,
+                success INTEGER,
+                duration_ms INTEGER DEFAULT 0,
+                tool_calls INTEGER DEFAULT 0,
+                tool_errors INTEGER DEFAULT 0,
+                tokens INTEGER DEFAULT 0,
+                artifacts TEXT,
+                failure_type TEXT,
+                summary TEXT,
+                root_cause TEXT,
+                score INTEGER DEFAULT 0,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP)
+        """)
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_agent_evidence_role ON agent_evidence(role, task_type, created_at)")
+
+
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS agent_experiments(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                role TEXT NOT NULL,
+                task_type TEXT,
+                control_prompt TEXT,
+                candidate_prompt TEXT,
+                status TEXT DEFAULT 'running',
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                stopped_at TEXT)
+        """)
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS agent_experiment_runs(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                experiment_id INTEGER NOT NULL,
+                arm TEXT NOT NULL,
+                run_id INTEGER,
+                success INTEGER DEFAULT 0,
+                score INTEGER DEFAULT 0,
+                tokens INTEGER DEFAULT 0,
+                duration_ms INTEGER DEFAULT 0,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP)
+        """)
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_agent_exp_runs ON agent_experiment_runs(experiment_id, arm)")
+        _ensure_column(cur, "agent_experiments", "promoted_at", "TEXT")
+        _ensure_column(cur, "agent_experiments", "approved_by", "TEXT")
+        _ensure_column(cur, "agent_experiments", "prompt_version_id", "INTEGER")
+
+
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS agent_experiment_audit(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                experiment_id INTEGER NOT NULL,
+                action TEXT NOT NULL,
+                approved_by TEXT,
+                detail TEXT,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP)
+        """)
+
         cur.execute("""
             CREATE TABLE IF NOT EXISTS prompt_versions(
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
