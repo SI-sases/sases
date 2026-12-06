@@ -3,7 +3,6 @@
 from datetime import datetime, date
 from typing import Optional, List, Dict, Any
 from ..db import db_cursor
-from . import credit_service
 
 # 严重程度定义
 SEVERITY_LOW = "low"
@@ -25,6 +24,10 @@ SOURCE_COMPLIANCE = "compliance"
 FALSIFY_REWARD = 5
 FALSIFY_DAILY_LIMIT = 50
 
+
+def _credit_service():
+    from . import credit_service as mod
+    return mod
 
 def get_today_falsify_points(user_id: int) -> int:
     """获取用户今日已获得的挑坏果子积分总量"""
@@ -152,7 +155,7 @@ def submit_falsify_issue(
     if today_points < FALSIFY_DAILY_LIMIT:
         reward = min(FALSIFY_REWARD, FALSIFY_DAILY_LIMIT - today_points)
         try:
-            credit_service.add_credit(
+            _credit_service().add_credit(
                 user_id=user_id,
                 amount=reward,
                 action="挑坏果子",

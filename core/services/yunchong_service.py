@@ -7,7 +7,6 @@ from datetime import datetime, timedelta
 from typing import Optional, List, Dict, Any
 from ..db import db_cursor
 from . import quality_service
-from . import credit_service
 
 
 # ========== 刷新配置 ==========
@@ -66,6 +65,10 @@ OFFICIAL_AGENT_COST_PER_USE = 10
 
 
 # ========== 刷新相关 ==========
+def _credit_service():
+    from . import credit_service as mod
+    return mod
+
 def get_refresh_info(user_id: int) -> Dict[str, Any]:
     """获取用户的刷新信息（上次刷新时间、下次刷新倒计时）"""
     with db_cursor() as cur:
@@ -267,13 +270,13 @@ def accept_task(task_id: int, user_id: int) -> Dict[str, Any]:
 
     # 扣积分
     if energy_cost > 0:
-        balance = credit_service.get_balance(user_id)
+        balance = _credit_service().get_balance(user_id)
         if balance is None or balance < energy_cost:
             return {
                 "success": False,
                 "message": f"积分不足，需要 {energy_cost}，当前 {balance or 0}"
             }
-        credit_service.add_credit(
+        _credit_service().add_credit(
             user_id=user_id,
             amount=-energy_cost,
             action="云宠战役任务",

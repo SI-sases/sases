@@ -4,9 +4,12 @@ import json
 import uuid
 from datetime import datetime, timedelta
 from ..db import db_cursor
-from . import credit_service
 from . import license_service
 
+
+def _credit_service():
+    from . import credit_service as mod
+    return mod
 
 def create_task(user_id, name, cron_expr, task_template, conversation_id, supervisor_id,
                 timezone='Asia/Shanghai', capsule_snapshot=None, one_time_at=None,
@@ -232,7 +235,7 @@ async def _execute_task_core(task):
 
     # 闸门 2：积分
     try:
-        balance = credit_service.get_balance(user_id)
+        balance = _credit_service().get_balance(user_id)
         if balance < 5:
             pause_task(task_id, 'insufficient_credits')
             return {'ok': False, 'error': 'insufficient_credits'}
