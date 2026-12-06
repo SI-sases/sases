@@ -244,18 +244,22 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
     else:
         # P1-7: 恢复时沿用已有 history；不要把“继续”指令再写成新目标
         pass
+    _ctx_text = ""
     if os.getenv("SASES_CONTEXT_BUILDER", "0") == "1":
         try:
             from . import context_builder
             _ctx = context_builder.build(
                 conversation_id, run_id=(run_id if resume else None),
-                system_prompt=BASE_SYSTEM)
+                system_prompt=BASE_SYSTEM, user_id=user_id, goal=goal, mode=mode)
             hist = _ctx["messages"]
             print("[context] used=" + str(_ctx["used_tokens"]) +
                   " trimmed=" + str(_ctx["trimmed"]))
+            _ctx_text = _ctx.get("context_text") or ""
         except Exception as _e_ctxb:
             print("[context] builder failed: " + str(_e_ctxb))
     messages = [{"role": "system", "content": BASE_SYSTEM}] + hist
+    if _ctx_text:
+        messages[0]["content"] += "\n\n" + _ctx_text
     try:
         from . import skill_service
         _sp = skill_service.prompt_for(skill_ids)
@@ -287,7 +291,8 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
         print("[prompt-runtime] failed: " + str(_e_pr))
     try:
         from .agent_context import build_runtime_context
-        _runtime = build_runtime_context(user_id, conversation_id, goal, mode)
+        _runtime = ("" if os.getenv("SASES_CONTEXT_BUILDER", "0") == "1"
+                    else build_runtime_context(user_id, conversation_id, goal, mode))
         if _runtime:
             if messages and messages[-1].get("role") == "user":
                 messages = messages[:-1] + [{"role": "user", "content": _runtime}, messages[-1]]
