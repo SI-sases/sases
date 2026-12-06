@@ -625,6 +625,12 @@ async def lifespan(app: FastAPI):
         _hive_register(app)
     except Exception as _hive_e:
         print(f'[hive] register failed: {_hive_e}')
+    try:
+        if not any(getattr(r, "path", "") == "/hive/anchors" for r in app.routes):
+            from core.hive.api import router as _hive_api_router
+            app.include_router(_hive_api_router)
+    except Exception as _hive_api_e:
+        print(f'[hive] anchors register failed: {_hive_api_e}')
 
     # 分组启动所有后台任务
     _background_tasks = []
