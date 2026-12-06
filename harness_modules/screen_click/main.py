@@ -94,7 +94,7 @@ Write-Output 'INVOKED'
     encoded = base64.b64encode(script.encode("utf-16le")).decode("ascii")
     proc = subprocess.run(
         ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
-        capture_output=True, text=True, timeout=15,
+        capture_output=True, text=True, timeout=5,
     )
     return proc.returncode == 0 and "INVOKED" in (proc.stdout or "")
 
