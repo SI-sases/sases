@@ -6,12 +6,13 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   packages: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: docker/login-action@v3
@@ -25,3 +26,15 @@ jobs:
           file: deploy/docker/Dockerfile
           push: true
           tags: ghcr.io/si-sases/sases-community-staging:community-clean-rc1
+      - name: Export image
+        run: |
+          docker pull ghcr.io/si-sases/sases-community-staging:community-clean-rc1
+          docker save ghcr.io/si-sases/sases-community-staging:community-clean-rc1 | gzip -1 > image-community-clean-rc1.tar.gz
+          sha256sum image-community-clean-rc1.tar.gz
+      - name: Attach image to release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: image-community-clean-rc1
+          name: SASES community image rc1
+          prerelease: true
+          files: image-community-clean-rc1.tar.gz
