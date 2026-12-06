@@ -1,6 +1,6 @@
 // static/modules/messages.js
 import { api } from './api.js';
-import { openChatWindow } from './chat.js?v=20261206c';
+import { openChatWindow } from './chat.js?v=20261206d';
 import { openGroupChat } from './group_chat.js';
 import { initPullToRefresh } from './utils.js';
 import { t } from './i18n.js';
