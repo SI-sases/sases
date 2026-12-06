@@ -3,11 +3,14 @@ import json
 import sys
 from datetime import datetime
 from ...db import db_cursor
-from .. import credit_service
 from ..swarm.helpers import _insert_message as _im_fin
 from .context import _dict
 from .constants import MAX_ROUNDS, CREDITS_PER_ROUND
 
+
+def _credit_service():
+    from .. import credit_service as mod
+    return mod
 
 def _safe_print(text):
     try:
@@ -362,14 +365,14 @@ def deduct_round(run_id):
     if not run:
         return False
     try:
-        bal = credit_service.get_balance(run['user_id'])
+        bal = _credit_service().get_balance(run['user_id'])
     except Exception as e:
         print('[supervisor] 查询余额失败: ' + str(e))
         return False
     if bal < CREDITS_PER_ROUND:
         return False
     try:
-        credit_service.deduct_credits(run['user_id'], CREDITS_PER_ROUND, reason='自主模式第' + str((run['current_round'] or 0) + 1) + '轮')
+        _credit_service().deduct_credits(run['user_id'], CREDITS_PER_ROUND, reason='自主模式第' + str((run['current_round'] or 0) + 1) + '轮')
     except Exception as e:
         print('[supervisor] 扣分失败: ' + str(e))
         return False

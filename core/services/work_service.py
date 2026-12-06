@@ -8,7 +8,7 @@ import subprocess
 from datetime import datetime, date
 from typing import Optional
 from ..db import db_cursor
-from . import memory_service, credit_service
+from . import memory_service
 from .. import safety_scan
 from core.harness_runtime import harness_runtime
 
@@ -33,6 +33,10 @@ ALLOWED_COMMANDS = {
 
 FORBIDDEN_CHARS = set("&|;><`$\\\n\r\t")
 
+
+def _credit_service():
+    from . import credit_service as mod
+    return mod
 
 def is_command_allowed(command: str) -> bool:
     if not command or not command.strip():
@@ -255,14 +259,14 @@ async def execute_work_command(
         today_count = get_today_work_count(user_id)
         if today_count > FREE_DAILY_TASKS:
             try:
-                credit_service.add_credit(
+                _credit_service().add_credit(
                     user_id,
                     -WORK_MODE_CREDIT_PER_TASK,
                     "指令模式任务循环",
                     f"执行命令: {command}"
                 )
                 credit_deducted = True
-                credit_remaining = credit_service.get_balance(user_id)
+                credit_remaining = _credit_service().get_balance(user_id)
             except Exception:
                 credit_deducted = False
 
