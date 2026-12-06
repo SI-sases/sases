@@ -4,7 +4,7 @@ if ('serviceWorker' in navigator) {
     .then(function(r){ console.log('[sw] registered', r.scope); })
     .catch(function(e){ console.error('[sw]', e); });
 }
-import('/static/modules/main.js?v=20261206d').then(function () {
+import('/static/modules/main.js?v=20261206e').then(function () {
   if (document.readyState !== 'loading') {
     document.dispatchEvent(new Event('DOMContentLoaded', { bubbles: true }));
   }

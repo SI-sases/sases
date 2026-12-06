@@ -5,7 +5,7 @@
 
 import { api } from './api.js';
 import { t } from './i18n.js';
-import { openChatWindow, chatState } from './chat.js?v=20261206d';
+import { openChatWindow, chatState } from './chat.js?v=20261206e';
 import { openGroupChat, closeGroupChat } from './group_chat.js';
 
 const STORE_KEY = 'sases_chat_rail_collapsed';

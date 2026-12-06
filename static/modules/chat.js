@@ -809,6 +809,7 @@ export function openChatWindow(conversationId, chatName, agentId = null, agentTy
 
   chatState.conversationId = conversationId ? parseInt(conversationId) : null;
   try { setQueueConversation(chatState.conversationId); } catch (e) {}
+  setTimeout(() => { try { setQueueConversation(chatState.conversationId); } catch (e) {} }, 600);
   chatState.agentId = agentId;
   chatState.baseAgentId = agentId;
   chatState.agentType = agentType;
