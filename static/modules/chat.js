@@ -1,6 +1,8 @@
 import { initParamBar, getParamMaxSteps, getAgentMode } from './param_bar.js';
 // static/modules/chat.js
 import { t } from './i18n.js';
+import { acceptPrompt, fetchEvents } from './chat_events_client.js';
+import { ChatTurnStore } from './chat_turn_store.js';
 import { api } from './api.js';
 
 import { closeGroupChat, sendGroupMessage } from './group_chat.js?v=20261133';
@@ -403,37 +405,32 @@ async function promptSendMessage(payload) {
   const token = localStorage.getItem('sases_token') || '';
   const cid = payload.conversation_id;
   const rid = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('req-' + Date.now());
-  let lastSeq = 0;
+  const store = new ChatTurnStore(cid);
   try {
-    const br = await fetch('/messages/' + cid + '/events?after_seq=0', {
-      headers: { 'Authorization': 'Bearer ' + token }
-    });
-    if (br.ok) {
-      const bd = await br.json();
-      for (const be of (bd.events || [])) lastSeq = Math.max(lastSeq, Number(be.seq) || 0);
-    }
+    const base = await fetchEvents(cid, 0, token);
+    store.applyAll(base.events || []);
   } catch (e) {}
-  const resp = await fetch('/messages/' + cid + '/prompts', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-    body: JSON.stringify({ content: payload.content, request_id: rid,
-      sender_agent_id: payload.sender_agent_id, permissions: payload.permissions })
-  });
-  const accepted = await resp.json().catch(() => ({}));
-  if (!resp.ok) throw new Error(accepted.detail || ('HTTP ' + resp.status));
+  const accepted = await acceptPrompt(cid, {
+    content: payload.content, request_id: rid,
+    sender_agent_id: payload.sender_agent_id, permissions: payload.permissions
+  }, token);
   for (let i = 0; i < 600; i++) {
     await new Promise(r => setTimeout(r, 400));
-    const er = await fetch('/messages/' + cid + '/events?after_seq=' + lastSeq, {
-      headers: { 'Authorization': 'Bearer ' + token }
-    });
-    if (!er.ok) continue;
-    const data = await er.json().catch(() => ({}));
+    let data;
+    try { data = await fetchEvents(cid, store.lastSeq, token); } catch (e) { continue; }
     for (const ev of (data.events || [])) {
-      lastSeq = Math.max(lastSeq, Number(ev.seq) || 0);
-      if (ev.type === 'final') { const _p = ev.payload || {}; return { assistant_reply: _p.reply || '', conversation_id: cid }; }
-      if (ev.type === 'turn_end') { const _p = ev.payload || {}; return { assistant_reply: _p.status === 'cancelled' ? '已停止' : '', conversation_id: cid, stopped: true }; }
+      store.apply(ev);
+      if (ev.type === 'final') {
+        const p = ev.payload || {};
+        return { assistant_reply: p.reply || '', conversation_id: cid, turn_id: ev.turn_id };
+      }
+      if (ev.type === 'turn_end') {
+        const p = ev.payload || {};
+        return { assistant_reply: p.status === 'cancelled' ? '已停止' : '', conversation_id: cid, stopped: true };
+      }
       if (ev.type === 'error') throw new Error((ev.payload || {}).error || '执行失败');
     }
+    if (accepted.status === 'queued' && i > 5 && store.status === 'idle') continue;
   }
   throw new Error('等待执行超时');
 }
