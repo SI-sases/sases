@@ -51,6 +51,20 @@ def report(parent_run_id="", subagent_run_id="", agent_id="", status="completed"
              str(status), str(summary or "")[:4000], str(error or "")[:2000],
              str(correlation_id or ""), _now()),
         )
+    try:
+        from .agent_evidence import build_evidence
+        from .agent_evidence_store import save
+        save(build_evidence(
+            child_run_id=str(subagent_run_id or event_id),
+            role=str(agent_id or "subagent"),
+            task_type="subagent",
+            status=str(status),
+            success=str(status) == "completed",
+            failure_type="" if str(status) == "completed" else str(status),
+            summary=str(summary or error or "")[:200],
+        ))
+    except Exception as exc:
+        print("[subagent-report] evidence save failed: " + str(exc))
     server = str(os.environ.get("SASES_AGI_URL") or "http://10.0.0.3:8099").rstrip("/")
     token = str(os.environ.get("SASES_AGI_TOKEN") or "").strip()
     if not token:
