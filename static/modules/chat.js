@@ -398,6 +398,36 @@ function openAgentSwitch(currentId) {
   }, 0);
 }
 
+
+async function promptSendMessage(payload) {
+  const token = localStorage.getItem('sases_token') || '';
+  const cid = payload.conversation_id;
+  const rid = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('req-' + Date.now());
+  const resp = await fetch('/messages/' + cid + '/prompts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+    body: JSON.stringify({ content: payload.content, request_id: rid,
+      sender_agent_id: payload.sender_agent_id, permissions: payload.permissions })
+  });
+  const accepted = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(accepted.detail || ('HTTP ' + resp.status));
+  let lastSeq = 0;
+  for (let i = 0; i < 600; i++) {
+    await new Promise(r => setTimeout(r, 400));
+    const er = await fetch('/messages/' + cid + '/events?after_seq=' + lastSeq, {
+      headers: { 'Authorization': 'Bearer ' + token }
+    });
+    if (!er.ok) continue;
+    const data = await er.json().catch(() => ({}));
+    for (const ev of (data.events || [])) {
+      lastSeq = Math.max(lastSeq, Number(ev.seq) || 0);
+      if (ev.type === 'final') { const _p = ev.payload || {}; return { assistant_reply: _p.reply || '', conversation_id: cid }; }
+      if (ev.type === 'error') throw new Error((ev.payload || {}).error || '执行失败');
+    }
+  }
+  throw new Error('等待执行超时');
+}
+
 async function sendMessage() {
   const input = document.getElementById('chat-input');
 
@@ -540,7 +570,10 @@ async function sendMessage() {
     };
     let data = null, _streamed = false;
     try { window._showStopBtn && window._showStopBtn('conv'); } catch (e) {}
-    if (chatState.conversationId && localStorage.getItem('sases_stream') !== '0') {
+    if (chatState.conversationId && localStorage.getItem('sases_chat_protocol') === 'events') {
+      data = await promptSendMessage(_payload);
+      _streamed = true;
+    } else if (chatState.conversationId && localStorage.getItem('sases_stream') !== '0') {
       try {
         const _sr = await streamSendMessage(_payload, chatState);
         data = _sr.data;
