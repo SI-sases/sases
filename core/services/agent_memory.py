@@ -17,6 +17,21 @@ def _next_seq(cur, conversation_id):
     return int(row[0] if not isinstance(row, dict) else row["COALESCE(MAX(seq),0)+1"])
 
 
+def append_with_id(conversation_id, role, content, run_id=None, tool_calls=None, tool_call_id=None):
+    if not conversation_id:
+        return None
+    with db_cursor(commit=True) as cur:
+        seq = _next_seq(cur, conversation_id)
+        cur.execute(
+            "INSERT INTO agent_messages (conversation_id, run_id, seq, role, content, tool_calls, tool_call_id, created_at) "
+            "VALUES (?,?,?,?,?,?,?,?)",
+            (int(conversation_id), run_id, seq, str(role or "user"), str(content or ""),
+             json.dumps(tool_calls, ensure_ascii=False) if tool_calls else None,
+             tool_call_id, datetime.utcnow().replace(microsecond=0).isoformat()),
+        )
+        return {"id": cur.lastrowid, "seq": seq}
+
+
 def append(conversation_id, role, content, run_id=None, tool_calls=None, tool_call_id=None):
     if not conversation_id:
         return None

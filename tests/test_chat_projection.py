@@ -38,3 +38,19 @@ def test_projection_into_chat_events_idempotent(tmp_path, monkeypatch):
     row = {"id": 5, "role": "user", "content": "hi"}
     assert len(chat_event_service.project_agent_message(1, row, turn_id=9)) == 1
     assert len(chat_event_service.project_agent_message(1, row, turn_id=9)) == 0
+
+
+def test_append_with_id(tmp_path, monkeypatch):
+    import sqlite3
+    import core.db as db
+    from core.services import agent_memory
+    path = str(tmp_path / "a.db")
+    monkeypatch.setattr(db, "DB_PATH", path)
+    c = sqlite3.connect(path)
+    c.execute("""CREATE TABLE agent_messages(id INTEGER PRIMARY KEY AUTOINCREMENT,
+      conversation_id INTEGER, run_id INTEGER, seq INTEGER, role TEXT, content TEXT,
+      tool_calls TEXT, tool_call_id TEXT, created_at TEXT, compacted INTEGER DEFAULT 0,
+      UNIQUE(conversation_id, seq))""")
+    c.commit(); c.close()
+    r = agent_memory.append_with_id(1, "user", "hi")
+    assert r["id"] == 1 and r["seq"] == 1
