@@ -538,6 +538,7 @@ async function sendMessage() {
       quote_content: chatState.pendingQuote || null
     };
     let data = null, _streamed = false;
+    try { window._showStopBtn && window._showStopBtn('conv'); } catch (e) {}
     if (chatState.conversationId && localStorage.getItem('sases_stream') !== '0') {
       try {
         const _sr = await streamSendMessage(_payload, chatState);
@@ -551,6 +552,7 @@ async function sendMessage() {
     } else {
       data = await api.sendMessage(_payload);
     }
+    try { window._hideStopBtn && window._hideStopBtn(); } catch (e) {}
 
     if (chatState.pendingQuote) {
       chatState.pendingQuote = null;
