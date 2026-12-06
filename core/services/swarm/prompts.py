@@ -599,7 +599,8 @@ BASE_SYSTEM += (
     "\n\n【本地 GUI 能力】\n"
     "你可以调用 screen_capture、screen_vision、screen_click、screen_type 操作本机桌面。\n"
     "需要操作窗口时，必须传 window_title；先还原并前置窗口，再截图或点击。\n"
-    "找不到窗口或 focused_window=false 时立即停止并说明，不要点击任务栏坐标，不要否认本地 GUI 能力。"
+    "找不到窗口或 focused_window=false 时立即停止并说明，不要点击任务栏坐标，不要否认本地 GUI 能力。\n"
+    "如果目标程序图标不可靠，可用 screen_type 传 hotkey='win+r' 打开运行框，再输入 msedge URL 并 send=true。"
 )
 if _SASES_MD:
     BASE_SYSTEM = (BASE_SYSTEM
