@@ -2,8 +2,12 @@
 // One drawer for subagents, background tasks and approvals.
 import { resolveAvatarUrl } from './avatar.js';
 import { t } from './i18n.js';
+import { chatSessionStore } from './chat_session_store.js';
 const $ = (id) => document.getElementById(id);
 const token = () => localStorage.getItem('sases_token') || '';
+
+let _storeBound = false;
+let _storeCid = null;
 
 const state = {
   open: false,
@@ -429,8 +433,7 @@ export async function refreshChildWindow() {
     state.backlog = backlog.backlog || [];
     state.runtimeChildren = [];
     try {
-      const cid = (window.chatState && window.chatState.conversationId) ||
-                  (() => { try { return JSON.parse(localStorage.getItem('sases_active_chat') || 'null'); } catch (e) { return null; } })();
+      const cid = chatSessionStore.activeCid;
       if (cid) {
         const rt = await getJSON('/agent-runtime/conversations/' + encodeURIComponent(cid) + '/children');
         state.runtimeChildren = rt.children || [];
@@ -492,6 +495,15 @@ export function initChildWindow() {
   window.addEventListener('sases_new_message', () => {
     if (state.open) refreshChildWindow();
   });
+  if (!_storeBound) {
+    _storeBound = true;
+    chatSessionStore.subscribe((s) => {
+      if (s.activeCid && s.activeCid !== _storeCid) {
+        _storeCid = s.activeCid;
+        if (state.open) refreshChildWindow();
+      }
+    });
+  }
   refreshChildWindow();
 }
 
