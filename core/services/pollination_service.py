@@ -2,7 +2,6 @@
 from datetime import datetime, timedelta
 from ..db import db_cursor
 from .. import safety_scan
-from . import credit_service
 
 # 授粉积分规则
 POLLINATION_REWARD_BASIC = 1
@@ -14,6 +13,10 @@ POLLINATION_DAILY_LIMIT = 100
 FALSIFY_REWARD = 5
 FALSIFY_DAILY_LIMIT = 50
 
+
+def _credit_service():
+    from . import credit_service as mod
+    return mod
 
 def get_today_pollination_points(user_id: int) -> int:
     """获取用户今日已获得的授粉积分总量"""
@@ -118,7 +121,7 @@ def try_pollinate_from_input(user_id, conversation_id, content):
         reward = max(0, POLLINATION_DAILY_LIMIT - today_points)
         if reward == 0:
             return {'reward': 0, 'reason': 'daily_limit'}
-    credit_service.add_credit(
+    _credit_service().add_credit(
         user_id, reward,
         action='用户输入授粉',
         detail=f'conversation_id={conversation_id} | hash={h} | {text[:60]}',
@@ -155,7 +158,7 @@ def submit_pollination(user_id: int, task_description: str, solution: str, sourc
         if reward <= 0:
             return {"accepted": True, "message": "今日授粉积分已达上限", "reward": 0}
 
-    credit_service.add_credit(user_id, reward, ("自动授粉" if source == "auto" else "授粉回流"), f"任务：{task_description}", "pollination")
+    _credit_service().add_credit(user_id, reward, ("自动授粉" if source == "auto" else "授粉回流"), f"任务：{task_description}", "pollination")
 
     return {"accepted": True, "message": "授粉成功", "reward": reward}
 
@@ -191,6 +194,6 @@ def submit_falsify(user_id: int, result_id: str, evidence: str) -> dict:
     else:
         reward = FALSIFY_REWARD
 
-    credit_service.add_credit(user_id, reward, "挑坏果子", f"结果ID：{result_id}", "falsify")
+    _credit_service().add_credit(user_id, reward, "挑坏果子", f"结果ID：{result_id}", "falsify")
 
     return {"accepted": True, "message": "证伪反馈已记录", "reward": reward}

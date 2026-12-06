@@ -3,7 +3,6 @@
 from datetime import datetime
 from typing import Optional, List, Dict, Any
 from ..db import db_cursor
-from . import credit_service
 
 
 # 充值套餐（赠送比例）
@@ -19,6 +18,10 @@ CREDITS_PER_COMPUTE = 5
 # 每日积分兑换上限
 DAILY_EXCHANGE_LIMIT = 500
 
+
+def _credit_service():
+    from . import credit_service as mod
+    return mod
 
 def get_balance(user_id: int) -> int:
     """获取用户算力余额"""
@@ -178,14 +181,14 @@ def exchange_credits_for_compute(user_id: int, credits_amount: int) -> Dict[str,
         return {"success": False, "message": f"今日兑换额度不足，剩余 {remaining} 积分"}
 
     # 检查积分余额
-    user_credits = credit_service.get_balance(user_id)
+    user_credits = _credit_service().get_balance(user_id)
     if user_credits is None:
         return {"success": False, "message": "用户不存在"}
     if user_credits < credits_amount:
         return {"success": False, "message": f"积分不足，需要 {credits_amount}，当前 {user_credits}"}
 
     # 扣除积分
-    credit_service.add_credit(
+    _credit_service().add_credit(
         user_id=user_id,
         amount=-credits_amount,
         action="积分兑换算力",
