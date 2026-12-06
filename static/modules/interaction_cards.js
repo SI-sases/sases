@@ -56,8 +56,11 @@ export function showFailureCard(text, onRetry, onDismiss) {
   return box;
 }
 
+const _AUTONOMOUS = /根据建议和优先级执行|按建议和优先级|直接执行|不用确认|不要问|别问|自主执行/;
+
 export function shouldPlan(text) {
   const s = String(text || '').trim();
+  if (_AUTONOMOUS.test(s)) return false;
   if (!s || s.startsWith('#') || s.startsWith('执行：')) return false;
   const verbs = ['打开', '执行', '运行', '启动', '部署', '安装', '创建', '修改', '修复', '删除',
     '上传', '下载', '发送', '根据前面', '能做到吗'];
@@ -67,6 +70,7 @@ export function shouldPlan(text) {
 
 export function needsClarify(text) {
   const s = String(text || '').trim();
+  if (_AUTONOMOUS.test(s)) return false;
   if (!s || s.length > 20) return false;
   const action = /^(打开|执行|运行|删除|修改|发送|部署|安装|点击|关闭)/.test(s);
   const pointer = /(那个|这个|它|那边|前面那个)$/.test(s);
