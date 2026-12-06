@@ -250,6 +250,17 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
     except Exception as _e_mem:
         print("[memory] 注入失败: " + str(_e_mem))
     try:
+        import os as _os_pr
+        _role_pr = str(agent_id or supervisor_id or "")
+        if _role_pr and _os_pr.environ.get("SASES_PROMPT_RUNTIME", "1") != "0":
+            from .agent_prompt import suffix_for
+            _pr = suffix_for(_role_pr, "agent_loop", str(conversation_id))
+            if _pr.get("suffix"):
+                messages[0]["content"] += _pr["suffix"]
+                print("[prompt-runtime] role=" + _role_pr + " arm=" + str(_pr.get("arm")))
+    except Exception as _e_pr:
+        print("[prompt-runtime] failed: " + str(_e_pr))
+    try:
         from .agent_context import build_runtime_context
         _runtime = build_runtime_context(user_id, conversation_id, goal, mode)
         if _runtime:
