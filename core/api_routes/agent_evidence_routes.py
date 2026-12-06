@@ -106,3 +106,8 @@ class AssignBody(BaseModel):
 @router.post("/experiments/assign")
 def assign_experiment(body: AssignBody, user_id: int = Depends(_admin)):
     return experiments.assign(body.role, body.task_type, body.subject)
+
+
+@router.get("/experiments/verdicts")
+def experiment_verdicts(status: str = "running", user_id: int = Depends(_admin)):
+    return {"items": experiments.evaluate_all(status=status)}
