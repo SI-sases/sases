@@ -748,6 +748,11 @@ def create_app() -> FastAPI:
             _re.compile(r"^/credits(/|$)"),
             _re.compile(r"^/cdk(/|$)"),
             _re.compile(r"^/market(/|$)"),
+            _re.compile(r"^/hive(/|$)"),
+            _re.compile(r"^/transfer(/|$)"),
+            _re.compile(r"^/anchor(/|$)"),
+            _re.compile(r"^/settlement(/|$)"),
+            _re.compile(r"^/source-credit(/|$)"),
             _re.compile(r"^/group/[^/]+/(pool|stake|red-packet)(/|$)"),
         ]
 
