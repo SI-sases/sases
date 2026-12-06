@@ -1,6 +1,7 @@
 import { initParamBar, getParamMaxSteps, getAgentMode } from './param_bar.js';
 // static/modules/chat.js
 import { t } from './i18n.js';
+import { ChatView } from './chat_view.js';
 import { api } from './api.js';
 
 import { closeGroupChat, sendGroupMessage } from './group_chat.js?v=20261133';
@@ -28,6 +29,7 @@ export const chatState = {
 };
 
 window.chatState = chatState;
+const _chatView = new ChatView(document);
 const PAGE_SIZE = 50;
 
 function handleSend() {
@@ -808,8 +810,7 @@ function updateInputPlaceholder() {
 export function openChatWindow(conversationId, chatName, agentId = null, agentType = 'my', isFriendChat = 0, friendMode = 'normal', targetUserId = null) {
 
   chatState.conversationId = conversationId ? parseInt(conversationId) : null;
-  try { setQueueConversation(chatState.conversationId); } catch (e) {}
-  setTimeout(() => { try { setQueueConversation(chatState.conversationId); } catch (e) {} }, 600);
+  try { _chatView.mount(chatState.conversationId); } catch (e) {}
   chatState.agentId = agentId;
   chatState.baseAgentId = agentId;
   chatState.agentType = agentType;
