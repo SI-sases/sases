@@ -188,7 +188,6 @@ from .api_routes import (
     search_routes,
     ai_circle_routes,
     export_routes,
-    market_routes,
     wisdom_space_routes,
     user_routes,
     memory_routes,
@@ -984,7 +983,6 @@ def create_app() -> FastAPI:
     app.include_router(search_routes.router)
     app.include_router(ai_circle_routes.router)
     app.include_router(export_routes.router)
-    app.include_router(market_routes.router)
     app.include_router(wisdom_space_routes.router)
     app.include_router(user_routes.router)
     app.include_router(memory_routes.router)

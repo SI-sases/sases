@@ -21,7 +21,6 @@ from . import agent_question_routes
 from . import search_routes
 from . import ai_circle_routes
 from . import export_routes
-from . import market_routes
 from . import wisdom_space_routes
 from . import user_routes
 from . import memory_routes
