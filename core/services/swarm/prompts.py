@@ -595,6 +595,12 @@ _BASE_HEAD = (
     "子代理失败要如实报告，不要伪造结果。"
 )
 BASE_SYSTEM = _BASE_HEAD
+BASE_SYSTEM += (
+    "\n\n【本地 GUI 能力】\n"
+    "你可以调用 screen_capture、screen_vision、screen_click、screen_type 操作本机桌面。\n"
+    "需要操作窗口时，必须传 window_title；先还原并前置窗口，再截图或点击。\n"
+    "找不到窗口或 focused_window=false 时立即停止并说明，不要点击任务栏坐标，不要否认本地 GUI 能力。"
+)
 if _SASES_MD:
     BASE_SYSTEM = (BASE_SYSTEM
                    + "\n\n【项目指令 SASES.md（只读约束，优先级高于一般偏好）】\n"
