@@ -72,6 +72,15 @@ document.addEventListener('DOMContentLoaded', () => {
   initLoginUI();
   initBottomNav();
   initTopActions();
+  if (!localStorage.getItem('sases_chat_protocol')) {
+    try {
+      const _tok = localStorage.getItem('sases_token') || '';
+      fetch('/messages/protocol', { headers: { Authorization: 'Bearer ' + _tok } })
+        .then(r => r.ok ? r.json() : null)
+        .then(d => { if (d && d.protocol) localStorage.setItem('sases_chat_protocol', d.protocol); })
+        .catch(() => {});
+    } catch (e) {}
+  }
   initChat();
   initSideDrawer();
   initPersonality();

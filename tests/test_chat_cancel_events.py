@@ -54,3 +54,19 @@ def test_list_inbox(tmp_path, monkeypatch):
     r = client.get("/messages/1/inbox", headers={"Authorization": "Bearer " + token})
     assert r.status_code == 200
     assert r.json()["items"][0]["content"] == "queued"
+
+
+def test_protocol_canary(tmp_path, monkeypatch):
+    path = str(tmp_path / "p.db")
+    monkeypatch.setattr(db, "DB_PATH", path)
+    _setup(path)
+    app = FastAPI(); app.include_router(message_routes.router)
+    client = TestClient(app)
+    token = jwt.encode({"sub": "7"}, SECRET_KEY, algorithm="HS256")
+    monkeypatch.setenv("SASES_CHAT_EVENTS_USERS", "7")
+    r = client.get("/messages/protocol", headers={"Authorization": "Bearer " + token})
+    assert r.status_code == 200
+    assert r.json()["protocol"] == "events"
+    monkeypatch.setenv("SASES_CHAT_EVENTS_USERS", "8")
+    r = client.get("/messages/protocol", headers={"Authorization": "Bearer " + token})
+    assert r.json()["protocol"] == "legacy"

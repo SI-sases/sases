@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 import re
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
@@ -325,6 +326,14 @@ async def stream_message(body: StreamMessageRequest, user_id: int = Depends(get_
 class CancelBody(BaseModel):
     run_id: int | None = None
     keep_inbox: bool = True
+
+
+@router.get("/protocol")
+async def chat_protocol(user_id: int = Depends(get_current_user)):
+    allow = {x.strip() for x in os.environ.get("SASES_CHAT_EVENTS_USERS", "").split(",") if x.strip()}
+    if os.environ.get("SASES_CHAT_EVENTS_ALL") == "1" or str(user_id) in allow:
+        return {"protocol": "events", "user_id": user_id}
+    return {"protocol": "legacy", "user_id": user_id}
 
 
 @router.get("/{conversation_id}/inbox")
