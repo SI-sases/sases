@@ -32,9 +32,10 @@ def pause(conversation_id, run_id=None, goal=None):
 
 
 def resume(conversation_id):
-    """清除暂停标记（不清理 resume 目标，供 take_resume_target 取用）。"""
+    """清除暂停/取消标记；新消息开始执行前调用。"""
     with _lock:
         _paused.discard(int(conversation_id))
+        _cancelled.discard(int(conversation_id))
 
 
 def is_paused(conversation_id):

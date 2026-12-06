@@ -222,6 +222,8 @@ async def message_progress(conversation_id: int, user_id: int = Depends(get_curr
 async def stream_message(body: StreamMessageRequest, user_id: int = Depends(get_current_user)):
     async def gen():
         try:
+            from ..services import run_control_service as _rcs_stream
+            _rcs_stream.resume(body.conversation_id)
             from ..db import db_cursor
             with db_cursor() as cur:
                 cur.execute("SELECT 1 FROM conversations WHERE id=? AND user_id=?",
