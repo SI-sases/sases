@@ -1,5 +1,4 @@
-// static/modules/agi_approval.js
-// Render pending AGI approvals inside the main-AGI chat window.
+// Render pending chat-tool approvals inside the chat window.
 const token = () => localStorage.getItem('sases_token') || '';
 
 function esc(s) {
@@ -8,32 +7,67 @@ function esc(s) {
   }[c]));
 }
 
-export async function loadAgiApprovals() {
-  const msgs = document.getElementById('chat-messages');
-  if (!msgs || !window.chatState || window.chatState.agentId !== '__main_agi__') return;
+function addCard(msgs, key, title, detail, onAllow, onDeny) {
+  if (document.querySelector(`[data-approval="${key}"]`)) return;
+  const card = document.createElement('div');
+  card.className = 'message assistant';
+  card.dataset.approval = key;
+  card.innerHTML = '<div style="font-weight:650;margin-bottom:6px;">⚠️ ' + esc(title) + '</div>' +
+    '<div style="font-size:13px;color:#555;margin-bottom:8px;">' + detail + '</div>' +
+    '<button data-a="allow" style="margin-right:6px;">允许</button>' +
+    '<button data-a="deny">拒绝</button>';
+  msgs.appendChild(card);
+  msgs.scrollTop = msgs.scrollHeight;
+  card.querySelector('[data-a="allow"]').onclick = () => onAllow(card);
+  card.querySelector('[data-a="deny"]').onclick = () => onDeny(card);
+}
+
+async function decideRun(runId, stepId, decision, card) {
+  try {
+    const r = await fetch('/supervisor/runs/' + runId + '/approve', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token() },
+      body: JSON.stringify({ step_id: String(stepId), decision, scope: 'once' })
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    card.innerHTML = '<div style="font-weight:600;">' + (decision === 'allow' ? '✅ 已允许' : '⛔ 已拒绝') + '</div>';
+    setTimeout(() => card.remove(), 2500);
+  } catch (e) {
+    card.insertAdjacentHTML('beforeend', '<div style="color:#d93025;font-size:12px;">提交失败</div>');
+  }
+}
+
+async function loadCoreApprovals(msgs) {
+  try {
+    const r = await fetch('/supervisor/approvals', { headers: { 'Authorization': 'Bearer ' + token() } });
+    if (!r.ok) return;
+    const data = await r.json();
+    (data.items || []).forEach((item) => {
+      addCard(msgs, 'core-' + item.run_id + '-' + item.step_id,
+        '需要审批：' + (item.tool_id || 'tool'),
+        'run #' + item.run_id + ' · step ' + item.step_id,
+        (card) => decideRun(item.run_id, item.step_id, 'allow', card),
+        (card) => decideRun(item.run_id, item.step_id, 'deny', card));
+    });
+  } catch (e) {}
+}
+
+async function loadMainAgiApprovals(msgs) {
+  if (!window.chatState || window.chatState.agentId !== '__main_agi__') return;
   try {
     const r = await fetch('/agi/approvals', { headers: { 'Authorization': 'Bearer ' + token() } });
     if (!r.ok) return;
     const data = await r.json();
     (data.approvals || []).forEach((item) => {
-      if (document.querySelector(`[data-agi-approval="${item.id}"]`)) return;
-      const card = document.createElement('div');
-      card.className = 'message assistant';
-      card.dataset.agiApproval = String(item.id);
-      card.innerHTML = '<div style="font-weight:650;margin-bottom:6px;">⚠️ 需要审批</div>' +
-        '<div style="font-size:13px;color:#555;margin-bottom:8px;">' +
-        esc(item.description || item.tool) + '<br>风险：' + esc(item.risk || 'high') + '</div>' +
-        '<button data-a="allow" style="margin-right:6px;">允许</button>' +
-        '<button data-a="deny">拒绝</button>';
-      msgs.appendChild(card);
-      msgs.scrollTop = msgs.scrollHeight;
-      card.querySelector('[data-a="allow"]').onclick = () => decide(item.id, 'allow', card);
-      card.querySelector('[data-a="deny"]').onclick = () => decide(item.id, 'deny', card);
+      addCard(msgs, 'agi-' + item.id, '需要审批：' + (item.tool || 'AGI'),
+        esc(item.description || '') + '<br>风险：' + esc(item.risk || 'high'),
+        (card) => decideAgi(item.id, 'allow', card),
+        (card) => decideAgi(item.id, 'deny', card));
     });
   } catch (e) {}
 }
 
-async function decide(id, decision, card) {
+async function decideAgi(id, decision, card) {
   try {
     const r = await fetch('/agi/approvals/decide', {
       method: 'POST',
@@ -41,13 +75,16 @@ async function decide(id, decision, card) {
       body: JSON.stringify({ id, decision })
     });
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    card.innerHTML = '<div style="font-weight:600;">' +
-      (decision === 'allow' ? '✅ 已允许' : '⛔ 已拒绝') + '</div>';
+    card.innerHTML = '<div style="font-weight:600;">' + (decision === 'allow' ? '✅ 已允许' : '⛔ 已拒绝') + '</div>';
     setTimeout(() => card.remove(), 2500);
-  } catch (e) {
-    card.querySelector('button')?.setAttribute('disabled', 'disabled');
-    card.insertAdjacentHTML('beforeend', '<div style="color:#d93025;font-size:12px;">提交失败</div>');
-  }
+  } catch (e) {}
+}
+
+export async function loadAgiApprovals() {
+  const msgs = document.getElementById('chat-messages');
+  if (!msgs) return;
+  await loadCoreApprovals(msgs);
+  await loadMainAgiApprovals(msgs);
 }
 
 if (typeof window !== 'undefined') window.loadAgiApprovals = loadAgiApprovals;

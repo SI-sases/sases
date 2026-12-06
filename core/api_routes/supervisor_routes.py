@@ -70,6 +70,17 @@ def list_run_artifacts(run_id: int, user_id: int = Depends(get_current_user)):
     return {"artifacts": list_artifacts(run_id)}
 
 
+@router.get("/approvals")
+def list_pending_approvals(user_id: int = Depends(get_current_user)):
+    with db_cursor() as cur:
+        cur.execute(
+            "SELECT a.id,a.run_id,a.step_id,a.tool_id,a.created_at,r.conversation_id "
+            "FROM approvals a JOIN supervisor_runs r ON r.id=a.run_id "
+            "WHERE a.decision='pending' AND r.user_id=? ORDER BY a.id DESC", (int(user_id),))
+        rows = [dict(x) for x in cur.fetchall()]
+    return {"items": rows}
+
+
 @router.post("/runs/{run_id}/approve")
 async def approve_run(run_id: int, body: ApproveBody, user_id: int = Depends(get_current_user)):
     with db_cursor() as cur:
