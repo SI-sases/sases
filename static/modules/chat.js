@@ -427,7 +427,7 @@ async function promptSendMessage(payload) {
   });
   const accepted = await resp.json().catch(() => ({}));
   if (!resp.ok) throw new Error(accepted.detail || ('HTTP ' + resp.status));
-  for (let i = 0; i < 600; i++) {
+  for (let i = 0; i < 300; i++) {
     await new Promise(r => setTimeout(r, 400));
     const er = await fetch('/messages/' + cid + '/events?after_seq=' + lastSeq, {
       headers: { 'Authorization': 'Bearer ' + token }
@@ -454,7 +454,7 @@ async function promptSendMessage(payload) {
       if (ev.type === 'error') throw new Error((ev.payload || {}).error || '执行失败');
     }
   }
-  throw new Error('等待执行超时');
+  throw new Error('等待执行超时（120 秒），可重试');
 }
 
 async function sendMessage() {
