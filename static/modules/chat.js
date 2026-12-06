@@ -2,6 +2,7 @@ import { initParamBar, getParamMaxSteps, getAgentMode } from './param_bar.js';
 // static/modules/chat.js
 import { t } from './i18n.js';
 import { ChatView } from './chat_view.js';
+import { refreshQueue } from './queue_dock.js';
 import { api } from './api.js';
 
 import { closeGroupChat, sendGroupMessage } from './group_chat.js?v=20261133';
@@ -614,6 +615,7 @@ async function sendMessage() {
     }
     try { window._hideStopBtn && window._hideStopBtn(); } catch (e) {}
     setTimeout(() => { try { window.loadAgiApprovals && window.loadAgiApprovals(); } catch (e) {} }, 300);
+    setTimeout(() => { try { refreshQueue(chatState.conversationId); } catch (e) {} }, 500);
 
     if (chatState.pendingQuote) {
       chatState.pendingQuote = null;

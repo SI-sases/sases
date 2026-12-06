@@ -345,7 +345,7 @@ async def list_chat_inbox(conversation_id: int, user_id: int = Depends(get_curre
         if not cur.fetchone():
             raise HTTPException(status_code=404, detail="conversation not found")
         cur.execute("SELECT id,content,status,created_at FROM chat_inbox"
-                    " WHERE conversation_id=? AND status IN ('queued','claimed') ORDER BY id",
+                    " WHERE conversation_id=? AND status='queued' ORDER BY id",
                     (int(conversation_id),))
         rows = [dict(r) for r in cur.fetchall()]
     return {"items": rows}
