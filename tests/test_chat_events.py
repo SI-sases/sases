@@ -8,7 +8,7 @@ def _setup(path):
     c = sqlite3.connect(path)
     c.executescript("""
     CREATE TABLE chat_turns(id INTEGER PRIMARY KEY AUTOINCREMENT, conversation_id INTEGER, user_id INTEGER,
-      status TEXT, created_at TEXT, started_at TEXT, finished_at TEXT);
+      status TEXT, request_id TEXT, created_at TEXT, started_at TEXT, finished_at TEXT);
     CREATE TABLE chat_events(id INTEGER PRIMARY KEY AUTOINCREMENT, conversation_id INTEGER, turn_id INTEGER,
       seq INTEGER, type TEXT, payload_json TEXT, created_at TEXT);
     CREATE UNIQUE INDEX idx_chat_events_seq ON chat_events(conversation_id, seq);

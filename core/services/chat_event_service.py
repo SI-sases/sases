@@ -6,10 +6,17 @@ import json
 from ..db import db_cursor
 
 
-def create_turn(conversation_id, user_id):
+def create_turn(conversation_id, user_id, request_id=None):
     with db_cursor(commit=True) as cur:
-        cur.execute("INSERT INTO chat_turns(conversation_id,user_id,status,started_at)"
-                    " VALUES (?,?, 'running', CURRENT_TIMESTAMP)", (int(conversation_id), int(user_id)))
+        if request_id:
+            cur.execute("SELECT id FROM chat_turns WHERE conversation_id=? AND request_id=?",
+                        (int(conversation_id), str(request_id)))
+            row = cur.fetchone()
+            if row:
+                return int(row["id"])
+        cur.execute("INSERT INTO chat_turns(conversation_id,user_id,status,request_id,started_at)"
+                    " VALUES (?,?, 'running', ?, CURRENT_TIMESTAMP)",
+                    (int(conversation_id), int(user_id), request_id))
         return cur.lastrowid
 
 

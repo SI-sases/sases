@@ -96,6 +96,7 @@ class StreamMessageRequest(BaseModel):
 
 class PromptRequest(BaseModel):
     content: str
+    request_id: Optional[str] = None
     sender_agent_id: Optional[str] = None
     msg_type: Optional[str] = "standard"
     permissions: Optional[dict] = None
@@ -379,7 +380,13 @@ async def accept_prompt(conversation_id: int, body: PromptRequest,
         if cur.fetchone():
             raise HTTPException(status_code=409, detail="turn already running")
     agent_id = conv["agent_id"] if isinstance(conv, dict) else conv[0]
-    turn_id = chat_event_service.create_turn(conversation_id, user_id)
+    turn_id = chat_event_service.create_turn(conversation_id, user_id, request_id=body.request_id)
+    if body.request_id:
+        with db_cursor() as cur:
+            cur.execute("SELECT 1 FROM chat_events WHERE conversation_id=? AND turn_id=? AND type='user'",
+                        (int(conversation_id), int(turn_id)))
+            if cur.fetchone():
+                return {"accepted": True, "conversation_id": conversation_id, "turn_id": turn_id, "duplicate": True}
     chat_event_service.append_event(conversation_id, turn_id, "user", {"content": body.content})
 
     async def _run_prompt():

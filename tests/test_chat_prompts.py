@@ -17,7 +17,7 @@ def _setup(path):
     CREATE TABLE conversations(id INTEGER PRIMARY KEY, user_id INTEGER, agent_id TEXT);
     INSERT INTO conversations(id,user_id,agent_id) VALUES(1,7,'coder');
     CREATE TABLE chat_turns(id INTEGER PRIMARY KEY AUTOINCREMENT, conversation_id INTEGER, user_id INTEGER,
-      status TEXT, created_at TEXT, started_at TEXT, finished_at TEXT);
+      status TEXT, request_id TEXT, created_at TEXT, started_at TEXT, finished_at TEXT);
     CREATE TABLE chat_events(id INTEGER PRIMARY KEY AUTOINCREMENT, conversation_id INTEGER, turn_id INTEGER,
       seq INTEGER, type TEXT, payload_json TEXT, created_at TEXT);
     CREATE UNIQUE INDEX idx_chat_events_seq ON chat_events(conversation_id, seq);
@@ -69,3 +69,22 @@ def test_single_writer(tmp_path, monkeypatch):
     h = {"Authorization": "Bearer " + token}
     assert client.post("/messages/1/prompts", headers=h, json={"content": "a"}).status_code == 200
     assert client.post("/messages/1/prompts", headers=h, json={"content": "b"}).status_code == 409
+
+
+def test_prompt_idempotent(tmp_path, monkeypatch):
+    path = str(tmp_path / "i.db")
+    monkeypatch.setattr(db, "DB_PATH", path)
+    _setup(path)
+
+    async def fake_send(**kwargs):
+        return {"assistant_reply": "ok"}
+
+    monkeypatch.setattr(message_send, "send_message", fake_send, raising=False)
+    app = FastAPI(); app.include_router(message_routes.router)
+    client = TestClient(app)
+    token = jwt.encode({"sub": "7"}, SECRET_KEY, algorithm="HS256")
+    h = {"Authorization": "Bearer " + token}
+    a = client.post("/messages/1/prompts", headers=h, json={"content": "a", "request_id": "r1"})
+    b = client.post("/messages/1/prompts", headers=h, json={"content": "a", "request_id": "r1"})
+    assert a.status_code == 200 and b.status_code == 200
+    assert a.json()["turn_id"] == b.json()["turn_id"]
