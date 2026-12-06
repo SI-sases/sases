@@ -33,7 +33,10 @@ def main():
     print(f"[启动器] 正在拉起服务: {python_exe} {script_path}")
     
     # 使用 subprocess 启动后端
-    subprocess.run([python_exe, script_path], env=env)
+    kwargs = {}
+    if os.name == "nt":
+        kwargs["creationflags"] = 0x08000000  # CREATE_NO_WINDOW
+    subprocess.run([python_exe, script_path], env=env, **kwargs)
 
 if __name__ == "__main__":
     main()
