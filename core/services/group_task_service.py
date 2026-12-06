@@ -41,7 +41,10 @@ def _get_global_group_id(group_id):
 
 
 def publish_task(group_id, user_id, title, description, category, reward):
-    if reward < 10:
+    from .edition import is_community
+    if is_community():
+        reward = 0
+    if reward and reward < 10:
         return False, '质押积分最少 10 分'
     with db_cursor() as cur:
         cur.execute('SELECT id FROM group_members WHERE group_id=? AND user_id=?', (group_id, user_id))
@@ -49,7 +52,7 @@ def publish_task(group_id, user_id, title, description, category, reward):
             return False, '你不是群成员'
         cur.execute('SELECT credits FROM users WHERE id=?', (user_id,))
         row = cur.fetchone()
-        if not row or (row['credits'] or 0) < reward:
+        if not is_community() and (not row or (row['credits'] or 0) < reward):
             return False, '个人积分不足'
     gtask_id = _gen_task_id()
     deadline = (datetime.utcnow() + timedelta(hours=48)).isoformat()
