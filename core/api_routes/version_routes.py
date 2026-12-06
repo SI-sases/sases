@@ -31,7 +31,7 @@ def _build_info():
         p = Path(path)
         if not p.exists():
             p = Path("BUILD_INFO.json")
-        data = json.loads(p.read_text(encoding="utf-8"))
+        data = json.loads(p.read_text(encoding="utf-8-sig"))
         return str(data.get("commit") or ""), str(data.get("branch") or "")
     except Exception:
         return "", ""
