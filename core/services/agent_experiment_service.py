@@ -127,3 +127,18 @@ def rollback(experiment_id, approved_by):
     with db_cursor(commit=True) as cur:
         cur.execute("UPDATE agent_experiments SET status='rolled_back' WHERE id=?", (int(experiment_id),))
     return {"ok": True}
+
+
+def active_for(role, task_type="general"):
+    with db_cursor() as cur:
+        cur.execute("SELECT * FROM agent_experiments WHERE role=? AND task_type=? AND status='running'"
+                    " ORDER BY id DESC LIMIT 1", (role, task_type or "general"))
+        row = cur.fetchone()
+        return dict(row) if row else None
+
+
+def assign(role, task_type, subject):
+    exp = active_for(role, task_type)
+    if not exp:
+        return {"experiment_id": None, "arm": "control"}
+    return {"experiment_id": exp["id"], "arm": choose_arm(exp["id"], subject)}

@@ -95,3 +95,14 @@ def promote_experiment(body: PromoteBody, user_id: int = Depends(_admin)):
 @router.post("/experiments/rollback")
 def rollback_experiment(body: PromoteBody, user_id: int = Depends(_admin)):
     return experiments.rollback(body.experiment_id, body.approved_by)
+
+
+class AssignBody(BaseModel):
+    role: str
+    task_type: str = "general"
+    subject: str
+
+
+@router.post("/experiments/assign")
+def assign_experiment(body: AssignBody, user_id: int = Depends(_admin)):
+    return experiments.assign(body.role, body.task_type, body.subject)
