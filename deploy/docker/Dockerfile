@@ -17,7 +17,7 @@ RUN pip install --no-cache-dir -i ${PIP_INDEX_URL} -r requirements.txt \
 
 COPY . .
 COPY tests /app/tests
-RUN python scripts/static_manifest.py && cp data/static_manifest.json /app/static_manifest.json
+RUN mkdir -p data && python scripts/static_manifest.py && cp data/static_manifest.json /app/static_manifest.json
 RUN mkdir -p /data
 
 EXPOSE 8001
