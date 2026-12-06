@@ -1,8 +1,0 @@
-[Unit]
-Description=Compare SASES ledger totals with hive peers
-After=network.target
-
-[Service]
-Type=oneshot
-WorkingDirectory=/root/sases_stage
-ExecStart=/root/sases/venv/bin/python /root/sases_stage/scripts/hive_compare.py

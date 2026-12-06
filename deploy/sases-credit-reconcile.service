@@ -1,9 +1,0 @@
-[Unit]
-Description=SASES credit ledger reconciliation
-After=network.target
-
-[Service]
-Type=oneshot
-WorkingDirectory=/root/sases_stage
-Environment=SASES_RECONCILE_OUT=/root/sases_hq97/data/credit_reconcile.json
-ExecStart=/root/sases/venv/bin/python /root/sases_stage/scripts/credit_reconcile.py

@@ -1,7 +1,0 @@
-[Unit]
-Description=Refund timed out SASES cross-node transfers
-
-[Service]
-Type=oneshot
-WorkingDirectory=/root/sases_stage
-ExecStart=/root/sases/venv/bin/python /root/sases_stage/scripts/expire_cross_transfers.py

@@ -1,7 +1,0 @@
-[Unit]
-Description=Archive old SASES Hive inbox events
-
-[Service]
-Type=oneshot
-WorkingDirectory=/root/sases_stage
-ExecStart=/root/sases/venv/bin/python /root/sases_stage/scripts/hive_archive.py
