@@ -1,0 +1,57 @@
+{
+  "id": "subagent",
+  "name": "子智能体",
+  "description": "把一个只读调查子任务交给独立子 run 执行，返回摘要；子任务不能写文件。",
+  "version": "1.0.0",
+  "capabilities": [
+    "subagent",
+    "read_only_child"
+  ],
+  "permissions": [
+    "restricted_file_read"
+  ],
+  "entrypoint": "main.py",
+  "node_type": "harness",
+  "params": {
+    "goal": {
+      "type": "string",
+      "required": true,
+      "desc": "子任务目标"
+    },
+    "agent_id": {
+      "type": "string",
+      "desc": "模型管理中的智能体 ID；空则用默认模型"
+    },
+    "max_steps": {
+      "type": "int",
+      "default": 4,
+      "desc": "最多 6 步"
+    },
+    "context_refs": {
+      "type": "array",
+      "desc": "文件/文本引用，不传完整历史"
+    },
+    "tools": {
+      "type": "array",
+      "desc": "只读工具子集"
+    },
+    "budget_tokens": {
+      "type": "int",
+      "default": 20000,
+      "desc": "子任务预算"
+    },
+    "timeout_seconds": {
+      "type": "int",
+      "default": 300,
+      "desc": "超时秒数"
+    },
+    "result_schema": {
+      "type": "object",
+      "desc": "期望结果结构"
+    },
+    "role": {
+      "type": "string",
+      "desc": "log_analyst/code_reviewer/frontend_checker/tester"
+    }
+  }
+}

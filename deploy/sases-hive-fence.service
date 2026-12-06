@@ -1,0 +1,7 @@
+[Unit]
+Description=Renew SASES Hive single-writer fence lease
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/sases_stage
+ExecStart=/root/sases/venv/bin/python /root/sases_stage/scripts/hive_fence_lease.py

@@ -1,0 +1,8 @@
+[Unit]
+Description=SASES return leadership to HZ after peer failover
+After=network.target
+
+[Service]
+Type=oneshot
+Environment=SASES_FAILOVER_CONFIRM=YES
+ExecStart=/root/sases/venv/bin/python /root/hive_failover_recover.py --execute

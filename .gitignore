@@ -1,0 +1,111 @@
+﻿# ========== Python 缓存 ==========
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+*.egg-info/
+# ========== 数据库（含 WAL/SHM） ==========
+*.db
+*.db-wal
+*.db-shm
+# ========== 备份 ==========
+*.bak*
+.backups/
+backups/
+# ========== 日志 & 运行时数据 ==========
+*.log
+logs/
+sases.log
+restart_signal.txt
+data/tool_usage.jsonl
+data/direct_channel.jsonl
+data/direct_channel.jsonl.*
+# ========== 敏感配置 ==========
+.env
+sases_default.env
+*.key
+*.bin
+*.pem
+# ========== 上传 / 节点 / 知识库 ==========
+uploads/
+hive-nodes/
+kb/
+archive/
+# ========== 训练 / LoRA ==========
+lora/
+lora_adapter/
+training_data/
+seeds/
+# ========== 打包产物（🔥 核心修复：防止临时包和下载包污染仓库） ==========
+build_portable/
+static/downloads/
+launcher/build/
+launcher/dist/
+*.zip
+*.exe
+*.spec
+build/
+dist/
+# ========== 虚拟环境 ==========
+venv/
+venv312/
+python312/
+python-embed/
+launcher/dist/venv/
+launcher/dist/python-embed/
+# ========== 模型 ==========
+bge-small-zh-onnx/
+# ========== 临时修复脚本 ==========
+/fix_*.py
+# ========== 编辑器 ==========
+.vscode/
+.idea/
+# ========== 自动生成文档 ==========
+docs/SASES_STATE.md
+# WireGuard keys (no extension)
+privatekey
+publickey
+keys/*.pem
+core/keys/*.pem 
+scripts/orphans_report.json
+_archive/
+
+backup/
+
+# local runtime artifacts
+.link_agent*.lock
+local_run.out
+local_run.err
+runtime_port.json
+data/promotions/
+data/screenshots/
+wireguard/*.msi
+scripts/click_test_form.ps1
+scripts/click_test_window.py
+
+# sensitive / generated artifacts
+users.db.pre-taskstate
+*.pre-taskstate
+_tmp_db*.py
+launcher/ui/diag.txt
+restart_cooling.lock
+data/*.token
+data/agi.fleet.token
+data/agi.token
+data/audit_*.png
+data/audit_*.txt
+data/*_probe*.txt
+data/*_test.*
+data/*.png
+data/*.jpg
+data/*.txt
+data/browser_snapshots/
+data/*.mp4
+data/write_probe_result.json
+
+models/nsfw/*.onnx
+
+models/nsfw/model.sha256
+
+data/static_manifest.json

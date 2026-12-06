@@ -1,0 +1,44 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>我的设备</title><style>
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f5f7fa;color:#1a1f36}header{height:56px;display:flex;align-items:center;gap:12px;padding:0 16px;background:#fff;border-bottom:1px solid #e5e7eb;position:sticky;top:0;z-index:2}header h1{font-size:17px;margin:0}button{border:0;background:#2563eb;color:#fff;border-radius:8px;padding:9px 12px;font-size:14px}
+#msgs{min-height:60vh;padding:12px}.msg{max-width:85%;margin:8px 0;padding:9px 12px;border-radius:12px;background:#fff;white-space:pre-wrap;word-break:break-word}.msg.me{margin-left:auto;background:#2563eb;color:#fff}.att{display:block;margin-top:6px;color:inherit;text-decoration:underline}.compose{display:flex;gap:8px;padding:8px;background:#fff;border-top:1px solid #e5e7eb;position:fixed;left:0;right:0;bottom:0}.compose input[type=text]{flex:1;border:1px solid #d1d5db;border-radius:8px;padding:10px;font-size:15px}.empty{text-align:center;color:#9ca3af;padding:30px}
+</style></head><body>
+<header><button onclick="location.href='/static/app_shell.html'">返回</button><h1>我的设备</h1></header>
+<div id="devicesBox" style="background:#fff;margin:10px 12px;border-radius:12px;padding:10px;font-size:13px">设备加载中...</div>
+<div id="msgs"><div class="empty">加载中...</div></div>
+<div style="background:#fff;margin:10px 12px;border-radius:12px;padding:12px"><h3 style="margin:0 0 8px;font-size:15px">让电脑执行</h3><div style="display:flex;gap:8px"><input id="cmd" placeholder="例如：打开项目并运行测试" style="flex:1;min-width:0;border:1px solid #d1d5db;border-radius:8px;padding:9px"><button id="cmdbtn">发送</button></div><div id="cmdstatus" style="font-size:12px;color:#6b7280;margin-top:6px"></div><div id="cmdhistory" style="font-size:13px;margin-top:8px"></div></div>
+<div class="compose"><button id="attach">📎</button><input type="file" id="file" style="display:none"><input type="text" id="input" placeholder="发到我的设备..."><button id="send">发送</button></div>
+<script>
+const token=sessionStorage.getItem('sases_token')||localStorage.getItem('sases_token');if(!token)location.href='/static/login.html';const $=id=>document.getElementById(id);const esc=s=>String(s||'').replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+async function api(p,o){const r=await fetch(p,Object.assign({headers:{Authorization:'Bearer '+token}},o||{}));if(r.status===401){localStorage.clear();sessionStorage.clear();location.href='/static/login.html';}return r.json();}
+let last=0;
+function attHtml(a){if(!a)return '';try{if(typeof a==='string')a=JSON.parse(a);}catch(e){return '';}return (a||[]).map(x=>'<a class="att" href="#" data-id="'+esc(x.file_id)+'">📎 '+esc(x.original_name||'附件')+'</a>').join('');}
+function paint(arr){const box=$('msgs');box.innerHTML=(arr||[]).map(m=>'<div class="msg me">'+esc(m.content)+attHtml(m.attachments)+'</div>').join('')||'<div class="empty">还没有内容</div>';box.querySelectorAll('.att').forEach(a=>a.onclick=async ev=>{ev.preventDefault();try{const r=await fetch('/upload/attachments/'+a.dataset.id,{headers:{Authorization:'Bearer '+token}});if(!r.ok)throw new Error('HTTP '+r.status);const u=URL.createObjectURL(await r.blob());window.open(u,'_blank');}catch(e){alert('打开失败: '+e.message);}});window.scrollTo(0,document.body.scrollHeight);}
+async function load(){const d=await api('/transfer/messages?after_id='+last);const a=d.messages||[];if(a.length){last=a[a.length-1].id;append(a);}else if(last===0){$('msgs').innerHTML='<div class="empty">还没有内容</div>';}}
+function append(a){const box=$('msgs');if(box.querySelector('.empty'))box.innerHTML='';a=a.filter(m=>!box.querySelector('.msg[data-id="'+m.id+'"]'));if(!a.length)return;box.insertAdjacentHTML('beforeend',a.map(m=>'<div class="msg me" data-id="'+m.id+'">'+esc(m.content)+attHtml(m.attachments)+'</div>').join(''));paintBind();}
+function paintBind(){$('msgs').querySelectorAll('.att').forEach(a=>a.onclick=async ev=>{ev.preventDefault();try{const r=await fetch('/upload/attachments/'+a.dataset.id,{headers:{Authorization:'Bearer '+token}});if(!r.ok)throw new Error('HTTP '+r.status);const u=URL.createObjectURL(await r.blob());window.open(u,'_blank');}catch(e){alert('打开失败: '+e.message);}});}
+async function send(){const text=$('input').value.trim();if(!text)return;$('input').value='';await api('/transfer/messages',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({content:text})});await load();}
+$('send').onclick=send;$('input').addEventListener('keypress',e=>{if(e.key==='Enter')send();});
+$('attach').onclick=()=>$('file').click();
+$('file').onchange=()=>{const f=$('file').files[0];if(!f)return;const rd=new FileReader();rd.onload=async()=>{try{const b64=String(rd.result).split(',')[1]||'';const up=await api('/upload/file',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({original_name:f.name,base64_data:b64})});if(!up.success){alert('上传失败: '+(up.error||''));return;}await api('/transfer/messages',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({content:'[附件] '+f.name,attachments:[up]})});await load();}catch(e){alert('发送失败: '+e.message);}$('file').value='';};rd.readAsDataURL(f);};
+
+async function sendCommand(){
+ const c=$('cmd').value.trim(); if(!c)return;
+ $('cmdstatus').textContent='发送中...';
+ try{await api('/devices/commands',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({target_device:'desktop',source_device:'mobile',content:c})}); $('cmd').value=''; $('cmdstatus').textContent='已发送，等待电脑执行'; await refreshCommands();}
+ catch(e){$('cmdstatus').textContent='发送失败: '+e.message;}
+}
+$('cmdbtn').onclick=sendCommand;
+$('cmd').addEventListener('keypress',e=>{if(e.key==='Enter')sendCommand();});
+async function refreshCommands(){try{const d=await api('/devices/commands?target_device=desktop');const a=d.commands||[];const box=$('cmdhistory');if(!box)return;box.innerHTML=a.slice(-20).map(function(m){var can=(m.status==='pending'||m.status==='running')?'<button class="cancelCmd" data-id="'+m.id+'" style="background:#ef4444;padding:2px 6px;font-size:11px;margin-left:6px">取消</button>':'';return '<div style="border-top:1px solid #f0f0f0;padding:6px 0"><div><b>#'+m.id+'</b> '+esc(m.content)+can+'</div><div style="color:#6b7280">'+esc(m.status)+(m.progress?(' · '+esc(String(m.progress).slice(0,80))):'')+(m.result?(' · '+esc(String(m.result).slice(0,120))):'')+'</div></div>';}).join('');if(a.length){const m=a[a.length-1];$('cmdstatus').textContent='#'+m.id+' '+m.status+(m.result?('：'+String(m.result).slice(0,80)):'');}box.querySelectorAll('.cancelCmd').forEach(function(b){b.onclick=async function(ev){ev.stopPropagation();if(!confirm('取消该命令？'))return;await api('/devices/commands/'+b.dataset.id+'/cancel',{method:'POST',headers:{Authorization:'Bearer '+token}});refreshCommands();};});}catch(e){}}
+setInterval(refreshCommands,5000);refreshCommands();
+
+
+async function loadDevices(){
+ const box=$('devicesBox'); if(!box)return;
+ try{const d=await api('/devices');const a=d.devices||[];box.innerHTML='<b style="display:block;margin-bottom:6px">我的设备</b>'+(a.length?a.map(function(x){return '<div style="padding:4px 0">'+(x.device_type==='mobile'?'📱 ':'💻 ')+esc(x.name||x.device_id)+' <span style="color:#9ca3af">'+(x.online?'在线':'离线')+'</span></div>';}).join(''):'暂无设备');}
+ catch(e){box.textContent='设备加载失败';}
+}
+
+function ws(){try{const uid=localStorage.getItem('sases_user_id');if(!uid)return;const proto=location.protocol==='https:'?'wss:':'ws:';const s=new WebSocket(proto+'//'+location.host+'/ws/user/'+uid);s.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.type==='transfer_message')load();}catch(x){}};s.onclose=()=>setTimeout(ws,5000);}catch(e){}}
+loadDevices();load();ws();
+</script></body></html>

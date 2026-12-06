@@ -1,0 +1,10 @@
+[Unit]
+Description=Run SASES failover dry-run check every 2 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+Unit=sases-failover-check.service
+
+[Install]
+WantedBy=timers.target

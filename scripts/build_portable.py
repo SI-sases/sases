@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""Build the full SOP portable SASES client package."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import os
+import shutil
+import stat
+import sys
+import zipfile
+
+ROOT_DEFAULT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DEFAULT_OUT = r"D:\sases_build\sases-portable.zip"
+DEFAULT_STAGE = r"D:\sases_build\portable_stage"
+DEFAULT_EMBED = r"D:\sases\python-embed"
+
+ROOT_DIRS = ("core", "static", "harness_modules", "launcher", "scripts", "wireguard", "agi")
+ROOT_FILES = (
+    "app_full.py",
+    "requirements.txt",
+    "client_version.json",
+    "SASES-start.bat",
+    "启动控制台.bat",
+    "LICENSE",
+    "COMMERCIAL.md",
+    "THIRD_PARTY_LICENSES.md",
+)
+EXCLUDE_DIRS = {
+    "__pycache__",
+    ".git",
+    "build",
+    "dist",
+    "dist-debug",
+    "build-debug",
+    "downloads",
+    "_ui_shots",
+    ".backups",
+    ".update_backup",
+    ".update_staging",
+    "data",
+    "node_modules",
+    ".pytest_cache",
+}
+EXCLUDE_FILES = {
+    "users.db",
+    "users.db-wal",
+    "users.db-shm",
+    "remote_users.db",
+    "remote_users.db-wal",
+    "remote_users.db-shm",
+    ".env",
+    "local_run.out",
+    "local_run.err",
+    "remote_run.out",
+    "remote_run.err",
+    "runtime_port.json",
+    "node_identity.json",
+    "license.json",
+    "message_actions.js",
+    "chat.js.bak_api_122834",
+}
+EXCLUDE_PACKAGES = set()
+
+BAT = """@echo off
+cd /d "%~dp0"
+set "SASES_PY=%~dp0python-embed\\python.exe"
+if not exist "%SASES_PY%" (
+  echo python-embed\\python.exe not found: %SASES_PY%
+  pause
+  exit /b 1
+)
+if exist "%~dp0scripts\\launcher_update.py" (
+  "%SASES_PY%" "%~dp0scripts\\launcher_update.py" >nul 2>&1
+)
+start "" /min "%SASES_PY%" "%~dp0scripts\\run_forever.py"
+:wait_http
+timeout /t 2 /nobreak >nul
+powershell -NoProfile -Command "try { (Invoke-WebRequest -UseBasicParsing -Uri http://127.0.0.1:8001/health -TimeoutSec 2).StatusCode | Out-Null; exit 0 } catch { exit 1 }"
+if errorlevel 1 goto wait_http
+start "" "http://127.0.0.1:8001"
+"""
+
+BAT_AGI = """@echo off
+cd /d %~dp0
+if exist "python-embed\\pythonw.exe" (
+  start "" /min "python-embed\\pythonw.exe" -m agi.main_agi --interval 30
+) else (
+  start "" /min "python-embed\\python.exe" -m agi.main_agi --interval 30
+)
+"""
+
+
+def _ignore(directory, names):
+    ignored = []
+    site_packages = os.path.basename(directory).lower() == "site-packages"
+    for name in names:
+        if name in EXCLUDE_DIRS or name in EXCLUDE_FILES:
+            ignored.append(name)
+        elif name.endswith(".pyc") or name.endswith(".pyo"):
+            ignored.append(name)
+        elif site_packages:
+            stem = name.split("-")[0].split(".")[0]
+            if name in EXCLUDE_PACKAGES or stem in EXCLUDE_PACKAGES:
+                ignored.append(name)
+    return ignored
+
+
+def _remove(path: str) -> None:
+    if not os.path.exists(path):
+        return
+
+    def _onerror(func, target, _exc):
+        try:
+            os.chmod(target, stat.S_IWRITE)
+            func(target)
+        except Exception:
+            pass
+
+    shutil.rmtree(path, onerror=_onerror)
+
+
+def _copy_tree(src: str, dst: str) -> None:
+    shutil.copytree(src, dst, ignore=_ignore, dirs_exist_ok=False)
+
+
+def _verify(zip_path: str) -> None:
+    forbidden = ("users.db", ".env", "static/downloads", "sases_client", "code_update.zip")
+    with zipfile.ZipFile(zip_path) as zf:
+        names = zf.namelist()
+    for name in names:
+        low = name.lower()
+        if any(part in low for part in forbidden):
+            raise SystemExit(f"forbidden file in package: {name}")
+    required = ("python-embed/python.exe", "core/bootstrap.py", "launcher/launcher.py", "app_full.py", "agi/main_agi.py")
+    missing = [item for item in required if item not in names]
+    if missing:
+        raise SystemExit(f"missing required files: {missing}")
+    print(f"[portable] verified {len(names)} files")
+
+
+def build(root: str, out: str, stage: str, embed: str, launcher_exe: str = "") -> None:
+    if not os.path.isdir(embed):
+        raise SystemExit(f"python-embed not found: {embed}")
+    launcher_exe = launcher_exe or os.path.join(root, "launcher", "dist", "SASES启动器.exe")
+    if not os.path.isfile(launcher_exe):
+        raise SystemExit("SASES启动器.exe missing; run build_launcher_exe.py first")
+
+    _remove(stage)
+    os.makedirs(stage, exist_ok=True)
+    _copy_tree(embed, os.path.join(stage, "python-embed"))
+    # Client runtime does not use these heavy optional packages.
+    for _pkg in ("cv2", "scipy", "scipy.libs", "chromadb", "chromadb_rust_bindings",
+                 "kubernetes", "sklearn", "rapidocr_onnxruntime"):
+        _path = os.path.join(stage, "python-embed", "Lib", "site-packages", _pkg)
+        if os.path.isdir(_path):
+            shutil.rmtree(_path, ignore_errors=True)
+
+    for name in ROOT_DIRS:
+        src = os.path.join(root, name)
+        if os.path.isdir(src):
+            _copy_tree(src, os.path.join(stage, name))
+    for name in ROOT_FILES:
+        src = os.path.join(root, name)
+        if os.path.isfile(src):
+            shutil.copy2(src, os.path.join(stage, name))
+
+    # Ship the static manifest but never ship a database or secrets from data/.
+    _example = os.path.join(root, "client_config.example.json")
+    if os.path.isfile(_example):
+        shutil.copy2(_example, os.path.join(stage, "client_config.example.json"))
+
+    _manifest = os.path.join(root, "data", "static_manifest.json")
+    if os.path.isfile(_manifest):
+        os.makedirs(os.path.join(stage, "data"), exist_ok=True)
+        shutil.copy2(_manifest, os.path.join(stage, "data", "static_manifest.json"))
+
+    shutil.copy2(launcher_exe, os.path.join(stage, "SASES启动器.exe"))
+    with open(os.path.join(stage, "启动SASES.bat"), "w", encoding="utf-8") as handle:
+        handle.write(BAT)
+    with open(os.path.join(stage, "启动主AGI.bat"), "w", encoding="utf-8") as handle:
+        handle.write(BAT_AGI)
+
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+    if os.path.exists(out):
+        os.remove(out)
+    shutil.make_archive(out[:-4], "zip", stage)
+    _verify(out)
+    _h = hashlib.sha256()
+    with open(out, "rb") as _f:
+        for _chunk in iter(lambda: _f.read(1024 * 1024), b""):
+            _h.update(_chunk)
+    digest = _h.hexdigest()
+    with open(out + ".sha256", "w", encoding="utf-8") as handle:
+        handle.write(digest + "  " + os.path.basename(out) + "\n")
+    print(f"[portable] {out} {os.path.getsize(out) / 1024 / 1024:.1f} MB")
+    print(f"[portable] sha256 {digest}")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--root", default=ROOT_DEFAULT)
+    parser.add_argument("--out", default=DEFAULT_OUT)
+    parser.add_argument("--stage", default=DEFAULT_STAGE)
+    parser.add_argument("--python-embed", default=DEFAULT_EMBED)
+    parser.add_argument("--launcher-exe", default="")
+    args = parser.parse_args()
+    build(os.path.abspath(args.root), os.path.abspath(args.out), os.path.abspath(args.stage), os.path.abspath(args.python_embed), os.path.abspath(args.launcher_exe) if args.launcher_exe else "")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

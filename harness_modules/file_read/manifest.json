@@ -1,0 +1,47 @@
+{
+  "id": "file_read",
+  "aliases": [
+    "read_file"
+  ],
+  "name": "读取文件",
+  "description": "读取文件内容；支持项目相对路径，也支持本机非 C 盘绝对路径（如 D:/...）。目录请先用 dir_tree。",
+  "version": "1.0.0",
+  "capabilities": [
+    "file_read"
+  ],
+  "permissions": [
+    "restricted_file_write"
+  ],
+  "entrypoint": "main.py",
+  "node_type": "harness",
+  "params": {
+    "file_path": {
+      "type": "string",
+      "required": true,
+      "desc": "必填"
+    },
+    "lines": {
+      "type": "any",
+      "desc": "可选"
+    },
+    "grep": {
+      "type": "any",
+      "desc": "可选"
+    },
+    "max_results": {
+      "type": "int",
+      "default": 50,
+      "desc": "可选"
+    },
+    "max_lines": {
+      "type": "int",
+      "default": 300,
+      "desc": "可选"
+    },
+    "offset": {
+      "type": "int",
+      "default": 0,
+      "desc": "可选"
+    }
+  }
+}

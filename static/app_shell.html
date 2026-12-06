@@ -1,0 +1,205 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>SASES</title><style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f5f7fa;color:#1a1f36}
+header{height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;background:#fff;border-bottom:1px solid #e5e7eb;position:sticky;top:0;z-index:2}
+header h1{font-size:17px;margin:0}button{border:0;background:#2563eb;color:#fff;border-radius:8px;padding:8px 12px;font-size:14px}
+#list{padding:8px 0}.item{background:#fff;margin:8px 12px;border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:center}
+.avatar{width:44px;height:44px;border-radius:10px;background:#2563eb;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600}
+.meta{flex:1;min-width:0}.name{font-weight:600;font-size:15px}.last{color:#6b7280;font-size:13px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+nav{position:fixed;bottom:0;left:0;right:0;height:56px;background:#fff;border-top:1px solid #e5e7eb;display:flex;justify-content:space-around;align-items:center;font-size:12px;color:#6b7280}
+nav b{color:#2563eb}nav span{cursor:pointer;padding:8px}.view{display:none;padding:12px}.view.active{display:block}.card{background:#fff;border-radius:12px;padding:14px;margin:8px 0}.card h3{margin:0 0 6px;font-size:15px}.card p{margin:0;color:#6b7280;font-size:13px}.empty{text-align:center;color:#9ca3af;padding:40px 16px}
+#chat{display:none;position:fixed;inset:0;background:#f5f7fa;z-index:5;flex-direction:column}#chat.show{display:flex}
+#chat header{justify-content:flex-start;gap:10px}#msgs{flex:1;overflow:auto;padding:12px}
+.msg{max-width:80%;margin:8px 0;padding:9px 12px;border-radius:12px;background:#fff;white-space:pre-wrap;word-break:break-word}
+.msg.me{margin-left:auto;background:#2563eb;color:#fff}.compose{display:flex;gap:8px;padding:8px;background:#fff;border-top:1px solid #e5e7eb}
+.att-img{max-width:220px;max-height:220px;border-radius:8px;display:block;margin-top:6px;cursor:pointer}.att-del{border:0;background:#ef4444;color:#fff;border-radius:6px;padding:2px 6px;font-size:11px;margin-left:6px}#img-viewer{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:100;display:none;align-items:center;justify-content:center}#img-viewer img{max-width:96%;max-height:96%}#toast{position:fixed;top:8px;left:12px;right:12px;z-index:20;background:#111827;color:#fff;padding:10px 12px;border-radius:10px;font-size:14px;display:none;box-shadow:0 4px 12px rgba(0,0,0,.25)}.compose input{flex:1;border:1px solid #d1d5db;border-radius:8px;padding:10px;font-size:15px}
+</style><link rel="manifest" href="/static/manifest.json">
+<meta name="theme-color" content="#007aff">
+</head><body>
+<header><h1>消息</h1><span id="ws-status" style="font-size:11px;color:#6b7280">连接中</span><button id="logout">退出</button></header>
+<div id="view-messages" class="view active"><div style="padding:8px 12px"><input id="searchConv" placeholder="搜索会话" style="width:100%;box-sizing:border-box;border:1px solid #d1d5db;border-radius:10px;padding:9px"></div><div id="list"><div class="empty">加载中...</div></div></div>
+<div id="view-agents" class="view"><div id="agents"><div class="empty">加载中...</div></div></div>
+<div id="view-discover" class="view"><div class="card"><h3>发现</h3><p>智能体市场、知识与能力入口。</p></div><div class="card"><h3>群组</h3><p><a href="/static/groups.html">打开群组</a></p></div><div class="card"><h3>好友</h3><p><a href="/static/friends.html">打开好友</a></p></div><div class="card"><h3>Hive</h3><p><a href="/static/hive.html">查看 Hive 状态</a></p></div><div class="card"><h3>桌面版</h3><p><a href="/static/downloads/sases.zip">下载完整客户端</a></p></div></div>
+<div id="view-me" class="view"><div id="me"><div class="empty">加载中...</div></div></div>
+<nav><span data-tab="messages" class="tab active"><b>消息</b></span><span data-tab="agents" class="tab">智能体</span><span data-tab="discover" class="tab">发现</span><span data-tab="me" class="tab">我的</span></nav>
+<div id="toast"></div>
+<div id="img-viewer"><img alt=""></div>
+<div id="chat"><header><button id="back">返回</button><h1 id="chat-title">会话</h1></header><div id="msgs"></div><div class="compose"><button id="attach" title="附件">📎</button><input type="file" id="file" multiple style="display:none"><span id="attach-status" style="font-size:11px;color:#6b7280;align-self:center"></span><input id="input" placeholder="输入消息..."><button id="send">发送</button></div></div>
+<script>
+function tokenValid(t){try{const p=JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));return !p.exp||p.exp*1000>Date.now()+60000;}catch(e){return false;}}
+const token=sessionStorage.getItem('sases_token')||localStorage.getItem('sases_token');
+if(!token||!tokenValid(token)){localStorage.removeItem('sases_token');sessionStorage.removeItem('sases_token');location.href='/static/login.html';}
+const $=id=>document.getElementById(id);
+$('logout').onclick=()=>{localStorage.clear();sessionStorage.clear();location.href='/static/login.html';};
+let cid=null;
+function esc(s){return String(s||'').replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));}
+async function api(path,opt){const r=await fetch(path,Object.assign({headers:{Authorization:'Bearer '+token}},opt||{}));if(r.status===401){localStorage.clear();sessionStorage.clear();location.href='/static/login.html';throw new Error('401');}return r.json();}
+async function load(){const list=$('list');try{const d=await api('/messages/conversations');const items=d.conversations||[];if(!items.length){list.innerHTML='<div class="empty">暂无会话</div>';return;}const mm=await import('/static/modules/mobile_messages.js');mm.renderConversations(list,items,{esc:esc,onOpen:openChat});const _deep=new URLSearchParams(location.search).get('c');if(_deep){const _el=list.querySelector('.item[data-id="'+_deep+'"]');if(_el)_el.click();}}catch(e){list.innerHTML='<div class="empty">加载失败: '+esc(e.message)+'</div>';}}
+
+function attachmentsHtml(m){try{let a=m.attachments;if(!a)return '';if(typeof a==='string')a=JSON.parse(a);if(!Array.isArray(a))return '';return a.map(function(x){if((x.mime_type||'').indexOf('image/')===0)return '<img class="att-img" data-id="'+esc(x.file_id)+'" alt="'+esc(x.original_name||'')+'">';return '<div><a href="#" class="att" data-id="'+esc(x.file_id)+'" data-name="'+esc(x.original_name||'附件')+'">📎 '+esc(x.original_name||'附件')+'</a><button class="att-del" data-id="'+esc(x.file_id)+'">×</button></div>';}).join('');}catch(e){return '';}}
+
+function downloadWithProgress(id,name){
+ return new Promise(function(resolve,reject){
+  const xhr=new XMLHttpRequest(); xhr.open('GET','/upload/attachments/'+id); xhr.responseType='blob'; xhr.setRequestHeader('Authorization','Bearer '+token);
+  const st=document.getElementById('attach-status');
+  xhr.onprogress=function(e){if(e.lengthComputable&&st)st.textContent='下载 '+Math.round(e.loaded/e.total*100)+'%';};
+  xhr.onload=function(){if(xhr.status>=200&&xhr.status<300)resolve(xhr.response);else reject(new Error('HTTP '+xhr.status));};
+  xhr.onerror=function(){reject(new Error('network error'));}; xhr.send();
+ });
+}
+
+function bindAtts(){document.querySelectorAll('.att').forEach(function(a){a.onclick=async function(ev){ev.preventDefault();try{const b=await downloadWithProgress(a.dataset.id,a.dataset.name);const u=URL.createObjectURL(b);const a2=document.createElement('a');a2.href=u;a2.download=a.dataset.name||'attachment';document.body.appendChild(a2);a2.click();a2.remove();const st=$('attach-status');if(st){st.textContent='已下载';setTimeout(function(){st.textContent='';},3000);}setTimeout(function(){URL.revokeObjectURL(u);},5000);}catch(e){alert('附件打开失败: '+e.message);}};});document.querySelectorAll('.att-del').forEach(function(b){b.onclick=async function(ev){ev.stopPropagation();if(!confirm('删除该附件？'))return;try{const r=await fetch('/upload/attachments/'+b.dataset.id,{method:'DELETE',headers:{Authorization:'Bearer '+token}});if(!r.ok)throw new Error('HTTP '+r.status);const p=b.parentElement;p.remove();}catch(e){alert('删除失败: '+e.message);}};});
+document.querySelectorAll('.att-img').forEach(async function(img){try{const r=await fetch('/upload/attachments/'+img.dataset.id,{headers:{Authorization:'Bearer '+token}});if(r.ok){img.src=URL.createObjectURL(await r.blob());img.onclick=function(){var v=$('img-viewer');v.querySelector('img').src=img.src;v.style.display='flex';};}}catch(e){}});}
+function paint(arr){$('msgs').innerHTML=(arr||[]).map(function(m){return '<div class="msg '+(m.sender==='user'?'me':'')+'">'+esc(m.content)+attachmentsHtml(m)+'</div>';}).join('');bindAtts();$('msgs').scrollTop=$('msgs').scrollHeight;}
+
+async function openChat(id,title){cid=id;api('/messages/'+id+'/read',{method:'POST',headers:{Authorization:'Bearer '+token}}).catch(function(){});$('chat-title').textContent=title;$('chat').classList.add('show');$('msgs').innerHTML='加载中...';try{const d=await api('/messages/conversations/'+id+'/messages');const arr=d.messages||[];paint(arr);}catch(e){$('msgs').textContent='加载失败: '+e.message;}}
+$('back').onclick=()=>{$('chat').classList.remove('show');cid=null;};
+
+
+function uploadWithProgress(url,payload,onProgress){
+ return new Promise(function(resolve,reject){
+  const xhr=new XMLHttpRequest(); xhr.open('POST',url); xhr.setRequestHeader('Content-Type','application/json'); xhr.setRequestHeader('Authorization','Bearer '+token);
+  xhr.upload.onprogress=function(e){if(e.lengthComputable&&onProgress)onProgress(Math.round(e.loaded/e.total*100));};
+  xhr.onload=function(){try{resolve(JSON.parse(xhr.responseText||'{}'));}catch(e){reject(new Error('bad response'));}};
+  xhr.onerror=function(){reject(new Error('network error'));};
+  xhr.send(JSON.stringify(payload));
+ });
+}
+
+$('attach').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+ const files=Array.from($('file').files||[]); if(!files.length||!cid) return;
+ const st=$('attach-status');
+ for(let i=0;i<files.length;i++){
+  const f=files[i];
+  const maxB=((f.type||'').indexOf('image/')===0?5:25)*1024*1024;
+  if(f.size>maxB){st.textContent='('+(i+1)+'/'+files.length+') 文件过大，最大 '+(maxB/1024/1024)+'MB';continue;}
+  st.textContent='('+(i+1)+'/'+files.length+') 读取 0%';
+  let b64='';
+  try{b64=await new Promise(function(resolve,reject){const r=new FileReader();r.onprogress=function(e){if(e.lengthComputable&&st)st.textContent='('+(i+1)+'/'+files.length+') 读取 '+Math.round(e.loaded/e.total*100)+'%';};r.onload=function(){resolve(String(r.result).split(',')[1]||'');};r.onerror=reject;r.readAsDataURL(f);});}
+  catch(e){st.textContent='读取失败';continue;}
+  st.textContent='('+(i+1)+'/'+files.length+') 上传 0%';
+  try{
+   const up=await uploadWithProgress('/upload/file',{original_name:f.name,base64_data:b64},function(p){st.textContent='('+(i+1)+'/'+files.length+') 上传 '+p+'%';});
+   if(!up.success){st.textContent='上传失败';continue;}
+   await api('/messages/send',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({conversation_id:Number(cid),content:'[附件] '+f.name,attachments:[up]})});
+  }catch(e){st.textContent='发送失败';}
+ }
+ try{const d=await api('/messages/conversations/'+cid+'/messages');paint(d.messages);}catch(e){}
+ st.textContent='已发送 '+files.length+' 个'; setTimeout(function(){st.textContent='';},3000);
+ $('file').value='';
+};
+
+$('send').onclick=async()=>{const text=$('input').value.trim();if(!text||!cid)return;try{await api('/messages/send',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({conversation_id:Number(cid),content:text})});$('input').value='';const d=await api('/messages/conversations/'+cid+'/messages');paint(d.messages);}catch(e){var q=[];try{q=JSON.parse(localStorage.getItem('sases_pending_msgs')||'[]');}catch(x){}q.push({cid:Number(cid),text:text,ts:Date.now()});localStorage.setItem('sases_pending_msgs',JSON.stringify(q));alert('发送失败，已加入待发送，联网后自动重试');}};
+async function flushPending(){var q=[];try{q=JSON.parse(localStorage.getItem('sases_pending_msgs')||'[]');}catch(e){return;}if(!q.length)return;var keep=[];for(var i=0;i<q.length;i++){try{await api('/messages/send',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({conversation_id:Number(q[i].cid),content:q[i].text})});}catch(e){keep.push(q[i]);}}localStorage.setItem('sases_pending_msgs',JSON.stringify(keep));if(cid){try{const d=await api('/messages/conversations/'+cid+'/messages');paint(d.messages);}catch(e){}}}
+window.addEventListener('online',flushPending);setTimeout(flushPending,2000);
+$('input').addEventListener('keypress',e=>{if(e.key==='Enter')$('send').click();});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/static/service-worker.js',{scope:'/static/',updateViaCache:'none'}).catch(()=>{});
+
+function showTab(name){
+ document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+ document.querySelectorAll('nav .tab').forEach(x=>x.classList.remove('active'));
+ var v=document.getElementById('view-'+name); if(v)v.classList.add('active');
+ var n=document.querySelector('nav [data-tab="'+name+'"]'); if(n)n.classList.add('active');
+ if(name==='agents') loadAgents();
+ if(name==='me') loadMe();
+}
+document.querySelectorAll('nav [data-tab]').forEach(x=>x.onclick=()=>showTab(x.dataset.tab));
+async function loadAgents(){
+ var box=document.getElementById('agents');
+ try{
+  function _wt(p,ms){return Promise.race([p,new Promise(function(res){setTimeout(function(){res({});},ms);})]);}
+  var _all=await Promise.all([
+    _wt(api('/agents/list'),15000).catch(function(){return {};}),
+    _wt(api('/devices'),15000).catch(function(){return {};}),
+    _wt(api('/agents/friends'),15000).catch(function(){return {};}),
+    _wt(api('/agi/agents'),2000).catch(function(){return {};}),
+    _wt(api('/agi/worker/status'),1500).catch(function(){return {};}),
+    _wt(api('/agi/background-tasks'),1500).catch(function(){return {};})
+  ]);
+  var d=_all[0], dv=_all[1], fv=_all[2], sv=_all[3], wv=_all[4], bv=_all[5];
+  var a=d.agents||[]; var ds=dv.devices||[]; var fs=fv.friends||[];
+  var mainTasks=(bv.tasks||[]).slice(-5); var _now=Date.now()/1000;var workers=(wv.workers||[]).filter(function(w){return !w.last_seen||(_now-Number(w.last_seen)<180);}).map(function(w){return w.owner;}).slice(0,8); var qcounts=wv.counts||{}; var runs=(sv.agents||[]).filter(function(x){return ['active','queued','running','needs_approval'].indexOf(String(x.status))>=0;}).slice(-10);
+  var devHtml='<div class="card"><h3 class="sec-head" data-target="dev-sec">我的设备 <span>▾</span></h3><div id="dev-sec">'+(ds.length?ds.map(function(x){return '<div class="dev-card" data-device="'+esc(x.device_id)+'" style="padding:8px 0;cursor:pointer">'+(x.device_type==='mobile'?'📱 ':'💻 ')+esc(x.name||x.device_id)+' <span style="color:#9ca3af">'+(x.online?'在线':'离线')+'</span></div>';}).join(''):'<p style="color:#9ca3af">暂无设备</p>')+'</div></div>';
+  var agHtml='<div class="card"><h3 class="sec-head" data-target="ag-sec">我的智能体 <span>▾</span></h3><div id="ag-sec">'+(a.length?a.map(x=>'<div style="padding:8px 0"><b>'+esc(x.name||x.agent_id)+'</b><div style="color:#6b7280;font-size:12px">'+esc(x.description||x.provider||'')+'</div></div>').join(''):'<div class="empty">暂无智能体</div>')+'</div></div>';
+  var frHtml='<div class="card"><h3 class="sec-head" data-target="fr-sec">好友智能体 <span>▾</span></h3><div id="fr-sec">'+(fs.length?fs.map(x=>'<div style="padding:8px 0"><b>'+esc(x.name||x.agent_id)+'</b><div style="color:#6b7280;font-size:12px">'+esc(x.description||'')+'</div></div>').join(''):'<div class="empty">暂无好友智能体</div>')+'</div></div>';
+  var mainHtml='<div class="card"><h3 class="sec-head" data-target="main-sec">主任务 <span>▾</span></h3><div id="main-sec">'+(mainTasks.length?mainTasks.map(function(x){return '<div style="padding:6px 0"><b>'+esc(x.name||x.agent_id)+'</b> <span style="color:#6b7280">'+esc(x.status)+'</span></div>';}).join(''):'<div class="empty">暂无主任务</div>')+'</div></div>';
+  var runHtml='<div class="card"><h3 class="sec-head" data-target="run-sec">子任务 <span>▾</span></h3><div id="run-sec">'+(workers.length?'<div style="font-size:11px;color:#6b7280;margin-bottom:4px">worker: '+esc(workers.join(', '))+' · queue '+esc(qcounts.queued||0)+' / running '+esc(qcounts.running||0)+'</div>':'')+(runs.length?runs.map(function(x){return '<div style="padding:8px 0"><b>'+esc(x.name||x.agent_id)+'</b> <span style="color:#6b7280">'+esc(x.status)+'</span><div style="color:#6b7280;font-size:12px">'+esc(String(x.goal||'').slice(0,80))+'</div><button class="cancelRun" data-id="'+esc(x.agent_id)+'" style="background:#ef4444;padding:2px 6px;font-size:11px;margin-top:4px">取消</button></div>';}).join(''):'<div class="empty">暂无运行中的子任务</div>')+'</div></div>';
+  box.innerHTML=devHtml+agHtml+frHtml+mainHtml+runHtml;
+  box.querySelectorAll('.dev-card').forEach(function(el){el.onclick=function(){location.href='/static/transfer.html';};});
+  box.querySelectorAll('.sec-head').forEach(function(h){h.style.cursor='pointer';h.onclick=function(){var x=document.getElementById(h.dataset.target);if(!x)return;var show=x.style.display==='none';x.style.display=show?'':'none';h.querySelector('span').textContent=show?'▾':'▸';};});
+ }catch(e){box.innerHTML='<div class="empty">加载失败</div>';}
+}
+
+function b64ToU8(base64){var pad='='.repeat((4-base64.length%4)%4);var b=(base64+pad).replace(/-/g,'+').replace(/_/g,'/');var raw=atob(b);var a=new Uint8Array(raw.length);for(var i=0;i<raw.length;i++)a[i]=raw.charCodeAt(i);return a;}
+async function subscribePush(){
+ var st=document.getElementById('pushstatus'); st.textContent='...';
+ try{
+  if(typeof Notification==='undefined'){st.textContent='此浏览器不支持系统通知，请用 Chrome 打开';return;}
+  if(!window.isSecureContext){st.textContent='需要 HTTPS 才能通知';return;}
+  if(Notification.permission==='denied'){st.textContent='通知已被拒绝：Chrome 地址栏锁图标→权限→通知→允许，然后刷新';alert('通知已被拒绝。\n请在 Chrome 地址栏点锁图标 → 权限 → 通知 → 允许，然后刷新页面。');return;}
+  var perm=await Notification.requestPermission(); if(perm!=='granted'){st.textContent='未授权：请在 Chrome 站点设置允许通知后刷新';return;}
+  var k=await api('/push/public-key'); var reg=await navigator.serviceWorker.ready;
+  var sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToU8(k.public_key)});
+  var j=sub.toJSON();
+  await api('/push/subscribe',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth})});
+  st.textContent='已开启';
+ }catch(e){var _m=String(e.message||''); if(_m.indexOf('push service error')>=0){st.textContent='系统推送不可用（FCM），已使用站内通知';}else{st.textContent='失败: '+_m;}}
+}
+
+
+async function refreshPushStatus(){
+ var st=document.getElementById('pushstatus'); if(!st) return;
+ try{var d=await api('/push/subscriptions'); if(typeof Notification==='undefined'){st.textContent='浏览器不支持通知';return;} if(Notification.permission==='denied'){st.textContent='未授权：请在 Chrome 设置允许通知';return;} st.textContent=(d.items&&d.items.length)?'已开启':'未开启';}
+ catch(e){st.textContent='状态未知';}
+}
+
+
+async function loadDevices(){
+ var box=document.getElementById('devices'); if(!box)return;
+ try{var d=await api('/devices');var a=d.devices||[];box.innerHTML=a.length?a.map(function(x){return '<div style="padding:6px 0">'+(x.device_type==='mobile'?'📱 ':'💻 ')+esc(x.name||x.device_id)+' <span style="color:#9ca3af">'+(x.online?'在线':'离线')+'</span></div>';}).join(''):'暂无设备';}
+ catch(e){box.textContent='加载失败';}
+}
+
+async function loadMe(){
+ var box=document.getElementById('me');
+ try{var b=await api('/credits/balance');var s=await api('/credits/source/balance');box.innerHTML='<div class="card"><h3>'+esc(localStorage.getItem('sases_username')||'我的')+'</h3><p>种子积分: '+esc(b.balance ?? 0)+'</p><p>源积分: '+esc(s.balance ?? 0)+'</p></div><div class="card"><p><button id="pushbtn" style="margin:6px 0">开启通知</button> <span id="pushstatus"></span></p><p><a href="/static/login.html" onclick="localStorage.clear()">退出登录</a></p></div>'+'<div class="card"><h3>积分转账</h3><input id="txTarget" placeholder="对方 SASES ID" style="width:100%;padding:8px;margin:4px 0"><input id="txAmount" type="number" placeholder="数量" style="width:100%;padding:8px;margin:4px 0"><button id="txBtn">转账</button><div id="txMsg" class="small"></div></div>'+'<div class="card"><h3>转账记录</h3><div id="txList" class="small">加载中...</div></div>'+'<div class="card"><h3>积分流水</h3><div id="ledgerBox" class="small">加载中...</div></div>';}
+ catch(e){box.innerHTML='<div class="empty">加载失败</div>';}
+ var pb=document.getElementById('pushbtn'); if(pb) pb.onclick=subscribePush; refreshPushStatus();api('/credits/reconcile').then(function(d){if(d&&d.ok===false){var box=document.getElementById('me');if(box)box.insertAdjacentHTML('afterbegin','<div class="card" style="background:#fef3c7"><b>积分对账异常</b><div style="font-size:12px">账本与余额不一致，请联系管理员</div></div>');}}).catch(function(){});
+api('/credits/ledger?limit=10').then(function(d){var box=document.getElementById('ledgerBox');if(!box)return;var a=d.entries||[];box.innerHTML=a.length?a.map(function(x){return '<div style="padding:4px 0">'+esc(x.business_type||'')+' '+esc(x.amount)+' <span style="color:#9ca3af">'+esc(x.created_at||'')+'</span></div>';}).join(''):'暂无流水';}).catch(function(){var box=document.getElementById('ledgerBox');if(box)box.textContent='加载失败';});
+ import('/static/modules/mobile_transfer.js').then(function(m){m.initMobileTransfer({api:api,token:token,esc:esc,reload:function(){location.reload();}});}).catch(function(){var b=document.getElementById('txList');if(b)b.textContent='转账模块加载失败';});
+}
+
+
+
+function showToast(text){const el=$('toast'); if(!el)return; el.textContent=text; el.style.display='block'; clearTimeout(window.__toastTimer); window.__toastTimer=setTimeout(function(){el.style.display='none';},4000);}
+
+function connectWS(){
+ const uid=localStorage.getItem('sases_user_id'); if(!uid) return;
+ const proto=location.protocol==='https:'?'wss:':'ws:';
+ try{
+  const ws=new WebSocket(proto+'//'+location.host+'/ws/user/'+uid);
+  ws.onopen=function(){var s=$('ws-status');if(s){s.textContent='已连接';s.style.color='#059669';}};
+  ws.onmessage=function(ev){
+   let d={}; try{d=JSON.parse(ev.data);}catch(e){return;}
+   if(d.type==='new_message'||d.type==='sases_new_message'){
+    showToast('新消息: '+String(d.preview||d.content||'').slice(0,80));
+    if(cid && String(d.conversation_id||'')===String(cid)){ openChat(cid,$('chat-title').textContent); }
+    else { $('img-viewer').onclick=function(){$('img-viewer').style.display='none';};
+load(); }
+    if(document.hidden && window.Notification && Notification.permission==='granted'){
+     try{new Notification('SASES',{body:(d.preview||d.content||'新消息'),icon:'/static/icon-192.png'});}catch(e){}
+    }
+   }
+  };
+  ws.onclose=function(){var s=$('ws-status');if(s){s.textContent='连接中';s.style.color='#d97706';}setTimeout(connectWS,5000);};
+ }catch(e){var s=$('ws-status');if(s)s.textContent='连接失败';}
+}
+
+api('/devices/register',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({device_id:'mobile',name:'手机',device_type:'mobile'})}).catch(function(){});
+setInterval(function(){api('/devices/heartbeat',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({device_id:'mobile'})}).catch(function(){});},60000);
+load();connectWS();
+</script></body></html>

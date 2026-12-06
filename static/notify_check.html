@@ -1,0 +1,11 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SASES 通知诊断</title><style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:16px;background:#f5f7fa;color:#111}code{background:#fff;display:block;padding:10px;border-radius:8px;margin:6px 0;word-break:break-all;font-size:13px}</style></head><body><h2>通知诊断</h2><div id="out">检测中...</div><script>
+function add(k,v){document.getElementById('out').innerHTML+='<div>'+k+'</div><code>'+String(v)+'</code>';}
+document.getElementById('out').innerHTML='';
+add('URL',location.href);
+add('isSecureContext',window.isSecureContext);
+add('typeof Notification',typeof Notification);
+add('Notification.permission',typeof Notification!=='undefined'?Notification.permission:'N/A');
+add('serviceWorker',!!navigator.serviceWorker);
+add('PushManager',typeof PushManager);
+add('userAgent',navigator.userAgent);
+</script></body></html>

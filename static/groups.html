@@ -1,0 +1,17 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>群组</title><style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f5f7fa;color:#1a1f36}
+header{height:56px;display:flex;align-items:center;gap:12px;padding:0 16px;background:#fff;border-bottom:1px solid #e5e7eb;position:sticky;top:0;z-index:2}header h1{font-size:17px;margin:0}button{border:0;background:#2563eb;color:#fff;border-radius:8px;padding:8px 12px;font-size:14px}
+#list{padding:8px 0}.item{background:#fff;margin:8px 12px;border-radius:12px;padding:12px 14px}.name{font-weight:600}.small{font-size:12px;color:#6b7280}
+#chat{display:none;position:fixed;inset:0;background:#f5f7fa;z-index:5;flex-direction:column}#chat.show{display:flex}#chat header{justify-content:flex-start}
+#msgs{flex:1;overflow:auto;padding:12px}.msg{max-width:80%;margin:8px 0;padding:9px 12px;border-radius:12px;background:#fff;white-space:pre-wrap;word-break:break-word}.msg.me{margin-left:auto;background:#2563eb;color:#fff}
+.compose{display:flex;gap:8px;padding:8px;background:#fff;border-top:1px solid #e5e7eb}.compose input{flex:1;border:1px solid #d1d5db;border-radius:8px;padding:10px;font-size:15px}.empty{text-align:center;color:#9ca3af;padding:30px}
+</style></head><body>
+<header><button onclick="location.href='/static/app_shell.html'">返回</button><h1>群组</h1></header>
+<div class="card" style="background:#fff;margin:10px 12px;border-radius:12px;padding:12px"><h3 style="margin:0 0 8px;font-size:15px">新建群组</h3><div style="display:flex;gap:8px"><input id="newGroup" placeholder="群名称" style="flex:1;border:1px solid #d1d5db;border-radius:8px;padding:9px"><button id="createGroup">创建</button></div></div>
+<div id="list"><div class="empty">加载中...</div></div>
+<div id="chat"><header><button id="back">返回</button><h1 id="title">群组</h1><button id="membersBtn">成员</button><button id="tasksBtn">任务</button><button id="annBtn">公告</button><button id="redBtn">红包</button><button id="modeBtn">模式</button><button id="settingsBtn">设置</button><button id="inviteBtn">邀请</button><button id="leaveBtn">退出</button><button id="dismissBtn" style="background:#ef4444">解散</button></header><div id="settingsBox" style="display:none;background:#fff;margin:8px 12px;border-radius:10px;padding:10px;font-size:13px"><h3 style="margin:0 0 8px;font-size:15px">群设置</h3><label>模式 <select id="setMode"><option value="normal">normal</option><option value="swarm">swarm</option></select></label><div style="margin-top:8px"><input id="setAnn" placeholder="群公告" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #d1d5db;border-radius:8px"></div><div style="margin-top:8px"><button id="saveSet">保存</button></div></div>
+<div id="redBox" style="display:none;background:#fff;margin:8px 12px;border-radius:10px;padding:8px;font-size:13px"></div>
+<div id="annBox" style="display:none;background:#fff;margin:8px 12px;border-radius:10px;padding:8px;font-size:13px"></div>
+<div id="tasksBox" style="display:none;background:#fff;margin:8px 12px;border-radius:10px;padding:8px;font-size:13px"></div>
+<div id="membersBox" style="display:none;background:#fff;margin:8px 12px;border-radius:10px;padding:8px;font-size:13px"></div><div id="msgs"></div><div class="compose"><input id="input" placeholder="输入群消息..."><button id="send">发送</button></div></div>
+<script type="module" src="/static/modules/mobile_groups.js"></script></body></html>

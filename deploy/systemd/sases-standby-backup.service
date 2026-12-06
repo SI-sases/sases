@@ -1,0 +1,7 @@
+[Unit]
+Description=SASES HZ standby SQLite backup
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/root/sases/venv/bin/python /root/hz_standby_backup.py

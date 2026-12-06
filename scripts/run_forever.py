@@ -1,0 +1,149 @@
+# scripts/run_forever.py
+import os
+import sys
+import json
+import logging
+import socket
+import subprocess
+import time
+import urllib.request
+
+BOOT_VERBOSE = os.environ.get("SASES_BOOT_VERBOSE", "").lower() in ("1", "true", "yes", "on")
+
+
+def boot(message: str) -> None:
+    if BOOT_VERBOSE:
+        print(message, flush=True)
+
+
+if os.environ.get("SASES_ENABLE_LOCAL_EMBEDDING") != "1":
+    os.environ["SASES_DISABLE_LOCAL_EMBEDDING"] = "1"
+    os.environ.setdefault("EMBEDDING_MODE", "api")
+    boot("[wrapper] 本地 embedding 已禁用，走 API 模式")
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+os.chdir(ROOT)
+
+# Per-install identity/config. Keeps app and client_ops_agent on the same node.
+try:
+    _cfg = json.loads(open(os.path.join(ROOT, "client_config.json"), encoding="utf-8-sig").read())
+except Exception:
+    _cfg = {}
+if _cfg.get("node_id"):
+    os.environ.setdefault("SASES_NODE_ID", str(_cfg["node_id"]))
+if _cfg.get("role"):
+    os.environ.setdefault("SASES_DESKTOP_ROLE", str(_cfg["role"]))
+if _cfg.get("base_url"):
+    os.environ.setdefault("SASES_BASE_URL", str(_cfg["base_url"]).rstrip("/"))
+if os.path.exists(os.path.join(ROOT, "users.db")):
+    os.environ.setdefault("SASES_DB_PATH", os.path.join(ROOT, "users.db"))
+
+boot("[wrapper] root=" + ROOT)
+boot("[wrapper] python=" + sys.executable)
+boot("[wrapper] cwd=" + os.getcwd())
+
+business_logger = logging.getLogger("business")
+business_logger.setLevel(logging.INFO)
+if not business_logger.handlers:
+    fh = logging.FileHandler("sases.log", encoding="utf-8")
+    fh.setFormatter(logging.Formatter("%(asctime)s - %(message)s"))
+    business_logger.addHandler(fh)
+    business_logger.propagate = False
+
+PORT = int(os.environ.get("SASES_PORT", "8001"))
+HOST = os.environ.get("SASES_HOST", "0.0.0.0")
+RESTART_SIGNAL = os.path.join(ROOT, "restart_signal.txt")
+RUNTIME_PORT_FILE = os.path.join(ROOT, "runtime_port.json")
+
+
+def _port_free(port: int) -> bool:
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.bind(("127.0.0.1", port))
+        return True
+    except OSError:
+        return False
+    finally:
+        sock.close()
+
+
+def _is_sases(port: int) -> bool:
+    try:
+        req = urllib.request.Request("http://127.0.0.1:%d/version" % port)
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(req, timeout=2) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        return "schema_version" in data or "node_id" in data
+    except Exception:
+        return False
+
+
+def _write_runtime_port(port: int, requested: int) -> None:
+    with open(RUNTIME_PORT_FILE, "w", encoding="utf-8") as handle:
+        json.dump({"port": port, "requested_port": requested, "pid": os.getpid(),
+                   "started_at": time.strftime("%Y-%m-%dT%H:%M:%S")}, handle,
+                  ensure_ascii=False, indent=2)
+
+
+requested_port = PORT
+if not _port_free(PORT):
+    if _is_sases(PORT):
+        boot("[wrapper] SASES already running on %d, reuse it" % PORT)
+        _write_runtime_port(PORT, requested_port)
+        sys.exit(0)
+    for candidate in range(PORT + 1, PORT + 11):
+        if _port_free(candidate):
+            PORT = candidate
+            boot("[wrapper] port %d busy, fallback to %d" % (requested_port, PORT))
+            break
+    else:
+        boot("[wrapper] no free port in fallback range")
+        sys.exit(1)
+
+_write_runtime_port(PORT, requested_port)
+
+if __name__ == "__main__":
+    restart_count = 0
+    while True:
+        boot("[wrapper] starting uvicorn on " + HOST + ":" + str(PORT) + " (restart#" + str(restart_count) + ")")
+        try:
+            proc = subprocess.Popen(
+                [sys.executable, "-m", "uvicorn", "app_full:app", "--host", HOST, "--port", str(PORT), "--log-level", "warning", "--no-access-log"],
+                cwd=ROOT,
+                env={**os.environ, "SASES_SUPERVISED": "1"}
+            )
+            returncode = proc.wait()
+        except KeyboardInterrupt:
+            boot("[wrapper] KeyboardInterrupt, terminating uvicorn")
+            try:
+                proc.terminate()
+                proc.wait(timeout=5)
+            except Exception:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+            break
+
+        if os.path.exists(RESTART_SIGNAL):
+            try:
+                os.remove(RESTART_SIGNAL)
+                boot("[wrapper] restart_signal detected and cleared, restarting")
+            except Exception as e:
+                boot("[wrapper] failed to clear restart_signal: " + str(e))
+        else:
+            boot("[wrapper] uvicorn exited with code " + str(returncode) + " (no restart_signal)")
+
+        if returncode == 0:
+            restart_count += 1
+            if restart_count > 50:
+                boot("[wrapper] too many restarts (50), giving up")
+                break
+            time.sleep(1)
+            continue
+        else:
+            boot("[wrapper] nonzero exit code, stopping")
+            break

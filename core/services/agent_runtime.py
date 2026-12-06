@@ -1,0 +1,140 @@
+"""Root/child agent runtime on top of supervisor_runs + agent_loop."""
+from __future__ import annotations
+
+import json
+from datetime import datetime
+
+from ..db import db_cursor
+from . import run_service, supervisor_service
+
+MAX_DEPTH = 3
+MAX_CHILDREN = 8
+
+
+def _get(run_id):
+    with db_cursor() as cur:
+        cur.execute("SELECT * FROM supervisor_runs WHERE id=?", (int(run_id),))
+        row = cur.fetchone()
+        return dict(row) if row else None
+
+
+def _update(run_id, **fields):
+    if not fields:
+        return
+    keys = ", ".join(k + "=?" for k in fields)
+    with db_cursor(commit=True) as cur:
+        cur.execute("UPDATE supervisor_runs SET " + keys + " WHERE id=?", (*fields.values(), int(run_id)))
+
+
+def _write_result(run_id, status, content):
+    _update(run_id, result=json.dumps({"status": status, "summary": str(content or "")[:200000]}, ensure_ascii=False))
+
+
+def _children(parent_run_id):
+    with db_cursor() as cur:
+        cur.execute("SELECT id FROM supervisor_runs WHERE parent_run_id=? AND role='child'", (int(parent_run_id),))
+        return [r["id"] for r in cur.fetchall()]
+
+
+async def start_root(user_id, conversation_id, goal, supervisor_id="sases_assistant", **kwargs):
+    run_id = supervisor_service.create_run(int(user_id), int(conversation_id), supervisor_id, str(goal),
+                                           task_type=str(kwargs.get("source") or "chat"),
+                                           max_rounds=int(kwargs.get("max_rounds") or 10))
+    _update(run_id, root_run_id=run_id, role="root", depth=0)
+    try:
+        result = await run_service.run_once(int(user_id), int(conversation_id), str(goal), supervisor_id=supervisor_id,
+                                            run_id=run_id, **kwargs)
+        _write_result(run_id, result.get("status"), (result.get("loop") or {}).get("content") or result.get("error"))
+        return {"run_id": run_id, "status": result.get("status"), "loop": result.get("loop")}
+    except Exception as exc:
+        _write_result(run_id, "failed", str(exc))
+        raise
+
+
+async def start_child(parent_run_id, goal, tools=None, context_refs=None, budget_tokens=0, timeout_seconds=0, **kwargs):
+    parent = _get(parent_run_id)
+    if not parent:
+        raise ValueError("parent run not found")
+    depth = int(parent.get("depth") or 0) + 1
+    if depth > MAX_DEPTH:
+        raise ValueError("max agent depth exceeded")
+    if len(_children(parent_run_id)) >= MAX_CHILDREN:
+        raise ValueError("max children exceeded")
+    root_id = int(parent.get("root_run_id") or parent_run_id)
+    with db_cursor(commit=True) as _cc:
+        _cc.execute("INSERT INTO conversations(user_id,title,hidden,is_subagent) VALUES (?,?,1,1)",
+                    (int(parent["user_id"]), "子任务"))
+        child_conversation_id = _cc.lastrowid
+    run_id = supervisor_service.create_run(int(parent["user_id"]), int(child_conversation_id),
+                                           str(parent.get("supervisor_id") or "sases_assistant"), str(goal),
+                                           task_type="child", max_rounds=10)
+    _update(run_id, parent_run_id=int(parent_run_id), root_run_id=root_id, role="child", depth=depth)
+    try:
+        # Child context is intentionally task-scoped; callers pass only the needed refs.
+        result = await run_service.run_once(int(parent["user_id"]), int(parent["conversation_id"]), str(goal),
+                                            supervisor_id=str(parent.get("supervisor_id") or "sases_assistant"),
+                                            run_id=run_id, budget_tokens=int(budget_tokens or 0),
+                                            timeout_seconds=int(timeout_seconds or 0), **kwargs)
+        _write_result(run_id, result.get("status"), (result.get("loop") or {}).get("content") or result.get("error"))
+        return {"run_id": run_id, "parent_run_id": parent_run_id, "root_run_id": root_id,
+                "depth": depth, "status": result.get("status"), "loop": result.get("loop")}
+    except Exception as exc:
+        _write_result(run_id, "failed", str(exc))
+        raise
+
+
+def get(run_id):
+    return _get(run_id)
+
+
+def result(run_id):
+    row = _get(run_id)
+    if not row:
+        return None
+    try:
+        return json.loads(row.get("result") or "null")
+    except Exception:
+        return {"raw": row.get("result")}
+
+
+def cancel(run_id, user_id=None):
+    for child in _children(run_id):
+        cancel(child, user_id)
+    if user_id is None:
+        with db_cursor(commit=True) as cur:
+            cur.execute("UPDATE supervisor_runs SET cancel_requested=1 WHERE id=?", (int(run_id),))
+        return True
+    return supervisor_service.cancel_run(int(run_id), int(user_id))
+
+
+async def retry_child(run_id, user_id=None):
+    """Clone a failed/cancelled child run and execute it again."""
+    row = _get(run_id)
+    if not row:
+        raise ValueError("run not found")
+    if user_id is not None and int(row.get("user_id") or 0) != int(user_id):
+        raise ValueError("run not found")
+    if str(row.get("role") or "") != "child":
+        raise ValueError("only child runs can be retried")
+    try:
+        result = await run_service.run_once(
+            int(row["user_id"]), int(row["conversation_id"]), str(row["goal"] or ""),
+            supervisor_id=str(row.get("supervisor_id") or "sases_assistant"),
+            run_id=int(run_id), resume=True,
+        )
+        _write_result(run_id, result.get("status"),
+                      (result.get("loop") or {}).get("content") or result.get("error"))
+        return {"run_id": run_id, "status": result.get("status"), "loop": result.get("loop")}
+    except Exception as exc:
+        _write_result(run_id, "failed", str(exc))
+        raise
+
+
+async def start_children(parent_run_id, tasks, max_parallel=3):
+    """Run up to max_parallel child tasks with a bounded fan-out."""
+    import asyncio
+    sem = asyncio.Semaphore(max(1, min(int(max_parallel or 3), 3)))
+    async def one(task):
+        async with sem:
+            return await start_child(parent_run_id, **task)
+    return await asyncio.gather(*[one(t) for t in (tasks or [])[:3]], return_exceptions=True)

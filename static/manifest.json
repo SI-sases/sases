@@ -1,0 +1,64 @@
+{
+  "name": "SASES",
+  "short_name": "SASES",
+  "description": "SASES AI 智能体生态",
+  "start_url": "/static/app_shell.html",
+  "scope": "/static/",
+  "display": "standalone",
+  "background_color": "#f5f5f5",
+  "theme_color": "#007aff",
+  "icons": [
+    {
+      "src": "/static/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/static/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/static/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "lang": "zh-CN",
+  "orientation": "portrait",
+  "shortcuts": [
+    {
+      "name": "消息",
+      "url": "/static/app_shell.html",
+      "icons": [
+        {
+          "src": "/static/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "群组",
+      "url": "/static/groups.html",
+      "icons": [
+        {
+          "src": "/static/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "好友",
+      "url": "/static/friends.html",
+      "icons": [
+        {
+          "src": "/static/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}

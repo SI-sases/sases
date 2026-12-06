@@ -1,0 +1,8 @@
+[Unit]
+Description=SASES HZ failover check (auto execute, guarded)
+After=network.target
+
+[Service]
+Type=oneshot
+Environment=SASES_FAILOVER_CONFIRM=YES
+ExecStart=/root/sases/venv/bin/python /root/hive_failover_watchdog.py --checks 3 --execute

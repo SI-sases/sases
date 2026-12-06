@@ -1,0 +1,29 @@
+﻿name: container-smoke
+
+on:
+  push:
+    paths:
+      - "deploy/docker/**"
+      - "core/services/avatar_moderation.py"
+      - "models/nsfw/**"
+      - "scripts/container_smoke.py"
+      - "scripts/fetch_nsfw_model.py"
+      - "requirements.txt"
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch NSFW model artifact
+        run: python scripts/fetch_nsfw_model.py
+      - name: Generate static manifest
+        run: python scripts/static_manifest.py
+      - name: Build image
+        run: docker build -f deploy/docker/Dockerfile -t docker_sases:ci .
+      - name: Container smoke
+        run: docker run --rm docker_sases:ci python scripts/container_smoke.py

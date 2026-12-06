@@ -1,0 +1,8 @@
+[Unit]
+Description=SASES peer pull HZ standby backup
+After=network.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/root/sases-unified/.env
+ExecStart=/root/sases/venv/bin/python /root/peer_pull_standby.py

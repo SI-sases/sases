@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "required_files": [
+    "启动SASES.bat",
+    "SASES启动器.exe",
+    "core/services/desktop_target_guard.py",
+    "core/services/license_service.py",
+    "core/client_ops.py",
+    "scripts/client_ops_agent.py",
+    "static/target.html",
+    "data/static_manifest.json",
+    "client_version.json",
+    "static/modules/chat_actions.js",
+    "scripts/launcher_update.py",
+    "core/api_routes/chat_action_routes.py",
+    "client_config.example.json"
+  ],
+  "required_snippets": {
+    "启动SASES.bat": [
+      "SASES_PY",
+      "wait_http",
+      "python-embed\\python.exe"
+    ],
+    "core/services/desktop_target_guard.py": [
+      "issue_lease",
+      "consume_lease",
+      "window_fingerprint",
+      "expected_role"
+    ],
+    "core/services/license_service.py": [
+      "_DEFAULT_LICENSE_PATH"
+    ],
+    "core/client_ops.py": [
+      "target_identity",
+      "show_target_marker"
+    ],
+    "scripts/client_ops_agent.py": [
+      "target_identity",
+      "show_target_marker"
+    ],
+    "static/target.html": [
+      "ROLE",
+      "HOST",
+      "role"
+    ],
+    "core/api_routes/system_routes.py": [
+      "/contract"
+    ],
+    "static/modules/chat_actions.js": [
+      "replyForMe",
+      "executeForMe",
+      "showCard"
+    ],
+    "scripts/launcher_update.py": [
+      "check_and_apply"
+    ],
+    "core/api_routes/chat_action_routes.py": [
+      "@router.post(\"/plan\")"
+    ]
+  },
+  "forbidden_files": [
+    "users.db",
+    "license.json",
+    "node_identity.json",
+    ".env"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "id": "example-tool",
+  "name": "Example tool",
+  "version": "1.0.0",
+  "type": "tool",
+  "entrypoint": "main.py",
+  "description": "Example plugin manifest and stdin/stdout tool."
+}

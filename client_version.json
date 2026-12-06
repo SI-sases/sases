@@ -1,0 +1,8 @@
+{
+  "version": "1.0.4-gz-20261203",
+  "build": "gz-20261203-r14",
+  "channel": "test",
+  "package_url": "/static/downloads/sases-portable-r14.zip",
+  "sha256": "bd1576cb17a0fa7f95cfd2ea93500de9a7bce7d4797d3e4c42e43308ab020d86",
+  "size": 262687251
+}
