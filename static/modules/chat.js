@@ -808,6 +808,7 @@ function updateInputPlaceholder() {
 export function openChatWindow(conversationId, chatName, agentId = null, agentType = 'my', isFriendChat = 0, friendMode = 'normal', targetUserId = null) {
 
   chatState.conversationId = conversationId ? parseInt(conversationId) : null;
+  try { setQueueConversation(chatState.conversationId); } catch (e) {}
   chatState.agentId = agentId;
   chatState.baseAgentId = agentId;
   chatState.agentType = agentType;
