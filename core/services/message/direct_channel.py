@@ -22,11 +22,14 @@ LOG_KEEP_DAYS = 30
 _last_cleanup_date = None
 
 
+_URL_RE = re.compile(r"https?://\S+", re.I)
 _WIN_ABS_RE = re.compile(r"([A-Za-z]:[\\/][^\n\r，。；;]*?)(?=这个路径|这个文件|文件|路径|创建|新建|写入|保存|生成|里面|中|第|$)")
 
 
 def _extract_abs_path(content: str) -> str:
-    m = _WIN_ABS_RE.search(content or "")
+    # URLs like https://... contain "s://", which must not look like a drive path.
+    clean = _URL_RE.sub(" ", str(content or ""))
+    m = _WIN_ABS_RE.search(clean)
     if not m:
         return ""
     return m.group(1).strip().rstrip(" 的里面中路径文件")
