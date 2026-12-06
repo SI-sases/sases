@@ -23,7 +23,6 @@ from . import ai_circle_routes
 from . import export_routes
 from . import market_routes
 from . import wisdom_space_routes
-from . import transfer_routes
 from . import user_routes
 from . import memory_routes
 from . import work_routes
@@ -38,7 +37,6 @@ from . import onboarding_routes
 from . import compute_routes
 from . import yunchong_routes
 
-from . import hive_task_routes
 from . import license_routes
 
 from . import voice_routes

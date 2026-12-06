@@ -177,7 +177,6 @@ from .api_routes import (
     message_routes,
     chat_action_routes,
     push_routes,
-    transfer_routes,
     device_command_routes,
     telemetry_routes,
     control_routes,
@@ -187,12 +186,10 @@ from .api_routes import (
     stats_routes,
     agent_question_routes,
     search_routes,
-    hive_routes,
     ai_circle_routes,
     export_routes,
     market_routes,
     wisdom_space_routes,
-    transfer_routes,
     user_routes,
     memory_routes,
     work_routes,
@@ -208,7 +205,6 @@ from .api_routes import (
     compute_routes,
     yunchong_routes,
     swarm_routes,
-    hive_task_routes,
     version_routes,
     auth_check_routes,
     license_routes,
@@ -974,7 +970,6 @@ def create_app() -> FastAPI:
     app.include_router(chat_routes.router)
     app.include_router(chat_action_routes.router)
     app.include_router(push_routes.router)
-    app.include_router(transfer_routes.router)
     app.include_router(device_command_routes.router)
     app.include_router(telemetry_routes.router)
     app.include_router(control_routes.router)
@@ -991,7 +986,6 @@ def create_app() -> FastAPI:
     app.include_router(export_routes.router)
     app.include_router(market_routes.router)
     app.include_router(wisdom_space_routes.router)
-    app.include_router(transfer_routes.router)
     app.include_router(user_routes.router)
     app.include_router(memory_routes.router)
     app.include_router(work_routes.router)
@@ -1013,9 +1007,7 @@ def create_app() -> FastAPI:
     app.include_router(supervisor_routes.router)
     app.include_router(supervisor_routes.trace_router)
     app.include_router(tools_routes.router)
-    app.include_router(hive_routes.router)
     app.include_router(ws_routes.router)
-    app.include_router(hive_task_routes.router)
     app.include_router(feedback_routes.router)
     app.include_router(version_routes.router)
     app.include_router(auth_check_routes.router, tags=["auth-check"])
