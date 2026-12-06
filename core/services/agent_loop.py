@@ -230,6 +230,17 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
     else:
         # P1-7: 恢复时沿用已有 history；不要把“继续”指令再写成新目标
         pass
+    if os.getenv("SASES_CONTEXT_BUILDER", "0") == "1":
+        try:
+            from . import context_builder
+            _ctx = context_builder.build(
+                conversation_id, run_id=(run_id if resume else None),
+                system_prompt=BASE_SYSTEM)
+            hist = _ctx["messages"]
+            print("[context] used=" + str(_ctx["used_tokens"]) +
+                  " trimmed=" + str(_ctx["trimmed"]))
+        except Exception as _e_ctxb:
+            print("[context] builder failed: " + str(_e_ctxb))
     messages = [{"role": "system", "content": BASE_SYSTEM}] + hist
     try:
         from . import skill_service
