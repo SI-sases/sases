@@ -38,3 +38,19 @@ def test_cancel_appends_turn_end(tmp_path, monkeypatch):
     assert c.execute("SELECT status FROM chat_turns WHERE id=5").fetchone()[0] == "cancelled"
     assert c.execute("SELECT type FROM chat_events WHERE turn_id=5").fetchone()[0] == "turn_end"
     c.close()
+
+
+def test_list_inbox(tmp_path, monkeypatch):
+    path = str(tmp_path / "i.db")
+    monkeypatch.setattr(db, "DB_PATH", path)
+    _setup(path)
+    c = sqlite3.connect(path)
+    c.execute("CREATE TABLE chat_inbox(id INTEGER PRIMARY KEY AUTOINCREMENT, conversation_id INTEGER, request_id TEXT, content TEXT, status TEXT, created_at TEXT)")
+    c.execute("INSERT INTO chat_inbox(conversation_id,content,status) VALUES(1,'queued','queued')")
+    c.commit(); c.close()
+    app = FastAPI(); app.include_router(message_routes.router)
+    client = TestClient(app)
+    token = jwt.encode({"sub": "7"}, SECRET_KEY, algorithm="HS256")
+    r = client.get("/messages/1/inbox", headers={"Authorization": "Bearer " + token})
+    assert r.status_code == 200
+    assert r.json()["items"][0]["content"] == "queued"

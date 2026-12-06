@@ -327,6 +327,21 @@ class CancelBody(BaseModel):
     keep_inbox: bool = True
 
 
+@router.get("/{conversation_id}/inbox")
+async def list_chat_inbox(conversation_id: int, user_id: int = Depends(get_current_user)):
+    from ..db import db_cursor
+    with db_cursor() as cur:
+        cur.execute("SELECT 1 FROM conversations WHERE id=? AND user_id=?",
+                    (int(conversation_id), int(user_id)))
+        if not cur.fetchone():
+            raise HTTPException(status_code=404, detail="conversation not found")
+        cur.execute("SELECT id,content,status,created_at FROM chat_inbox"
+                    " WHERE conversation_id=? AND status IN ('queued','claimed') ORDER BY id",
+                    (int(conversation_id),))
+        rows = [dict(r) for r in cur.fetchall()]
+    return {"items": rows}
+
+
 @router.get("/{conversation_id}/events")
 async def list_chat_events(conversation_id: int, after_seq: int = 0, limit: int = 500,
                            user=Depends(get_current_user)):
