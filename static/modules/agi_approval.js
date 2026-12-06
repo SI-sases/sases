@@ -42,7 +42,12 @@ async function loadCoreApprovals(msgs) {
     const r = await fetch('/supervisor/approvals', { headers: { 'Authorization': 'Bearer ' + token() } });
     if (!r.ok) return;
     const data = await r.json();
-    (data.items || []).forEach((item) => {
+    const items = data.items || [];
+    const keys = new Set(items.map(x => 'core-' + x.run_id + '-' + x.step_id));
+    document.querySelectorAll('[data-approval^="core-"]').forEach((card) => {
+      if (!keys.has(card.dataset.approval)) card.remove();
+    });
+    items.forEach((item) => {
       addCard(msgs, 'core-' + item.run_id + '-' + item.step_id,
         '需要审批：' + (item.tool_id || 'tool'),
         'run #' + item.run_id + ' · step ' + item.step_id,

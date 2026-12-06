@@ -790,7 +790,8 @@ def create_app() -> FastAPI:
         start_t = time.time()
         path = request.url.path
         # 只有这些关键业务路径和报错才会被记录，心跳和静态资源将被无视
-        is_business = any(k in path for k in ["/messages/", "/commander/", "/swarm/", "/work/", "/agent/"])
+        _is_poll = path.endswith("/progress") or path.endswith("/events") or path.endswith("/inbox")
+        is_business = (not _is_poll) and any(k in path for k in ["/messages/", "/commander/", "/swarm/", "/work/", "/agent/"])
         
         def _log_result(resp):
             process_t = time.time() - start_t

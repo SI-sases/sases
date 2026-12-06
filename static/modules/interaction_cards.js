@@ -101,7 +101,7 @@ export function showClarifyCard(text, onSubmit) {
 
 export function showWorkingCard(text, onSteer) {
   const box = _card(`
-    <div style="font-weight:600;font-size:14px;color:#1f2937;margin-bottom:6px;">${t('working_title')}</div>
+    <div style="font-weight:600;font-size:14px;color:#1f2937;margin-bottom:6px;">${t('working_title')} <span data-working-elapsed style="font-weight:400;color:#6b7280;font-size:12px;">0s</span></div>
     <div style="font-size:13px;color:#4b5563;margin-bottom:8px;">${String(text || '').slice(0, 180)}</div>
     <div id="working-steps" style="font-size:13px;color:#374151;line-height:1.8;">
       <div data-step="0">▶ ${t('working_step_understand')}</div>
@@ -111,6 +111,11 @@ export function showWorkingCard(text, onSteer) {
     <div data-working-events style="font-size:12px;color:#4b5563;margin-top:6px;line-height:1.7;"></div>
     <div data-working-detail style="font-size:12px;color:#6b7280;margin-top:4px;"></div>
     <div style="text-align:right;margin-top:8px;"><button data-working-steer style="padding:5px 10px;border:1px solid #d1d5db;border-radius:7px;background:#fff;color:#374151;font-size:12px;">${t('working_steer')}</button></div>`);
+  const _startedAt = Date.now();
+  const _elapsedEl = box.querySelector('[data-working-elapsed]');
+  const _elapsedTimer = setInterval(() => {
+    if (_elapsedEl) _elapsedEl.textContent = Math.floor((Date.now() - _startedAt) / 1000) + 's';
+  }, 1000);
   const steerBtn = box.querySelector('[data-working-steer]');
   if (steerBtn) steerBtn.onclick = () => {
     const text = prompt(t('steer_prompt'));
@@ -153,7 +158,7 @@ export function showWorkingCard(text, onSteer) {
     },
     done() { set(0, '✓'); set(1, '✓'); set(2, '✓'); setTimeout(() => box.remove(), 1200); },
     fail() { set(1, '✕'); box.style.borderColor = '#ffb3ad'; },
-    remove() { box.remove(); },
+    remove() { clearInterval(_elapsedTimer); box.remove(); },
   };
   const _onTrace = (e) => {
     const d = e && e.detail;
