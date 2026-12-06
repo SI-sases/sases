@@ -4,6 +4,7 @@ import { showGroupToast } from './group_toast.js';
 import { openGroupFiles } from './group_file_ui.js';
 import './group_knowledge_ui.js';
 import { t } from './i18n.js';
+import { isCommunity } from './edition.js';
 import { resolveAvatarUrl } from './avatar.js';
 import './group_task_ui.js';
 import './group_swarm_ui.js';
@@ -265,6 +266,7 @@ function openTaskListPage(tasks) {
 // ======================================================================
 
 window.openGroupRedPacket = async function(packetId) {
+  if (await isCommunity()) { showGroupToast('Credits are disabled in this build'); return; }
   try {
     const detail = await fetch('/group/red-packets/' + packetId, {
       headers: { 'Authorization': 'Bearer ' + localStorage.getItem('sases_token') }
@@ -965,6 +967,7 @@ async function openGroupSettings() {
 // ======================================================================
 
 async function loadGroupCredits() {
+  if (await isCommunity()) { const _e = document.getElementById('group-credits-entry'); if (_e) _e.remove(); return; }
   try {
     const data = await api.getGroupCredits(currentGroupId);
     const credits = data.credits || 0;
@@ -1273,6 +1276,7 @@ window.openGroupNameEditor = function() {
 // ======================================================================
 
 async function openGroupCreditsDetail() {
+  if (await isCommunity()) { showGroupToast('Credits are disabled in this build'); return; }
   let pool = { available: 0, staked: 0, total: 0, red_packet_hour: 20, red_packet_audience: 'all' };
   try {
     const resp = await fetch('/group/' + currentGroupId + '/pool', {
