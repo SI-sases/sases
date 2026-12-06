@@ -741,6 +741,23 @@ def create_app() -> FastAPI:
 
     app = FastAPI(title="SASES", version="0.15.4", lifespan=lifespan)
 
+    from .services.edition import is_community
+    if is_community():
+        import re as _re
+        _blocked = [
+            _re.compile(r"^/credits(/|$)"),
+            _re.compile(r"^/cdk(/|$)"),
+            _re.compile(r"^/market(/|$)"),
+            _re.compile(r"^/group/[^/]+/(pool|stake|red-packet)(/|$)"),
+        ]
+
+        @app.middleware("http")
+        async def _community_credit_guard(request, call_next):
+            path = request.url.path
+            if any(rx.match(path) for rx in _blocked):
+                return JSONResponse({"error": "not available in community edition"}, status_code=404)
+            return await call_next(request)
+
     # 统一错误返回格式（兼容 error / message 两种前端读取方式）
     @app.exception_handler(HTTPException)
     async def _http_exception_handler(request, exc):
