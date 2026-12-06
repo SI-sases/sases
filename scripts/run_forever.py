@@ -1,4 +1,4 @@
-# scripts/run_forever.py
+﻿# scripts/run_forever.py
 import os
 import sys
 import json
@@ -51,6 +51,22 @@ if not business_logger.handlers:
     fh.setFormatter(logging.Formatter("%(asctime)s - %(message)s"))
     business_logger.addHandler(fh)
     business_logger.propagate = False
+
+_LOCK_HANDLE = None
+if os.name == "nt":
+    import msvcrt
+    _lock_path = os.path.join(ROOT, "data", "run_forever.lock")
+    os.makedirs(os.path.dirname(_lock_path), exist_ok=True)
+    _LOCK_HANDLE = open(_lock_path, "a+")
+    try:
+        msvcrt.locking(_LOCK_HANDLE.fileno(), msvcrt.LK_NBLCK, 1)
+        _LOCK_HANDLE.seek(0)
+        _LOCK_HANDLE.truncate()
+        _LOCK_HANDLE.write(str(os.getpid()))
+        _LOCK_HANDLE.flush()
+    except OSError:
+        boot("[wrapper] another run_forever instance holds the lock")
+        sys.exit(0)
 
 PORT = int(os.environ.get("SASES_PORT", "8001"))
 HOST = os.environ.get("SASES_HOST", "0.0.0.0")

@@ -1,6 +1,4 @@
 @echo off
-cd /d %~dp0
-echo Starting SASES in console mode...
-echo Close this window to stop SASES.
-python-embed\python.exe scripts\run_forever.py
-pause
+cd /d "%~dp0"
+"venv312\Scripts\python.exe" scripts\run_forever.py
+if errorlevel 1 timeout /t 8 /nobreak >nul
