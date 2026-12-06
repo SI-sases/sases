@@ -50,3 +50,20 @@ def list_evidence(role=None, task_type=None, limit=500):
 
 def report(role=None, task_type=None, limit=2000):
     return aggregate(list_evidence(role=role, task_type=task_type, limit=limit))
+
+
+def save_run(run):
+    """Persist one supervisor/child run as standard evidence."""
+    from .agent_evidence import build_evidence
+    status = str(run.get("status") or "")
+    ev = build_evidence(
+        child_run_id=run.get("id", ""),
+        role=run.get("supervisor_id") or run.get("role") or "supervisor",
+        task_type=run.get("task_type") or "general",
+        status=status,
+        success=status == "completed",
+        tokens=int(run.get("budget_tokens") or 0),
+        failure_type="" if status == "completed" else status,
+        summary=str(run.get("goal") or "")[:200],
+    )
+    return save(ev, run_id=run.get("id"))
