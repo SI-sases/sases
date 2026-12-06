@@ -104,7 +104,6 @@ def health():
         "schema_version": schema_version,
         "node_id": os.environ.get("SASES_NODE_ID", "unknown"),
         "version": os.environ.get("SASES_VERSION", "unknown"),
-        "credit_protocol": credit_protocol.PROTOCOL,
         "error": error,
         "avatar_moderation": moderation,
         "static_manifest": _static_manifest(),
