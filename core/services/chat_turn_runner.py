@@ -47,7 +47,7 @@ async def _run_turn(conversation_id, user_id, agent_id, turn_id, content,
 async def drain(conversation_id, user_id, agent_id):
     """Claim and run the next queued inbox row for this conversation."""
     with db_cursor(commit=True) as cur:
-        cur.execute("SELECT id,content,sender_agent_id,msg_type,permissions,request_id"
+        cur.execute("SELECT id,content,sender_agent_id,msg_type,permissions_json,request_id"
                     " FROM chat_inbox WHERE conversation_id=? AND status='queued'"
                     " ORDER BY id LIMIT 1", (int(conversation_id),))
         row = cur.fetchone()
