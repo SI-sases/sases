@@ -47,6 +47,23 @@ def append(conversation_id, role, content, run_id=None, tool_calls=None, tool_ca
         return seq
 
 
+
+
+def _repair_tool_pairs(messages):
+    """Prevent OpenAI invalid_request_error for orphan tool_calls."""
+    out = []
+    for msg in messages:
+        out.append(msg)
+        calls = msg.get("tool_calls") or []
+        if msg.get("role") == "assistant" and calls:
+            ids = {str((c or {}).get("id") or "") for c in calls if (c or {}).get("id")}
+            seen = {str(m.get("tool_call_id")) for m in messages if m.get("role") == "tool" and m.get("tool_call_id")}
+            for call_id in ids:
+                if call_id and call_id not in seen:
+                    out.append({"role": "tool", "tool_call_id": call_id,
+                                "content": "[tool result unavailable]"})
+    return out
+
 def history(conversation_id, limit=400, run_id=None):
     with db_cursor() as cur:
         # 恢复同一个 run：只取这个 run 的消息，避免其他任务/旧上下文污染
@@ -59,10 +76,10 @@ def history(conversation_id, limit=400, run_id=None):
             )
             rows = [dict(r) for r in cur.fetchall()]
             rows.reverse()
-            return [{"role": r["role"], "content": r["content"] or "",
+            return _repair_tool_pairs([{"role": r["role"], "content": r["content"] or "",
                      **({"tool_calls": json.loads(r["tool_calls"])} if r.get("tool_calls") else {}),
                      **({"tool_call_id": r["tool_call_id"]} if r.get("tool_call_id") else {})}
-                    for r in rows]
+                    for r in rows])
         cur.execute("SELECT * FROM agent_summary WHERE conversation_id=?", (int(conversation_id),))
         srow = cur.fetchone()
         summary_msg_id = None
@@ -107,7 +124,7 @@ def history(conversation_id, limit=400, run_id=None):
         if r.get("tool_call_id"):
             m["tool_call_id"] = r["tool_call_id"]
         out.append(m)
-    return out
+    return _repair_tool_pairs(out)
 
 
 def replace_tool_result(conversation_id, tool_call_id, content):
