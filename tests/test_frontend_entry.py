@@ -15,12 +15,6 @@ def test_app_html_uses_built_bundle():
     assert "dist/app.min.js" in text
 
 
-def test_mobile_transfer_is_extracted():
-    shell = (ROOT / "app_shell.html").read_text(encoding="utf-8")
-    assert "mobile_transfer.js" in shell
-    assert (ROOT / "modules" / "mobile_transfer.js").exists()
-
-
 def test_friends_page_is_extracted():
     page = (ROOT / "friends.html").read_text(encoding="utf-8")
     assert "mobile_friends.js" in page

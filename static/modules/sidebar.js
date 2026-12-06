@@ -1,7 +1,6 @@
 ﻿// static/modules/sidebar.js
 import { t } from './i18n.js';
 import { isCommunity } from './edition.js';
-import { openMarketPage } from './market.js';
 import { openToolMarket } from './tool_market.js';
 import { openPersonalityPanel } from './personality.js?v=4';
 
@@ -24,7 +23,6 @@ export function initSideDrawer() {
 
   const menuLink = document.getElementById('menu-link');
   const menuHarness = document.getElementById('menu-harness');
-  const menuMarket = document.getElementById('menu-market');
   const menuExternalApi = document.getElementById('menu-external-api');
   const menuPersonality = document.getElementById('menu-personality');
   const pollinationToggle = document.getElementById('pollination-toggle');
@@ -42,12 +40,6 @@ export function initSideDrawer() {
     menuHarness.addEventListener('click', () => {
       closeSideDrawer();
       openToolMarket();
-    });
-  }
-  if (menuMarket) {
-    menuMarket.addEventListener('click', () => {
-      closeSideDrawer();
-      openMarketPage();
     });
   }
   if (menuPersonality) menuPersonality.addEventListener('click', () => { closeSideDrawer(); openPersonalityPanel(); });

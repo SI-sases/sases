@@ -269,7 +269,6 @@ async function renderContacts(container) {
   container.querySelectorAll('.device-row').forEach(row => {
     row.addEventListener('click', () => {
       if (window.openSubpage) window.openSubpage('我的设备', '<div class="subpage-placeholder">正在打开我的设备...</div>');
-      window.location.href = '/static/transfer.html';
     });
   });
 
