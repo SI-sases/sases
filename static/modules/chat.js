@@ -246,7 +246,8 @@ function _renderFeedbackBar(taskId, conversationId) {
 }
 
 async function _stopCurrentTask() {
-  const tid = window.chatState && window.chatState.currentTaskId;
+  const _rawTid = window.chatState && window.chatState.currentTaskId;
+  const tid = _rawTid && _rawTid !== 'conv' ? _rawTid : null;
   const cid = window.chatState && window.chatState.conversationId;
   _hideStopBtn();
   try {
