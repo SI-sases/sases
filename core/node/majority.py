@@ -20,7 +20,9 @@ async def majority_vote_check():
                     try:
                         r = await client.get(f"{peer}/hive/anchor")
                         data = r.json()
-                        hashes.append((data.get("node_id", peer), data.get("anchor_hash")))
+                        anchor = data.get("anchor_hash")
+                        if anchor:
+                            hashes.append((data.get("node_id", peer), anchor))
                     except Exception:
                         pass
 
@@ -30,12 +32,12 @@ async def majority_vote_check():
 
             cnt = Counter(h for _, h in hashes)
             majority_hash, majority_count = cnt.most_common(1)[0]
-            if majority_count >= (len(hashes) * 2 // 3):
+            if majority_hash and majority_count >= (len(hashes) * 2 // 3):
                 for node, h in hashes:
                     if h != majority_hash:
                         print(
                             f"[hive-vote] SUSPECT: {node} "
-                            f"hash={h[:16]} vs majority={majority_hash[:16]}"
+                            f"hash={str(h)[:16]} vs majority={str(majority_hash)[:16]}"
                         )
         except Exception as e:
             print(f"[hive-vote] error: {e}")
