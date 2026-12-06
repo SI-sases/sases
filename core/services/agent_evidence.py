@@ -63,3 +63,21 @@ def aggregate(rows):
                     "avg_score": round(g["score_sum"] / n, 2),
                     "failures": g["failures"]})
     return sorted(out, key=lambda x: (-x["count"], x["role"], x["task_type"]))
+
+
+def suggest_actions(group, min_success=0.6, min_score=60):
+    """Deterministic, non-executing suggestions for a grouped report."""
+    out = []
+    if group.get("success_rate", 0) < min_success:
+        out.append({"action": "change_strategy", "reason": "low_success_rate",
+                    "target": group.get("role", ""), "task_type": group.get("task_type", "general")})
+    failures = group.get("failures") or {}
+    if failures.get("tool_policy"):
+        out.append({"action": "reduce_tool_permissions", "reason": "tool_policy_failures"})
+    if failures.get("timeout"):
+        out.append({"action": "increase_timeout_or_split_task", "reason": "timeouts"})
+    if failures.get("schema_mismatch"):
+        out.append({"action": "fix_contract", "reason": "schema_mismatch"})
+    if group.get("avg_score", 0) < min_score:
+        out.append({"action": "require_artifact_and_evidence", "reason": "low_avg_score"})
+    return out
