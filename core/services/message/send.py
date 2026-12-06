@@ -377,7 +377,7 @@ async def send_message(
             print("[direct] early route failed: " + str(_e_dc_rt))
     if _use_agent_runtime:
         try:
-            from .agent_runtime import start_root
+            from ..agent_runtime import start_root
             _persist_user_turn(conversation_id, content, sender_agent_id, msg_type, _att_str)
             _rt = await start_root(
                 user_id, conversation_id, _ai_content,
