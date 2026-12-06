@@ -48,5 +48,6 @@ def run(params):
         user_id=params.get("user_id"),
         model=params.get("model") or config.VISION_MODEL_NAME,
         temperature=float(params.get("temperature") or 0.1),
+        timeout=float(params.get("timeout") or 30),
     )
     return {"answer": answer, "image_path": image_path}

@@ -14,9 +14,9 @@ _client = openai.OpenAI(
     max_retries=2
 )
 
-def _call_openai_with_key(provider: str, api_key: str, model: str, messages: list, temperature: float, max_retries: int):
+def _call_openai_with_key(provider: str, api_key: str, model: str, messages: list, temperature: float, max_retries: int, timeout: float = 120):
     base_url = config.PROVIDER_BASE_URLS.get(provider, config.DEEPSEEK_BASE_URL)
-    client = openai.OpenAI(api_key=api_key, base_url=base_url, timeout=120, max_retries=max_retries)
+    client = openai.OpenAI(api_key=api_key, base_url=base_url, timeout=timeout, max_retries=max_retries)
     resp = client.chat.completions.create(
         model=model,
         messages=messages,
@@ -24,7 +24,7 @@ def _call_openai_with_key(provider: str, api_key: str, model: str, messages: lis
     )
     return resp.choices[0].message.content
 
-def call_chat(prompt, max_retries=2, temperature=0.7, model=None, user_id=None, image_base64=None):
+def call_chat(prompt, max_retries=2, temperature=0.7, model=None, user_id=None, image_base64=None, timeout=120):
     if model is None:
         model = config.MODEL_NAME
 
@@ -65,7 +65,7 @@ def call_chat(prompt, max_retries=2, temperature=0.7, model=None, user_id=None, 
                 else:
                     model_to_use = model
                 try:
-                    return _call_openai_with_key(provider, api_key, model_to_use, messages, temperature, max_retries)
+                    return _call_openai_with_key(provider, api_key, model_to_use, messages, temperature, max_retries, timeout)
                 except Exception as e:
                     last_error = e
                     print(f"Provider {provider} 调用失败: {e}")
@@ -80,7 +80,8 @@ def call_chat(prompt, max_retries=2, temperature=0.7, model=None, user_id=None, 
             resp = _client.chat.completions.create(
                 model=model,
                 messages=messages,
-                temperature=temperature
+                temperature=temperature,
+                timeout=timeout
             )
             return resp.choices[0].message.content
         except Exception as e:
