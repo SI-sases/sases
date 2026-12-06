@@ -50,18 +50,28 @@ def append(conversation_id, role, content, run_id=None, tool_calls=None, tool_ca
 
 
 def _repair_tool_pairs(messages):
-    """Prevent OpenAI invalid_request_error for orphan tool_calls."""
+    """Keep assistant tool_calls immediately followed by matching tool results."""
     out = []
+    pending = []
     for msg in messages:
+        role = msg.get("role")
+        if pending:
+            if role == "tool" and str(msg.get("tool_call_id")) in pending:
+                pending.remove(str(msg.get("tool_call_id")))
+                out.append(msg)
+                continue
+            for call_id in pending:
+                out.append({"role": "tool", "tool_call_id": call_id,
+                            "content": "[tool result unavailable]"})
+            pending = []
+        if role == "tool":
+            continue
         out.append(msg)
-        calls = msg.get("tool_calls") or []
-        if msg.get("role") == "assistant" and calls:
-            ids = {str((c or {}).get("id") or "") for c in calls if (c or {}).get("id")}
-            seen = {str(m.get("tool_call_id")) for m in messages if m.get("role") == "tool" and m.get("tool_call_id")}
-            for call_id in ids:
-                if call_id and call_id not in seen:
-                    out.append({"role": "tool", "tool_call_id": call_id,
-                                "content": "[tool result unavailable]"})
+        if role == "assistant" and msg.get("tool_calls"):
+            pending = [str((c or {}).get("id")) for c in msg["tool_calls"] if (c or {}).get("id")]
+    for call_id in pending:
+        out.append({"role": "tool", "tool_call_id": call_id,
+                    "content": "[tool result unavailable]"})
     return out
 
 def history(conversation_id, limit=400, run_id=None):
