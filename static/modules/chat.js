@@ -258,9 +258,10 @@ async function _stopCurrentTask() {
         body: JSON.stringify({ task_id: tid })
       });
     } else if (cid) {
-      await fetch('/messages/' + cid + '/pause', {
+      await fetch('/messages/' + cid + '/cancel', {
         method: 'POST',
-        headers: { 'Authorization': 'Bearer ' + token }
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify({ run_id: null, keep_inbox: true })
       });
     }
   } catch (e) { console.warn('[stop] 取消 / Cancel失败 / Failed', e); }

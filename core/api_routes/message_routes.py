@@ -293,6 +293,30 @@ async def stream_message(body: StreamMessageRequest, user_id: int = Depends(get_
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
+class CancelBody(BaseModel):
+    run_id: int | None = None
+    keep_inbox: bool = True
+
+
+@router.post("/{conversation_id}/cancel")
+async def cancel_conversation(conversation_id: int, body: CancelBody | None = None,
+                              user=Depends(get_current_user)):
+    from ..services import run_control_service
+    from ..db import db_cursor
+    run_control_service.cancel(conversation_id)
+    run_id = body.run_id if body else None
+    with db_cursor(commit=True) as cur:
+        if run_id:
+            cur.execute("UPDATE supervisor_runs SET status='cancelled', finished_at=CURRENT_TIMESTAMP WHERE id=? AND conversation_id=?",
+                        (int(run_id), int(conversation_id)))
+        else:
+            cur.execute("UPDATE supervisor_runs SET status='cancelled', finished_at=CURRENT_TIMESTAMP"
+                        " WHERE conversation_id=? AND status IN ('running','queued','paused')",
+                        (int(conversation_id),))
+    return {"ok": True, "conversation_id": conversation_id, "run_id": run_id,
+            "keep_inbox": body.keep_inbox if body else True}
+
+
 @router.post("/{conversation_id}/pause")
 async def pause_conversation(conversation_id: int, user=Depends(get_current_user)):
     from ..services import run_control_service
