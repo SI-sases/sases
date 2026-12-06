@@ -1,0 +1,52 @@
+import sqlite3
+import time
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from jose import jwt
+
+import core.db as db
+from core.auth_service import SECRET_KEY
+from core.api_routes import message_routes
+from core.services.message import send as message_send
+
+
+def _setup(path):
+    c = sqlite3.connect(path)
+    c.executescript("""
+    CREATE TABLE conversations(id INTEGER PRIMARY KEY, user_id INTEGER, agent_id TEXT);
+    INSERT INTO conversations(id,user_id,agent_id) VALUES(1,7,'coder');
+    CREATE TABLE chat_turns(id INTEGER PRIMARY KEY AUTOINCREMENT, conversation_id INTEGER, user_id INTEGER,
+      status TEXT, created_at TEXT, started_at TEXT, finished_at TEXT);
+    CREATE TABLE chat_events(id INTEGER PRIMARY KEY AUTOINCREMENT, conversation_id INTEGER, turn_id INTEGER,
+      seq INTEGER, type TEXT, payload_json TEXT, created_at TEXT);
+    CREATE UNIQUE INDEX idx_chat_events_seq ON chat_events(conversation_id, seq);
+    """)
+    c.commit(); c.close()
+
+
+def test_accept_prompt_runs_background(tmp_path, monkeypatch):
+    path = str(tmp_path / "p.db")
+    monkeypatch.setattr(db, "DB_PATH", path)
+    _setup(path)
+
+    async def fake_send(**kwargs):
+        return {"assistant_reply": "ok"}
+
+    monkeypatch.setattr(message_send, "send_message", fake_send, raising=False)
+    app = FastAPI()
+    app.include_router(message_routes.router)
+    client = TestClient(app)
+    token = jwt.encode({"sub": "7"}, SECRET_KEY, algorithm="HS256")
+    r = client.post("/messages/1/prompts", headers={"Authorization": "Bearer " + token},
+                    json={"content": "hi"})
+    assert r.status_code == 200
+    assert r.json()["accepted"] is True
+    for _ in range(50):
+        c = sqlite3.connect(path)
+        row = c.execute("SELECT type FROM chat_events ORDER BY seq").fetchall()
+        c.close()
+        if any(x[0] == "final" for x in row):
+            break
+        time.sleep(0.05)
+    assert [x[0] for x in row] == ["user", "final"]

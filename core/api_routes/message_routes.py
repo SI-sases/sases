@@ -94,6 +94,13 @@ class StreamMessageRequest(BaseModel):
     permissions: Optional[dict] = None
 
 
+class PromptRequest(BaseModel):
+    content: str
+    sender_agent_id: Optional[str] = None
+    msg_type: Optional[str] = "standard"
+    permissions: Optional[dict] = None
+
+
 class PinRequest(BaseModel):
     pinned: bool
 
@@ -348,6 +355,47 @@ async def cancel_conversation(conversation_id: int, body: CancelBody | None = No
                         (int(conversation_id),))
     return {"ok": True, "conversation_id": conversation_id, "run_id": run_id,
             "keep_inbox": body.keep_inbox if body else True}
+
+
+_BACKGROUND_PROMPTS = set()
+
+
+@router.post("/{conversation_id}/prompts")
+async def accept_prompt(conversation_id: int, body: PromptRequest,
+                        user_id: int = Depends(get_current_user)):
+    if not str(body.content or "").strip():
+        raise HTTPException(status_code=400, detail="content is required")
+    from ..db import db_cursor
+    from ..services import chat_event_service
+    with db_cursor() as cur:
+        cur.execute("SELECT agent_id FROM conversations WHERE id=? AND user_id=?",
+                    (int(conversation_id), int(user_id)))
+        conv = cur.fetchone()
+    if not conv:
+        raise HTTPException(status_code=404, detail="conversation not found")
+    agent_id = conv["agent_id"] if isinstance(conv, dict) else conv[0]
+    turn_id = chat_event_service.create_turn(conversation_id, user_id)
+    chat_event_service.append_event(conversation_id, turn_id, "user", {"content": body.content})
+
+    async def _run_prompt():
+        from ..services.message.send import send_message
+        try:
+            res = await send_message(
+                user_id=int(user_id), conversation_id=int(conversation_id),
+                agent_id=agent_id, content=body.content,
+                sender_agent_id=body.sender_agent_id, msg_type=body.msg_type or "standard",
+                permissions=body.permissions, agent_mode="strict")
+            chat_event_service.append_event(conversation_id, turn_id, "final",
+                                            {"reply": (res or {}).get("assistant_reply")})
+            chat_event_service.finish_turn(turn_id, "completed")
+        except Exception as exc:
+            chat_event_service.append_event(conversation_id, turn_id, "error", {"error": str(exc)})
+            chat_event_service.finish_turn(turn_id, "failed")
+
+    task = asyncio.create_task(_run_prompt())
+    _BACKGROUND_PROMPTS.add(task)
+    task.add_done_callback(_BACKGROUND_PROMPTS.discard)
+    return {"accepted": True, "conversation_id": conversation_id, "turn_id": turn_id}
 
 
 @router.post("/{conversation_id}/pause")
