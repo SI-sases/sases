@@ -403,6 +403,16 @@ async function promptSendMessage(payload) {
   const token = localStorage.getItem('sases_token') || '';
   const cid = payload.conversation_id;
   const rid = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('req-' + Date.now());
+  let lastSeq = 0;
+  try {
+    const br = await fetch('/messages/' + cid + '/events?after_seq=0', {
+      headers: { 'Authorization': 'Bearer ' + token }
+    });
+    if (br.ok) {
+      const bd = await br.json();
+      for (const be of (bd.events || [])) lastSeq = Math.max(lastSeq, Number(be.seq) || 0);
+    }
+  } catch (e) {}
   const resp = await fetch('/messages/' + cid + '/prompts', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
@@ -411,7 +421,6 @@ async function promptSendMessage(payload) {
   });
   const accepted = await resp.json().catch(() => ({}));
   if (!resp.ok) throw new Error(accepted.detail || ('HTTP ' + resp.status));
-  let lastSeq = 0;
   for (let i = 0; i < 600; i++) {
     await new Promise(r => setTimeout(r, 400));
     const er = await fetch('/messages/' + cid + '/events?after_seq=' + lastSeq, {
