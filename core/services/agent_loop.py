@@ -221,6 +221,20 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
 
     def _mem_append(role, content, **kw):
         kw.setdefault("run_id", run_id)
+        if os.getenv("SASES_CHAT_PROJECTOR", "0") in ("1", "tools"):
+            row = agent_memory.append_with_id(conversation_id, role, content, **kw)
+            if row and (role == "tool" or kw.get("tool_calls")):
+                try:
+                    from . import chat_event_service
+                    chat_event_service.project_agent_message(
+                        conversation_id,
+                        {"id": row["id"], "role": role, "content": content,
+                         "tool_calls": kw.get("tool_calls"),
+                         "tool_call_id": kw.get("tool_call_id")},
+                        turn_id=run_id)
+                except Exception as _e_proj:
+                    print("[projector] failed: " + str(_e_proj))
+            return row["seq"] if row else None
         return agent_memory.append(conversation_id, role, content, **kw)
 
     if not resume:
