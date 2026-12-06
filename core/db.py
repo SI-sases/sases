@@ -265,6 +265,32 @@ def init_db():
         """)
         cur.execute("CREATE INDEX IF NOT EXISTS idx_agent_evidence_role ON agent_evidence(role, task_type, created_at)")
 
+
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS agent_experiments(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                role TEXT NOT NULL,
+                task_type TEXT,
+                control_prompt TEXT,
+                candidate_prompt TEXT,
+                status TEXT DEFAULT 'running',
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                stopped_at TEXT)
+        """)
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS agent_experiment_runs(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                experiment_id INTEGER NOT NULL,
+                arm TEXT NOT NULL,
+                run_id INTEGER,
+                success INTEGER DEFAULT 0,
+                score INTEGER DEFAULT 0,
+                tokens INTEGER DEFAULT 0,
+                duration_ms INTEGER DEFAULT 0,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP)
+        """)
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_agent_exp_runs ON agent_experiment_runs(experiment_id, arm)")
+
         cur.execute("""
             CREATE TABLE IF NOT EXISTS prompt_versions(
                 id INTEGER PRIMARY KEY AUTOINCREMENT,

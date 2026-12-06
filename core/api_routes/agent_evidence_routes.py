@@ -7,6 +7,8 @@ from ..auth_service import SECRET_KEY
 from ..db import db_cursor
 from ..services import agent_evidence_store as store
 from ..services.agent_evidence import suggest_actions
+from ..services import agent_experiment_service as experiments
+from pydantic import BaseModel
 
 router = APIRouter(prefix="/agent", tags=["agent-evidence"])
 security = HTTPBearer()
@@ -46,3 +48,35 @@ def suggestions(role: str | None = None, task_type: str | None = None,
                 user_id: int = Depends(_admin)):
     groups = store.report(role=role, task_type=task_type)
     return {"suggestions": [{"group": g, "actions": suggest_actions(g)} for g in groups]}
+
+
+class ExperimentBody(BaseModel):
+    role: str
+    task_type: str = "general"
+    control_prompt: str = ""
+    candidate_prompt: str = ""
+
+
+class StopBody(BaseModel):
+    experiment_id: int
+
+
+@router.post("/experiments")
+def create_experiment(body: ExperimentBody, user_id: int = Depends(_admin)):
+    eid = experiments.create_experiment(body.role, body.task_type, body.control_prompt, body.candidate_prompt)
+    return {"id": eid}
+
+
+@router.get("/experiments")
+def list_experiments(status: str | None = None, user_id: int = Depends(_admin)):
+    return {"items": experiments.list_experiments(status=status)}
+
+
+@router.get("/experiments/{experiment_id}/report")
+def experiment_report(experiment_id: int, user_id: int = Depends(_admin)):
+    return {"report": experiments.report(experiment_id), "verdict": experiments.verdict(experiment_id)}
+
+
+@router.post("/experiments/stop")
+def stop_experiment(body: StopBody, user_id: int = Depends(_admin)):
+    return {"stopped": experiments.stop_experiment(body.experiment_id)}
