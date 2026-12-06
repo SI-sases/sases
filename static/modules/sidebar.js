@@ -1,5 +1,6 @@
 ﻿// static/modules/sidebar.js
 import { t } from './i18n.js';
+import { isCommunity } from './edition.js';
 import { openMarketPage } from './market.js';
 import { openToolMarket } from './tool_market.js';
 import { openPersonalityPanel } from './personality.js?v=4';
@@ -27,6 +28,7 @@ export function initSideDrawer() {
   const menuExternalApi = document.getElementById('menu-external-api');
   const menuPersonality = document.getElementById('menu-personality');
   const pollinationToggle = document.getElementById('pollination-toggle');
+  isCommunity().then((_c) => { if (_c && menuMarket) menuMarket.remove(); });
 
   if (menuLink) {
     menuLink.addEventListener('click', () => {

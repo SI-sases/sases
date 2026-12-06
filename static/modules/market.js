@@ -1,8 +1,10 @@
 // static/modules/market.js
 import { api } from './api.js';
 import { t } from './i18n.js';
+import { isCommunity } from './edition.js';
 
 export async function openMarketPage() {
+  if (await isCommunity()) return;
   let ordersHtml = `<div class="subpage-placeholder">${t('loading')}</div>`;
   window.openSubpage(t('market'), ordersHtml);
 
