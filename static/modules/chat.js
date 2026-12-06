@@ -600,6 +600,7 @@ async function sendMessage() {
       data = await api.sendMessage(_payload);
     }
     try { window._hideStopBtn && window._hideStopBtn(); } catch (e) {}
+    setTimeout(() => { try { window.loadAgiApprovals && window.loadAgiApprovals(); } catch (e) {} }, 300);
 
     if (chatState.pendingQuote) {
       chatState.pendingQuote = null;

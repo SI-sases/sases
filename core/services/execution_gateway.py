@@ -114,7 +114,8 @@ def _finish(run_id, conversation_id, supervisor_id, status, content, source):
         return
     try:
         from .swarm.helpers import _insert_message
-        _insert_message(int(conversation_id), "[SUMMARY]:" + text, sender_agent_id=supervisor_id)
+        if source not in ("chat", "chat_stream"):
+            _insert_message(int(conversation_id), "[SUMMARY]:" + text, sender_agent_id=supervisor_id)
     except Exception as e:
         print("[gateway] 本地结果落库失败: " + str(e))
     if source == "a2a":
