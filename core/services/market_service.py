@@ -1,6 +1,10 @@
 # core/services/market_service.py
 from ..db import db_cursor
-from . import credit_ledger_service as _ledger
+
+def _ledger():
+    from . import credit_ledger_service as mod
+    return mod
+
 
 
 def create_order(user_id: int, order_type: str, description: str, price: float):
@@ -68,14 +72,14 @@ def accept_order(user_id: int, order_id: int):
         platform_fee = price * 0.05
 
         with db_cursor(commit=True) as cur2:
-            _ledger.ensure_user_account_cur(cur2, buyer_id)
-            _ledger.ensure_user_account_cur(cur2, seller_id)
-            _ledger.post_transfer_cur(cur2, 'user:' + str(buyer_id), 'user:' + str(seller_id), provider_income,
+            _ledger().ensure_user_account_cur(cur2, buyer_id)
+            _ledger().ensure_user_account_cur(cur2, seller_id)
+            _ledger().post_transfer_cur(cur2, 'user:' + str(buyer_id), 'user:' + str(seller_id), provider_income,
                                       'market', str(order_id), 'market:' + str(order_id) + ':seller')
-            _ledger.post_transfer_cur(cur2, 'user:' + str(buyer_id), 'platform:fee', platform_fee,
+            _ledger().post_transfer_cur(cur2, 'user:' + str(buyer_id), 'platform:fee', platform_fee,
                                       'market', str(order_id), 'market:' + str(order_id) + ':fee')
-            _ledger.sync_user_projection_cur(cur2, buyer_id)
-            _ledger.sync_user_projection_cur(cur2, seller_id)
+            _ledger().sync_user_projection_cur(cur2, buyer_id)
+            _ledger().sync_user_projection_cur(cur2, seller_id)
             cur2.execute("UPDATE market_orders SET status='completed', accepted_by=? WHERE id=?", (user_id, order_id))
             cur2.execute("""
                 INSERT INTO contribution_log (user_id, action, event_type, points, detail)

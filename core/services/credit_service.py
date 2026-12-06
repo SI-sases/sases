@@ -1,9 +1,12 @@
 import uuid
 # core/services/credit_service.py
 from ..db import db_cursor
-from . import credit_ledger_service as _ledger
 from datetime import datetime
 
+
+def _ledger():
+    from . import credit_ledger_service as mod
+    return mod
 
 def get_balance(user_id: int):
     with db_cursor() as cur:
@@ -31,14 +34,14 @@ def add_credit(user_id: int, amount: float, action: str = "手动调整", detail
     """增加积分（或负数扣减），并写入日志"""
     amount = float(amount)
     with db_cursor(commit=True) as cur:
-        _ledger.ensure_user_account_cur(cur, user_id)
+        _ledger().ensure_user_account_cur(cur, user_id)
         if amount > 0:
-            _ledger.post_transfer_cur(cur, "mint:credits", "user:" + str(user_id), amount,
+            _ledger().post_transfer_cur(cur, "mint:credits", "user:" + str(user_id), amount,
                                       "manual", "", "manual:" + str(user_id) + ":" + uuid.uuid4().hex)
         elif amount < 0:
-            _ledger.post_transfer_cur(cur, "user:" + str(user_id), "mint:credits", abs(amount),
+            _ledger().post_transfer_cur(cur, "user:" + str(user_id), "mint:credits", abs(amount),
                                       "manual", "", "manual:" + str(user_id) + ":" + uuid.uuid4().hex)
-        _ledger.sync_user_projection_cur(cur, user_id)
+        _ledger().sync_user_projection_cur(cur, user_id)
         cur.execute("""
             INSERT INTO contribution_log (user_id, action, event_type, points, detail, created_at)
             VALUES (?, ?, ?, ?, ?, ?)
@@ -99,15 +102,15 @@ def deduct_credits(user_id: int, amount: float, reason: str = "", detail: str = 
     pool_part = round(amt * 0.5, 6)
     burn_part = round(amt - pool_part, 6)
     with db_cursor(commit=True) as cur:
-        _ledger.ensure_user_account_cur(cur, user_id)
+        _ledger().ensure_user_account_cur(cur, user_id)
         stamp = datetime.now().isoformat()
         if pool_part > 0:
-            _ledger.post_transfer_cur(cur, "user:" + str(user_id), "platform:pool", pool_part,
+            _ledger().post_transfer_cur(cur, "user:" + str(user_id), "platform:pool", pool_part,
                                       "deduct", "", "deduct:" + str(user_id) + ":" + uuid.uuid4().hex + ":pool")
         if burn_part > 0:
-            _ledger.post_transfer_cur(cur, "user:" + str(user_id), "platform:burn", burn_part,
+            _ledger().post_transfer_cur(cur, "user:" + str(user_id), "platform:burn", burn_part,
                                       "deduct", "", "deduct:" + str(user_id) + ":" + uuid.uuid4().hex + ":burn")
-        _ledger.sync_user_projection_cur(cur, user_id)
+        _ledger().sync_user_projection_cur(cur, user_id)
         cur.execute("""
             INSERT INTO contribution_log (user_id, action, event_type, points, detail, created_at)
             VALUES (?, ?, 'deduct', ?, ?, ?)
@@ -126,13 +129,13 @@ def transfer_local(sender_id: int, target_id: int, amount: float) -> dict:
     if int(sender_id) == int(target_id):
         raise ValueError("cannot transfer to yourself")
     with db_cursor(commit=True) as cur:
-        _ledger.ensure_user_account_cur(cur, sender_id)
-        _ledger.ensure_user_account_cur(cur, target_id)
+        _ledger().ensure_user_account_cur(cur, sender_id)
+        _ledger().ensure_user_account_cur(cur, target_id)
         key = "transfer:" + str(sender_id) + ":" + str(target_id) + ":" + datetime.now().isoformat()
-        result = _ledger.post_transfer_cur(cur, "user:" + str(sender_id), "user:" + str(target_id),
+        result = _ledger().post_transfer_cur(cur, "user:" + str(sender_id), "user:" + str(target_id),
                                            amount, "transfer", str(target_id), key)
-        _ledger.sync_user_projection_cur(cur, sender_id)
-        _ledger.sync_user_projection_cur(cur, target_id)
+        _ledger().sync_user_projection_cur(cur, sender_id)
+        _ledger().sync_user_projection_cur(cur, target_id)
         cur.execute("""INSERT INTO contribution_log (user_id, action, event_type, points, detail, created_at)
                        VALUES (?, '转账支出', 'transfer', ?, ?, ?)""",
                     (sender_id, -amount, "to user:" + str(target_id), datetime.now().isoformat()))

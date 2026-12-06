@@ -1,7 +1,11 @@
 """蜂群模式 - 每日空投服务"""
 from datetime import datetime, timedelta
 from ..db import db_cursor
-from . import credit_ledger_service as _ledger
+
+def _ledger():
+    from . import credit_ledger_service as mod
+    return mod
+
 
 
 DAILY_POOL = 10000.0
@@ -94,10 +98,10 @@ def run_daily_airdrop(date_str=None):
             amt = round(g.get('amount', 0), 2)
             if amt <= 0:
                 continue
-            _ledger.ensure_group_account_cur(cur, g['group_id'])
-            _ledger.post_transfer_cur(cur, 'mint:airdrop', 'group:' + str(g['group_id']), amt,
+            _ledger().ensure_group_account_cur(cur, g['group_id'])
+            _ledger().post_transfer_cur(cur, 'mint:airdrop', 'group:' + str(g['group_id']), amt,
                                       'airdrop', str(g['group_id']), 'airdrop:' + date_str + ':' + str(g['group_id']))
-            _ledger.sync_group_projection_cur(cur, g['group_id'])
+            _ledger().sync_group_projection_cur(cur, g['group_id'])
             cur.execute('INSERT INTO group_airdrop_log (group_id, airdrop_date, activity_score, rank, amount) VALUES (?, ?, ?, ?, ?)', (g['group_id'], date_str, g['activity'], idx, amt))
             cur.execute('INSERT INTO group_credit_log (group_id, user_id, amount, tx_type, detail) VALUES (?, ?, ?, ?, ?)', (g['group_id'], None, amt, 'airdrop', '每日空投 ' + date_str + ' rank=' + str(idx)))
             total_distributed += amt

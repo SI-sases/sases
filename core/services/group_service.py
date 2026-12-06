@@ -1,6 +1,10 @@
 # core/services/group_service.py
 from ..db import db_cursor
-from . import credit_ledger_service as _ledger
+
+def _ledger():
+    from . import credit_ledger_service as mod
+    return mod
+
 
 
 def create_group(name: str, owner_id: int):
@@ -461,10 +465,10 @@ def stake_credits(group_id, user_id, amount):
         if not row or (row['credits'] or 0) < amount:
             return False, '个人积分不足'
     with db_cursor(commit=True) as cur:
-        _ledger.ensure_user_account_cur(cur, user_id)
-        _ledger.hold_cur(cur, 'user:' + str(user_id), 'escrow:stake:' + str(group_id) + ':' + str(user_id), amount,
+        _ledger().ensure_user_account_cur(cur, user_id)
+        _ledger().hold_cur(cur, 'user:' + str(user_id), 'escrow:stake:' + str(group_id) + ':' + str(user_id), amount,
                          'stake', str(group_id) + ':' + str(user_id), 'stake:' + str(group_id) + ':' + str(user_id))
-        _ledger.sync_user_projection_cur(cur, user_id)
+        _ledger().sync_user_projection_cur(cur, user_id)
         cur.execute('UPDATE groups SET staked_credits = COALESCE(staked_credits, 0) + ? WHERE id=?', (amount, group_id))
         cur.execute('INSERT INTO group_stakes (group_id, user_id, amount, status) VALUES (?, ?, ?, ?)', (group_id, user_id, amount, 'active'))
         cur.execute('INSERT INTO group_credit_log (group_id, user_id, amount, tx_type, detail) VALUES (?, ?, ?, ?, ?)', (group_id, user_id, amount, 'stake', '质押积分'))
@@ -492,11 +496,11 @@ def withdraw_stake(group_id, user_id):
         return False, '质押未满 30 天'
     with db_cursor(commit=True) as cur:
         escrow = 'escrow:stake:' + str(group_id) + ':' + str(user_id)
-        if _ledger.balance_cur(cur, escrow) < total:
+        if _ledger().balance_cur(cur, escrow) < total:
             return False, 'stake escrow missing'
-        _ledger.ensure_user_account_cur(cur, user_id)
-        _ledger.refund_cur(cur, escrow, 'user:' + str(user_id), total, 'stake', str(group_id) + ':' + str(user_id), 'unstake:' + str(group_id) + ':' + str(user_id) + ':' + str(total))
-        _ledger.sync_user_projection_cur(cur, user_id)
+        _ledger().ensure_user_account_cur(cur, user_id)
+        _ledger().refund_cur(cur, escrow, 'user:' + str(user_id), total, 'stake', str(group_id) + ':' + str(user_id), 'unstake:' + str(group_id) + ':' + str(user_id) + ':' + str(total))
+        _ledger().sync_user_projection_cur(cur, user_id)
         cur.execute('UPDATE groups SET staked_credits = MAX(0, COALESCE(staked_credits, 0) - ?) WHERE id=?', (total, group_id))
         cur.execute("UPDATE group_stakes SET status='withdrawn', withdrawn_at=? WHERE group_id=? AND user_id=? AND status='active'", (now.isoformat(), group_id, user_id))
         cur.execute('INSERT INTO group_credit_log (group_id, user_id, amount, tx_type, detail) VALUES (?, ?, ?, ?, ?)', (group_id, user_id, -total, 'unstake', '提取质押'))

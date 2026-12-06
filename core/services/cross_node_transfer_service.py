@@ -9,7 +9,11 @@ import uuid
 from datetime import datetime
 
 from ..db import db_cursor
-from . import credit_ledger_service as _ledger
+
+def _ledger():
+    from . import credit_ledger_service as mod
+    return mod
+
 
 
 def _ensure(cur):
@@ -44,10 +48,10 @@ def create(sender_user_id: int, sender_sases: str, target_sases: str, amount: fl
             existing = cur.fetchone()
             if existing:
                 return {"ok": True, "duplicate": True, "tx_id": existing["tx_id"], "status": existing["status"], "amount": existing["amount"]}
-        _ledger.ensure_user_account_cur(cur, sender_user_id)
-        _ledger.hold_cur(cur, "user:" + str(sender_user_id), "escrow:transfer:" + tx_id,
+        _ledger().ensure_user_account_cur(cur, sender_user_id)
+        _ledger().hold_cur(cur, "user:" + str(sender_user_id), "escrow:transfer:" + tx_id,
                          amount, "cross_transfer", tx_id, tx_id + ":hold")
-        _ledger.sync_user_projection_cur(cur, sender_user_id)
+        _ledger().sync_user_projection_cur(cur, sender_user_id)
         cur.execute("""INSERT INTO cross_node_transfers(tx_id,sender_user_id,sender_sases,target_sases,
             amount,status,idempotency_key,created_at,updated_at) VALUES(?,?,?,?,?,'pending',?,?,?)""",
                     (tx_id, int(sender_user_id), str(sender_sases or ""), str(target_sases), amount, str(idempotency_key or ""), now, now))
@@ -66,7 +70,7 @@ def ack(tx_id: str) -> dict:
             return {"ok": True, "duplicate": True, "status": "settled"}
         if row["status"] != "pending":
             return {"ok": False, "error": "invalid status " + str(row["status"])}
-        _ledger.settle_cur(cur, "escrow:transfer:" + str(tx_id), "platform:clearing",
+        _ledger().settle_cur(cur, "escrow:transfer:" + str(tx_id), "platform:clearing",
                            float(row["amount"]), "cross_transfer", str(tx_id), str(tx_id) + ":ack")
         cur.execute("UPDATE cross_node_transfers SET status='settled',updated_at=? WHERE tx_id=?", (now, str(tx_id)))
     return {"ok": True, "status": "settled"}
@@ -84,9 +88,9 @@ def refund(tx_id: str) -> dict:
             return {"ok": True, "duplicate": True, "status": "refunded"}
         if row["status"] != "pending":
             return {"ok": False, "error": "invalid status " + str(row["status"])}
-        _ledger.refund_cur(cur, "escrow:transfer:" + str(tx_id), "user:" + str(row["sender_user_id"]),
+        _ledger().refund_cur(cur, "escrow:transfer:" + str(tx_id), "user:" + str(row["sender_user_id"]),
                            float(row["amount"]), "cross_transfer", str(tx_id), str(tx_id) + ":refund")
-        _ledger.sync_user_projection_cur(cur, int(row["sender_user_id"]))
+        _ledger().sync_user_projection_cur(cur, int(row["sender_user_id"]))
         cur.execute("UPDATE cross_node_transfers SET status='refunded',updated_at=? WHERE tx_id=?", (now, str(tx_id)))
     return {"ok": True, "status": "refunded"}
 

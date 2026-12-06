@@ -4,7 +4,11 @@ from datetime import datetime, timedelta
 import httpx
 from ..db import db_cursor
 from .. import config as _cfg
-from . import credit_ledger_service as _ledger
+
+def _ledger():
+    from . import credit_ledger_service as mod
+    return mod
+
 
 
 def _now_iso():
@@ -56,9 +60,9 @@ def publish_task(group_id, user_id, title, description, category, reward):
             gid = _g['global_group_id'] if _g else None
             cur.execute('INSERT INTO group_tasks (group_id, global_task_id, title, description, task_category, created_by, reward_credits, status, judging_deadline, origin_node) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', (group_id, gtask_id, title, description, category, user_id, reward, 'open', deadline, _cfg.HIVE_NODE_ID))
             task_id = cur.lastrowid
-            _ledger.ensure_user_account_cur(cur, user_id)
-            _ledger.hold_cur(cur, 'user:' + str(user_id), 'escrow:task:' + str(task_id), reward, 'task', str(task_id), 'task:' + str(task_id) + ':hold')
-            _ledger.sync_user_projection_cur(cur, user_id)
+            _ledger().ensure_user_account_cur(cur, user_id)
+            _ledger().hold_cur(cur, 'user:' + str(user_id), 'escrow:task:' + str(task_id), reward, 'task', str(task_id), 'task:' + str(task_id) + ':hold')
+            _ledger().sync_user_projection_cur(cur, user_id)
             cur.execute('INSERT INTO group_credit_log (group_id, user_id, amount, tx_type, detail) VALUES (?, ?, ?, ?, ?)', (group_id, user_id, reward, 'task_escrow', 'task_id=' + str(task_id)))
             if gid:
                 from . import hive_event_service as _hive_events
@@ -159,14 +163,14 @@ def select_winner(task_id, user_id, submission_id):
     pool_gets = round(reward * 0.05, 2)
     with db_cursor(commit=True) as cur:
         escrow = 'escrow:task:' + str(task_id)
-        if _ledger.balance_cur(cur, escrow) <= 0:
+        if _ledger().balance_cur(cur, escrow) <= 0:
             return False, 'task escrow missing'
-        _ledger.ensure_user_account_cur(cur, sub['submitted_by'])
-        _ledger.ensure_group_account_cur(cur, t['group_id'])
-        _ledger.settle_cur(cur, escrow, 'user:' + str(sub['submitted_by']), winner_gets, 'task', str(task_id), 'task:' + str(task_id) + ':winner')
-        _ledger.settle_cur(cur, escrow, 'group:' + str(t['group_id']), pool_gets, 'task', str(task_id), 'task:' + str(task_id) + ':pool')
-        _ledger.sync_user_projection_cur(cur, sub['submitted_by'])
-        _ledger.sync_group_projection_cur(cur, t['group_id'])
+        _ledger().ensure_user_account_cur(cur, sub['submitted_by'])
+        _ledger().ensure_group_account_cur(cur, t['group_id'])
+        _ledger().settle_cur(cur, escrow, 'user:' + str(sub['submitted_by']), winner_gets, 'task', str(task_id), 'task:' + str(task_id) + ':winner')
+        _ledger().settle_cur(cur, escrow, 'group:' + str(t['group_id']), pool_gets, 'task', str(task_id), 'task:' + str(task_id) + ':pool')
+        _ledger().sync_user_projection_cur(cur, sub['submitted_by'])
+        _ledger().sync_group_projection_cur(cur, t['group_id'])
         cur.execute('UPDATE group_tasks SET status=?, selected_submission_id=? WHERE id=?', ('done', submission_id, task_id))
         cur.execute('INSERT INTO group_credit_log (group_id, user_id, amount, tx_type, detail) VALUES (?, ?, ?, ?, ?)', (t['group_id'], None, pool_gets, 'task_commission', 'task_' + str(task_id) + ' 5%'))
         cur.execute('INSERT INTO group_credit_log (group_id, user_id, amount, tx_type, detail) VALUES (?, ?, ?, ?, ?)', (t['group_id'], sub['submitted_by'], winner_gets, 'task_payout', 'task_' + str(task_id) + ' 95%'))
@@ -208,14 +212,14 @@ def reject_all(task_id, user_id, reason):
     pool_gets = round(reward * 0.5, 2)
     with db_cursor(commit=True) as cur:
         escrow = 'escrow:task:' + str(task_id)
-        if _ledger.balance_cur(cur, escrow) <= 0:
+        if _ledger().balance_cur(cur, escrow) <= 0:
             return False, 'task escrow missing'
-        _ledger.ensure_user_account_cur(cur, user_id)
-        _ledger.ensure_group_account_cur(cur, t['group_id'])
-        _ledger.refund_cur(cur, escrow, 'user:' + str(user_id), refund, 'task', str(task_id), 'task:' + str(task_id) + ':reject-user')
-        _ledger.refund_cur(cur, escrow, 'group:' + str(t['group_id']), pool_gets, 'task', str(task_id), 'task:' + str(task_id) + ':reject-pool')
-        _ledger.sync_user_projection_cur(cur, user_id)
-        _ledger.sync_group_projection_cur(cur, t['group_id'])
+        _ledger().ensure_user_account_cur(cur, user_id)
+        _ledger().ensure_group_account_cur(cur, t['group_id'])
+        _ledger().refund_cur(cur, escrow, 'user:' + str(user_id), refund, 'task', str(task_id), 'task:' + str(task_id) + ':reject-user')
+        _ledger().refund_cur(cur, escrow, 'group:' + str(t['group_id']), pool_gets, 'task', str(task_id), 'task:' + str(task_id) + ':reject-pool')
+        _ledger().sync_user_projection_cur(cur, user_id)
+        _ledger().sync_group_projection_cur(cur, t['group_id'])
         cur.execute('UPDATE group_tasks SET status=?, reject_reason=? WHERE id=?', ('done', reason, task_id))
         cur.execute('INSERT INTO group_credit_log (group_id, user_id, amount, tx_type, detail) VALUES (?, ?, ?, ?, ?)', (t['group_id'], user_id, refund, 'task_refund', 'task_' + str(task_id) + ' refund 50%'))
         cur.execute('INSERT INTO group_credit_log (group_id, user_id, amount, tx_type, detail) VALUES (?, ?, ?, ?, ?)', (t['group_id'], None, pool_gets, 'task_penalty', 'task_' + str(task_id) + ' penalty 50%'))
@@ -240,11 +244,11 @@ def expire_overdue_tasks():
     for t in rows:
         with db_cursor(commit=True) as cur:
             escrow = 'escrow:task:' + str(t['id'])
-            if _ledger.balance_cur(cur, escrow) <= 0:
+            if _ledger().balance_cur(cur, escrow) <= 0:
                 continue
-            _ledger.ensure_user_account_cur(cur, t['created_by'])
-            _ledger.refund_cur(cur, escrow, 'user:' + str(t['created_by']), t['reward_credits'], 'task', str(t['id']), 'task:' + str(t['id']) + ':expire')
-            _ledger.sync_user_projection_cur(cur, t['created_by'])
+            _ledger().ensure_user_account_cur(cur, t['created_by'])
+            _ledger().refund_cur(cur, escrow, 'user:' + str(t['created_by']), t['reward_credits'], 'task', str(t['id']), 'task:' + str(t['id']) + ':expire')
+            _ledger().sync_user_projection_cur(cur, t['created_by'])
             cur.execute('UPDATE group_tasks SET status=? WHERE id=?', ('expired', t['id']))
             cur.execute('INSERT INTO group_credit_log (group_id, user_id, amount, tx_type, detail) VALUES (?, ?, ?, ?, ?)', (t['group_id'], t['created_by'], t['reward_credits'], 'task_expired_refund', 'task_' + str(t['id']) + ' expired refund'))
             cur.execute('SELECT global_group_id FROM groups WHERE id=?', (t['group_id'],))
