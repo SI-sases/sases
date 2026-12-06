@@ -93,3 +93,34 @@ def test_prompt_idempotent(tmp_path, monkeypatch):
     b = client.post("/messages/1/prompts", headers=h, json={"content": "a", "request_id": "r1"})
     assert a.status_code == 200 and b.status_code == 200
     assert a.json()["turn_id"] == b.json()["turn_id"]
+
+
+def test_queue_drain(tmp_path, monkeypatch):
+    import asyncio
+    import json
+    path = str(tmp_path / "q.db")
+    monkeypatch.setattr(db, "DB_PATH", path)
+    _setup(path)
+
+    async def fake_send(**kwargs):
+        await asyncio.sleep(0.05)
+        return {"assistant_reply": "ok"}
+
+    monkeypatch.setattr(message_send, "send_message", fake_send, raising=False)
+    from core.services import chat_turn_runner
+
+    async def scenario():
+        chat_turn_runner.start_turn(1, 7, "coder", "first")
+        c = sqlite3.connect(path)
+        c.execute("INSERT INTO chat_inbox(conversation_id,request_id,content,status) VALUES(1,'r2','second','queued')")
+        c.commit(); c.close()
+        for _ in range(100):
+            await asyncio.sleep(0.05)
+            c = sqlite3.connect(path)
+            finals = c.execute("SELECT count(*) FROM chat_events WHERE type='final'").fetchone()[0]
+            c.close()
+            if finals >= 2:
+                return finals
+        return finals
+
+    assert asyncio.run(scenario()) >= 2
