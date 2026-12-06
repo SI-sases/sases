@@ -6,7 +6,7 @@ from core.bootstrap import create_app
 
 app = create_app()
 
-_FORWARD = (os.environ.get("SASES_READ_FORWARD_URL", "") or ("http://10.0.0.1:8001" if os.environ.get("SASES_NODE_ID") == "node-A" else "")).rstrip("/")
+_FORWARD = os.environ.get("SASES_READ_FORWARD_URL", "").rstrip("/")
 _SKIP = ("/health", "/hive", "/static", "/docs", "/redoc", "/openapi", "/metrics")
 
 
