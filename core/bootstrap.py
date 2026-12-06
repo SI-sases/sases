@@ -580,6 +580,8 @@ async def lifespan(app: FastAPI):
     from .services.scheduled_scheduler import scheduled_task_scheduler
     # P2-3: 旧 plan_task 续跑已停用；只保留 RunService 同 run 恢复
     init_db()
+    from .db import drop_community_credit_tables
+    drop_community_credit_tables()
     try:
         from .services.fts_service import ensure as _fts_ensure
         _fts_ensure()
@@ -733,6 +735,8 @@ def create_app() -> FastAPI:
     from core.db import init_db
     from core.migrations import ensure_schema
     init_db()
+    from .db import drop_community_credit_tables
+    drop_community_credit_tables()
     ensure_schema()
 
     app = FastAPI(title="SASES", version="0.15.4", lifespan=lifespan)

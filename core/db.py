@@ -1742,3 +1742,24 @@ def init_db():
 if __name__ == '__main__':
     init_db()
     print("Database initialized successfully.")
+
+
+COMMUNITY_CREDIT_TABLES = [
+    "credit_accounts", "credit_anchors", "credit_ledger", "credit_pool",
+    "group_credit_log", "group_red_packet_claims", "group_red_packets",
+    "group_stakes", "market_orders", "source_credit_ledger", "source_credit_state",
+]
+
+
+def drop_community_credit_tables():
+    """Drop credit tables only when the explicit community DB marker is set."""
+    from .services.edition import is_community
+    if not is_community() or os.environ.get("SASES_COMMUNITY_DB") != "1":
+        return 0
+    dropped = 0
+    with db_cursor(commit=True) as cur:
+        cur.execute("PRAGMA foreign_keys=OFF")
+        for table in COMMUNITY_CREDIT_TABLES:
+            cur.execute("DROP TABLE IF EXISTS " + table)
+            dropped += 1
+    return dropped
