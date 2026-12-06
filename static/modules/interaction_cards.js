@@ -157,7 +157,7 @@ export function showWorkingCard(text, onSteer) {
       if (steerBtn) { steerBtn.disabled = true; steerBtn.textContent = t('steer_sent') || '已提交'; }
     },
     done() { set(0, '✓'); set(1, '✓'); set(2, '✓'); setTimeout(() => box.remove(), 1200); },
-    fail() { set(1, '✕'); box.style.borderColor = '#ffb3ad'; },
+    fail() { set(1, '✕'); box.style.borderColor = '#ffb3ad'; setTimeout(() => box.remove(), 3000); },
     remove() { clearInterval(_elapsedTimer); box.remove(); },
   };
   const _onTrace = (e) => {
