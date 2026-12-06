@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 
 from ..db import db_cursor
 
@@ -20,15 +21,21 @@ def create_turn(conversation_id, user_id, request_id=None):
         return cur.lastrowid
 
 
-def append_event(conversation_id, turn_id, event_type, payload=None):
+def append_event(conversation_id, turn_id, event_type, payload=None, source_key=None):
     with db_cursor(commit=True) as cur:
         cur.execute("SELECT COALESCE(MAX(seq),0)+1 AS n FROM chat_events WHERE conversation_id=?",
                     (int(conversation_id),))
         seq = int(cur.fetchone()["n"])
-        cur.execute("INSERT INTO chat_events(conversation_id,turn_id,seq,type,payload_json)"
-                    " VALUES (?,?,?,?,?)",
-                    (int(conversation_id), turn_id, seq, str(event_type),
-                     json.dumps(payload or {}, ensure_ascii=False)))
+        try:
+            cur.execute("INSERT INTO chat_events(conversation_id,turn_id,seq,type,payload_json,source_key)"
+                        " VALUES (?,?,?,?,?,?)",
+                        (int(conversation_id), turn_id, seq, str(event_type),
+                         json.dumps(payload or {}, ensure_ascii=False), source_key))
+        except sqlite3.OperationalError:
+            cur.execute("INSERT INTO chat_events(conversation_id,turn_id,seq,type,payload_json)"
+                        " VALUES (?,?,?,?,?)",
+                        (int(conversation_id), turn_id, seq, str(event_type),
+                         json.dumps(payload or {}, ensure_ascii=False)))
         return {"seq": seq, "event_id": cur.lastrowid}
 
 
@@ -52,3 +59,17 @@ def finish_turn(turn_id, status="completed"):
         cur.execute("UPDATE chat_turns SET status=?, finished_at=CURRENT_TIMESTAMP WHERE id=?",
                     (str(status), int(turn_id)))
         return cur.rowcount > 0
+
+def project_agent_message(conversation_id, row, turn_id=None):
+    from .chat_projection import project
+    written = []
+    for i, (event_type, payload) in enumerate(project(row, turn_id=turn_id)):
+        source_key = str(row.get("id") or "") + ":" + str(i)
+        with db_cursor() as cur:
+            cur.execute("SELECT 1 FROM chat_events WHERE conversation_id=? AND source_key=?",
+                        (int(conversation_id), source_key))
+            if cur.fetchone():
+                continue
+        written.append(append_event(conversation_id, turn_id, event_type, payload,
+                                    source_key=source_key))
+    return written

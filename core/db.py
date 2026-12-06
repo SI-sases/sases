@@ -389,9 +389,12 @@ def init_db():
                 seq INTEGER NOT NULL,
                 type TEXT NOT NULL,
                 payload_json TEXT DEFAULT '{}',
+                source_key TEXT,
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP)
         """)
         cur.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_chat_events_seq ON chat_events(conversation_id, seq)")
+        _ensure_column(cur, "chat_events", "source_key", "TEXT")
+        cur.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_chat_events_source ON chat_events(conversation_id, source_key) WHERE source_key IS NOT NULL")
         cur.execute("CREATE INDEX IF NOT EXISTS idx_chat_turns_conv ON chat_turns(conversation_id, status)")
         _ensure_column(cur, "chat_turns", "request_id", "TEXT")
         cur.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_chat_turns_request ON chat_turns(conversation_id, request_id) WHERE request_id IS NOT NULL")
