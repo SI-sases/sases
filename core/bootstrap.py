@@ -162,6 +162,7 @@ from . import backup_service
 from .api_routes import (
     ws_routes,
     supervisor_routes,
+    agent_evidence_routes,
     tools_routes,
     upload_routes,
     auth_routes,
@@ -1006,6 +1007,7 @@ def create_app() -> FastAPI:
     app.include_router(swarm_routes.router)
     app.include_router(upload_routes.router)
     app.include_router(supervisor_routes.router)
+    app.include_router(agent_evidence_routes.router)
     app.include_router(supervisor_routes.trace_router)
     app.include_router(tools_routes.router)
     app.include_router(hive_routes.router)
