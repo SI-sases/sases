@@ -572,7 +572,7 @@ async function sendMessage() {
     try { window._showStopBtn && window._showStopBtn('conv'); } catch (e) {}
     if (chatState.conversationId && localStorage.getItem('sases_chat_protocol') === 'events') {
       data = await promptSendMessage(_payload);
-      _streamed = true;
+      _streamed = false;
     } else if (chatState.conversationId && localStorage.getItem('sases_stream') !== '0') {
       try {
         const _sr = await streamSendMessage(_payload, chatState);
