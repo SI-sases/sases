@@ -1,7 +1,10 @@
 # core/api_routes/__init__.py
 from . import auth_routes
 from . import seed_routes
-from . import credit_routes
+try:
+    from . import credit_routes
+except ImportError:
+    credit_routes = None
 from . import harness_routes
 from . import agi_routes
 from . import space_routes

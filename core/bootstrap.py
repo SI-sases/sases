@@ -947,8 +947,12 @@ def create_app() -> FastAPI:
     app.include_router(edition_routes.router)
     from .services.edition import is_community
     if not is_community():
-        from .api_routes import credit_routes
-        app.include_router(credit_routes.router)
+        try:
+            from .api_routes import credit_routes
+        except ImportError:
+            credit_routes = None
+        if credit_routes is not None:
+            app.include_router(credit_routes.router)
     app.include_router(harness_routes.router)
     app.include_router(agi_routes.router)
     from .api_routes import voice_routes
