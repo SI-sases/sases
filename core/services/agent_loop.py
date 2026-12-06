@@ -1079,7 +1079,7 @@ async def run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=8
             from .agent_experiment_service import assign as _assign_exp, record_run as _record_exp
             _a = _assign_exp(_role_exp, "agent_loop", str(conversation_id))
             if _a.get("experiment_id"):
-                _ok = str(result.get("status") or "") == "completed"
+                _ok = str(result.get("status") or "") in ("ok", "completed", "partial")
                 _record_exp(_a["experiment_id"], _a["arm"], run_id, _ok,
                             80 if _ok else 30, tokens=int(budget_tokens or 0))
     except Exception as _e_exp:
