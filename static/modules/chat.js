@@ -431,6 +431,7 @@ async function promptSendMessage(payload) {
     for (const ev of (data.events || [])) {
       lastSeq = Math.max(lastSeq, Number(ev.seq) || 0);
       if (ev.type === 'final') { const _p = ev.payload || {}; return { assistant_reply: _p.reply || '', conversation_id: cid }; }
+      if (ev.type === 'turn_end') { const _p = ev.payload || {}; return { assistant_reply: _p.status === 'cancelled' ? '已停止' : '', conversation_id: cid, stopped: true }; }
       if (ev.type === 'error') throw new Error((ev.payload || {}).error || '执行失败');
     }
   }

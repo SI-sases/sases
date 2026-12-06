@@ -354,6 +354,18 @@ async def cancel_conversation(conversation_id: int, body: CancelBody | None = No
             cur.execute("UPDATE supervisor_runs SET status='cancelled', finished_at=CURRENT_TIMESTAMP"
                         " WHERE conversation_id=? AND status IN ('running','queued','paused')",
                         (int(conversation_id),))
+    try:
+        from ..db import db_cursor as _dbc
+        from ..services import chat_event_service as _ces
+        with _dbc() as cur:
+            cur.execute("SELECT id FROM chat_turns WHERE conversation_id=? AND status='running'",
+                        (int(conversation_id),))
+            for row in cur.fetchall():
+                tid = row["id"] if isinstance(row, dict) else row[0]
+                _ces.append_event(conversation_id, tid, "turn_end", {"status": "cancelled"})
+                _ces.finish_turn(tid, "cancelled")
+    except Exception:
+        pass
     return {"ok": True, "conversation_id": conversation_id, "run_id": run_id,
             "keep_inbox": body.keep_inbox if body else True}
 
