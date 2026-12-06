@@ -15,9 +15,14 @@ export async function refreshQueue(cid = _cid) {
     if (!r.ok) return;
     const data = await r.json();
     const items = data.items || [];
-    box.innerHTML = items.length ? items.map(x =>
+    box.innerHTML = items.length ? ('<div style="margin-bottom:4px;"><button data-clear-queue>清空队列</button></div>' + items.map(x =>
       `<div class="queue-row"><span>${String(x.content || '').slice(0, 80)}</span><b>${x.status}</b></div>`
-    ).join('') : '';
+    ).join('')) : '';
+    const clear = box.querySelector('[data-clear-queue]');
+    if (clear) clear.onclick = async () => {
+      await fetch('/messages/' + cid + '/inbox/clear', { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+      await refreshQueue(cid);
+    };
     box.style.display = items.length ? 'block' : 'none';
   } catch (e) {}
 }
