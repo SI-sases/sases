@@ -71,7 +71,7 @@ async def start_child(parent_run_id, goal, tools=None, context_refs=None, budget
     _update(run_id, parent_run_id=int(parent_run_id), root_run_id=root_id, role="child", depth=depth)
     try:
         # Child context is intentionally task-scoped; callers pass only the needed refs.
-        result = await run_service.run_once(int(parent["user_id"]), int(parent["conversation_id"]), str(goal),
+        result = await run_service.run_once(int(parent["user_id"]), int(child_conversation_id), str(goal),
                                             supervisor_id=str(parent.get("supervisor_id") or "sases_assistant"),
                                             run_id=run_id, budget_tokens=int(budget_tokens or 0),
                                             timeout_seconds=int(timeout_seconds or 0), **kwargs)
