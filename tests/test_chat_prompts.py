@@ -21,6 +21,9 @@ def _setup(path):
     CREATE TABLE chat_events(id INTEGER PRIMARY KEY AUTOINCREMENT, conversation_id INTEGER, turn_id INTEGER,
       seq INTEGER, type TEXT, payload_json TEXT, created_at TEXT);
     CREATE UNIQUE INDEX idx_chat_events_seq ON chat_events(conversation_id, seq);
+    CREATE TABLE chat_inbox(id INTEGER PRIMARY KEY AUTOINCREMENT, conversation_id INTEGER, request_id TEXT,
+      content TEXT, sender_agent_id TEXT, msg_type TEXT, permissions_json TEXT, status TEXT,
+      created_at TEXT, claimed_at TEXT, UNIQUE(conversation_id, request_id));
     """)
     c.commit(); c.close()
 
@@ -68,7 +71,9 @@ def test_single_writer(tmp_path, monkeypatch):
     token = jwt.encode({"sub": "7"}, SECRET_KEY, algorithm="HS256")
     h = {"Authorization": "Bearer " + token}
     assert client.post("/messages/1/prompts", headers=h, json={"content": "a"}).status_code == 200
-    assert client.post("/messages/1/prompts", headers=h, json={"content": "b"}).status_code == 409
+    r2 = client.post("/messages/1/prompts", headers=h, json={"content": "b"})
+    assert r2.status_code == 200
+    assert r2.json()["status"] == "queued"
 
 
 def test_prompt_idempotent(tmp_path, monkeypatch):

@@ -358,56 +358,53 @@ async def cancel_conversation(conversation_id: int, body: CancelBody | None = No
             "keep_inbox": body.keep_inbox if body else True}
 
 
-_BACKGROUND_PROMPTS = set()
-
-
 @router.post("/{conversation_id}/prompts")
 async def accept_prompt(conversation_id: int, body: PromptRequest,
                         user_id: int = Depends(get_current_user)):
     if not str(body.content or "").strip():
         raise HTTPException(status_code=400, detail="content is required")
     from ..db import db_cursor
-    from ..services import chat_event_service
+    from ..services import chat_turn_runner
     with db_cursor() as cur:
         cur.execute("SELECT agent_id FROM conversations WHERE id=? AND user_id=?",
                     (int(conversation_id), int(user_id)))
         conv = cur.fetchone()
     if not conv:
         raise HTTPException(status_code=404, detail="conversation not found")
+    agent_id = conv["agent_id"] if isinstance(conv, dict) else conv[0]
+    if body.request_id:
+        with db_cursor() as cur:
+            cur.execute("SELECT id,status FROM chat_turns WHERE conversation_id=? AND request_id=?",
+                        (int(conversation_id), body.request_id))
+            old = cur.fetchone()
+            if old:
+                return {"accepted": True, "duplicate": True, "conversation_id": conversation_id,
+                        "turn_id": old["id"], "status": old["status"]}
+            cur.execute("SELECT id FROM chat_inbox WHERE conversation_id=? AND request_id=?",
+                        (int(conversation_id), body.request_id))
+            if cur.fetchone():
+                return {"accepted": True, "duplicate": True, "conversation_id": conversation_id,
+                        "turn_id": None, "status": "queued"}
     with db_cursor() as cur:
         cur.execute("SELECT 1 FROM chat_turns WHERE conversation_id=? AND status='running' LIMIT 1",
                     (int(conversation_id),))
-        if cur.fetchone():
-            raise HTTPException(status_code=409, detail="turn already running")
-    agent_id = conv["agent_id"] if isinstance(conv, dict) else conv[0]
-    turn_id = chat_event_service.create_turn(conversation_id, user_id, request_id=body.request_id)
-    if body.request_id:
-        with db_cursor() as cur:
-            cur.execute("SELECT 1 FROM chat_events WHERE conversation_id=? AND turn_id=? AND type='user'",
-                        (int(conversation_id), int(turn_id)))
-            if cur.fetchone():
-                return {"accepted": True, "conversation_id": conversation_id, "turn_id": turn_id, "duplicate": True}
-    chat_event_service.append_event(conversation_id, turn_id, "user", {"content": body.content})
-
-    async def _run_prompt():
-        from ..services.message.send import send_message
-        try:
-            res = await send_message(
-                user_id=int(user_id), conversation_id=int(conversation_id),
-                agent_id=agent_id, content=body.content,
-                sender_agent_id=body.sender_agent_id, msg_type=body.msg_type or "standard",
-                permissions=body.permissions, agent_mode="strict")
-            chat_event_service.append_event(conversation_id, turn_id, "final",
-                                            {"reply": (res or {}).get("assistant_reply")})
-            chat_event_service.finish_turn(turn_id, "completed")
-        except Exception as exc:
-            chat_event_service.append_event(conversation_id, turn_id, "error", {"error": str(exc)})
-            chat_event_service.finish_turn(turn_id, "failed")
-
-    task = asyncio.create_task(_run_prompt())
-    _BACKGROUND_PROMPTS.add(task)
-    task.add_done_callback(_BACKGROUND_PROMPTS.discard)
-    return {"accepted": True, "conversation_id": conversation_id, "turn_id": turn_id}
+        running = cur.fetchone()
+    if running:
+        import json as _json
+        with db_cursor(commit=True) as cur:
+            cur.execute("INSERT INTO chat_inbox(conversation_id,request_id,content,sender_agent_id,"
+                        "msg_type,permissions_json) VALUES (?,?,?,?,?,?)",
+                        (int(conversation_id), body.request_id, body.content, body.sender_agent_id,
+                         body.msg_type or "standard", _json.dumps(body.permissions or {}, ensure_ascii=False)))
+            inbox_id = cur.lastrowid
+        return {"accepted": True, "conversation_id": conversation_id, "turn_id": None,
+                "inbox_id": inbox_id, "status": "queued"}
+    turn_id = chat_turn_runner.start_turn(
+        conversation_id, user_id, agent_id, body.content,
+        sender_agent_id=body.sender_agent_id, msg_type=body.msg_type or "standard",
+        permissions=body.permissions, request_id=body.request_id)
+    return {"accepted": True, "conversation_id": conversation_id, "turn_id": turn_id,
+            "status": "running"}
 
 
 @router.post("/{conversation_id}/pause")

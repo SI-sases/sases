@@ -394,6 +394,21 @@ def init_db():
         cur.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_chat_events_seq ON chat_events(conversation_id, seq)")
         cur.execute("CREATE INDEX IF NOT EXISTS idx_chat_turns_conv ON chat_turns(conversation_id, status)")
         cur.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_chat_turns_request ON chat_turns(conversation_id, request_id) WHERE request_id IS NOT NULL")
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS chat_inbox(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                conversation_id INTEGER NOT NULL,
+                request_id TEXT,
+                content TEXT NOT NULL,
+                sender_agent_id TEXT,
+                msg_type TEXT DEFAULT 'standard',
+                permissions_json TEXT DEFAULT '{}',
+                status TEXT DEFAULT 'queued',
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                claimed_at TEXT,
+                UNIQUE(conversation_id, request_id))
+        """)
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_chat_inbox_conv ON chat_inbox(conversation_id, status, id)")
 
         # ========== 好友关系表 ==========
         cur.execute("""
