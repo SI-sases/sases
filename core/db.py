@@ -290,6 +290,9 @@ def init_db():
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP)
         """)
         cur.execute("CREATE INDEX IF NOT EXISTS idx_agent_exp_runs ON agent_experiment_runs(experiment_id, arm)")
+        _ensure_column(cur, "agent_experiments", "promoted_at", "TEXT")
+        _ensure_column(cur, "agent_experiments", "approved_by", "TEXT")
+        _ensure_column(cur, "agent_experiments", "prompt_version_id", "INTEGER")
 
         cur.execute("""
             CREATE TABLE IF NOT EXISTS prompt_versions(

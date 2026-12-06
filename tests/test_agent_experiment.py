@@ -8,7 +8,10 @@ def _setup(path):
     c = sqlite3.connect(path)
     c.executescript("""
     CREATE TABLE agent_experiments(id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT, task_type TEXT,
-      control_prompt TEXT, candidate_prompt TEXT, status TEXT DEFAULT 'running', created_at TEXT, stopped_at TEXT);
+      control_prompt TEXT, candidate_prompt TEXT, status TEXT DEFAULT 'running', created_at TEXT, stopped_at TEXT,
+      promoted_at TEXT, approved_by TEXT, prompt_version_id INTEGER);
+    CREATE TABLE prompt_versions(id INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT, version INTEGER, content TEXT,
+      reason TEXT, status TEXT, created_at TEXT);
     CREATE TABLE agent_experiment_runs(id INTEGER PRIMARY KEY AUTOINCREMENT, experiment_id INTEGER, arm TEXT,
       run_id INTEGER, success INTEGER, score INTEGER, tokens INTEGER, duration_ms INTEGER, created_at TEXT);
     """)
@@ -30,3 +33,19 @@ def test_experiment_flow(tmp_path, monkeypatch):
     assert ex.verdict(eid)["decision"] == "promote_candidate"
     assert ex.stop_experiment(eid) is True
     assert ex.list_experiments("stopped")[0]["id"] == eid
+
+
+def test_promote_and_rollback(tmp_path, monkeypatch):
+    path = str(tmp_path / "p.db")
+    monkeypatch.setattr(db, "DB_PATH", path)
+    _setup(path)
+    eid = ex.create_experiment("coder", "bugfix", "old", "new")
+    for i in range(30):
+        ex.record_run(eid, "control", i, i % 2 == 0, 80)
+        ex.record_run(eid, "candidate", i + 100, True, 90)
+    assert ex.promote(eid, "")["ok"] is False
+    r = ex.promote(eid, "admin")
+    assert r["ok"] is True
+    from core.services import prompt_registry
+    assert prompt_registry.active("coder")["content"] == "new"
+    assert ex.rollback(eid, "admin")["ok"] is True

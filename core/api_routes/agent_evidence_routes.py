@@ -80,3 +80,18 @@ def experiment_report(experiment_id: int, user_id: int = Depends(_admin)):
 @router.post("/experiments/stop")
 def stop_experiment(body: StopBody, user_id: int = Depends(_admin)):
     return {"stopped": experiments.stop_experiment(body.experiment_id)}
+
+
+class PromoteBody(BaseModel):
+    experiment_id: int
+    approved_by: str = ""
+
+
+@router.post("/experiments/promote")
+def promote_experiment(body: PromoteBody, user_id: int = Depends(_admin)):
+    return experiments.promote(body.experiment_id, body.approved_by)
+
+
+@router.post("/experiments/rollback")
+def rollback_experiment(body: PromoteBody, user_id: int = Depends(_admin)):
+    return experiments.rollback(body.experiment_id, body.approved_by)

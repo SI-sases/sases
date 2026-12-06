@@ -86,3 +86,44 @@ def verdict(experiment_id, min_samples=30, min_lift=0.1, max_cost=1.2):
     if c["avg_tokens"] and k["avg_tokens"] > c["avg_tokens"] * max_cost:
         return {"decision": "hold", "reason": "cost_over_limit"}
     return {"decision": "promote_candidate", "reason": "guardrails_passed"}
+
+
+def promote(experiment_id, approved_by, apply_prompt=True):
+    """Promote only after guardrails pass; requires explicit approver."""
+    if not str(approved_by or "").strip():
+        return {"ok": False, "reason": "approver_required"}
+    v = verdict(experiment_id)
+    if v["decision"] != "promote_candidate":
+        return {"ok": False, "reason": v["reason"]}
+    with db_cursor() as cur:
+        cur.execute("SELECT * FROM agent_experiments WHERE id=?", (int(experiment_id),))
+        exp = cur.fetchone()
+    if not exp:
+        return {"ok": False, "reason": "not_found"}
+    exp = dict(exp)
+    prompt_id = None
+    if apply_prompt and exp.get("candidate_prompt"):
+        from . import prompt_registry
+        d = prompt_registry.create_draft(exp["role"], exp["candidate_prompt"], f"shadow A/B {experiment_id}")
+        prompt_registry.activate(d["id"])
+        prompt_id = d["id"]
+    with db_cursor(commit=True) as cur:
+        cur.execute("UPDATE agent_experiments SET status='promoted', promoted_at=CURRENT_TIMESTAMP,"
+                    " approved_by=?, prompt_version_id=? WHERE id=?",
+                    (str(approved_by), prompt_id, int(experiment_id)))
+    return {"ok": True, "prompt_version_id": prompt_id, "approved_by": approved_by}
+
+
+def rollback(experiment_id, approved_by):
+    if not str(approved_by or "").strip():
+        return {"ok": False, "reason": "approver_required"}
+    with db_cursor() as cur:
+        cur.execute("SELECT role FROM agent_experiments WHERE id=?", (int(experiment_id),))
+        row = cur.fetchone()
+    if not row:
+        return {"ok": False, "reason": "not_found"}
+    from . import prompt_registry
+    prompt_registry.rollback(dict(row)["role"])
+    with db_cursor(commit=True) as cur:
+        cur.execute("UPDATE agent_experiments SET status='rolled_back' WHERE id=?", (int(experiment_id),))
+    return {"ok": True}
