@@ -50,3 +50,22 @@ def test_accept_prompt_runs_background(tmp_path, monkeypatch):
             break
         time.sleep(0.05)
     assert [x[0] for x in row] == ["user", "final"]
+
+
+def test_single_writer(tmp_path, monkeypatch):
+    import asyncio
+    path = str(tmp_path / "w.db")
+    monkeypatch.setattr(db, "DB_PATH", path)
+    _setup(path)
+
+    async def slow_send(**kwargs):
+        await asyncio.sleep(0.5)
+        return {"assistant_reply": "ok"}
+
+    monkeypatch.setattr(message_send, "send_message", slow_send, raising=False)
+    app = FastAPI(); app.include_router(message_routes.router)
+    client = TestClient(app)
+    token = jwt.encode({"sub": "7"}, SECRET_KEY, algorithm="HS256")
+    h = {"Authorization": "Bearer " + token}
+    assert client.post("/messages/1/prompts", headers=h, json={"content": "a"}).status_code == 200
+    assert client.post("/messages/1/prompts", headers=h, json={"content": "b"}).status_code == 409

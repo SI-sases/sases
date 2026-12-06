@@ -373,6 +373,11 @@ async def accept_prompt(conversation_id: int, body: PromptRequest,
         conv = cur.fetchone()
     if not conv:
         raise HTTPException(status_code=404, detail="conversation not found")
+    with db_cursor() as cur:
+        cur.execute("SELECT 1 FROM chat_turns WHERE conversation_id=? AND status='running' LIMIT 1",
+                    (int(conversation_id),))
+        if cur.fetchone():
+            raise HTTPException(status_code=409, detail="turn already running")
     agent_id = conv["agent_id"] if isinstance(conv, dict) else conv[0]
     turn_id = chat_event_service.create_turn(conversation_id, user_id)
     chat_event_service.append_event(conversation_id, turn_id, "user", {"content": body.content})
