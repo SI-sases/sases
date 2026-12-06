@@ -39,5 +39,5 @@ def project(row, turn_id=None):
                                       "arguments": fn.get("arguments")}))
         return out
     if role == "assistant" and content:
-        return [("assistant_final", {**base, "content": content})]
+        return [("final", {**base, "content": content})]
     return []

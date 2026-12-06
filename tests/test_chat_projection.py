@@ -16,7 +16,7 @@ def test_tool_pair_projection():
 
 def test_final_projection():
     out = project({"id": 4, "role": "assistant", "content": "done"}, 9)
-    assert out[0][0] == "assistant_final"
+    assert out[0][0] == "final"
     assert out[0][1]["content"] == "done"
 
 
