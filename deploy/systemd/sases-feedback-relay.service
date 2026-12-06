@@ -5,7 +5,7 @@ After=network.target
 [Service]
 Type=simple
 WorkingDirectory=/root/sases-agi
-Environment=SASES_AGI_URL=http://10.0.0.3:8099
+Environment=SASES_AGI_URL=http://127.0.0.1:8099
 Environment=SASES_AGI_TOKEN_FILE=/root/sases-agi/data/agi.fleet.token
 ExecStart=/root/sases/venv/bin/python scripts/feedback_relay.py --host 0.0.0.0 --port 8098
 Restart=always

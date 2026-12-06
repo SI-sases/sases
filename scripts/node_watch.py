@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-BASE = os.environ.get("SASES_AGI_URL", "http://10.0.0.3:8099").rstrip("/")
+BASE = os.environ.get("SASES_AGI_URL", "http://127.0.0.1:8099").rstrip("/")
 TOKEN = os.environ.get("SASES_AGI_TOKEN", "")
 if not TOKEN:
     try:

@@ -5,8 +5,8 @@ import time
 
 import httpx
 
-HZ = "http://10.0.0.1:8001"
-PEER = "http://10.0.0.2:8001"
+HZ = "http://127.0.0.1:8001"
+PEER = "http://127.0.0.1:8001"
 
 
 def get(url):
@@ -22,7 +22,7 @@ def main():
     except Exception as exc:
         print("peer fence unavailable", exc)
         return 1
-    if fence.get("leader_id") != "peer-10.0.0.2":
+    if fence.get("leader_id") != "peer-127.0.0.1":
         print("peer is not leader; no recovery needed")
         return 0
     checks = []

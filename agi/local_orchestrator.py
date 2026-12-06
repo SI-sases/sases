@@ -53,7 +53,7 @@ def once(server: str, token: str, owner: str = "local-orchestrator", node_id: st
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--server", default=os.environ.get("SASES_AGI_URL", "http://10.0.0.3:8099"))
+    parser.add_argument("--server", default=os.environ.get("SASES_AGI_URL", "http://127.0.0.1:8099"))
     parser.add_argument("--token", default=os.environ.get("SASES_AGI_TOKEN", ""))
     parser.add_argument("--owner", default="local-orchestrator")
     parser.add_argument("--node-id", default=os.environ.get("SASES_NODE_ID", ""))

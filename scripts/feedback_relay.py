@@ -14,7 +14,7 @@ from agi import relay
 
 class Handler(BaseHTTPRequestHandler):
     db = "data/feedback_relay.db"
-    server_url = "http://10.0.0.3:8099"
+    server_url = "http://127.0.0.1:8099"
     token = ""
 
     def _send(self, code, payload):
@@ -56,7 +56,7 @@ def main():
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=8098)
     parser.add_argument("--db", default="data/feedback_relay.db")
-    parser.add_argument("--server", default=os.environ.get("SASES_AGI_URL", "http://10.0.0.3:8099"))
+    parser.add_argument("--server", default=os.environ.get("SASES_AGI_URL", "http://127.0.0.1:8099"))
     parser.add_argument("--token", default=os.environ.get("SASES_AGI_TOKEN", ""))
     args = parser.parse_args()
     token = args.token

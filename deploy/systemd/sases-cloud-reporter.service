@@ -5,7 +5,7 @@ After=network.target
 [Service]
 Type=oneshot
 WorkingDirectory=/root/sases_hq97
-Environment=SASES_AGI_URL=http://10.0.0.3:8099
+Environment=SASES_AGI_URL=http://127.0.0.1:8099
 Environment=SASES_LOCAL_URL=http://127.0.0.1:8001
 Environment=SASES_AGI_TOKEN_FILE=/root/sases_hq97/data/agi.fleet.token
 ExecStart=/root/sases/venv/bin/python scripts/cloud_reporter.py

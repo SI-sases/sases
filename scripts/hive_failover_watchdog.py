@@ -6,8 +6,8 @@ from datetime import datetime
 
 import httpx
 
-HZ = "http://10.0.0.1:8001"
-PEER = "http://10.0.0.2:8001"
+HZ = "http://127.0.0.1:8001"
+PEER = "http://127.0.0.1:8001"
 
 
 def hz_alive():
@@ -44,8 +44,8 @@ def main():
         print("hz step-down unavailable", exc)
     # Quorum guard: if the third node still sees an active HZ lease, do not split-brain.
     try:
-        third = httpx.get("http://10.0.0.3:8001/hive/fence", trust_env=False, timeout=5).json()
-        if third.get("active") and third.get("leader_id") == "hz-10.0.0.1":
+        third = httpx.get("http://127.0.0.1:8001/hive/fence", trust_env=False, timeout=5).json()
+        if third.get("active") and third.get("leader_id") == "hz-127.0.0.1":
             print("refusing: third node still sees active HZ lease", third.get("lease_until"))
             return 5
     except Exception as exc:

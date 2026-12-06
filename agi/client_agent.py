@@ -130,7 +130,7 @@ def _execute(command: dict) -> dict:
 
 def once(server: str = "", health_url: str = "", auto: bool = False) -> dict:
     config = load_config()
-    server = server or config.get("server") or os.environ.get("SASES_AGI_URL", "http://10.0.0.3:8099")
+    server = server or config.get("server") or os.environ.get("SASES_AGI_URL", "http://127.0.0.1:8099")
     token = str(config.get("client_token") or "")
     if not token and auto:
         code_file = Path("data/enrollment_code.txt")
@@ -187,7 +187,7 @@ def main() -> int:
     parser.add_argument("--interval", type=int, default=60)
     args = parser.parse_args()
     if args.enroll_code:
-        result = enroll(args.server or "http://10.0.0.3:8099", args.enroll_code,
+        result = enroll(args.server or "http://127.0.0.1:8099", args.enroll_code,
                         args.client_id or args.node_id or "client", args.node_id, args.version)
         print(json.dumps(result, ensure_ascii=False))
         return 0 if result.get("ok") else 1

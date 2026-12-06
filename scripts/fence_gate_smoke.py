@@ -4,7 +4,7 @@ import os
 import httpx
 
 BASE = os.environ.get("SASES_BASE_URL", "https://vessel-goal-diamonds-blowing.trycloudflare.com")
-PEERS = os.environ.get("SASES_FENCE_PEERS", "http://10.0.0.2:8001,http://10.0.0.3:8001").split(",")
+PEERS = os.environ.get("SASES_FENCE_PEERS", "http://127.0.0.1:8001,http://127.0.0.1:8001").split(",")
 USER = os.environ.get("SASES_TEST_USER", "qwe666666")
 PASSWORD = os.environ.get("SASES_TEST_PASSWORD", "a123456.")
 

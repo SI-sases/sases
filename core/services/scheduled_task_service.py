@@ -435,7 +435,7 @@ async def _notify_failure(task, result):
             import os
             from pathlib import Path
             from agi.client_agent import report
-            server = os.environ.get("SASES_AGI_URL", "http://10.0.0.3:8099").rstrip("/")
+            server = os.environ.get("SASES_AGI_URL", "http://127.0.0.1:8099").rstrip("/")
             token = os.environ.get("SASES_AGI_TOKEN", "").strip()
             if not token:
                 token = Path("data/agi.fleet.token").read_text(encoding="utf-8").strip()

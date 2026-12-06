@@ -4,7 +4,7 @@ from datetime import datetime
 from pathlib import Path
 import httpx
 
-NODES = {"hz": "http://10.0.0.1:8001", "peer": "http://10.0.0.2:8001", "third": "http://10.0.0.3:8001"}
+NODES = {"hz": "http://127.0.0.1:8001", "peer": "http://127.0.0.1:8001", "third": "http://127.0.0.1:8001"}
 REPORT = Path(r"D:\SASES-Tasks\evals\hive_report.json")
 
 
@@ -38,7 +38,7 @@ def main():
             summaries[name] = s
         except Exception:
             summaries[name] = None
-    out["checks"]["single_leader"] = len(set(leaders)) == 1 and leaders[0] == "hz-10.0.0.1"
+    out["checks"]["single_leader"] = len(set(leaders)) == 1 and leaders[0] == "hz-127.0.0.1"
     out["checks"]["ledger_summary_present"] = all(v is not None for v in summaries.values())
     totals = {k: (v or {}).get("totals") for k, v in summaries.items()}
     out["checks"]["ledger_totals_match"] = len({json.dumps(v, sort_keys=True) for v in totals.values()}) == 1

@@ -104,7 +104,7 @@ Expected:
 The main AGI is a separate service on the private overlay:
 
 ```text
-10.0.0.3:8099
+third.example:8099
 ```
 
 It exposes `/health`, `/nodes`, `/events`, `/incidents`, `/escalations`, and
@@ -119,4 +119,4 @@ healthy event. It does not edit production code or restart services.
 | Page loads but JS fails | Ctrl+F5; check `?v=` asset version in `static/index.html` |
 | Task stays running | `scheduled_task_runs`; check the screenshot and task JSON |
 | Task paused | `paused_reason`; `repeated_failure` means two identical failures |
-| Main AGI unreachable | check WireGuard route and `systemctl status sases-agi` on 10.0.0.3 |
+| Main AGI unreachable | check WireGuard route and `systemctl status sases-agi` on third.example |

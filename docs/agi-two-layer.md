@@ -61,7 +61,7 @@ python -m agi.server
 Bind:
 
 ```text
-0.0.0.0:8099 on the private overlay (10.0.0.3:8099)
+0.0.0.0:8099 on the private overlay (third.example:8099)
 ```
 
 Token:

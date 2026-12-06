@@ -600,7 +600,7 @@ class LocalRuntime:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--server", default="http://10.0.0.3:8099")
+    parser.add_argument("--server", default="http://127.0.0.1:8099")
     parser.add_argument("--token-file", default="data/agi.fleet.token")
     parser.add_argument("--max-workers", type=int, default=0)
     parser.add_argument("--interval", type=float, default=1.5)

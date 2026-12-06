@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 import httpx
 
-NODES = {"hz": "http://10.0.0.1:8001", "peer": "http://10.0.0.2:8001", "third": "http://10.0.0.3:8001"}
+NODES = {"hz": "http://127.0.0.1:8001", "peer": "http://127.0.0.1:8001", "third": "http://127.0.0.1:8001"}
 
 
 def main():
@@ -23,7 +23,7 @@ def main():
         out["checks"]["fence"] = False
         out["warnings"].append("fence unavailable: " + str(e))
     else:
-        out["checks"]["leader_hz"] = f.get("leader_id") == "hz-10.0.0.1"
+        out["checks"]["leader_hz"] = f.get("leader_id") == "hz-127.0.0.1"
         out["checks"]["lease_active"] = bool(f.get("active"))
     try:
         s = httpx.get(NODES["peer"] + "/hive/sync/health", trust_env=False, timeout=5).json()

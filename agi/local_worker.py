@@ -204,7 +204,7 @@ def _worker_loop(args, token: str, registry, index: int) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--server", default="http://10.0.0.3:8099")
+    parser.add_argument("--server", default="http://127.0.0.1:8099")
     parser.add_argument("--token-file", default="data/agi.token")
     parser.add_argument("--loop", action="store_true")
     parser.add_argument("--interval", type=float, default=2.0)

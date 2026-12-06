@@ -7,7 +7,7 @@ import urllib.request
 from pathlib import Path
 
 LOCAL = os.environ.get("SASES_LOCAL_URL", "http://127.0.0.1:8001").rstrip("/")
-AGI = os.environ.get("SASES_AGI_URL", "http://10.0.0.3:8099").rstrip("/")
+AGI = os.environ.get("SASES_AGI_URL", "http://127.0.0.1:8099").rstrip("/")
 TOKEN = os.environ.get("SASES_AGI_TOKEN", "")
 if not TOKEN:
     try:
