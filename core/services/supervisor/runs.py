@@ -225,6 +225,15 @@ def finish_run(run_id, status='completed'):
     with db_cursor(commit=True) as cur:
         cur.execute('UPDATE supervisor_runs SET status=?, finished_at=? WHERE id=?', (status, datetime.now().isoformat(), run_id))
     try:
+        from ..agent_evidence_store import save_run
+        with db_cursor() as _c_ev:
+            _c_ev.execute('SELECT id,supervisor_id,task_type,status,goal,budget_tokens FROM supervisor_runs WHERE id=?', (run_id,))
+            _r_ev = _dict(_c_ev.fetchone())
+        if _r_ev:
+            save_run(_r_ev)
+    except Exception as _e_ev:
+        print('[evidence] run evidence save failed: ' + str(_e_ev))
+    try:
         from .. import trace_service as _trace_svc
         _trace_svc.emit(run_id, _conv_id, 1, "run_end",
                         content="任务结束：" + str(status), status=str(status))

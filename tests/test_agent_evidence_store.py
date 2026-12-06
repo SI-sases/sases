@@ -33,3 +33,15 @@ def test_save_list_report(tmp_path, monkeypatch):
     assert rep[0]["count"] == 2
     assert rep[0]["success_rate"] == 0.5
     assert rep[0]["failures"]["timeout"] == 1
+
+
+def test_save_run(tmp_path, monkeypatch):
+    path = str(tmp_path / "run.db")
+    monkeypatch.setattr(db, "DB_PATH", path)
+    _setup(path)
+    store.save_run({"id": 7, "supervisor_id": "coder", "task_type": "bugfix",
+                    "status": "completed", "goal": "fix it", "budget_tokens": 100})
+    rows = store.list_evidence()
+    assert rows[0]["role"] == "coder"
+    assert rows[0]["success"] is True
+    assert rows[0]["task_type"] == "bugfix"
