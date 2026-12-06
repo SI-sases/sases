@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 
 from ..db import db_cursor
 
@@ -25,10 +26,16 @@ def append_event(conversation_id, turn_id, event_type, payload=None, source_key=
         cur.execute("SELECT COALESCE(MAX(seq),0)+1 AS n FROM chat_events WHERE conversation_id=?",
                     (int(conversation_id),))
         seq = int(cur.fetchone()["n"])
-        cur.execute("INSERT INTO chat_events(conversation_id,turn_id,seq,type,payload_json,source_key)"
-                    " VALUES (?,?,?,?,?,?)",
-                    (int(conversation_id), turn_id, seq, str(event_type),
-                     json.dumps(payload or {}, ensure_ascii=False), source_key))
+        try:
+            cur.execute("INSERT INTO chat_events(conversation_id,turn_id,seq,type,payload_json,source_key)"
+                        " VALUES (?,?,?,?,?,?)",
+                        (int(conversation_id), turn_id, seq, str(event_type),
+                         json.dumps(payload or {}, ensure_ascii=False), source_key))
+        except sqlite3.OperationalError:
+            cur.execute("INSERT INTO chat_events(conversation_id,turn_id,seq,type,payload_json)"
+                        " VALUES (?,?,?,?,?)",
+                        (int(conversation_id), turn_id, seq, str(event_type),
+                         json.dumps(payload or {}, ensure_ascii=False)))
         return {"seq": seq, "event_id": cur.lastrowid}
 
 
