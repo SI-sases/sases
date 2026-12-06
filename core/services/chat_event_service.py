@@ -73,3 +73,20 @@ def project_agent_message(conversation_id, row, turn_id=None):
         written.append(append_event(conversation_id, turn_id, event_type, payload,
                                     source_key=source_key))
     return written
+
+def recover_stale(max_age_minutes=30):
+    """Mark abandoned chat turns/inbox claims after a restart."""
+    with db_cursor(commit=True) as cur:
+        cur.execute(
+            "UPDATE chat_turns SET status='interrupted', finished_at=CURRENT_TIMESTAMP "
+            "WHERE status='running' AND (started_at IS NULL OR "
+            "started_at < datetime('now', ?))",
+            ("-%d minutes" % int(max_age_minutes),))
+        turns = cur.rowcount
+        cur.execute(
+            "UPDATE chat_inbox SET status='cancelled', claimed_at=CURRENT_TIMESTAMP "
+            "WHERE status='claimed' AND (claimed_at IS NULL OR "
+            "claimed_at < datetime('now', ?))",
+            ("-%d minutes" % int(max_age_minutes),))
+        inbox = cur.rowcount
+    return {"turns": turns, "inbox": inbox}

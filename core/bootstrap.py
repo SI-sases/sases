@@ -637,6 +637,13 @@ async def lifespan(app: FastAPI):
     except Exception as _e_recover:
         print("[run] recovery 启动失败: " + str(_e_recover))
     try:
+        from .services import chat_event_service
+        _rr = chat_event_service.recover_stale()
+        if _rr.get("turns") or _rr.get("inbox"):
+            print("[chat] recovered stale=" + str(_rr))
+    except Exception as _e_chat_rec:
+        print("[chat] recovery failed: " + str(_e_chat_rec))
+    try:
         from .services import run_queue_service
         _background_tasks.append(asyncio.create_task(run_queue_service.start()))
     except Exception as _e_queue:
