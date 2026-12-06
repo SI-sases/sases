@@ -130,6 +130,12 @@ async def send_message(
         _resume_run_id = None
     print("[resume] send cid=" + str(conversation_id) + " resume_run_id=" + str(_resume_run_id), flush=True)
     _ai_content = content
+    try:
+        import re as _re_auto
+        if _re_auto.search(r'根据建议和优先级执行|按建议和优先级|直接执行|不用确认|不要问|别问|自主执行', str(content or "")):
+            _ai_content = str(content) + "\n\n【自主执行授权】用户已明确授权按建议和优先级执行。不要反问、不要要求确认；直接执行并验证。只有涉及不可逆生产写入或缺少必要凭据时才说明风险。"
+    except Exception:
+        pass
     if quote_content:
         _ai_content = "【引用消息】\n" + str(quote_content)[:1000] + "\n\n【用户消息】\n" + str(content)
 
