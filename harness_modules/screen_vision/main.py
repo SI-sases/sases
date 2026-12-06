@@ -31,6 +31,11 @@ def run(params):
     ))
     image_path = params.get("image_path")
     if not image_path or params.get("capture"):
+        title = params.get("window_title")
+        if title:
+            from harness_modules.screen_click.main import _focus_window
+            if not _focus_window(str(title)):
+                return {"ok": False, "error": "window_not_found", "window_title": title}
         image_path = _capture_png()
     if not os.path.isfile(image_path):
         raise FileNotFoundError(image_path)
