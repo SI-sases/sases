@@ -116,18 +116,26 @@ def count(conversation_id):
 
 
 def backfill(conversation_id):
-    """从 UI messages 回填一次；已有日志则跳过。"""
-    if not conversation_id or count(conversation_id) > 0:
+    """Incrementally import UI messages missing from agent_messages."""
+    if not conversation_id:
         return 0
     with db_cursor() as cur:
         cur.execute("SELECT sender, content FROM messages WHERE conversation_id=? ORDER BY id ASC",
                     (int(conversation_id),))
         rows = [dict(r) for r in cur.fetchall()]
+        cur.execute("SELECT role, content FROM agent_messages WHERE conversation_id=?",
+                    (int(conversation_id),))
+        existing = {(str(r["role"]), str(r["content"] or "")) for r in cur.fetchall()}
     n = 0
     for r in rows:
         text = str(r.get("content") or "")
         if not text or any(text.startswith(p) for p in _PROTOCOL_PREFIXES):
             continue
-        append(conversation_id, "user" if r.get("sender") == "user" else "assistant", text)
+        role = "user" if r.get("sender") == "user" else "assistant"
+        key = (role, text)
+        if key in existing:
+            continue
+        append(conversation_id, role, text)
+        existing.add(key)
         n += 1
     return n
