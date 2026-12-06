@@ -114,10 +114,15 @@ def run(params):
     confirm = bool(params.get("confirm"))
     move_only = bool(params.get("move_only"))
 
+    if confirm and not params.get("window_title"):
+        return {"ok": False, "error": "window_title_required",
+                "hint": "先传入目标窗口标题，避免点到任务栏或后台窗口",
+                "executed": False, "focused_window": False}
     hwnd = _focus_window(params.get("window_title"))
     if params.get("window_title") and not hwnd:
-        # First click activates the window; second click presses the control.
-        clicks = max(clicks, 2)
+        return {"ok": False, "error": "window_not_found",
+                "window_title": params.get("window_title"), "executed": False,
+                "focused_window": False}
     result = {"x": x, "y": y, "button": button, "clicks": clicks, "screen": [width, height], "focused_window": bool(hwnd)}
     uia_name = params.get("uia_name")
     if uia_name:
