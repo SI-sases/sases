@@ -150,3 +150,12 @@ def assign(role, task_type, subject):
     if not exp:
         return {"experiment_id": None, "arm": "control"}
     return {"experiment_id": exp["id"], "arm": choose_arm(exp["id"], subject)}
+
+
+def evaluate_all(status="running"):
+    out = []
+    for exp in list_experiments(status=status):
+        out.append({"experiment_id": exp["id"], "role": exp.get("role"),
+                    "task_type": exp.get("task_type"), "report": report(exp["id"]),
+                    "verdict": verdict(exp["id"])})
+    return out

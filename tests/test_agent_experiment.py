@@ -67,3 +67,13 @@ def test_assign_stable(tmp_path, monkeypatch):
     assert a["experiment_id"] == eid
     assert a["arm"] == b["arm"]
     assert ex.assign("coder", "other", "user:1")["experiment_id"] is None
+
+
+def test_evaluate_all_hold(tmp_path, monkeypatch):
+    path = str(tmp_path / "e.db")
+    monkeypatch.setattr(db, "DB_PATH", path)
+    _setup(path)
+    eid = ex.create_experiment("coder", "bugfix", "old", "new")
+    out = ex.evaluate_all()
+    assert out[0]["experiment_id"] == eid
+    assert out[0]["verdict"]["decision"] == "hold"
