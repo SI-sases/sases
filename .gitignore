@@ -109,3 +109,12 @@ models/nsfw/*.onnx
 models/nsfw/model.sha256
 
 data/static_manifest.json
+
+# local runtime data (not source)
+data/*.out
+data/*.err
+data/budget.json
+data/target_lease_used.json
+data/vision_fixture.html
+data/notes/
+data/subagent/
