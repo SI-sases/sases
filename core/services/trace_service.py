@@ -66,6 +66,17 @@ def emit(run_id: int, conversation_id: Optional[int], level: int, event_type: st
         cur.execute("SELECT seq FROM run_trace WHERE id=?", (rid,))
         row = cur.fetchone()
     seq = (row["seq"] if isinstance(row, dict) else row[0]) if row else 0
+    try:
+        if conversation_id and event_type == "run_end" and str(status).lower() in ("failed", "error", "timeout"):
+            from . import feedback_inbox_service
+            feedback_inbox_service.add(
+                conversation_id=conversation_id, source="run_trace", severity="P1",
+                title="任务失败 run #" + str(run_id),
+                body=str(content or "")[:2000],
+                dedupe_key="trace:" + str(run_id) + ":" + str(seq),
+            )
+    except Exception:
+        pass
     return {"run_id": run_id, "seq": seq, "level": level, "event_type": event_type,
             "tool": tool, "status": status, "content": text,
             "duration_ms": duration_ms, "created_at": ts}
