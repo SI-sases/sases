@@ -584,6 +584,25 @@ async function sendMessage() {
     return;
   }
 
+  if (/^(审批统计|审批数据)$/.test(text)) {
+    try {
+      const r = await fetch('/supervisor/approvals/stats', {
+        headers: { 'Authorization': 'Bearer ' + (localStorage.getItem('sases_token') || '') }
+      });
+      const d = await r.json().catch(() => ({}));
+      const b = d.by_decision || {};
+      const lines = ['允许 ' + (b.allow || 0) + ' 次', '拒绝 ' + (b.deny || 0) + ' 次'];
+      const reasons = d.top_reasons || [];
+      if (reasons.length) lines.push('常见拒绝原因：' + reasons.map(x => x.reason + ' ×' + x.count).join('；'));
+      appendMessage('assistant', '审批统计：\n' + lines.join('\n'), 'AI', null, new Date().toISOString(), false, chatState);
+    } catch (e) {
+      appendMessage('assistant', '审批统计读取失败：' + (e.message || ''), 'AI', null, new Date().toISOString(), false, chatState);
+    }
+    input.value = '';
+    updateSendButtonVisibility();
+    return;
+  }
+
   if (/^(审批历史|审批记录)$/.test(text)) {
     try {
       const r = await fetch('/supervisor/approvals/history?limit=10', {

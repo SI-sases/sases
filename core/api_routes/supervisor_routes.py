@@ -105,6 +105,22 @@ def list_pending_approvals(user_id: int = Depends(get_current_user)):
     return {"items": rows}
 
 
+@router.get("/approvals/stats")
+def approval_stats(user_id: int = Depends(get_current_user)):
+    with db_cursor() as cur:
+        cur.execute(
+            "SELECT a.decision,COUNT(*) AS n FROM approvals a JOIN supervisor_runs r ON r.id=a.run_id "
+            "WHERE a.decision<>'pending' AND r.user_id=? GROUP BY a.decision", (int(user_id),))
+        by_decision = {str(x["decision"]): int(x["n"]) for x in cur.fetchall()}
+        cur.execute(
+            "SELECT a.reason,COUNT(*) AS n FROM approvals a JOIN supervisor_runs r ON r.id=a.run_id "
+            "WHERE a.decision='deny' AND a.reason IS NOT NULL AND a.reason<>'' AND r.user_id=? "
+            "GROUP BY a.reason ORDER BY n DESC LIMIT 10", (int(user_id),))
+        reasons = [{"reason": x["reason"], "count": int(x["n"])} for x in cur.fetchall()]
+    return {"by_decision": by_decision, "top_reasons": reasons,
+            "total": sum(by_decision.values())}
+
+
 @router.get("/approvals/history")
 def list_approval_history(limit: int = 50, user_id: int = Depends(get_current_user)):
     with db_cursor() as cur:
