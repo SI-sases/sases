@@ -141,6 +141,21 @@ def _verify(zip_path: str) -> None:
     print(f"[portable] verified {len(names)} files")
 
 
+
+def check(root: str) -> int:
+    required = [
+        "core/bootstrap.py", "app_full.py", "launcher/launcher.py",
+        "static/index.html", "static/dist/app.v2.min.js",
+        "docs/client-ux/README.md", "docs/client-ux/小白交互规范.md",
+        "docs/client-ux/自动审批与笔记策略.md", "docs/client-ux/打包清单.md",
+    ]
+    missing = [x for x in required if not os.path.exists(os.path.join(root, x))]
+    if missing:
+        print("[portable-check] missing: " + ", ".join(missing))
+        return 1
+    print("[portable-check] ok: " + str(len(required)) + " required files")
+    return 0
+
 def build(root: str, out: str, stage: str, embed: str, launcher_exe: str = "") -> None:
     if not os.path.isdir(embed):
         raise SystemExit(f"python-embed not found: {embed}")
@@ -206,7 +221,10 @@ def main() -> int:
     parser.add_argument("--stage", default=DEFAULT_STAGE)
     parser.add_argument("--python-embed", default=DEFAULT_EMBED)
     parser.add_argument("--launcher-exe", default="")
+    parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
+    if args.check:
+        return check(os.path.abspath(args.root))
     build(os.path.abspath(args.root), os.path.abspath(args.out), os.path.abspath(args.stage), os.path.abspath(args.python_embed), os.path.abspath(args.launcher_exe) if args.launcher_exe else "")
     return 0
 
