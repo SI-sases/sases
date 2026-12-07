@@ -218,6 +218,36 @@ def submit_explicit(user_id: int, task_id: str, rating: str,
             "{}", now
         ))
         fid = cur.lastrowid
+    try:
+        from . import agent_feedback_service
+        agent_feedback_service.record(
+            run_id=str(task_id), role="customer_feedback",
+            failure_type=str(reason_tag or rating or "feedback"),
+            severity="P1" if str(rating) == "down" else "P3",
+            evidence={"task_id": str(task_id), "rating": str(rating or ""),
+                      "reason_tag": str(reason_tag or ""), "conversation_id": conversation_id},
+            root_cause=str(reason_text or "")[:1000],
+            proposal="主 AGI 检查该任务的失败/体验问题并给出优化",
+        )
+    except Exception as _af:
+        print("[feedback] agent_feedback failed: " + str(_af))
+    try:
+        import os
+        from pathlib import Path as _Path
+        from agi.client_agent import report as _agi_report
+        _server = os.environ.get("SASES_AGI_URL", "http://10.0.0.3:8099").rstrip("/")
+        _token = os.environ.get("SASES_AGI_TOKEN", "").strip()
+        if not _token:
+            for _p in (_Path("data/agi.fleet.token"), _Path("data/agi.token")):
+                if _p.exists():
+                    _token = _p.read_text(encoding="utf-8").strip()
+                    break
+        if _token:
+            _msg = "[用户反馈] " + str(rating or "") + " " + str(reason_tag or "") + ": " + str(reason_text or "")[:300]
+            _agi_report(_server, _token, _msg, severity="high" if str(rating) == "down" else "info",
+                        correlation_id="feedback:" + str(fid))
+    except Exception as _fr:
+        print("[feedback] main AGI report failed: " + str(_fr))
     return {"ok": True, "feedback_id": fid, "message": "已记录"}
 
 
