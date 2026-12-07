@@ -273,6 +273,15 @@ def _pending_feedback_text(limit=8):
                     lines.append("- " + text[:800])
         except Exception:
             continue
+    try:
+        from core.services import feedback_inbox_service
+        local_items = feedback_inbox_service.pending(limit=limit)
+        for item in local_items:
+            lines.append("- [" + str(item.get("severity") or "P2") + "] " + str(item.get("title") or "") +
+                         ": " + str(item.get("body") or "")[:500])
+        feedback_inbox_service.mark_delivered([int(i["id"]) for i in local_items])
+    except Exception:
+        pass
     if not lines:
         return ""
     return "[待处理反馈]\n" + "\n".join(lines[:limit]) + "\n\n"

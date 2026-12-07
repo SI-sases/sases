@@ -232,6 +232,17 @@ def submit_explicit(user_id: int, task_id: str, rating: str,
     except Exception as _af:
         print("[feedback] agent_feedback failed: " + str(_af))
     try:
+        from . import feedback_inbox_service
+        feedback_inbox_service.add(
+            conversation_id=conversation_id, source="customer",
+            severity="P1" if str(rating) == "down" else "P3",
+            title="客户反馈：" + str(rating or ""),
+            body=(str(reason_tag or "") + " " + str(reason_text or ""))[:2000],
+            dedupe_key="feedback:" + str(fid),
+        )
+    except Exception as _fi:
+        print("[feedback] inbox failed: " + str(_fi))
+    try:
         import os
         from pathlib import Path as _Path
         from agi.client_agent import report as _agi_report

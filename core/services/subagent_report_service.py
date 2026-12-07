@@ -94,6 +94,16 @@ def report(parent_run_id="", subagent_run_id="", agent_id="", status="completed"
         )
     if str(status) in ("failed", "blocked"):
         try:
+            from . import feedback_inbox_service
+            feedback_inbox_service.add(
+                conversation_id=None, source="subagent", severity="P1",
+                title="子 AGI " + str(agent_id or "subagent") + " " + str(status),
+                body=str(error or summary or "")[:2000],
+                dedupe_key="subagent:" + str(event_id),
+            )
+        except Exception as exc:
+            print("[subagent-report] inbox failed: " + str(exc))
+        try:
             from . import agent_feedback_service
             agent_feedback_service.record(
                 run_id=str(parent_run_id or ""), child_run_id=str(subagent_run_id or ""),
