@@ -30,13 +30,18 @@ async def _run_turn(conversation_id, user_id, agent_id, turn_id, content,
                     sender_agent_id, msg_type, permissions):
     from .message.send import send_message
     try:
-        res = await send_message(
+        res = await asyncio.wait_for(send_message(
             user_id=int(user_id), conversation_id=int(conversation_id),
             agent_id=agent_id, content=content, sender_agent_id=sender_agent_id,
-            msg_type=msg_type or "standard", permissions=permissions, agent_mode="strict")
+            msg_type=msg_type or "standard", permissions=permissions, agent_mode="strict"),
+            timeout=180)
         chat_event_service.append_event(conversation_id, turn_id, "final",
                                         {"reply": (res or {}).get("assistant_reply")})
         chat_event_service.finish_turn(turn_id, "completed")
+    except asyncio.TimeoutError:
+        chat_event_service.append_event(conversation_id, turn_id, "error",
+                                        {"error": "执行超时（180 秒），请重试"})
+        chat_event_service.finish_turn(turn_id, "failed")
     except Exception as exc:
         chat_event_service.append_event(conversation_id, turn_id, "error", {"error": str(exc)})
         chat_event_service.finish_turn(turn_id, "failed")
