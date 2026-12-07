@@ -7,19 +7,22 @@ function esc(s) {
   }[c]));
 }
 
-function addCard(msgs, key, title, detail, onAllow, onDeny) {
+function addCard(msgs, key, title, detail, onAllow, onDeny, promptOnly) {
   if (document.querySelector(`[data-approval="${key}"]`)) return;
   const card = document.createElement('div');
   card.className = 'message assistant';
   card.dataset.approval = key;
   card.innerHTML = '<div style="font-weight:650;margin-bottom:6px;">⚠️ ' + esc(title) + '</div>' +
-    '<div style="font-size:13px;color:#555;margin-bottom:8px;">' + detail + '</div>' +
-    '<button data-a="allow" style="margin-right:6px;">允许</button>' +
-    '<button data-a="deny">拒绝</button>';
+    '<div style="font-size:13px;color:#555;">' + detail + '</div>' +
+    (promptOnly
+      ? '<div style="font-size:12px;color:#6b7280;margin-top:8px;">回复“允许”或“拒绝”。</div>'
+      : '<div style="margin-top:8px;"><button data-a="allow" style="margin-right:6px;">允许</button><button data-a="deny">拒绝</button></div>');
   msgs.appendChild(card);
   msgs.scrollTop = msgs.scrollHeight;
-  card.querySelector('[data-a="allow"]').onclick = () => onAllow(card);
-  card.querySelector('[data-a="deny"]').onclick = () => onDeny(card);
+  if (!promptOnly) {
+    card.querySelector('[data-a="allow"]').onclick = () => onAllow(card);
+    card.querySelector('[data-a="deny"]').onclick = () => onDeny(card);
+  }
 }
 
 async function decideRun(runId, stepId, decision, card) {
@@ -47,12 +50,14 @@ async function loadCoreApprovals(msgs) {
     document.querySelectorAll('[data-approval^="core-"]').forEach((card) => {
       if (!keys.has(card.dataset.approval)) card.remove();
     });
+    if (!items.length) window.__sasesApprovalPrompt = null;
     items.forEach((item) => {
-      addCard(msgs, 'core-' + item.run_id + '-' + item.step_id,
-        '需要审批：' + (item.tool_id || 'tool'),
+      const key = 'core-' + item.run_id + '-' + item.step_id;
+      addCard(msgs, key,
+        '需要确认：' + (item.tool_id || 'tool'),
         'run #' + item.run_id + ' · step ' + item.step_id,
-        (card) => decideRun(item.run_id, item.step_id, 'allow', card),
-        (card) => decideRun(item.run_id, item.step_id, 'deny', card));
+        null, null, true);
+      window.__sasesApprovalPrompt = { runId: item.run_id, stepId: String(item.step_id), card: document.querySelector(`[data-approval="${key}"]`) };
     });
   } catch (e) {}
 }
@@ -84,6 +89,20 @@ async function decideAgi(id, decision, card) {
     setTimeout(() => card.remove(), 2500);
   } catch (e) {}
 }
+
+window.__sasesDecideApproval = async function (decision) {
+  const p = window.__sasesApprovalPrompt;
+  if (!p) return false;
+  const r = await fetch('/supervisor/runs/' + p.runId + '/approve', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token() },
+    body: JSON.stringify({ step_id: String(p.stepId), decision, scope: 'once' })
+  });
+  if (!r.ok) return false;
+  if (p.card) p.card.remove();
+  window.__sasesApprovalPrompt = null;
+  return true;
+};
 
 export async function loadAgiApprovals() {
   const msgs = document.getElementById('chat-messages');

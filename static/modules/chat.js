@@ -584,6 +584,19 @@ async function sendMessage() {
     return;
   }
 
+  const _approval = window.__sasesApprovalPrompt;
+  if (_approval && /^(允许|同意|批准|拒绝|取消)$/.test(text)) {
+    const decision = /^(拒绝|取消)$/.test(text) ? 'deny' : 'allow';
+    try {
+      const ok = await window.__sasesDecideApproval(decision);
+      if (ok) {
+        input.value = '';
+        updateSendButtonVisibility();
+        return;
+      }
+    } catch (e) {}
+  }
+
   if (!window.__sasesClarifyBypass && needsClarify(text)) {
     showClarifyCard(text, (answer) => {
       input.value = text + ' ' + answer;
