@@ -30,6 +30,7 @@ class ApproveBody(BaseModel):
     step_id: str
     decision: str = "allow"
     scope: str = "once"
+    reason: str = ""
 
 
 class RevertBody(BaseModel):
@@ -104,6 +105,19 @@ def list_pending_approvals(user_id: int = Depends(get_current_user)):
     return {"items": rows}
 
 
+@router.get("/approvals/history")
+def list_approval_history(limit: int = 50, user_id: int = Depends(get_current_user)):
+    with db_cursor() as cur:
+        cur.execute(
+            "SELECT a.id,a.run_id,a.step_id,a.tool_id,a.decision,a.scope,a.reason,"
+            "a.created_at,a.decided_at,r.conversation_id "
+            "FROM approvals a JOIN supervisor_runs r ON r.id=a.run_id "
+            "WHERE a.decision<>'pending' AND r.user_id=? ORDER BY a.id DESC LIMIT ?",
+            (int(user_id), max(1, min(int(limit or 50), 200))))
+        rows = [dict(x) for x in cur.fetchall()]
+    return {"items": rows}
+
+
 @router.post("/runs/{run_id}/approve")
 async def approve_run(run_id: int, body: ApproveBody, user_id: int = Depends(get_current_user)):
     with db_cursor() as cur:
@@ -111,7 +125,7 @@ async def approve_run(run_id: int, body: ApproveBody, user_id: int = Depends(get
         row = cur.fetchone()
     if not row or int(row["user_id"] if isinstance(row, dict) else row[0]) != int(user_id):
         raise HTTPException(status_code=404, detail="run not found")
-    approval_service.decide(run_id, body.step_id, body.decision, body.scope)
+    approval_service.decide(run_id, body.step_id, body.decision, body.scope, reason=body.reason)
     if str(body.decision).lower() in ("allow", "once", "session", "approve"):
         try:
             from ..services import execution_gateway

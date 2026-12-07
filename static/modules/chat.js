@@ -585,10 +585,12 @@ async function sendMessage() {
   }
 
   const _approval = window.__sasesApprovalPrompt;
-  if (_approval && /^(允许|同意|批准|拒绝|取消)$/.test(text)) {
-    const decision = /^(拒绝|取消)$/.test(text) ? 'deny' : 'allow';
+  const _denyMatch = text.match(/^(拒绝|取消)(?:[:：\s]+(.*))?$/);
+  if (_approval && (/^(允许|同意|批准)$/.test(text) || _denyMatch)) {
+    const decision = _denyMatch ? 'deny' : 'allow';
+    const reason = _denyMatch && _denyMatch[2] ? _denyMatch[2] : '';
     try {
-      const ok = await window.__sasesDecideApproval(decision);
+      const ok = await window.__sasesDecideApproval(decision, reason);
       if (ok) {
         input.value = '';
         updateSendButtonVisibility();

@@ -107,13 +107,13 @@ async function decideAgi(id, decision, card) {
   } catch (e) {}
 }
 
-window.__sasesDecideApproval = async function (decision) {
+window.__sasesDecideApproval = async function (decision, reason = '') {
   const p = window.__sasesApprovalPrompt;
   if (!p) return false;
   const r = await fetch('/supervisor/runs/' + p.runId + '/approve', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token() },
-    body: JSON.stringify({ step_id: String(p.stepId), decision, scope: 'once' })
+    body: JSON.stringify({ step_id: String(p.stepId), decision, scope: 'once', reason })
   });
   if (!r.ok) return false;
   if (p.card) p.card.remove();

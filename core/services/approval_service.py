@@ -160,17 +160,17 @@ def clear_pending(pending_id):
         cur.execute("UPDATE agent_pending_tools SET status='done' WHERE id=?", (int(pending_id),))
 
 
-def decide(run_id, step_id, decision, scope="once"):
+def decide(run_id, step_id, decision, scope="once", reason=""):
     decision = "allow" if decision in ("allow", "once", "session", "approve") else "deny"
     scope = "session" if scope == "session" else "once"
     now = datetime.utcnow().replace(microsecond=0).isoformat()
     with db_cursor(commit=True) as cur:
-        cur.execute("UPDATE approvals SET decision=?, scope=?, decided_at=? WHERE run_id=? AND step_id=?",
-                    (decision, scope, now, run_id, str(step_id)))
+        cur.execute("UPDATE approvals SET decision=?, scope=?, reason=?, decided_at=? WHERE run_id=? AND step_id=?",
+                    (decision, scope, str(reason or "")[:1000], now, run_id, str(step_id)))
         if cur.rowcount == 0:
             cur.execute(
-                "INSERT INTO approvals (run_id, step_id, tool_id, decision, scope, created_at, decided_at) "
-                "VALUES (?,?,?,?,?,?,?)", (run_id, str(step_id), "", decision, scope, now, now))
+                "INSERT INTO approvals (run_id, step_id, tool_id, decision, scope, reason, created_at, decided_at) "
+                "VALUES (?,?,?,?,?,?,?,?)", (run_id, str(step_id), "", decision, scope, str(reason or "")[:1000], now, now))
         if decision == "allow":
             cur.execute("UPDATE supervisor_runs SET status='running' WHERE id=? AND status='awaiting_approval'", (run_id,))
         else:
