@@ -951,8 +951,34 @@ class MainWindow(QMainWindow):
         except Exception as e:
             QTimer.singleShot(0, lambda: self._log(f"[启动器] 更新检查跳过或失败: {e}"))
 
+    def _sases_service_ready(self, port):
+        try:
+            with urllib.request.urlopen(
+                    f"http://127.0.0.1:{port}/health", timeout=1.5) as resp:
+                if resp.status != 200:
+                    return False
+                data = json.loads(resp.read().decode("utf-8") or "{}")
+                return bool(data.get("ok"))
+        except Exception:
+            return False
+
+    def _port_in_use(self, port):
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                s.settimeout(0.5)
+                return s.connect_ex(("127.0.0.1", int(port))) == 0
+        except Exception:
+            return False
+
     def _real_start_service(self):
-        self._kill_port_process(self._chosen_port)
+        if self._sases_service_ready(self._chosen_port):
+            self._log(f"[启动器] 检测到已有 SASES 服务 :{self._chosen_port}，跳过重复启动")
+            self._set_running_ui(True)
+            self._open_browser()
+            return
+        if self._port_in_use(self._chosen_port):
+            self._log(f"[启动器] 端口 {self._chosen_port} 已被其他程序占用，已停止启动，未杀进程")
+            return
         self._log("[启动器] 启动中，请稍后...")
         self._log(f"[启动器] 正在启动 SASES 服务 :{self._chosen_port}")
         self._startup_logged = True
