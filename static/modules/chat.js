@@ -168,6 +168,9 @@ function _tryFlushPendingFeedback() {
 }
 
 function _renderFeedbackBar(taskId, conversationId) {
+  // Customer chat stays quiet: feedback is inferred from natural language
+  // and internal task feedback, not from a persistent rating bar.
+  return;
   const container = document.getElementById('chat-messages');
   if (!container) return;
   // 同任务 / Task已有反馈条则不重复 / 同任务 / Task已有反馈条则不重复
