@@ -72,12 +72,35 @@ def list_run_artifacts(run_id: int, user_id: int = Depends(get_current_user)):
 
 @router.get("/approvals")
 def list_pending_approvals(user_id: int = Depends(get_current_user)):
+    import json
+    from ..services import tool_policy
     with db_cursor() as cur:
         cur.execute(
-            "SELECT a.id,a.run_id,a.step_id,a.tool_id,a.created_at,r.conversation_id "
+            "SELECT a.id,a.run_id,a.step_id,a.tool_id,a.created_at,r.conversation_id,p.args AS pending_args "
             "FROM approvals a JOIN supervisor_runs r ON r.id=a.run_id "
+            "LEFT JOIN agent_pending_tools p ON p.run_id=a.run_id AND p.step_id=a.step_id AND p.status='pending' "
             "WHERE a.decision='pending' AND r.user_id=? ORDER BY a.id DESC", (int(user_id),))
         rows = [dict(x) for x in cur.fetchall()]
+    for row in rows:
+        try:
+            args = json.loads(row.get("pending_args") or "{}")
+        except Exception:
+            args = {}
+        row.pop("pending_args", None)
+        target = (args.get("file_path") or args.get("command") or
+                  args.get("url") or args.get("path") or "")
+        level = tool_policy.risk(str(row.get("tool_id") or ""), args)
+        low = str(target).replace("\\", "/").lower()
+        if any(low.startswith(x) for x in ("core/", "scripts/", "launcher/", ".git/")) or "/.env" in low or low.endswith(".env"):
+            level = "high"
+        row["target"] = str(target)[:300]
+        row["risk"] = level
+        row["reason"] = ("目标位于项目高风险目录" if level == "high"
+                         else "这是不可逆的工具操作" if level == "high"
+                         else "该工具会修改项目文件")
+        row["impact"] = ("可能影响项目核心代码或运行" if level == "high"
+                         else "可能覆盖或新增文件")
+        row["recommendation"] = "deny" if level == "high" else "allow_once"
     return {"items": rows}
 
 
