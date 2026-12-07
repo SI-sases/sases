@@ -145,6 +145,19 @@ TOOLS = [
             "required": ["run_id"],
         },
     },
+    {
+        "name": "sases_task_create",
+        "description": "Create a proposed run. It is not executed until reviewed.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "conversation_id": {"type": "integer"},
+                "supervisor_id": {"type": "string"},
+                "goal": {"type": "string"},
+            },
+            "required": ["conversation_id", "supervisor_id", "goal"],
+        },
+    },
 ]
 
 
@@ -193,6 +206,14 @@ def tool_call(name: str, args: dict) -> dict:
     if name in ("sases_run_cancel", "sases_run_pause", "sases_run_resume"):
         action = name.rsplit("_", 1)[-1]
         return call("POST", "/supervisor/runs/%d/%s" % (int(args["run_id"]), action))
+    if name == "sases_task_create":
+        if not args.get("goal"):
+            return {"status": 400, "body": json.dumps({"error": "goal required"})}
+        return call("POST", "/supervisor/propose", {
+            "conversation_id": int(args["conversation_id"]),
+            "supervisor_id": str(args["supervisor_id"]),
+            "goal": str(args["goal"]),
+        })
     return {"status": 404, "body": json.dumps({"error": "unknown tool"})}
 
 

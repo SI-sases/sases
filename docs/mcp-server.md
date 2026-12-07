@@ -58,7 +58,10 @@ sases_approval_decide
 sases_run_cancel
 sases_run_pause
 sases_run_resume
+sases_task_create
 ```
+
+`sases_task_create` only creates a proposed run; it does not execute it.
 
 `sases_approval_decide` is high risk and requires an explicit decision. It does
 not allow automatic approval.
