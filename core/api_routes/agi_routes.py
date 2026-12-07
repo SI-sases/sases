@@ -98,7 +98,12 @@ async def approvals_ws(websocket: WebSocket):
 
 @router.get("/approvals")
 async def list_approvals(user_id: int = Depends(get_current_user)):
-    return _main_request("GET", "/approvals")
+    try:
+        return _main_request("GET", "/approvals")
+    except HTTPException as exc:
+        # Main AGI may be intentionally unavailable on a client node.
+        # Do not make the browser log a 503 every poll.
+        return {"approvals": [], "available": False, "reason": str(exc.detail)}
 
 
 @router.get("/agents")

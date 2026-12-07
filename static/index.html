@@ -345,13 +345,15 @@
 <script>
 (function(){
   function token(){ return localStorage.getItem('sases_token') || sessionStorage.getItem('sases_token') || ''; }
+  var _badCid = null;
   function refresh(){
     var chip=document.getElementById('subtask-chip'), n=document.getElementById('subtask-count');
     if(!chip||!n) return;
     var cid=(window.chatState&&window.chatState.conversationId)||null;
     if(!cid){ chip.style.display='none'; return; }
+    if(_badCid === cid){ chip.style.display='none'; return; }
     fetch('/agent-runtime/conversations/'+encodeURIComponent(cid)+'/children',{headers:{Authorization:'Bearer '+token()}})
-      .then(r=>r.ok?r.json():{children:[]}).then(d=>{
+      .then(r=>{ if(r.status===404){ _badCid=cid; return {children:[]}; } return r.ok?r.json():{children:[]}; }).then(d=>{
         var c=(d.children||[]).length;
         n.textContent=String(c);
         chip.style.display=c?'inline-flex':'none';
@@ -369,13 +371,15 @@
 (function(){
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function token(){return localStorage.getItem('sases_token')||sessionStorage.getItem('sases_token')||'';}
+  var _badCid = null;
   function refreshSubtaskCards(){
     var box=document.getElementById('subtask-cards');
     if(!box) return;
     var cid=(window.chatState&&window.chatState.conversationId)||null;
     if(!cid){box.style.display='none';return;}
+    if(_badCid === cid){box.style.display='none';return;}
     fetch('/agent-runtime/conversations/'+encodeURIComponent(cid)+'/children',{headers:{Authorization:'Bearer '+token()}})
-      .then(function(r){return r.ok?r.json():{children:[]};}).then(function(d){
+      .then(function(r){ if(r.status===404){ _badCid=cid; return {children:[]}; } return r.ok?r.json():{children:[]}; }).then(function(d){
         var rows=(d.children||[]).slice(-5).reverse();
         if(!rows.length){box.style.display='none';box.innerHTML='';return;}
         box.style.display='block';
