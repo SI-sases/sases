@@ -137,7 +137,7 @@ def _verify(zip_path: str) -> None:
         if any(part in low for part in forbidden):
             raise SystemExit(f"forbidden file in package: {name}")
     required = ("python-embed/python.exe", "core/bootstrap.py", "launcher/launcher.py", "app_full.py", "agi/main_agi.py",
-                "docs/client-ux/README.md", "docs/client-ux/打包清单.md")
+                "docs/client-ux/README.md", "docs/client-ux/04-发布与热更新.md")
     missing = [item for item in required if item not in names]
     if missing:
         raise SystemExit(f"missing required files: {missing}")
@@ -149,8 +149,8 @@ def check(root: str) -> int:
     required = [
         "core/bootstrap.py", "app_full.py", "launcher/launcher.py",
         "static/index.html", "static/dist/app.v2.min.js",
-        "docs/client-ux/README.md", "docs/client-ux/小白交互规范.md",
-        "docs/client-ux/自动审批与笔记策略.md", "docs/client-ux/打包清单.md",
+        "docs/client-ux/README.md", "docs/client-ux/01-小白交互规范.md",
+        "docs/client-ux/02-审批与澄清.md", "docs/client-ux/04-发布与热更新.md",
     ]
     missing = [x for x in required if not os.path.exists(os.path.join(root, x))]
     if missing:
