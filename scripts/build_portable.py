@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import shutil
 import stat
@@ -192,6 +193,22 @@ def build(root: str, out: str, stage: str, embed: str, launcher_exe: str = "") -
     if os.path.isfile(_manifest):
         os.makedirs(os.path.join(stage, "data"), exist_ok=True)
         shutil.copy2(_manifest, os.path.join(stage, "data", "static_manifest.json"))
+
+    # Local version marker only; hot-update manifests are server-side artifacts.
+    try:
+        _cv = os.path.join(root, "client_version.json")
+        _data = json.loads(open(_cv, encoding="utf-8-sig").read()) if os.path.isfile(_cv) else {}
+    except Exception:
+        _data = {}
+    _data.pop("package_url", None)
+    _data.pop("sha256", None)
+    _data.pop("size", None)
+    _data.setdefault("version", "local")
+    _data.setdefault("build", "local")
+    _data["channel"] = "local"
+    with open(os.path.join(stage, "client_version.json"), "w", encoding="utf-8") as _vh:
+        json.dump(_data, _vh, ensure_ascii=False, indent=2)
+        _vh.write("\n")
 
     shutil.copy2(launcher_exe, os.path.join(stage, "SASES启动器.exe"))
     with open(os.path.join(stage, "启动SASES.bat"), "w", encoding="utf-8") as handle:
