@@ -15,22 +15,32 @@ function addCard(msgs, key, title, detail, onAllow, onDeny, promptOnly) {
   card.innerHTML = '<div style="font-weight:650;margin-bottom:6px;">⚠️ ' + esc(title) + '</div>' +
     '<div style="font-size:13px;color:#555;">' + detail + '</div>' +
     (promptOnly
-      ? '<div style="font-size:12px;color:#6b7280;margin-top:8px;">回复“允许”或“拒绝”。</div>'
+      ? '<div style="font-size:12px;color:#6b7280;margin-top:8px;">回复“允许”或“拒绝”，也可以直接点下面。</div>' +
+        '<div style="margin-top:6px;"><button data-a="allow-once" style="margin-right:6px;">允许一次</button>' +
+        '<button data-a="allow-session" style="margin-right:6px;">本会话允许</button>' +
+        '<button data-a="deny">拒绝</button></div>'
       : '<div style="margin-top:8px;"><button data-a="allow" style="margin-right:6px;">允许</button><button data-a="deny">拒绝</button></div>');
   msgs.appendChild(card);
   msgs.scrollTop = msgs.scrollHeight;
-  if (!promptOnly) {
+  if (promptOnly) {
+    const once = card.querySelector('[data-a="allow-once"]');
+    const session = card.querySelector('[data-a="allow-session"]');
+    const deny = card.querySelector('[data-a="deny"]');
+    if (once) once.onclick = () => onAllow(card, 'once');
+    if (session) session.onclick = () => onAllow(card, 'session');
+    if (deny) deny.onclick = () => onDeny(card, 'once');
+  } else {
     card.querySelector('[data-a="allow"]').onclick = () => onAllow(card);
     card.querySelector('[data-a="deny"]').onclick = () => onDeny(card);
   }
 }
 
-async function decideRun(runId, stepId, decision, card) {
+async function decideRun(runId, stepId, decision, card, scope = 'once') {
   try {
     const r = await fetch('/supervisor/runs/' + runId + '/approve', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token() },
-      body: JSON.stringify({ step_id: String(stepId), decision, scope: 'once' })
+      body: JSON.stringify({ step_id: String(stepId), decision, scope })
     });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     card.innerHTML = '<div style="font-weight:600;">' + (decision === 'allow' ? '✅ 已允许' : '⛔ 已拒绝') + '</div>';
@@ -61,7 +71,9 @@ async function loadCoreApprovals(msgs) {
         '<div>影响：' + esc(item.impact || '') + '</div>' +
         '<div>建议：' + (item.recommendation === 'deny' ? '拒绝' : '允许一次') + '</div>' +
         '<div style="color:#6b7280;margin-top:6px;">run #' + item.run_id + ' · step ' + item.step_id + '</div>',
-        null, null, true);
+        (card, scope) => decideRun(item.run_id, item.step_id, 'allow', card, scope),
+        (card, scope) => decideRun(item.run_id, item.step_id, 'deny', card, scope),
+        true);
       window.__sasesApprovalPrompt = { runId: item.run_id, stepId: String(item.step_id), card: document.querySelector(`[data-approval="${key}"]`) };
     });
   } catch (e) {}
