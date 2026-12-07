@@ -217,3 +217,17 @@ def hive_register(body: dict):
 def hive_nodes():
     from core.node.registry import list_nodes
     return {'node_id': NODE_ID, 'nodes': list_nodes()}
+
+@router.post("/alerts/{alert_id}/resolve")
+def resolve_alert(alert_id: int):
+    from core.db import get_connection
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("UPDATE hive_alerts SET resolved_at=CURRENT_TIMESTAMP WHERE id=?", (int(alert_id),))
+        conn.commit()
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="alert not found")
+        return {"ok": True, "id": int(alert_id)}
+    finally:
+        conn.close()
