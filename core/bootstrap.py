@@ -920,6 +920,9 @@ def create_app() -> FastAPI:
     app.include_router(skill_routes.router)
     from .services import session_event_service
     session_event_service.ensure_schema()
+    from .services import feedback_inbox_service, subagent_report_service
+    feedback_inbox_service.ensure_schema()
+    subagent_report_service.ensure_schema()
     from .api_routes import session_routes
     app.include_router(session_routes.router)
     from .services import plugin_registry
