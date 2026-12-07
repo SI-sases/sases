@@ -61,7 +61,7 @@ def _is_main_agi_run(run_id):
 
 
 def _auto_approved(run_id, tool, args):
-    if tool not in WRITE_TOOLS or not isinstance(args, dict):
+    if tool not in ("file_write", "smart_edit", "file_replace_range") or not isinstance(args, dict):
         return False
     fp = str((args or {}).get("file_path") or "")
     if fp and _is_note_path(fp):
