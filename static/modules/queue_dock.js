@@ -26,11 +26,12 @@ export async function refreshQueue(cid = _cid) {
     if (!_expanded) {
       box.innerHTML = `<div class="queue-summary" style="cursor:pointer;color:#6b7280;font-size:12px;">还有 ${items.length} 条消息在排队</div>`;
       const summary = box.querySelector('.queue-summary');
-      if (summary) summary.onclick = () => { _expanded = true; refreshQueue(cid); };
+      if (summary && window.chatState && window.chatState.agentId === '__main_agi__') { summary.onclick = () => { _expanded = true; refreshQueue(cid); }; } else if (summary) { summary.style.cursor = 'default'; summary.onclick = null; }
       box.style.display = 'block';
       return;
     }
 
+    if (!window.chatState || window.chatState.agentId !== '__main_agi__') { _expanded = false; return refreshQueue(cid); }
     box.innerHTML = '<div style="margin-bottom:4px;">' +
       '<button data-collapse-queue>收起</button>' +
       '<button data-clear-queue style="margin-left:8px;">清空队列</button>' +
