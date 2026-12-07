@@ -405,6 +405,62 @@ function openAgentSwitch(currentId) {
 }
 
 
+
+
+async function resumeActiveTurn(cid) {
+  if (!cid) return;
+  const token = localStorage.getItem('sases_token') || '';
+  let after = 0, pending = null;
+  try {
+    const r = await fetch('/messages/' + cid + '/events?after_seq=0', {
+      headers: { 'Authorization': 'Bearer ' + token }
+    });
+    if (!r.ok) return;
+    const d = await r.json();
+    for (const ev of (d.events || [])) {
+      after = Math.max(after, Number(ev.seq) || 0);
+      if (ev.type === 'user') pending = (ev.payload || {}).content || '';
+      if (ev.type === 'final' || ev.type === 'turn_end' || ev.type === 'error') pending = null;
+    }
+  } catch (e) { return; }
+  if (!pending) return;
+  const card = showWorkingCard(pending);
+  try { window._showStopBtn && window._showStopBtn('conv'); } catch (e) {}
+  for (let i = 0; i < 300; i++) {
+    await new Promise(r => setTimeout(r, 1000));
+    try {
+      const r = await fetch('/messages/' + cid + '/events?after_seq=' + after, {
+        headers: { 'Authorization': 'Bearer ' + token }
+      });
+      if (!r.ok) continue;
+      const d = await r.json();
+      for (const ev of (d.events || [])) {
+        after = Math.max(after, Number(ev.seq) || 0);
+        if (ev.type === 'final') {
+          const reply = (ev.payload || {}).reply || '';
+          if (reply) appendMessage('assistant', reply, 'AI', null, new Date().toISOString(), false, chatState);
+          try { window._hideStopBtn && window._hideStopBtn(); } catch (e) {}
+          card.done();
+          return;
+        }
+        if (ev.type === 'turn_end') {
+          try { window._hideStopBtn && window._hideStopBtn(); } catch (e) {}
+          card.done();
+          return;
+        }
+        if (ev.type === 'error') {
+          try { window._hideStopBtn && window._hideStopBtn(); } catch (e) {}
+          card.fail();
+          showFailureCard(pending, () => {});
+          return;
+        }
+      }
+    } catch (e) {}
+  }
+  card.fail();
+}
+
+
 async function promptSendMessage(payload) {
   const token = localStorage.getItem('sases_token') || '';
   const cid = payload.conversation_id;
@@ -988,7 +1044,7 @@ export function openChatWindow(conversationId, chatName, agentId = null, agentTy
     }));
   } catch (e) {}
   if (chatState.conversationId) {
-    loadMessages(chatState.conversationId);
+    loadMessages(chatState.conversationId).then(() => resumeActiveTurn(chatState.conversationId)).catch(() => {});
   } else if (chatState.agentId) {
     // 我的智能体入口：强制开启新会话，不再反查旧会话（修复串台）
     chatState.conversationId = null;
