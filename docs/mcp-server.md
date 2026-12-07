@@ -138,6 +138,22 @@ resources/read  uri = sases://runs/575
 
 Returns the same read-only run status as `sases_run_status`.
 
+## Audit
+
+Every tool call is appended to:
+
+```text
+data/mcp_audit.jsonl
+```
+
+Override:
+
+```text
+SASES_MCP_AUDIT_PATH=...
+```
+
+Only argument keys and a short hash are stored; raw arguments are not.
+
 ## Client notes
 
 - Claude Desktop: use its `claude_desktop_config.json`.

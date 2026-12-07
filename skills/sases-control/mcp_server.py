@@ -9,6 +9,8 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
+from pathlib import Path
 
 import httpx
 
@@ -16,6 +18,12 @@ HQ = os.environ.get("SASES_HQ_URL", "http://127.0.0.1:8001").rstrip("/")
 TOKEN = os.environ.get("SASES_HQ_TOKEN", "")
 LINK = os.environ.get("SASES_LINK_TOKEN", "")
 PROTOCOL = "2024-11-05"
+
+try:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import mcp_audit
+except Exception:
+    mcp_audit = None
 
 
 def headers() -> dict:
@@ -284,11 +292,18 @@ def main() -> int:
             reply(msg_id, {"tools": TOOLS})
         elif method == "tools/call":
             params = request.get("params") or {}
+            _started = time.time()
+            _tool = str(params.get("name", ""))
+            _args = params.get("arguments") or {}
             try:
-                result = tool_call(params.get("name", ""), params.get("arguments") or {})
+                result = tool_call(_tool, _args)
                 reply(msg_id, {"content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False)}]})
+                if mcp_audit:
+                    mcp_audit.record("stdio", method, _tool, _args, True, "", int((time.time() - _started) * 1000))
             except Exception as exc:
                 reply(msg_id, error=f"{type(exc).__name__}: {exc}")
+                if mcp_audit:
+                    mcp_audit.record("stdio", method, _tool, _args, False, str(exc), int((time.time() - _started) * 1000))
         elif method == "resources/templates/list":
             reply(msg_id, {"resourceTemplates": list_resource_templates()})
         elif method == "resources/list":

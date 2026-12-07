@@ -9,6 +9,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import time
 from pathlib import Path
 from typing import Any
 
@@ -76,10 +77,17 @@ async def mcp(request: Request, authorization: str | None = Header(default=None)
         return JSONResponse(_result(msg_id, result))
     if method == "tools/call":
         params = body.get("params") or {}
+        _started = time.time()
+        _tool = str(params.get("name") or "")
+        _args = params.get("arguments") or {}
         try:
-            result = _mcp.tool_call(str(params.get("name") or ""), params.get("arguments") or {})
+            result = _mcp.tool_call(_tool, _args)
         except Exception as exc:
+            if _mcp.mcp_audit:
+                _mcp.mcp_audit.record("http", method, _tool, _args, False, str(exc), int((time.time() - _started) * 1000))
             return JSONResponse(_error(msg_id, -32603, f"{type(exc).__name__}: {exc}"))
+        if _mcp.mcp_audit:
+            _mcp.mcp_audit.record("http", method, _tool, _args, True, "", int((time.time() - _started) * 1000))
         return JSONResponse(_result(msg_id, {
             "content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False)}],
         }))
