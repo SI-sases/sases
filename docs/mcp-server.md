@@ -67,6 +67,28 @@ sases_list_tasks
 The current server is read-first. Write/approval/deploy tools must be added
 separately with approval and audit.
 
+## HTTP transport
+
+Remote clients can use `skills/sases-control/mcp_http.py`:
+
+```bash
+uvicorn skills.sases-control.mcp_http:app --host 127.0.0.1 --port 8098
+```
+
+```text
+GET  /health
+POST /mcp
+```
+
+Optional auth:
+
+```text
+SASES_MCP_HTTP_TOKEN=...
+Authorization: Bearer ...
+```
+
+This is a minimal JSON-RPC POST transport; SSE fallback is not implemented yet.
+
 ## Manual test
 
 ```bash
