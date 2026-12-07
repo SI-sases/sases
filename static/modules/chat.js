@@ -589,8 +589,9 @@ async function sendMessage() {
 
   if (/^(重试|再试一次|换方案)$/.test(text) && window.__sasesLastFailedText) {
     const _retryText = window.__sasesLastFailedText;
+    const _alt = text === '换方案';
     window.__sasesLastFailedText = null;
-    input.value = _retryText;
+    input.value = _alt ? (_retryText + '\n（请换一种方法，不要重复刚才的步骤）') : _retryText;
     return sendMessage();
   }
 
