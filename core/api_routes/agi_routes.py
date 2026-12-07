@@ -182,6 +182,13 @@ async def platform_quota(platform: str = "", user_id: int = Depends(get_current_
     return _main_request("GET", "/platform/quota" + q)
 
 
+@router.get("/feedback/inbox")
+async def feedback_inbox(limit: int = 20, user_id: int = Depends(get_current_user)):
+    from core.services import feedback_inbox_service
+    items = feedback_inbox_service.recent(limit=max(1, min(int(limit or 20), 100)))
+    return {"items": items, "count": len(items)}
+
+
 @router.get("/notifications")
 async def notifications(after: int = 0, conversation_id: int | None = None,
                         user_id: int = Depends(get_current_user)):

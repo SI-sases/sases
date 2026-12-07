@@ -75,3 +75,11 @@ def resolve(feedback_id) -> bool:
             "UPDATE feedback_inbox SET status='resolved', resolved_at=CURRENT_TIMESTAMP "
             "WHERE id=?", (int(feedback_id),))
         return cur.rowcount > 0
+
+def recent(limit=20) -> list[dict]:
+    ensure_schema()
+    with db_cursor() as cur:
+        cur.execute(
+            "SELECT * FROM feedback_inbox WHERE status<>'resolved' ORDER BY id DESC LIMIT ?",
+            (int(limit),))
+        return [dict(r) for r in cur.fetchall()]

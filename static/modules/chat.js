@@ -584,6 +584,26 @@ async function sendMessage() {
     return;
   }
 
+  if (chatState.agentId === '__main_agi__' && /^(反馈列表|待处理反馈)$/.test(text)) {
+    try {
+      const r = await fetch('/agi/feedback/inbox?limit=20', {
+        headers: { 'Authorization': 'Bearer ' + (localStorage.getItem('sases_token') || '') }
+      });
+      const d = await r.json().catch(() => ({}));
+      const items = d.items || [];
+      const lines = items.length ? items.map(x =>
+        '- [' + (x.severity || 'P2') + '] ' + (x.title || '反馈') +
+        (x.body ? '：' + String(x.body).slice(0, 80) : '')
+      ).join('\n') : '暂无未处理反馈';
+      appendMessage('assistant', '待处理反馈：\n' + lines, 'AI', null, new Date().toISOString(), false, chatState);
+    } catch (e) {
+      appendMessage('assistant', '反馈列表读取失败：' + (e.message || ''), 'AI', null, new Date().toISOString(), false, chatState);
+    }
+    input.value = '';
+    updateSendButtonVisibility();
+    return;
+  }
+
   if (/^(审批统计|审批数据)$/.test(text)) {
     try {
       const r = await fetch('/supervisor/approvals/stats', {
