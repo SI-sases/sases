@@ -18,6 +18,8 @@ def _safe_path(p):
     if not p:
         return None
     p = p.replace(BACKSLASH, '/').strip()
+    if p.startswith('/uploads/'):
+        p = p.lstrip('/')
     _home_norm = os.path.abspath(os.path.expanduser("~")).replace(BACKSLASH, "/").rstrip("/").lower()
     _under_home = p.lower().startswith(_home_norm + "/")
     if not _is_external(p) and not _under_home:
