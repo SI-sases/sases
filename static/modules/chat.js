@@ -1162,9 +1162,8 @@ export function openChatWindow(conversationId, chatName, agentId = null, agentTy
     }));
   } catch (e) {}
   if (chatState.conversationId) {
-    loadMessages(chatState.conversationId)
-      .catch(() => {})
-      .finally(() => { try { resumeActiveTurn(chatState.conversationId); } catch (e) {} });
+    loadMessages(chatState.conversationId).catch(() => {});
+    setTimeout(() => { try { resumeActiveTurn(chatState.conversationId); } catch (e) {} }, 1200);
   } else if (chatState.agentId) {
     // 我的智能体入口：强制开启新会话，不再反查旧会话（修复串台）
     chatState.conversationId = null;
