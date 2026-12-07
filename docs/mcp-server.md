@@ -55,6 +55,9 @@ sases_feedback_list
 sases_recent_runs
 sases_approvals_list
 sases_approval_decide
+sases_run_cancel
+sases_run_pause
+sases_run_resume
 ```
 
 `sases_approval_decide` is high risk and requires an explicit decision. It does

@@ -118,6 +118,33 @@ TOOLS = [
             "required": ["run_id", "step_id", "decision"],
         },
     },
+    {
+        "name": "sases_run_cancel",
+        "description": "Cancel one run (requires a user token).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"run_id": {"type": "integer"}},
+            "required": ["run_id"],
+        },
+    },
+    {
+        "name": "sases_run_pause",
+        "description": "Pause one run (requires a user token).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"run_id": {"type": "integer"}},
+            "required": ["run_id"],
+        },
+    },
+    {
+        "name": "sases_run_resume",
+        "description": "Resume one paused run (requires a user token).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"run_id": {"type": "integer"}},
+            "required": ["run_id"],
+        },
+    },
 ]
 
 
@@ -163,6 +190,9 @@ def tool_call(name: str, args: dict) -> dict:
             "scope": scope,
             "reason": str(args.get("reason") or ""),
         })
+    if name in ("sases_run_cancel", "sases_run_pause", "sases_run_resume"):
+        action = name.rsplit("_", 1)[-1]
+        return call("POST", "/supervisor/runs/%d/%s" % (int(args["run_id"]), action))
     return {"status": 404, "body": json.dumps({"error": "unknown tool"})}
 
 
