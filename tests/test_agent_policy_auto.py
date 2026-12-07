@@ -14,3 +14,5 @@ def test_normal_paths_not_auto_approved():
     assert not _is_note_path("data/e2e-timeout.txt")
     assert _auto_approved(None, "file_write", {"file_path": "core/x.py"}) is False
     assert _auto_approved(None, "delete_block", {"file_path": "data/notes/a.md"}) is False
+    assert _auto_approved(None, "file_write", {"file_path": "core/notes/a.md"}) is False
+    assert _auto_approved(None, "file_write", {"file_path": ".env"}) is False

@@ -15,7 +15,7 @@ DEFAULT_OUT = r"D:\sases_build\sases-portable.zip"
 DEFAULT_STAGE = r"D:\sases_build\portable_stage"
 DEFAULT_EMBED = r"D:\sases\python-embed"
 
-ROOT_DIRS = ("core", "static", "harness_modules", "launcher", "scripts", "wireguard", "agi")
+ROOT_DIRS = ("core", "static", "harness_modules", "launcher", "scripts", "wireguard", "agi", "docs/client-ux")
 ROOT_FILES = (
     "app_full.py",
     "requirements.txt",
@@ -121,6 +121,7 @@ def _remove(path: str) -> None:
 
 
 def _copy_tree(src: str, dst: str) -> None:
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
     shutil.copytree(src, dst, ignore=_ignore, dirs_exist_ok=False)
 
 
@@ -132,7 +133,8 @@ def _verify(zip_path: str) -> None:
         low = name.lower()
         if any(part in low for part in forbidden):
             raise SystemExit(f"forbidden file in package: {name}")
-    required = ("python-embed/python.exe", "core/bootstrap.py", "launcher/launcher.py", "app_full.py", "agi/main_agi.py")
+    required = ("python-embed/python.exe", "core/bootstrap.py", "launcher/launcher.py", "app_full.py", "agi/main_agi.py",
+                "docs/client-ux/README.md", "docs/client-ux/打包清单.md")
     missing = [item for item in required if item not in names]
     if missing:
         raise SystemExit(f"missing required files: {missing}")

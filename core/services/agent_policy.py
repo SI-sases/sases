@@ -38,6 +38,29 @@ def _is_high_risk(tool, args):
 
 
 
+
+
+def _safe_write_path(fp):
+    import os
+    fp = str(fp or "").strip()
+    if not fp:
+        return False
+    root = os.path.realpath(os.getcwd())
+    real = os.path.realpath(fp)
+    try:
+        rel = os.path.relpath(real, root).replace("\\", "/")
+    except Exception:
+        return False
+    if rel.startswith("..") or os.path.isabs(rel):
+        return False
+    if any(rel == x or rel.startswith(x + "/") for x in
+           ("core", "scripts", "launcher", "build_portable", ".git")):
+        return False
+    if rel in ("app_full.py", "requirements.txt", "users.db", ".env") or "secret" in rel.lower():
+        return False
+    return True
+
+
 def _is_note_path(fp):
     import os
     rel = str(fp or "").replace("\\", "/").lstrip("./").lower()
@@ -64,7 +87,9 @@ def _auto_approved(run_id, tool, args):
     if tool not in ("file_write", "smart_edit", "file_replace_range") or not isinstance(args, dict):
         return False
     fp = str((args or {}).get("file_path") or "")
-    if fp and _is_note_path(fp):
+    if not _safe_write_path(fp):
+        return False
+    if _is_note_path(fp):
         return True
     return bool(run_id) and _is_main_agi_run(run_id)
 class ApprovalRequired(Exception):
