@@ -21,6 +21,7 @@ ROOT_FILES = (
     "app_full.py",
     "requirements.txt",
     "client_version.json",
+    "BUILD_INFO.json",
     "SASES-start.bat",
     "启动控制台.bat",
     "LICENSE",
