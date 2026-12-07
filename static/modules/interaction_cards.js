@@ -70,24 +70,35 @@ export function needsClarify(text) {
   return action && pointer;
 }
 
-export function showClarifyCard(text, onSubmit) {
+export function showClarifyCard(text, onSubmit, options) {
+  const opts = (options && options.length) ? options : [
+    { label: '按上下文推荐执行', value: '按上下文推荐执行', recommended: true },
+    { label: '先说明我的目标', value: '先说明我的目标' }
+  ];
+  const buttons = opts.map((o, i) =>
+    '<button data-clarify-option="' + i + '" style="margin:4px 6px 4px 0;padding:7px 12px;border:1px solid ' +
+    (o.recommended ? '#007aff' : '#d1d5db') + ';border-radius:8px;background:' +
+    (o.recommended ? '#eef5ff' : '#fff') + ';color:#1f2937;">' +
+    (o.recommended ? '推荐：' : '') + o.label + '</button>').join('');
   const box = _card(`
     <div style="font-weight:600;font-size:15px;color:#1f2937;margin-bottom:6px;">${t('clarify_title')}</div>
-    <div style="font-size:13px;color:#4b5563;margin-bottom:8px;">${String(text || '')}</div>
-    <input data-clarify-input placeholder="${t('clarify_placeholder')}" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #d1d5db;border-radius:8px;margin-bottom:10px;">
-    <div style="display:flex;gap:8px;justify-content:flex-end;">
-      <button data-clarify-cancel style="padding:7px 14px;border:1px solid #d1d5db;border-radius:8px;background:#fff;color:#374151;">${t('plan_cancel')}</button>
-      <button data-clarify-submit style="padding:7px 16px;border:none;border-radius:8px;background:#007aff;color:#fff;">${t('clarify_submit')}</button>
+    <div style="font-size:13px;color:#4b5563;margin-bottom:10px;">${String(text || '')}</div>
+    <div>${buttons}</div>
+    <div style="display:flex;gap:8px;margin-top:8px;">
+      <input data-clarify-input placeholder="${t('clarify_placeholder')}" style="flex:1;box-sizing:border-box;padding:8px;border:1px solid #d1d5db;border-radius:8px;">
+      <button data-clarify-submit style="padding:7px 14px;border:none;border-radius:8px;background:#007aff;color:#fff;">${t('clarify_submit')}</button>
     </div>`);
   const input = box.querySelector('[data-clarify-input]');
-  box.querySelector('[data-clarify-submit]').onclick = () => {
-    const answer = (input.value || '').trim();
-    if (!answer) return;
+  const finish = (answer) => {
+    const v = String(answer || '').trim();
+    if (!v) return;
     box.remove();
-    if (onSubmit) onSubmit(answer);
+    if (onSubmit) onSubmit(v);
   };
-  box.querySelector('[data-clarify-cancel]').onclick = () => box.remove();
-  setTimeout(() => input && input.focus(), 30);
+  box.querySelectorAll('[data-clarify-option]').forEach((b) => {
+    b.onclick = () => finish(opts[Number(b.getAttribute('data-clarify-option'))].value);
+  });
+  box.querySelector('[data-clarify-submit]').onclick = () => finish(input && input.value);
   return box;
 }
 
