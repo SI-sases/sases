@@ -336,6 +336,22 @@ async def chat_protocol(user_id: int = Depends(get_current_user)):
     return {"protocol": "legacy", "user_id": user_id}
 
 
+@router.post("/{conversation_id}/inbox/{item_id}/cancel")
+async def cancel_chat_inbox_item(conversation_id: int, item_id: int, user_id: int = Depends(get_current_user)):
+    from ..db import db_cursor
+    with db_cursor(commit=True) as cur:
+        cur.execute("SELECT 1 FROM conversations WHERE id=? AND user_id=?",
+                    (int(conversation_id), int(user_id)))
+        if not cur.fetchone():
+            raise HTTPException(status_code=404, detail="conversation not found")
+        cur.execute("UPDATE chat_inbox SET status='cancelled' "
+                    "WHERE id=? AND conversation_id=? AND status='queued'",
+                    (int(item_id), int(conversation_id)))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="queued item not found")
+        return {"ok": True, "id": int(item_id)}
+
+
 @router.post("/{conversation_id}/inbox/clear")
 async def clear_chat_inbox(conversation_id: int, user_id: int = Depends(get_current_user)):
     from ..db import db_cursor
