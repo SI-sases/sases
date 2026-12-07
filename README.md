@@ -92,7 +92,7 @@ Let DeepSeek Harness, Claude, or any MCP-capable agent control one or more
 SASES instances:
 
 - Repo: https://github.com/SI-sases/sases-control
-- MCP: `mcp_server.py`
+- MCP: `skills/sases-control/mcp_server.py`
 - CLI: `sases_ctl.py`
 
 ## Docs
@@ -104,6 +104,7 @@ SASES instances:
 - [Build your own adapter](docs/build-your-own-sases-adapter.md)
 - [SASES Control](skills/sases-control/SKILL.md)
 - [MCP client](docs/mcp-client.md)
+- [MCP server](docs/mcp-server.md)
 - [Tool policy](docs/tool-policy.md)
 - [Session events](docs/session-events.md)
 - [Plugins](docs/plugins.md)

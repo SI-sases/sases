@@ -68,6 +68,36 @@ TOOLS = [
         "description": "List HQ tasks, optionally filtered by status.",
         "inputSchema": {"type": "object", "properties": {"status": {"type": "string"}}},
     },
+    {
+        "name": "sases_health",
+        "description": "Read-only SASES health snapshot.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "sases_version",
+        "description": "Read-only SASES build/schema version.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "sases_feedback_list",
+        "description": "Read-only feedback inbox (requires a user token).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"limit": {"type": "integer", "default": 20, "minimum": 1, "maximum": 100}},
+        },
+    },
+    {
+        "name": "sases_recent_runs",
+        "description": "Read-only recent runs for one conversation (requires a user token).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "conversation_id": {"type": "integer"},
+                "limit": {"type": "integer", "default": 10, "minimum": 1, "maximum": 50},
+            },
+            "required": ["conversation_id"],
+        },
+    },
 ]
 
 
@@ -85,6 +115,19 @@ def tool_call(name: str, args: dict) -> dict:
         return call("POST", f"/hq/campaigns/{int(args['campaign_id'])}/approve")
     if name == "sases_list_tasks":
         return call("GET", "/hq/tasks", params={"status": args.get("status")} if args.get("status") else None)
+    if name == "sases_health":
+        return call("GET", "/health")
+    if name == "sases_version":
+        return call("GET", "/version")
+    if name == "sases_feedback_list":
+        return call("GET", "/agi/feedback/inbox", params={"limit": int(args.get("limit", 20))})
+    if name == "sases_recent_runs":
+        if not args.get("conversation_id"):
+            return {"status": 400, "body": json.dumps({"error": "conversation_id required"})}
+        return call("GET", "/supervisor/runs/recent", params={
+            "conversation_id": int(args["conversation_id"]),
+            "limit": int(args.get("limit", 10)),
+        })
     return {"status": 404, "body": json.dumps({"error": "unknown tool"})}
 
 
