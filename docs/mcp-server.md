@@ -150,7 +150,10 @@ Override:
 
 ```text
 SASES_MCP_AUDIT_PATH=...
+SASES_MCP_AUDIT_MAX_BYTES=5242880
 ```
+
+When the file reaches the limit it rotates to `.1`.
 
 Only argument keys and a short hash are stored; raw arguments are not.
 
