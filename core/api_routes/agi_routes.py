@@ -256,7 +256,7 @@ async def decide_approval(body: dict, user_id: int = Depends(get_current_user)):
 
 
 
-def _pending_feedback_text(limit=8):
+def _pending_feedback_text(limit=8, user_id=None):
     """Pull unread main-AGI feedback into the next chat turn."""
     lines = []
     seen = set()
@@ -273,6 +273,32 @@ def _pending_feedback_text(limit=8):
                     lines.append("- " + text[:800])
         except Exception:
             continue
+    try:
+        from core.db import db_cursor
+        import json as _json
+        with db_cursor() as cur:
+            q = ("SELECT a.run_id,a.step_id,a.tool_id,a.created_at,r.conversation_id,p.args AS pending_args "
+                 "FROM approvals a JOIN supervisor_runs r ON r.id=a.run_id "
+                 "LEFT JOIN agent_pending_tools p ON p.run_id=a.run_id AND p.step_id=a.step_id AND p.status='pending' "
+                 "WHERE a.decision='pending'")
+            args = ()
+            if user_id:
+                q += " AND r.user_id=?"
+                args = (int(user_id),)
+            q += " ORDER BY a.id DESC LIMIT ?"
+            cur.execute(q, args + (int(limit),))
+            for row in cur.fetchall():
+                row = dict(row)
+                try:
+                    pa = _json.loads(row.get("pending_args") or "{}")
+                except Exception:
+                    pa = {}
+                target = str(pa.get("file_path") or pa.get("command") or "")[:200]
+                high = target.replace("\\", "/").lower().startswith(("core/", "scripts/", "launcher/", ".git/"))
+                lines.append("- [待审批] run #" + str(row.get("run_id")) + " " + str(row.get("tool_id")) +
+                             " " + target + "；建议：" + ("拒绝" if high else "允许一次"))
+    except Exception:
+        pass
     try:
         from core.services import agent_feedback_service
         for item in agent_feedback_service.list_items(status="open", limit=limit):
@@ -307,7 +333,7 @@ async def ask_main_agi(body: AskRequest, user_id: int = Depends(get_current_user
     token = _main_agi_token()
     if not token:
         raise HTTPException(status_code=503, detail="main AGI token is not configured")
-    text = _pending_feedback_text() + body.text
+    text = _pending_feedback_text(user_id=user_id) + body.text
     req = urllib.request.Request(
         base + "/ask",
         data=json.dumps({"text": text, "conversation_id": body.conversation_id, "history": body.history or []}).encode(),
