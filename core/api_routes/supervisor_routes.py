@@ -82,6 +82,11 @@ def list_pending_approvals(user_id: int = Depends(get_current_user)):
             "LEFT JOIN agent_pending_tools p ON p.run_id=a.run_id AND p.step_id=a.step_id AND p.status='pending' "
             "WHERE a.decision='pending' AND r.user_id=? ORDER BY a.id DESC", (int(user_id),))
         rows = [dict(x) for x in cur.fetchall()]
+    with db_cursor() as cur:
+        cur.execute(
+            "SELECT a.tool_id,COUNT(*) AS n FROM approvals a JOIN supervisor_runs r ON r.id=a.run_id "
+            "WHERE a.decision='deny' AND r.user_id=? GROUP BY a.tool_id", (int(user_id),))
+        deny_by_tool = {str(x["tool_id"]): int(x["n"]) for x in cur.fetchall()}
     for row in rows:
         try:
             args = json.loads(row.get("pending_args") or "{}")
@@ -101,7 +106,9 @@ def list_pending_approvals(user_id: int = Depends(get_current_user)):
                          else "该工具会修改项目文件")
         row["impact"] = ("可能影响项目核心代码或运行" if level == "high"
                          else "可能覆盖或新增文件")
-        row["recommendation"] = "deny" if level == "high" else "allow_once"
+        deny_count = int(deny_by_tool.get(str(row.get("tool_id") or ""), 0))
+        row["deny_count"] = deny_count
+        row["recommendation"] = "deny" if (level == "high" or deny_count >= 3) else "allow_once"
     return {"items": rows}
 
 
