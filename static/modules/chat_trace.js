@@ -240,6 +240,11 @@ async function _loadRuns() {
 
 function _updateChip(n) {
   if (!_chip) return;
+  // Customer chat uses one quiet status line; trace is a main-AGI/admin tool.
+  if (!window.chatState || window.chatState.agentId !== '__main_agi__') {
+    _chip.style.display = 'none';
+    return;
+  }
   _chip.style.display = n > 0 ? 'flex' : 'none';
   const txt = _chip.querySelector('.txt');
   if (txt) txt.textContent = t('ctr_background') + ' ' + n;
