@@ -92,4 +92,11 @@ export async function loadAgiApprovals() {
   await loadMainAgiApprovals(msgs);
 }
 
-if (typeof window !== 'undefined') window.loadAgiApprovals = loadAgiApprovals;
+if (typeof window !== 'undefined') {
+  window.loadAgiApprovals = loadAgiApprovals;
+  if (!window.__sasesApprovalPoll) {
+    window.__sasesApprovalPoll = setInterval(() => {
+      if (window.chatState) loadAgiApprovals().catch(() => {});
+    }, 10000);
+  }
+}

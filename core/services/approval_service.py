@@ -1,6 +1,7 @@
 # core/services/approval_service.py
 # -*- coding: utf-8 -*-
 """P2-1: 写/网络/命令操作的审批。"""
+import asyncio
 import os
 from datetime import datetime
 
@@ -51,6 +52,41 @@ def is_approved(run_id, step_id, step) -> bool:
         return cur.fetchone() is not None
 
 
+
+
+_APPROVAL_TASKS = set()
+
+
+def _approval_timeout_seconds():
+    try:
+        return max(1.0, float(os.getenv("SASES_APPROVAL_TIMEOUT", "180")))
+    except Exception:
+        return 180.0
+
+
+async def _expire_approval(run_id, step_id, conversation_id=None, user_id=None):
+    await asyncio.sleep(_approval_timeout_seconds())
+    with db_cursor(commit=True) as cur:
+        cur.execute("SELECT decision FROM approvals WHERE run_id=? AND step_id=?", (run_id, str(step_id)))
+        row = cur.fetchone()
+        decision = row["decision"] if isinstance(row, dict) else (row[0] if row else None)
+        if decision != "pending":
+            return
+        now = datetime.utcnow().replace(microsecond=0).isoformat()
+        cur.execute("UPDATE approvals SET decision='deny', scope='once', decided_at=? WHERE run_id=? AND step_id=?",
+                    (now, run_id, str(step_id)))
+        cur.execute("UPDATE supervisor_runs SET status='cancelled', finished_at=? WHERE id=? AND status='awaiting_approval'",
+                    (now, run_id))
+        cur.execute("UPDATE agent_pending_tools SET status='done' WHERE run_id=? AND status='pending'", (run_id,))
+    try:
+        from ..broadcast.ws_hub import broadcast_to_user
+        if user_id:
+            await broadcast_to_user(user_id, {"type": "approval_timeout", "run_id": run_id,
+                                              "step_id": str(step_id), "conversation_id": conversation_id})
+    except Exception:
+        pass
+
+
 async def request_approval(run_id, step_id, step, conversation_id=None, user_id=None):
     tool = _tool_of(step)
     with db_cursor(commit=True) as cur:
@@ -62,6 +98,12 @@ async def request_approval(run_id, step_id, step, conversation_id=None, user_id=
             "VALUES (?,?,?,'pending','once',?)",
             (run_id, str(step_id), tool, datetime.utcnow().replace(microsecond=0).isoformat()),
         )
+    try:
+        task = asyncio.create_task(_expire_approval(run_id, step_id, conversation_id, user_id))
+        _APPROVAL_TASKS.add(task)
+        task.add_done_callback(_APPROVAL_TASKS.discard)
+    except Exception:
+        pass
     try:
         from . import trace_service
         trace_service.emit(run_id, conversation_id, 1, "awaiting_approval",
