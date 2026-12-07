@@ -604,7 +604,7 @@ async function sendMessage() {
     return;
   }
 
-  if (/^(审批统计|审批数据)$/.test(text)) {
+  if (chatState.agentId === '__main_agi__' && /^(审批统计|审批数据)$/.test(text)) {
     try {
       const r = await fetch('/supervisor/approvals/stats', {
         headers: { 'Authorization': 'Bearer ' + (localStorage.getItem('sases_token') || '') }
@@ -623,7 +623,7 @@ async function sendMessage() {
     return;
   }
 
-  if (/^(审批历史|审批记录)$/.test(text)) {
+  if (chatState.agentId === '__main_agi__' && /^(审批历史|审批记录)$/.test(text)) {
     try {
       const r = await fetch('/supervisor/approvals/history?limit=10', {
         headers: { 'Authorization': 'Bearer ' + (localStorage.getItem('sases_token') || '') }

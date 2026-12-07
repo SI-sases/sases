@@ -115,10 +115,9 @@ def report(parent_run_id="", subagent_run_id="", agent_id="", status="completed"
             )
         except Exception as exc:
             print("[subagent-report] agent_feedback failed: " + str(exc))
-    try:
-        _deliver_to_parent(str(parent_run_id or ""), str(agent_id or ""), str(status), str(summary or ""), str(error or ""))
-    except Exception as exc:
-        print("[subagent-report] chat delivery failed: " + str(exc))
+    # Sub-AGI reports are internal. They must not be injected into the
+    # customer's chat as "[子 AGI 汇报]"; failures go to feedback_inbox and
+    # the main AGI reads them from there.
     try:
         from .agent_evidence import build_evidence
         from .agent_evidence_store import save
