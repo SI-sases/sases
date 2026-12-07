@@ -51,7 +51,12 @@ async function loadConversations(container) {
     const groups = groupData.groups || [];
 
     if (conversations.length === 0 && groups.length === 0) {
-      container.innerHTML = `<div class="empty">${t('no_conversations')}</div>`;
+      container.innerHTML = `<div class="empty">${t('no_conversations')}<br><button id="empty-start-chat" style="margin-top:10px;padding:8px 18px;border:0;border-radius:8px;background:#007aff;color:#fff;font-size:14px;cursor:pointer;">开始聊天</button></div>`;
+      const start = document.getElementById('empty-start-chat');
+      if (start) start.onclick = () => {
+        if (typeof window.openMainAgiChat === 'function') window.openMainAgiChat();
+        else if (typeof openChatWindow === 'function') openChatWindow(null, '新会话', null, 'my');
+      };
       return;
     }
 
