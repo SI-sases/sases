@@ -64,13 +64,13 @@ async function loadCoreApprovals(msgs) {
     items.forEach((item) => {
       const key = 'core-' + item.run_id + '-' + item.step_id;
       addCard(msgs, key,
-        '需要确认：' + (item.tool_id || 'tool'),
+        '需要确认',
         '<div>目标：' + esc(item.target || '（未提供）') + '</div>' +
         '<div>风险：' + esc(item.risk || 'unknown') + '</div>' +
         '<div>原因：' + esc(item.reason || '') + '</div>' +
         '<div>影响：' + esc(item.impact || '') + '</div>' +
-        '<div>建议：' + (item.recommendation === 'deny' ? '拒绝' : '允许一次') + '</div>' +
-        '<div style="color:#6b7280;margin-top:6px;">run #' + item.run_id + ' · step ' + item.step_id + '</div>',
+        '<div>建议：' + (item.recommendation === 'deny' ? '拒绝' : '允许一次') + '</div>',
+        
         (card, scope) => decideRun(item.run_id, item.step_id, 'allow', card, scope),
         (card, scope) => decideRun(item.run_id, item.step_id, 'deny', card, scope),
         true);

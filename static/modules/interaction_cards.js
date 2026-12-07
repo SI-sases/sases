@@ -26,7 +26,7 @@ export function showPlanCard(text, onConfirm, onCancel) {
   ];
   const box = _card(`
     <div style="font-weight:600;font-size:15px;color:#1f2937;margin-bottom:6px;">${t('plan_title')}</div>
-    <div style="font-size:13px;color:#4b5563;margin-bottom:8px;">${String(text || '').slice(0, 240)}</div>
+    <div style="font-size:13px;color:#4b5563;margin-bottom:8px;">${_friendlyError(text)}</div>
     <ol style="margin:0 0 10px 20px;padding:0;font-size:13px;color:#374151;line-height:1.8;">
       ${steps.map(s => `<li>${s}</li>`).join('')}
     </ol>
@@ -39,6 +39,16 @@ export function showPlanCard(text, onConfirm, onCancel) {
   if (confirm) confirm.onclick = () => { box.remove(); if (onConfirm) onConfirm(); };
   if (cancel) cancel.onclick = () => { box.remove(); if (onCancel) onCancel(); };
   return box;
+}
+
+function _friendlyError(text) {
+  const s = String(text || "");
+  if (/503|service unavailable/i.test(s)) return "服务暂时不可用，已记录，稍后会自动重试。";
+  if (/404|not found/i.test(s)) return "没有找到对应的内容，可能已经被移动或删除。";
+  if (/timeout|timed out|超时/i.test(s)) return "响应超时，正在换一种方式重试。";
+  if (/connection|network|ECONN|reset|refused/i.test(s)) return "网络连接不稳定，正在重试。";
+  if (/permission|denied|forbidden|403/i.test(s)) return "没有权限完成这个操作。";
+  return "这次没成功，已记录，可以回复“重试”或“换方案”。";
 }
 
 export function showFailureCard(text, onRetry, onDismiss) {
