@@ -16,8 +16,19 @@ export async function refreshQueue(cid = _cid) {
     const data = await r.json();
     const items = data.items || [];
     box.innerHTML = items.length ? ('<div style="margin-bottom:4px;"><button data-clear-queue>清空队列</button></div>' + items.map(x =>
-      `<div class="queue-row"><span>${String(x.content || '').slice(0, 80)}</span><b>${x.status}</b><button data-cancel-item="${x.id}" title="删除" style="margin-left:6px;border:0;background:transparent;color:#d93025;cursor:pointer;">×</button></div>`
+      `<div class="queue-row"><span>${String(x.content || '').slice(0, 80)}</span><b>${x.status}</b><button data-edit-item="${x.id}" data-content="${encodeURIComponent(String(x.content || ''))}" title="编辑" style="margin-left:6px;border:0;background:transparent;color:#1a73e8;cursor:pointer;">✎</button><button data-cancel-item="${x.id}" title="删除" style="margin-left:6px;border:0;background:transparent;color:#d93025;cursor:pointer;">×</button></div>`
     ).join('')) : '';
+    box.querySelectorAll('[data-edit-item]').forEach(btn => {
+      btn.onclick = async () => {
+        const text = prompt('编辑排队消息', decodeURIComponent(btn.getAttribute('data-content') || ''));
+        if (!text || !text.trim()) return;
+        await fetch('/messages/' + cid + '/inbox/' + btn.getAttribute('data-edit-item'), {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({ content: text })
+        });
+        await refreshQueue(cid);
+      };
+    });
     box.querySelectorAll('[data-cancel-item]').forEach(btn => {
       btn.onclick = async () => {
         await fetch('/messages/' + cid + '/inbox/' + btn.getAttribute('data-cancel-item') + '/cancel', { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
