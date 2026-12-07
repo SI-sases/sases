@@ -34,6 +34,47 @@ def ensure_schema() -> None:
         )
 
 
+
+
+def _deliver_to_parent(run_id, agent_id, status, summary, error):
+    if not run_id:
+        return False
+    try:
+        run_id = int(run_id)
+    except Exception:
+        return False
+    text = str(summary or error or "")
+    if not text:
+        return False
+    content = ("[子 AGI 汇报] " + str(agent_id or "subagent") + " " + str(status) + "\n" + text)[:4000]
+    delivered = False
+    with db_cursor(commit=True) as cur:
+        cur.execute("SELECT conversation_id,user_id FROM supervisor_runs WHERE id=?", (run_id,))
+        row = cur.fetchone()
+        if not row:
+            return False
+        cid = row["conversation_id"] if isinstance(row, dict) else row[0]
+        uid = row["user_id"] if isinstance(row, dict) else row[1]
+        if not cid:
+            return False
+        cur.execute("INSERT INTO messages(conversation_id,sender,content) VALUES(?,?,?)",
+                    (int(cid), "assistant", content))
+        cur.execute("UPDATE subagent_reports SET delivered_at=? WHERE parent_run_id=? AND delivered_at IS NULL",
+                    (_now(), str(run_id)))
+        delivered = True
+    if delivered and uid:
+        try:
+            import asyncio
+            from ..broadcast.ws_hub import broadcast_to_user
+            asyncio.get_running_loop().create_task(broadcast_to_user(int(uid), {
+                "type": "sases_new_message", "conversation_id": int(cid),
+                "sender": "assistant", "content": content,
+            }))
+        except Exception:
+            pass
+    return delivered
+
+
 def report(parent_run_id="", subagent_run_id="", agent_id="", status="completed",
            summary="", error="", correlation_id="") -> dict:
     ensure_schema()
@@ -51,6 +92,23 @@ def report(parent_run_id="", subagent_run_id="", agent_id="", status="completed"
              str(status), str(summary or "")[:4000], str(error or "")[:2000],
              str(correlation_id or ""), _now()),
         )
+    if str(status) in ("failed", "blocked"):
+        try:
+            from . import agent_feedback_service
+            agent_feedback_service.record(
+                run_id=str(parent_run_id or ""), child_run_id=str(subagent_run_id or ""),
+                role=str(agent_id or "subagent"),
+                failure_type=agent_feedback_service.classify(error or summary),
+                severity="P1", evidence={"error": str(error or "")[:1000]},
+                root_cause=str(error or "")[:1000],
+                proposal="检查子 AGI 工具/上下文后重试，必要时由主 AGI 接管",
+            )
+        except Exception as exc:
+            print("[subagent-report] agent_feedback failed: " + str(exc))
+    try:
+        _deliver_to_parent(str(parent_run_id or ""), str(agent_id or ""), str(status), str(summary or ""), str(error or ""))
+    except Exception as exc:
+        print("[subagent-report] chat delivery failed: " + str(exc))
     try:
         from .agent_evidence import build_evidence
         from .agent_evidence_store import save
