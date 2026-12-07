@@ -587,6 +587,13 @@ async function sendMessage() {
     return;
   }
 
+  if (/^(重试|再试一次|换方案)$/.test(text) && window.__sasesLastFailedText) {
+    const _retryText = window.__sasesLastFailedText;
+    window.__sasesLastFailedText = null;
+    input.value = _retryText;
+    return sendMessage();
+  }
+
   if (chatState.agentId === '__main_agi__' && /^(反馈列表|待处理反馈)$/.test(text)) {
     try {
       const r = await fetch('/agi/feedback/inbox?limit=20', {
@@ -834,6 +841,7 @@ async function sendMessage() {
   } catch (err) {
     updateMessageStatus(tempId, 'failed');
     _workingFailed = true;
+    window.__sasesLastFailedText = text;
     if (_workingCard) _workingCard.fail();
     showFailureCard(text, () => {
       input.value = text;
