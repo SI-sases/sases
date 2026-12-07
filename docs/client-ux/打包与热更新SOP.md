@@ -97,6 +97,36 @@ BUILD_INFO.json
 
 ---
 
+## 四·五、生成热更包
+
+只打包变更文件：
+
+```bash
+python scripts/build_hotfix.py \
+  --files static/modules/chat.js static/dist/app.v2.min.js \
+  --version 1.0.5 --build 20261207-r1 \
+  --out-dir D:\sases_build\hotfix
+```
+
+产物：
+
+```text
+client_update_1.0.5.zip
+client_version.json
+```
+
+把两个文件放到服务器：
+
+```text
+/static/downloads/
+```
+
+客户端 `client_config.json` 的 `update_manifest_url` 指向：
+
+```text
+/static/downloads/client_version.json
+```
+
 ## 五、完整打包 SOP
 
 ```text
