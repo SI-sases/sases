@@ -101,16 +101,13 @@ export function showClarifyCard(text, onSubmit) {
 
 export function showWorkingCard(text, onSteer) {
   const box = _card(`
-    <div style="font-weight:600;font-size:14px;color:#1f2937;margin-bottom:6px;">${t('working_title')} <span data-working-elapsed style="font-weight:400;color:#6b7280;font-size:12px;">0s</span></div>
-    <div style="font-size:13px;color:#4b5563;margin-bottom:8px;">${String(text || '').slice(0, 180)}</div>
-    <div id="working-steps" style="font-size:13px;color:#374151;line-height:1.8;">
-      <div data-step="0">▶ ${t('working_step_understand')}</div>
-      <div data-step="1">○ ${t('working_step_execute')}</div>
-      <div data-step="2">○ ${t('working_step_verify')}</div>
+    <div style="font-weight:600;font-size:14px;color:#1f2937;">${t('working_title')} <span data-working-elapsed style="font-weight:400;color:#6b7280;font-size:12px;">0s</span></div>
+    <div id="working-steps" style="display:none;">
+      <div data-step="0"></div><div data-step="1"></div><div data-step="2"></div>
     </div>
-    <div data-working-events style="font-size:12px;color:#4b5563;margin-top:6px;line-height:1.7;"></div>
-    <div data-working-detail style="font-size:12px;color:#6b7280;margin-top:4px;"></div>
-    <div style="text-align:right;margin-top:8px;"><button data-working-steer style="padding:5px 10px;border:1px solid #d1d5db;border-radius:7px;background:#fff;color:#374151;font-size:12px;">${t('working_steer')}</button></div>`);
+    <div data-working-events style="display:none;"></div>
+    <div data-working-detail style="display:none;"></div>
+    <div style="display:none;"><button data-working-steer></button></div>`);
   const _startedAt = Date.now();
   const _elapsedEl = box.querySelector('[data-working-elapsed]');
   const _elapsedTimer = setInterval(() => {
@@ -123,57 +120,23 @@ export function showWorkingCard(text, onSteer) {
   };
   const set = (idx, mark) => {
     const el = box.querySelector(`[data-step="${idx}"]`);
-    if (el) el.textContent = mark + ' ' + el.textContent.replace(/^[▶○✓✕]\s*/, '');
+    if (el) el.textContent = mark + ' ' + el.textContent.replace(/^[^\s]+\s*/, '');
   };
   const api = {
     update(data) {
       const run = data && data.run;
       if (!run) return;
-      const events = box.querySelector('[data-working-events]');
-      if (events) {
-        const lines = (run.events || []).slice(-6).map(e => e.text).filter(Boolean);
-        events.innerHTML = lines.map(x => '<div>• ' + String(x).slice(0, 160) + '</div>').join('');
-      }
-      const detail = box.querySelector('[data-working-detail]');
-      if (detail) {
-        detail.textContent = run.current_round && run.max_rounds
-          ? ('step ' + run.current_round + '/' + run.max_rounds) : '';
-      }
-      if (run.current_round && run.max_rounds) {
-        const el = box.querySelector('[data-step="1"]');
-        if (el) el.textContent = '▶ ' + t('working_step_execute') + ' ' + run.current_round + '/' + run.max_rounds;
-      }
     },
-    pushEvent(ev) {
-      if (!ev || !ev.tool) return;
-      const events = box.querySelector('[data-working-events]');
-      if (!events) return;
-      const row = document.createElement('div');
-      row.textContent = '• ' + String(ev.tool) + (ev.ok === false ? ' ✕' : ' ✓') + (ev.text ? ' ' + String(ev.text).slice(0, 120) : '');
-      events.appendChild(row);
-      while (events.children.length > 6) events.removeChild(events.firstChild);
-    },
+    pushEvent(ev) {},
     steerSent() {
-      if (steerBtn) { steerBtn.disabled = true; steerBtn.textContent = t('steer_sent') || '已提交'; }
+      if (steerBtn) { steerBtn.disabled = true; }
     },
     done() { set(0, '✓'); set(1, '✓'); set(2, '✓'); setTimeout(() => box.remove(), 1200); },
     fail() { set(1, '✕'); box.style.borderColor = '#ffb3ad'; setTimeout(() => box.remove(), 3000); },
     remove() { clearInterval(_elapsedTimer); box.remove(); },
   };
-  const _onTrace = (e) => {
-    const d = e && e.detail;
-    if (!d) return;
-    if (d.conversation_id && window.chatState && window.chatState.conversationId &&
-        String(d.conversation_id) !== String(window.chatState.conversationId)) return;
-    api.pushEvent(d);
-  };
-  window.addEventListener('sases_task_trace', _onTrace);
-  const _origDone = api.done, _origRemove = api.remove;
-  api.done = () => { window.removeEventListener('sases_task_trace', _onTrace); _origDone(); };
-  api.remove = () => { window.removeEventListener('sases_task_trace', _onTrace); _origRemove(); };
   return api;
 }
-
 
 export function showSourceCard(sources) {
   if (!sources || !sources.length) return null;
