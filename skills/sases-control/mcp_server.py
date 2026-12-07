@@ -228,6 +228,29 @@ def tool_call(name: str, args: dict) -> dict:
     return {"status": 404, "body": json.dumps({"error": "unknown tool"})}
 
 
+def list_resource_templates() -> list[dict]:
+    return [{
+        "uriTemplate": "sases://runs/{run_id}",
+        "name": "SASES run",
+        "description": "Read-only status for one run.",
+        "mimeType": "application/json",
+    }]
+
+
+def read_resource(uri: str) -> dict:
+    import re
+    m = re.match(r"^sases://runs/(\d+)$", str(uri or ""))
+    if not m:
+        raise ValueError("unsupported resource: " + str(uri))
+    run_id = int(m.group(1))
+    result = call("GET", "/supervisor/runs/%d" % run_id)
+    return {"contents": [{
+        "uri": "sases://runs/%d" % run_id,
+        "mimeType": "application/json",
+        "text": result.get("body", "{}"),
+    }]}
+
+
 def reply(msg_id, result=None, error=None) -> None:
     payload = {"jsonrpc": "2.0", "id": msg_id}
     if error is not None:
@@ -252,7 +275,7 @@ def main() -> int:
         if method == "initialize":
             reply(msg_id, {
                 "protocolVersion": PROTOCOL,
-                "capabilities": {"tools": {}},
+                "capabilities": {"tools": {}, "resources": {}},
                 "serverInfo": {"name": "sases-control", "version": "1.0.0"},
             })
         elif method == "notifications/initialized":
@@ -264,6 +287,16 @@ def main() -> int:
             try:
                 result = tool_call(params.get("name", ""), params.get("arguments") or {})
                 reply(msg_id, {"content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False)}]})
+            except Exception as exc:
+                reply(msg_id, error=f"{type(exc).__name__}: {exc}")
+        elif method == "resources/templates/list":
+            reply(msg_id, {"resourceTemplates": list_resource_templates()})
+        elif method == "resources/list":
+            reply(msg_id, {"resources": []})
+        elif method == "resources/read":
+            params = request.get("params") or {}
+            try:
+                reply(msg_id, read_resource(str(params.get("uri") or "")))
             except Exception as exc:
                 reply(msg_id, error=f"{type(exc).__name__}: {exc}")
         elif msg_id is not None:

@@ -56,13 +56,24 @@ async def mcp(request: Request, authorization: str | None = Header(default=None)
     if method == "initialize":
         return JSONResponse(_result(msg_id, {
             "protocolVersion": _mcp.PROTOCOL,
-            "capabilities": {"tools": {}},
+            "capabilities": {"tools": {}, "resources": {}},
             "serverInfo": {"name": "sases-control-http", "version": "0.1.0"},
         }))
     if method == "notifications/initialized":
         return JSONResponse({})
     if method == "tools/list":
         return JSONResponse(_result(msg_id, {"tools": _mcp.TOOLS}))
+    if method == "resources/templates/list":
+        return JSONResponse(_result(msg_id, {"resourceTemplates": _mcp.list_resource_templates()}))
+    if method == "resources/list":
+        return JSONResponse(_result(msg_id, {"resources": []}))
+    if method == "resources/read":
+        params = body.get("params") or {}
+        try:
+            result = _mcp.read_resource(str(params.get("uri") or ""))
+        except Exception as exc:
+            return JSONResponse(_error(msg_id, -32603, f"{type(exc).__name__}: {exc}"))
+        return JSONResponse(_result(msg_id, result))
     if method == "tools/call":
         params = body.get("params") or {}
         try:

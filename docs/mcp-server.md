@@ -110,6 +110,30 @@ printf '%s\n' \
   | python skills/sases-control/mcp_server.py
 ```
 
+## Resources
+
+Template:
+
+```text
+sases://runs/{run_id}
+```
+
+Methods:
+
+```text
+resources/templates/list
+resources/list
+resources/read
+```
+
+Read example:
+
+```text
+resources/read  uri = sases://runs/575
+```
+
+Returns the same read-only run status as `sases_run_status`.
+
 ## Client notes
 
 - Claude Desktop: use its `claude_desktop_config.json`.
