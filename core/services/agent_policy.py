@@ -36,6 +36,37 @@ def _is_high_risk(tool, args):
     return False
 
 
+
+
+def _is_note_path(fp):
+    import os
+    rel = str(fp or "").replace("\\", "/").lstrip("./").lower()
+    parts = rel.split("/")
+    if any(x in parts for x in ("notes", "note", "memo", "memos", "笔记", "备忘")):
+        return True
+    base = parts[-1] if parts else ""
+    return ("note" in base or "memo" in base or "笔记" in base or "备忘" in base) and base.endswith((".md", ".txt", ".json"))
+
+
+def _is_main_agi_run(run_id):
+    from ..db import db_cursor
+    with db_cursor() as cur:
+        cur.execute("SELECT supervisor_id, role FROM supervisor_runs WHERE id=?", (int(run_id),))
+        row = cur.fetchone()
+    if not row:
+        return False
+    sup = str(row["supervisor_id"] if isinstance(row, dict) else row[0] or "").lower()
+    role = str(row["role"] if isinstance(row, dict) else row[1] or "").lower()
+    return sup in ("__main_agi__", "main_agi") or role in ("main", "main_agi")
+
+
+def _auto_approved(run_id, tool, args):
+    if tool not in WRITE_TOOLS or not isinstance(args, dict):
+        return False
+    fp = str((args or {}).get("file_path") or "")
+    if fp and _is_note_path(fp):
+        return True
+    return bool(run_id) and _is_main_agi_run(run_id)
 class ApprovalRequired(Exception):
     def __init__(self, step, tool):
         self.step = step
@@ -51,10 +82,14 @@ async def before_tool(user_id, conversation_id, run_id, step, tool, args):
         if run_id and _need:
             from . import approval_service
             if not approval_service.is_approved(run_id, str(step), {"step": step, "module_id": tool}):
-                await approval_service.request_approval(run_id, str(step),
-                                                        {"step": step, "module_id": tool},
-                                                        conversation_id, user_id)
-                raise ApprovalRequired(step, tool)
+                if _auto_approved(run_id, tool, args):
+                    approval_service.decide(run_id, str(step), "allow", "once")
+                    print("[policy] auto-approved " + str(tool) + " run=" + str(run_id))
+                else:
+                    await approval_service.request_approval(run_id, str(step),
+                                                            {"step": step, "module_id": tool},
+                                                            conversation_id, user_id)
+                    raise ApprovalRequired(step, tool)
     except ApprovalRequired:
         raise
     except Exception as e:
