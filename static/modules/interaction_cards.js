@@ -44,15 +44,8 @@ export function showPlanCard(text, onConfirm, onCancel) {
 export function showFailureCard(text, onRetry, onDismiss) {
   const box = _card(`
     <div style="font-weight:600;font-size:14px;color:#ff3b30;margin-bottom:6px;">${t('failure_title')}</div>
-    <div style="font-size:13px;color:#4b5563;margin-bottom:10px;">${String(text || '').slice(0, 240)}</div>
-    <div style="display:flex;gap:8px;justify-content:flex-end;">
-      <button data-failure-dismiss style="padding:7px 14px;border:1px solid #d1d5db;border-radius:8px;background:#fff;color:#374151;">${t('failure_dismiss')}</button>
-      <button data-failure-retry style="padding:7px 16px;border:none;border-radius:8px;background:#007aff;color:#fff;">${t('failure_retry')}</button>
-    </div>`);
-  const retry = box.querySelector('[data-failure-retry]');
-  const dismiss = box.querySelector('[data-failure-dismiss]');
-  if (retry) retry.onclick = () => { box.remove(); if (onRetry) onRetry(); };
-  if (dismiss) dismiss.onclick = () => { box.remove(); if (onDismiss) onDismiss(); };
+    <div style="font-size:13px;color:#4b5563;">${String(text || '').slice(0, 240)}</div>
+    <div style="font-size:12px;color:#6b7280;margin-top:8px;">回复“重试”继续，或说“换方案”。</div>`);
   return box;
 }
 
