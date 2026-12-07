@@ -494,14 +494,26 @@ async function promptSendMessage(payload) {
       for (const be of (bd.events || [])) lastSeq = Math.max(lastSeq, Number(be.seq) || 0);
     }
   } catch (e) {}
-  const resp = await fetch('/messages/' + cid + '/prompts', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-    body: JSON.stringify({ content: payload.content, request_id: rid,
-      sender_agent_id: payload.sender_agent_id, permissions: payload.permissions })
-  });
-  const accepted = await resp.json().catch(() => ({}));
-  if (!resp.ok) throw new Error(accepted.detail || ('HTTP ' + resp.status));
+  let accepted = {};
+  let accepted_ok = false;
+  for (let _attempt = 0; _attempt < 2; _attempt++) {
+    try {
+      const resp = await fetch('/messages/' + cid + '/prompts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify({ content: payload.content, request_id: rid,
+          sender_agent_id: payload.sender_agent_id, permissions: payload.permissions })
+      });
+      accepted = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(accepted.detail || ('HTTP ' + resp.status));
+      accepted_ok = true;
+      break;
+    } catch (e) {
+      if (_attempt === 1) throw e;
+      await new Promise(r => setTimeout(r, 800));
+    }
+  }
+  if (!accepted_ok) throw new Error('提交失败');
   for (let i = 0; i < 300; i++) {
     await new Promise(r => setTimeout(r, 400));
     const er = await fetch('/messages/' + cid + '/events?after_seq=' + lastSeq, {
