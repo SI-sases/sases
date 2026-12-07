@@ -95,7 +95,8 @@ def _ignore(directory, names):
     ignored = []
     site_packages = os.path.basename(directory).lower() == "site-packages"
     for name in names:
-        if name in EXCLUDE_DIRS or name in EXCLUDE_FILES:
+        keep_static_dist = name == "dist" and os.path.basename(directory).lower() == "static"
+        if (name in EXCLUDE_DIRS and not keep_static_dist) or name in EXCLUDE_FILES:
             ignored.append(name)
         elif name.endswith(".pyc") or name.endswith(".pyo"):
             ignored.append(name)
