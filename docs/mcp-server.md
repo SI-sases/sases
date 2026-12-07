@@ -53,7 +53,12 @@ sases_health
 sases_version
 sases_feedback_list
 sases_recent_runs
+sases_approvals_list
+sases_approval_decide
 ```
+
+`sases_approval_decide` is high risk and requires an explicit decision. It does
+not allow automatic approval.
 
 Existing HQ tools remain:
 

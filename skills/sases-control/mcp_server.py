@@ -98,6 +98,26 @@ TOOLS = [
             "required": ["conversation_id"],
         },
     },
+    {
+        "name": "sases_approvals_list",
+        "description": "Read-only pending approvals (requires a user token).",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "sases_approval_decide",
+        "description": "Decide one approval. High risk; requires a user token and explicit choice.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "run_id": {"type": "integer"},
+                "step_id": {"type": "string"},
+                "decision": {"type": "string", "enum": ["allow", "deny"]},
+                "scope": {"type": "string", "enum": ["once", "session"], "default": "once"},
+                "reason": {"type": "string"},
+            },
+            "required": ["run_id", "step_id", "decision"],
+        },
+    },
 ]
 
 
@@ -127,6 +147,21 @@ def tool_call(name: str, args: dict) -> dict:
         return call("GET", "/supervisor/runs/recent", params={
             "conversation_id": int(args["conversation_id"]),
             "limit": int(args.get("limit", 10)),
+        })
+    if name == "sases_approvals_list":
+        return call("GET", "/supervisor/approvals")
+    if name == "sases_approval_decide":
+        decision = str(args.get("decision") or "")
+        if decision not in ("allow", "deny"):
+            return {"status": 400, "body": json.dumps({"error": "decision must be allow or deny"})}
+        scope = str(args.get("scope") or "once")
+        if scope not in ("once", "session"):
+            scope = "once"
+        return call("POST", "/supervisor/runs/%d/approve" % int(args["run_id"]), {
+            "step_id": str(args["step_id"]),
+            "decision": decision,
+            "scope": scope,
+            "reason": str(args.get("reason") or ""),
         })
     return {"status": 404, "body": json.dumps({"error": "unknown tool"})}
 
