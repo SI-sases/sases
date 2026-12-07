@@ -361,6 +361,18 @@ async def list_active_runs(conversation_id: int, user_id: int = Depends(get_curr
     return {"runs": _trace_service.active_runs(conversation_id, user_id)}
 
 
+@router.get("/runs/{run_id}")
+def get_run_status(run_id: int, user_id: int = Depends(get_current_user)):
+    with db_cursor() as cur:
+        cur.execute(
+            "SELECT id,conversation_id,supervisor_id,goal,status,created_at,finished_at "
+            "FROM supervisor_runs WHERE id=? AND user_id=?", (int(run_id), int(user_id)))
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="run not found")
+        return {"run": dict(row)}
+
+
 @router.get("/runs/recent")
 async def list_recent_runs(conversation_id: int, limit: int = 10, user_id: int = Depends(get_current_user)):
     return {"runs": _trace_service.recent_runs(conversation_id, user_id, limit)}

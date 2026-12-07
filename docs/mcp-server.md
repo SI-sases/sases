@@ -59,6 +59,7 @@ sases_run_cancel
 sases_run_pause
 sases_run_resume
 sases_task_create
+sases_run_status
 ```
 
 `sases_task_create` only creates a proposed run; it does not execute it.

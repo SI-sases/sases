@@ -158,6 +158,15 @@ TOOLS = [
             "required": ["conversation_id", "supervisor_id", "goal"],
         },
     },
+    {
+        "name": "sases_run_status",
+        "description": "Read-only status for one run (requires a user token).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"run_id": {"type": "integer"}},
+            "required": ["run_id"],
+        },
+    },
 ]
 
 
@@ -214,6 +223,8 @@ def tool_call(name: str, args: dict) -> dict:
             "supervisor_id": str(args["supervisor_id"]),
             "goal": str(args["goal"]),
         })
+    if name == "sases_run_status":
+        return call("GET", "/supervisor/runs/%d" % int(args["run_id"]))
     return {"status": 404, "body": json.dumps({"error": "unknown tool"})}
 
 
