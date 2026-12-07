@@ -254,6 +254,30 @@ async def decide_approval(body: dict, user_id: int = Depends(get_current_user)):
     })
 
 
+
+
+def _pending_feedback_text(limit=8):
+    """Pull unread main-AGI feedback into the next chat turn."""
+    lines = []
+    seen = set()
+    for channel in ("user", "dsh"):
+        try:
+            data = _main_request("GET", f"/feedback/pending?channel={channel}")
+            for item in (data.get("items") or [])[:limit]:
+                item_id = item.get("id")
+                if item_id in seen:
+                    continue
+                seen.add(item_id)
+                text = str(item.get("message") or "").strip()
+                if text:
+                    lines.append("- " + text[:800])
+        except Exception:
+            continue
+    if not lines:
+        return ""
+    return "[待处理反馈]\n" + "\n".join(lines[:limit]) + "\n\n"
+
+
 @router.post("/ask")
 async def ask_main_agi(body: AskRequest, user_id: int = Depends(get_current_user)):
     """Proxy the chat window to the user's main AGI control plane."""
@@ -261,9 +285,10 @@ async def ask_main_agi(body: AskRequest, user_id: int = Depends(get_current_user
     token = _main_agi_token()
     if not token:
         raise HTTPException(status_code=503, detail="main AGI token is not configured")
+    text = _pending_feedback_text() + body.text
     req = urllib.request.Request(
         base + "/ask",
-        data=json.dumps({"text": body.text, "conversation_id": body.conversation_id, "history": body.history or []}).encode(),
+        data=json.dumps({"text": text, "conversation_id": body.conversation_id, "history": body.history or []}).encode(),
         headers={"Content-Type": "application/json", "X-SASES-AGI-Token": token},
         method="POST",
     )
