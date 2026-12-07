@@ -274,6 +274,19 @@ def _pending_feedback_text(limit=8):
         except Exception:
             continue
     try:
+        from core.services import agent_feedback_service
+        for item in agent_feedback_service.list_items(status="open", limit=limit):
+            lines.append("- [" + str(item.get("severity") or "P2") + "] " +
+                         str(item.get("role") or "agent") + " " +
+                         str(item.get("failure_type") or "") + ": " +
+                         str(item.get("root_cause") or item.get("proposal") or "")[:400])
+            try:
+                agent_feedback_service.update_status(item.get("id"), "delivered")
+            except Exception:
+                pass
+    except Exception:
+        pass
+    try:
         from core.services import feedback_inbox_service
         local_items = feedback_inbox_service.pending(limit=limit)
         for item in local_items:
