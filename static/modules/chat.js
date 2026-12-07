@@ -461,6 +461,25 @@ async function resumeActiveTurn(cid) {
 }
 
 
+
+
+const _chatSync = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('sases_chat_sync') : null;
+function _broadcastChatChanged(cid) {
+  try { if (_chatSync && cid) _chatSync.postMessage({ cid: Number(cid) }); } catch (e) {}
+}
+if (_chatSync) {
+  _chatSync.onmessage = (ev) => {
+    try {
+      const cid = Number((ev.data || {}).cid);
+      if (!cid || Number(chatState.conversationId) !== cid) return;
+      if (document.visibilityState === 'hidden') return;
+      if (document.getElementById('stop-btn') && document.getElementById('stop-btn').style.display !== 'none') return;
+      loadMessages(cid);
+    } catch (e) {}
+  };
+}
+
+
 async function promptSendMessage(payload) {
   const token = localStorage.getItem('sases_token') || '';
   const cid = payload.conversation_id;
@@ -718,6 +737,7 @@ async function sendMessage() {
       _showStopBtn(data.task_id);
     }
 
+    _broadcastChatChanged(chatState.conversationId);
     if (typeof window.onboarding?.report === 'function') {
       window.onboarding.report('send_message');
     }
