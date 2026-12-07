@@ -585,10 +585,10 @@ async function sendMessage() {
       mode: chatState.mode,
       max_steps: _maxSteps,
       agent_mode: (typeof getAgentMode === 'function' ? getAgentMode() : 'auto'),
-      enabled_api_ids: (window.currentSessionAPIs || []),
-      enabled_tool_ids: (window.currentSessionTools || []),
-      enabled_skill_ids: (window.currentSessionSkills || []),
-      enabled_mcp_ids: (window.currentSessionMCP || []),
+      enabled_api_ids: (window.currentSessionAPIs && window.currentSessionAPIs.length ? window.currentSessionAPIs : null),
+      enabled_tool_ids: (window.currentSessionTools && window.currentSessionTools.length ? window.currentSessionTools : null),
+      enabled_skill_ids: (window.currentSessionSkills && window.currentSessionSkills.length ? window.currentSessionSkills : null),
+      enabled_mcp_ids: (window.currentSessionMCP && window.currentSessionMCP.length ? window.currentSessionMCP : null),
       permissions: (function () {
         try { return JSON.parse(localStorage.getItem('sases_perms_v1') || '{}'); } catch (e) { return {}; }
       })(),
