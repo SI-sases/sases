@@ -15,6 +15,10 @@ DSH
 custom Python/Node client
 ```
 
+## Client examples
+
+See `examples/mcp/README.md` and `examples/mcp/mcpServers.json`.
+
 ## Server file
 
 ```text
