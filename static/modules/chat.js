@@ -584,6 +584,27 @@ async function sendMessage() {
     return;
   }
 
+  if (/^(审批历史|审批记录)$/.test(text)) {
+    try {
+      const r = await fetch('/supervisor/approvals/history?limit=10', {
+        headers: { 'Authorization': 'Bearer ' + (localStorage.getItem('sases_token') || '') }
+      });
+      const d = await r.json().catch(() => ({}));
+      const items = d.items || [];
+      const lines = items.length ? items.map(x =>
+        '- #' + x.run_id + ' ' + (x.tool_id || 'tool') + ' ' +
+        (x.decision === 'allow' ? '允许' : '拒绝') +
+        (x.reason ? '（' + String(x.reason).slice(0, 80) + '）' : '')
+      ).join('\n') : '暂无审批记录';
+      appendMessage('assistant', '审批历史：\n' + lines, 'AI', null, new Date().toISOString(), false, chatState);
+    } catch (e) {
+      appendMessage('assistant', '审批历史读取失败：' + (e.message || ''), 'AI', null, new Date().toISOString(), false, chatState);
+    }
+    input.value = '';
+    updateSendButtonVisibility();
+    return;
+  }
+
   const _approval = window.__sasesApprovalPrompt;
   const _denyMatch = text.match(/^(拒绝|取消)(?:[:：\s]+(.*))?$/);
   if (_approval && (/^(允许|同意|批准)$/.test(text) || _denyMatch)) {
