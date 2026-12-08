@@ -287,6 +287,9 @@ def _execute(action: str, payload: dict) -> dict:
             raise ValueError("goal required")
         user_id = int(payload.get("user_id") or 1)
         conversation_id = int(payload.get("conversation_id") or 0)
+        if conversation_id <= 0:
+            from core.services.work_service import create_conversation_if_needed
+            conversation_id = int(create_conversation_if_needed(user_id, None))
         max_steps = max(1, min(int(payload.get("max_steps") or 8), 20))
         result = asyncio.run(agent_loop.run(
             user_id, conversation_id, goal,
