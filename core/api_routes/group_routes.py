@@ -98,6 +98,15 @@ async def get_group_messages(group_id: int, user_id: int = Depends(get_current_u
 
 @router.post("/{group_id}/messages")
 async def send_group_message(group_id: int, body: GroupMessageRequest, user_id: int = Depends(get_current_user)):
+    # @所有人 is an owner/admin-only broadcast.
+    if "@所有人" in body.content or "@all" in body.content.lower():
+        from ..db import db_cursor
+        with db_cursor() as _cur:
+            _cur.execute("SELECT owner_id FROM groups WHERE id=?", (group_id,))
+            _g = _cur.fetchone()
+        _owner = int((_g["owner_id"] if isinstance(_g, dict) else _g[0]) or 0) if _g else 0
+        if int(user_id) != _owner:
+            raise HTTPException(status_code=403, detail="@所有人 requires group owner")
     success, msg = group_service.send_group_message(group_id, user_id, body.content, body.agent_id)
     if not success:
         raise HTTPException(status_code=400, detail=msg)
