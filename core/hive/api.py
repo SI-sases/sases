@@ -1,16 +1,19 @@
 """core/hive/api.py —— /hive/* 路由。"""
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
 from core.hive.config import NODE_ID, HIVE_ROLE, HIVE_PEERS
 from core.ledger.ledger import compute_ledger_hash, get_full_ledger
 from core.ledger.anchor import get_latest_anchor
 
-def _check_hive_token(authorization: str = Header("")):
-    from core.hive.config import HIVE_TOKEN
-    if not HIVE_TOKEN:
+def _check_hive_token(request: Request, authorization: str = Header("")):
+    from core.hive.config import HIVE_TOKEN, HIVE_READ_TOKEN
+    if not HIVE_TOKEN and not HIVE_READ_TOKEN:
         return
-    if authorization != f"Bearer {HIVE_TOKEN}":
-        raise HTTPException(status_code=401, detail="invalid hive token")
+    if HIVE_TOKEN and authorization == f"Bearer {HIVE_TOKEN}":
+        return
+    if request.method == "GET" and HIVE_READ_TOKEN and authorization == f"Bearer {HIVE_READ_TOKEN}":
+        return
+    raise HTTPException(status_code=401, detail="invalid hive token")
 
 
 router = APIRouter(

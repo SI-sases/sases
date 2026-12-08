@@ -92,6 +92,7 @@ HIVE_PEERS = _get_list("peers", "HIVE_PEERS")
 # ========== 模式与安全 ==========
 HIVE_MODE = str(_get("mode", "HIVE_MODE", "alert")).lower()
 HIVE_TOKEN = str(_get("token", "HIVE_TOKEN", ""))
+HIVE_READ_TOKEN = str(_get("read_token", "HIVE_READ_TOKEN", ""))
 DEGRADE_THRESHOLD = _get_int("degrade_threshold", "HIVE_DEGRADE_THRESHOLD", 3)
 REPLICA_MODE = _get_bool("replica_mode", "REPLICA_MODE", False)
 FORWARD_MODE = str(_get("forward_mode", "HIVE_FORWARD_MODE", "auto")).lower()
