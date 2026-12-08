@@ -478,6 +478,12 @@ async function loadGroupMessages() {
   }
 }
 
+function _groupMessageHtml(text) {
+  const raw = String(text == null ? '' : text);
+  const escaped = raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return escaped.replace(/@([^@\s<]+)/g, '<span style="color:#07c160;font-weight:600;">@$1</span>');
+}
+
 function appendGroupMessage(senderName, content, isSelf = false, skipScroll = false) {
   const messages = document.getElementById('chat-messages');
   if (!messages) return;
@@ -580,9 +586,9 @@ function appendGroupMessage(senderName, content, isSelf = false, skipScroll = fa
   }
   if (!_rendered) {
     if (!isSelf) {
-      bubble.innerHTML = `<span class="group-msg-sender">${senderName}:</span> ${content}`;
+      bubble.innerHTML = `<span class="group-msg-sender">${senderName}:</span> ${_groupMessageHtml(content)}`;
     } else {
-      bubble.textContent = content;
+      bubble.innerHTML = _groupMessageHtml(content);
     }
   }
   wrapper.dataset.content = content;
