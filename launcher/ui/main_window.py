@@ -833,7 +833,14 @@ class MainWindow(QMainWindow):
                 self._log("[启动器] 检测到服务已在后台运行")
                 self._set_running_ui(True)
                 self._load_version_info()
-        except Exception: pass
+        except Exception:
+            # No running service: start it automatically so the user does not
+            # have to find and click a button inside the launcher.
+            try:
+                self._log("[启动器] 未检测到服务，自动启动")
+                QTimer.singleShot(300, self.start)
+            except Exception:
+                pass
 
     def _ensure_autostart(self):
         """First run: register HKCU Run entry; no admin and no UAC."""
