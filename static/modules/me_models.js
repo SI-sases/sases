@@ -3,6 +3,15 @@ import { api } from './api.js';
 import { t } from './me_i18n.js';
 import { registerSubpageRoute } from './subpage.js';
 
+// Delegated once: page re-renders must not lose the add buttons.
+if (typeof document !== 'undefined' && !window.__sasesModelAddDelegated) {
+  window.__sasesModelAddDelegated = true;
+  document.addEventListener('click', (e) => {
+    if (e.target.closest && e.target.closest('#add-api-key')) openAddApiKeyForm();
+    if (e.target.closest && e.target.closest('#add-local-model')) openAddLocalModelForm();
+  });
+}
+
 // ==================== 模型管理 ====================
 export async function openModelManagement(returnAction = null) {
   let modelsHtml = '';
@@ -60,10 +69,6 @@ export async function openModelManagement(returnAction = null) {
   window.openSubpage(t('model_management'), contentHtml, { showMore: false, route: 'models', returnAction: returnAction || (() => window.activateMainView('me')) });
 
   setTimeout(() => {
-    const addApiKeyBtn = document.getElementById('add-api-key');
-    const addLocalModelBtn = document.getElementById('add-local-model');
-    if (addApiKeyBtn) addApiKeyBtn.onclick = openAddApiKeyForm;
-    if (addLocalModelBtn) addLocalModelBtn.onclick = openAddLocalModelForm;
 
     document.querySelectorAll('.edit-share-btn').forEach(btn => {
       btn.onclick = (e) => {

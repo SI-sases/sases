@@ -3,6 +3,7 @@
 import { resolveAvatarUrl } from './avatar.js';
 import { t } from './i18n.js';
 import { chatSessionStore } from './chat_session_store.js';
+import { showPromptSheet, showConfirmSheet } from './ui_sheet.js';
 const $ = (id) => document.getElementById(id);
 const token = () => localStorage.getItem('sases_token') || '';
 
@@ -333,7 +334,7 @@ function renderPanel() {
   });
   body.querySelectorAll('[data-act="fork"]').forEach((btn) => {
     btn.onclick = async () => {
-      const goal = (prompt('派生目标', '继续这个任务') || '').trim();
+      const goal = (await showPromptSheet('派生目标', '继续这个任务', '继续这个任务') || '').trim();
       if (!goal) return;
       btn.disabled = true;
       try {
@@ -391,7 +392,7 @@ function renderPanel() {
   });
   body.querySelectorAll('[data-act="cancel"]').forEach((btn) => {
     btn.onclick = async () => {
-      if (!confirm('取消这个子智能体？')) return;
+      if (!(await showConfirmSheet('取消子智能体', '取消这个子智能体？', '取消', '返回'))) return;
       try {
         await postJSON(`/agi/agents/${encodeURIComponent(btn.dataset.id)}/cancel`, {});
         await refreshChildWindow();

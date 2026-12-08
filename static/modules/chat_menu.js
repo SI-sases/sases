@@ -137,6 +137,7 @@ import { api } from './api.js';
 import { replyForMe, executeForMe } from './chat_actions.js';
 import { openIdentitySwitch } from './chat_identity.js';
 import { t } from './i18n.js';
+import { showPromptSheet, showConfirmSheet } from './ui_sheet.js';
 
 // ========== 长按菜单 ==========
 export function createContextMenu() {
@@ -353,13 +354,15 @@ export function openChatInfo(chatState) {
 
   setTimeout(() => {
     document.getElementById('switch-identity-entry').addEventListener('click', () => openIdentitySwitch(chatState, api));
-    document.getElementById('set-remark-entry').addEventListener('click', () => {
-      const remark = prompt(t('cm_remark_prompt'), chatName);
+    document.getElementById('set-remark-entry').addEventListener('click', async () => {
+      const remark = await showPromptSheet(t('cm_remark_prompt'), chatName, t('cm_remark_prompt'));
       if (remark) alert(t('cm_remark_set'));
     });
     document.getElementById('complain-entry').addEventListener('click', () => alert(t('cm_complain_todo')));
-    document.getElementById('delete-chat-entry').addEventListener('click', () => {
-      if (confirm(t('cm_confirm_delete_chat'))) alert(t('cm_chat_deleted'));
+    document.getElementById('delete-chat-entry').addEventListener('click', async () => {
+      if (await showConfirmSheet(t('cm_delete_chat'), t('cm_confirm_delete_chat'), t('cm_delete_chat'))) {
+        alert(t('cm_chat_deleted'));
+      }
     });
   }, 100);
 }
