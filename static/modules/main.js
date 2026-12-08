@@ -31,8 +31,13 @@ import { initSideDrawer } from './sidebar.js?v=13';
 import { showPlusMenu } from './plus_menu.js';
 import { t, setLang, getLang } from './i18n.js';
 import { initPersonality, openPersonalityPanel } from './personality.js?v=4';
+import { showToast } from './ui_sheet.js';
 
 window.initMe = initMe;
+if (typeof window !== 'undefined' && !window.__sasesAlertToast) {
+  window.__sasesAlertToast = true;
+  window.alert = (msg) => showToast(String(msg == null ? '' : msg), 3600);
+}
 window.openChatWindow = openChatWindow;
 window.closeChatWindow = closeChatWindow;
 
@@ -83,11 +88,15 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   initChat();
   initSideDrawer();
-  initPersonality();
   window.openPersonalityPanel = openPersonalityPanel;
-  initChildWindow();
-  initAgiNotifications();
   checkAuthState();
+  const _later = () => {
+    initPersonality();
+    initChildWindow();
+    initAgiNotifications();
+  };
+  if ('requestIdleCallback' in window) requestIdleCallback(_later, { timeout: 1500 });
+  else setTimeout(_later, 600);
 });
 
 function applyLanguage() {

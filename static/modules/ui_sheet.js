@@ -66,3 +66,23 @@ export function showConfirmSheet(title, message = '', okText = '确定', cancelT
     }
   );
 }
+
+export function showToast(text, ms = 2800) {
+  if (typeof document === 'undefined') return;
+  let host = document.getElementById('sases-toast-host');
+  if (!host) {
+    host = document.createElement('div');
+    host.id = 'sases-toast-host';
+    host.style.cssText = 'position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:13000;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;max-width:86vw;';
+    document.body.appendChild(host);
+  }
+  const el = document.createElement('div');
+  el.textContent = String(text == null ? '' : text);
+  el.style.cssText = 'background:rgba(30,30,30,.92);color:#fff;border-radius:10px;padding:10px 14px;font-size:14px;line-height:1.45;box-shadow:0 4px 18px rgba(0,0,0,.18);opacity:0;transition:opacity .18s ease;';
+  host.appendChild(el);
+  requestAnimationFrame(() => { el.style.opacity = '1'; });
+  setTimeout(() => {
+    el.style.opacity = '0';
+    setTimeout(() => el.remove(), 220);
+  }, Math.max(1200, Number(ms) || 2800));
+}

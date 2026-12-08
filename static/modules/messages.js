@@ -26,6 +26,7 @@ export async function initMessages() {
   if (!container) return;
   if (initialized) return;
   initialized = true;
+  if (!container.children.length) container.innerHTML = `<div class="empty">${t('loading') || '加载中…'}</div>`;
   await loadConversations(container);
 
   // 渲染新手引导卡片
