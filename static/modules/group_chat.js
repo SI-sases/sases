@@ -233,6 +233,7 @@ export function closeGroupChat() {
 
   document.getElementById('view-chat-window').style.display = 'none';
   document.querySelector('.bottom-nav').style.display = 'flex';
+  setTimeout(() => { if (window.reloadMessages) window.reloadMessages().catch(() => {}); }, 0);
   document.querySelector('.top-bar').style.display = 'flex';
 
   const settingsBtn = document.getElementById('group-settings-btn');

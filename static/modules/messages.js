@@ -325,3 +325,9 @@ async function quitGroup(groupId) {
     alert(t('operation_failed') + ': ' + e.message);
   }
 }
+
+export async function refreshMessages() {
+  initialized = false;
+  await initMessages();
+}
+window.reloadMessages = refreshMessages;
