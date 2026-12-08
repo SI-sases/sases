@@ -194,6 +194,15 @@ def apply_update(root: str, manifest: dict, manifest_url: str) -> dict:
                 new = os.path.join(staging, name)
                 if os.path.exists(new):
                     os.replace(new, src)
+            # Keep /version metadata in sync with the installed code.
+            for meta in ("BUILD_INFO.json",):
+                src_meta = os.path.join(staging, meta)
+                dst_meta = os.path.join(root, meta)
+                if os.path.exists(src_meta):
+                    if os.path.exists(dst_meta):
+                        shutil.copy2(dst_meta, os.path.join(backup_root, meta))
+                    shutil.copy2(src_meta, dst_meta)
+                    moved.append(meta)
         with open(os.path.join(root, "client_version.json"), "w", encoding="utf-8") as handle:
             json.dump({
                 "version": manifest.get("version"),
