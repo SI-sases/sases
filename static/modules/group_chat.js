@@ -192,7 +192,9 @@ export async function openGroupChat(groupId, groupName) {
             _hideGroupThinking();
             // 自己发的消息已乐观渲染，跳过
             if (d.sender_id && String(d.sender_id) === String(currentUserId) && !d.sender_agent_id) {
-              return;
+              const rows = Array.from(document.querySelectorAll('#chat-messages .message-row.user'));
+              const last = rows[rows.length - 1];
+              if (last && String(last.dataset.content || '') === String(d.content || '')) return;
             }
             // 流式已渲染过同一条消息：用最终内容覆盖，避免重复追加
             if (d.msg_id && _groupStreamEls.has(String(d.msg_id))) {
