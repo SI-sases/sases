@@ -1102,10 +1102,12 @@ class MainWindow(QMainWindow):
                 self._ready_timer.stop()
             return
         try:
+            # Wait for the real health endpoint, not just /version: opening the
+            # browser during bootstrap makes the first page load feel frozen.
             with urllib.request.urlopen(
-                    f"http://127.0.0.1:{self._chosen_port}/version", timeout=1) as resp:
+                    f"http://127.0.0.1:{self._chosen_port}/health", timeout=1.5) as resp:
                 if resp.status == 200:
-                    self._open_browser()
+                    QTimer.singleShot(800, self._open_browser)
         except Exception:
             return
 
