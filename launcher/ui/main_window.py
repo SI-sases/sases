@@ -849,9 +849,12 @@ class MainWindow(QMainWindow):
                 self._set_running_ui(True)
                 self._load_version_info()
         except Exception:
-            # No running service: start it automatically so the user does not
-            # have to find and click a button inside the launcher.
+            # No running service: start automatically; the UI button is only a
+            # fallback for a later manual restart.
             try:
+                self.status_label.setText("正在启动...")
+                self.status_label.setStyleSheet("color: #f5a623; font-weight: bold; font-size: 14px;")
+                self.btn_quick_start.setVisible(False)
                 self._log("[启动器] 未检测到服务，自动启动")
                 QTimer.singleShot(300, self.start)
             except Exception:
