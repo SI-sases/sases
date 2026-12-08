@@ -1,5 +1,6 @@
 // static/modules/chat_plus_panel.js
 import { t } from './i18n.js';
+import { recordVoiceMessage } from './voice_message.js';
 
 export function toggleChatPlusPanel() {
   const panel = document.getElementById('chat-plus-panel');

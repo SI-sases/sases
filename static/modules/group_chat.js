@@ -571,6 +571,23 @@ function appendGroupMessage(senderName, content, isSelf = false, skipScroll = fa
     });
     _rendered = true;
 
+  } else if (typeof content === 'string' && content.startsWith('[VOICE]:')) {
+    const _parts = content.substring(8).split('|');
+    const _url = _parts[0] || '';
+    const _dur = _parts[1] || '';
+    const audio = document.createElement('audio');
+    audio.controls = true;
+    audio.preload = 'metadata';
+    audio.src = _url;
+    audio.style.cssText = 'max-width:240px;height:40px;display:block;';
+    const tip = document.createElement('div');
+    tip.textContent = '语音' + (_dur ? ' ' + _dur + '"' : '');
+    tip.style.cssText = 'font-size:12px;color:#666;margin-bottom:4px;';
+    bubble.innerHTML = '';
+    bubble.style.padding = '8px 10px';
+    bubble.appendChild(tip);
+    bubble.appendChild(audio);
+    _rendered = true;
   } else if (typeof content === 'string' && content.startsWith('[FILE]:')) {
     import('./chat_ui.js').then(m => {
       if (typeof m.renderFileBubble === 'function') {
