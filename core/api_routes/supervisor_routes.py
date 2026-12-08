@@ -74,6 +74,7 @@ def list_run_artifacts(run_id: int, user_id: int = Depends(get_current_user)):
 @router.get("/approvals")
 def list_pending_approvals(user_id: int = Depends(get_current_user)):
     import json
+    approval_service.resolve_invalid_pending()
     from ..services import tool_policy
     with db_cursor() as cur:
         cur.execute(

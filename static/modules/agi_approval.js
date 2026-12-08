@@ -62,6 +62,7 @@ async function loadCoreApprovals(msgs) {
     });
     if (!items.length) window.__sasesApprovalPrompt = null;
     items.forEach((item) => {
+      if (!item.target || !item.reason || item.risk === 'unknown') return;
       const key = 'core-' + item.run_id + '-' + item.step_id;
       addCard(msgs, key,
         '需要确认',

@@ -177,3 +177,25 @@ def decide(run_id, step_id, decision, scope="once", reason=""):
             cur.execute("UPDATE supervisor_runs SET status='cancelled', finished_at=? WHERE id=? AND status='awaiting_approval'", (now, run_id))
             cur.execute("UPDATE swarm_pending_tasks SET cancelled=1, status='cancelled' WHERE supervisor_run_id=?", (run_id,))
     return True
+
+def resolve_invalid_pending(min_age_seconds: int = 10) -> int:
+    """Deny old approvals that have no pending tool/target.
+
+    A pending approval without agent_pending_tools has no actionable target;
+    showing it creates a meaningless security card. It is safe to cancel.
+    """
+    from datetime import datetime, timedelta
+    cutoff = (datetime.utcnow() - timedelta(seconds=max(1, int(min_age_seconds)))).replace(microsecond=0).isoformat()
+    affected = 0
+    with db_cursor() as cur:
+        cur.execute(
+            "SELECT a.run_id,a.step_id FROM approvals a "
+            "LEFT JOIN agent_pending_tools p ON p.run_id=a.run_id AND p.step_id=a.step_id AND p.status='pending' "
+            "WHERE a.decision='pending' AND p.id IS NULL AND a.created_at<=?",
+            (cutoff,),
+        )
+        rows = [dict(r) for r in cur.fetchall()]
+    for row in rows:
+        decide(row["run_id"], row["step_id"], "deny", "once", "目标信息不足，已自动取消")
+        affected += 1
+    return affected
