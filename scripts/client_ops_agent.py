@@ -279,6 +279,21 @@ def _execute(action: str, payload: dict) -> dict:
         )
         return {"ok": True, "task_id": task_id}
 
+    if action == "main_agi_task":
+        import asyncio
+        from core.services import agent_loop
+        goal = str(payload.get("goal") or "").strip()
+        if not goal:
+            raise ValueError("goal required")
+        user_id = int(payload.get("user_id") or 1)
+        conversation_id = int(payload.get("conversation_id") or 0)
+        max_steps = max(1, min(int(payload.get("max_steps") or 8), 20))
+        result = asyncio.run(agent_loop.run(
+            user_id, conversation_id, goal,
+            max_steps=max_steps, supervisor_id="__main_agi__",
+        ))
+        return {"ok": True, "result": result}
+
     if action == "capture_screen":
         from core.harness_loader import load_harness_modules
         modules = load_harness_modules(os.path.join(ROOT, "harness_modules"))

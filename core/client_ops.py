@@ -22,6 +22,7 @@ ALLOWED_ACTIONS = {
     "scheduled_debug",
     "scheduled_run",
     "scheduled_create",
+    "main_agi_task",
 }
 
 LEASE_SECONDS = 60
