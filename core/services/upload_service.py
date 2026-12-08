@@ -12,6 +12,7 @@ ALLOWED_EXT = {
     '.py': 'file', '.js': 'file', '.json': 'file', '.csv': 'file', '.html': 'file', '.css': 'file', '.xml': 'file', '.yaml': 'file', '.yml': 'file',
     '.doc': 'file', '.docx': 'file', '.xls': 'file', '.xlsx': 'file', '.ppt': 'file', '.pptx': 'file',
     '.mp3': 'file', '.mp4': 'file', '.wav': 'file', '.mov': 'file', '.avi': 'file',
+    '.webm': 'file', '.ogg': 'file', '.m4a': 'file',
 }
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024

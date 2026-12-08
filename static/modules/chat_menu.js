@@ -138,6 +138,7 @@ import { replyForMe, executeForMe } from './chat_actions.js';
 import { openIdentitySwitch } from './chat_identity.js';
 import { t } from './i18n.js';
 import { showPromptSheet, showConfirmSheet } from './ui_sheet.js';
+import { recordVoiceMessage } from './voice_message.js';
 
 // ========== 长按菜单 ==========
 export function createContextMenu() {
@@ -384,6 +385,7 @@ export function openChatPlusPanel() {
   const content = document.getElementById('chat-plus-content');
   if (content) {
     const items = [
+      { icon: '🎤', label: '语音', action: () => recordVoiceMessage() },
       { icon: '📷', label: t('cm_album'), action: () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true; inp.onchange = () => { if (!inp.files || !inp.files.length) return; window.chatState = window.chatState || {}; window.chatState.pendingAttachments = window.chatState.pendingAttachments || []; Array.from(inp.files).forEach(f => { window.chatState.pendingAttachments.push({ type: 'image', file: f, name: f.name, size: f.size }); }); import('./chat_ui.js').then(m => m.renderAttachmentPreview(window.chatState.pendingAttachments)); }; inp.click(); } },
       { icon: '💰', label: t('cm_transfer'), action: () => openTransferDialog() },
       ...(window.currentGroupId ? [] : [{ icon: '🧧', label: t('cm_red_packet'), action: () => openRedPacketDialog() },]),
