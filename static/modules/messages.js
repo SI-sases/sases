@@ -51,28 +51,7 @@ async function loadConversations(container) {
     const groups = groupData.groups || [];
 
     if (conversations.length === 0 && groups.length === 0) {
-      container.innerHTML = `<div class="empty">${t('no_conversations')}<br><button id="empty-start-chat" style="margin-top:10px;padding:8px 18px;border:0;border-radius:8px;background:#007aff;color:#fff;font-size:14px;cursor:pointer;">开始聊天</button></div>`;
-      const start = document.getElementById('empty-start-chat');
-      if (start) start.onclick = async () => {
-        try {
-          const token = localStorage.getItem('sases_token') || '';
-          const r = await fetch('/messages/conversations', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-            body: JSON.stringify({ agent_id: '__main_agi__', title: '对话' })
-          });
-          if (!r.ok) throw new Error('HTTP ' + r.status);
-          const d = await r.json();
-          if (d.conversation_id && typeof openChatWindow === 'function') {
-            openChatWindow(d.conversation_id, d.title || '对话', null, 'my');
-            if (window.loadConversations) window.loadConversations();
-            return;
-          }
-          throw new Error('no conversation_id');
-        } catch (e) {
-          if (typeof window.openMainAgiChat === 'function') window.openMainAgiChat();
-        }
-      };
+      container.innerHTML = `<div class="empty">${t('no_conversations')}</div>`;
       return;
     }
 
