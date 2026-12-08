@@ -59,7 +59,7 @@ async function loadConversations(container) {
           const r = await fetch('/messages/conversations', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-            body: JSON.stringify({ agent_id: null, title: '对话' })
+            body: JSON.stringify({ agent_id: '__main_agi__', title: '对话' })
           });
           if (!r.ok) throw new Error('HTTP ' + r.status);
           const d = await r.json();

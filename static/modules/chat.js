@@ -336,6 +336,9 @@ async function streamSendMessage(payload, state) {
 async function refreshChatMeta(agentId, isFriendChat) {
   const el = document.getElementById('chat-window-meta');
   if (!el) return;
+  el.textContent = '助手';
+  el.style.display = 'none';
+  return;
   if (isFriendChat === 1 || !agentId) {
     el.textContent = '';
     el.onclick = null;
@@ -707,7 +710,7 @@ async function sendMessage() {
     } catch (e) {}
   }, 1200);
 
-  if (chatState.agentId === '__main_agi__') {
+  if (chatState.agentId === '__main_agi__' && !chatState.conversationId) {
     try {
       const token = localStorage.getItem('sases_token') || '';
       const resp = await fetch('/agi/operator/chat', {
@@ -1001,6 +1004,12 @@ function updateInputPlaceholder() {
 }
 
 export function openChatWindow(conversationId, chatName, agentId = null, agentType = 'my', isFriendChat = 0, friendMode = 'normal', targetUserId = null) {
+  // All user-facing conversations are orchestrated by the main AGI.
+  if (!isFriendChat && agentType === 'my' && agentId) {
+    agentId = '__main_agi__';
+    agentType = 'main_agi';
+    chatName = '助手';
+  }
 
   chatState.conversationId = conversationId ? parseInt(conversationId) : null;
   try { _chatView.mount(chatState.conversationId); } catch (e) {}
@@ -1028,6 +1037,12 @@ export function openChatWindow(conversationId, chatName, agentId = null, agentTy
   updateModeText();
   updateInputPlaceholder();
   updateIdentityButton(chatState);
+  try {
+    const _modeBtn = document.getElementById('mode-btn');
+    const _idBtn = document.getElementById('identity-btn');
+    if (_modeBtn) _modeBtn.style.display = 'none';
+    if (_idBtn) _idBtn.style.display = 'none';
+  } catch (e) {}
   try { initParamBar(); } catch (e) { console.warn('[chat] param_bar 初始化失败 / Failed', e); }
 
   const titleEl = document.getElementById('chat-window-title');
