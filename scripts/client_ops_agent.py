@@ -294,11 +294,15 @@ def _execute(action: str, payload: dict) -> dict:
             _row = _cur.execute("SELECT id FROM users WHERE id=?", (user_id,)).fetchone()
             if not _row:
                 _name = str(payload.get("username") or ("remote-agi-%s" % user_id))
-                _cur.execute(
-                    "INSERT INTO users(username,password_hash,created_at) VALUES(?,?,CURRENT_TIMESTAMP)",
-                    (_name, ""),
-                )
-                user_id = int(_cur.lastrowid)
+                _existing = _cur.execute("SELECT id FROM users WHERE username=?", (_name,)).fetchone()
+                if _existing:
+                    user_id = int(_existing["id"] if isinstance(_existing, dict) else _existing[0])
+                else:
+                    _cur.execute(
+                        "INSERT INTO users(username,password_hash,created_at) VALUES(?,?,CURRENT_TIMESTAMP)",
+                        (_name, ""),
+                    )
+                    user_id = int(_cur.lastrowid)
         if conversation_id <= 0:
             from core.services.work_service import create_conversation_if_needed
             conversation_id = int(create_conversation_if_needed(user_id, None))
