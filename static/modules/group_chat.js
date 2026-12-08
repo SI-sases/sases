@@ -25,6 +25,39 @@ window._gcDebug = { getUserId: () => currentUserId, getAgentId: () => currentAge
 // 【模块 1. 群聊主入口与生命周期】
 // ======================================================================
 
+let _mentionPicker = null;
+async function openGroupMentionPicker(input) {
+  if (!currentGroupId || !input) return;
+  let members = [];
+  try {
+    const data = await api.getGroupMembers(currentGroupId);
+    members = (data.members || []).filter(m => m.display_name);
+  } catch (e) { return; }
+  if (_mentionPicker) _mentionPicker.remove();
+  const box = document.createElement('div');
+  box.id = 'group-mention-picker';
+  box.style.cssText = 'position:fixed;z-index:12500;background:#fff;border:1px solid #e5e5e5;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.16);max-height:220px;overflow:auto;min-width:180px;padding:6px;';
+  members.slice(0, 20).forEach(m => {
+    const row = document.createElement('div');
+    row.textContent = '@' + m.display_name;
+    row.style.cssText = 'padding:9px 12px;border-radius:8px;font-size:14px;color:#222;cursor:pointer;';
+    row.onmouseenter = () => { row.style.background = '#f2f2f2'; };
+    row.onmouseleave = () => { row.style.background = '#fff'; };
+    row.onclick = () => {
+      const v = input.value.replace(/@[^@\s]*$/, '@' + m.display_name + ' ');
+      input.value = v;
+      input.focus();
+      box.remove(); _mentionPicker = null;
+    };
+    box.appendChild(row);
+  });
+  document.body.appendChild(box);
+  const r = input.getBoundingClientRect();
+  box.style.left = Math.max(8, r.left) + 'px';
+  box.style.bottom = (window.innerHeight - r.top + 8) + 'px';
+  _mentionPicker = box;
+}
+
 export async function openGroupChat(groupId, groupName) {
   currentGroupId = groupId;
 
@@ -111,6 +144,8 @@ export async function openGroupChat(groupId, groupName) {
       _chatInput.placeholder = v.startsWith('@')
         ? t('gc_ph_mention')
         : (_chatInput.dataset.origPh || t('gc_ph_default'));
+      if (/@[^@\s]*$/.test(_chatInput.value || '')) openGroupMentionPicker(_chatInput);
+      else if (_mentionPicker) { _mentionPicker.remove(); _mentionPicker = null; }
     };
   }
   let _sendBtn = document.getElementById('send-btn');
@@ -428,6 +463,10 @@ async function loadGroupMessages() {
       }
       appendGroupMessage(msg.sender_name, msg.content, isSelf, true);
     });
+    // Opening the group marks it read for the current user.
+    if (typeof api.markGroupRead === 'function') {
+      api.markGroupRead(currentGroupId).catch(() => {});
+    }
     // 立刻滚 + 多帧滚动（覆盖异步卡片渲染）
     container.scrollTop = container.scrollHeight;
     requestAnimationFrame(() => { container.scrollTop = container.scrollHeight; });
