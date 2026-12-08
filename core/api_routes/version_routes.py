@@ -23,16 +23,30 @@ def get_capacity():
 
 
 def _build_info():
-    """Read build metadata written at packaging time."""
+    """Read build metadata, falling back to client_version.json.
+
+    Legacy updates replaced code roots but not always BUILD_INFO.json, which
+    made /version report the old commit even though the new code was running.
+    """
     import json
+    from pathlib import Path
     path = os.environ.get("SASES_BUILD_INFO", "/app/BUILD_INFO.json")
     try:
-        from pathlib import Path
         p = Path(path)
         if not p.exists():
             p = Path("BUILD_INFO.json")
         data = json.loads(p.read_text(encoding="utf-8-sig"))
-        return str(data.get("commit") or ""), str(data.get("branch") or "")
+        commit = str(data.get("commit") or "")
+        if commit:
+            return commit, str(data.get("branch") or "")
+    except Exception:
+        pass
+    try:
+        cv = json.loads(Path("client_version.json").read_text(encoding="utf-8-sig"))
+        version = str(cv.get("version") or "")
+        build = str(cv.get("build") or "")
+        # client_version has a human version/build, not a git commit.
+        return build or version, str(cv.get("channel") or "client")
     except Exception:
         return "", ""
 
