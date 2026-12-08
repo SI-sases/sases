@@ -42,12 +42,15 @@ def run(params):
 
     if not params.get("user_id") and not config.DEEPSEEK_API_KEY:
         raise ValueError("未配置视觉 API Key：请设置 DEEPSEEK_API_KEY 或传入 user_id")
-    answer = call_chat(
-        prompt,
-        image_base64=_image_base64(image_path),
-        user_id=params.get("user_id"),
-        model=params.get("model") or config.VISION_MODEL_NAME,
-        temperature=float(params.get("temperature") or 0.1),
-        timeout=float(params.get("timeout") or 30),
-    )
-    return {"answer": answer, "image_path": image_path}
+    try:
+        answer = call_chat(
+            prompt,
+            image_base64=_image_base64(image_path),
+            user_id=params.get("user_id"),
+            model=params.get("model") or config.VISION_MODEL_NAME,
+            temperature=float(params.get("temperature") or 0.1),
+            timeout=max(5.0, min(float(params.get("timeout") or 25), 60.0)),
+        )
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)[:300], "image_path": image_path}
+    return {"ok": True, "answer": answer, "image_path": image_path}
