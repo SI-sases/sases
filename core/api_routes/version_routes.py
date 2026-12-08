@@ -37,6 +37,16 @@ def _build_info():
             p = Path("BUILD_INFO.json")
         data = json.loads(p.read_text(encoding="utf-8-sig"))
         commit = str(data.get("commit") or "")
+        built_at = str(data.get("built_at") or "")
+        try:
+            cv = json.loads(Path("client_version.json").read_text(encoding="utf-8-sig"))
+            updated_at = str(cv.get("updated_at") or "")
+            build = str(cv.get("build") or cv.get("version") or "")
+            # Legacy updates may leave an older BUILD_INFO behind.
+            if build and updated_at and (not commit or updated_at > built_at):
+                return build, str(cv.get("channel") or "client")
+        except Exception:
+            pass
         if commit:
             return commit, str(data.get("branch") or "")
     except Exception:
@@ -45,7 +55,6 @@ def _build_info():
         cv = json.loads(Path("client_version.json").read_text(encoding="utf-8-sig"))
         version = str(cv.get("version") or "")
         build = str(cv.get("build") or "")
-        # client_version has a human version/build, not a git commit.
         return build or version, str(cv.get("channel") or "client")
     except Exception:
         return "", ""
