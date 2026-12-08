@@ -9,6 +9,8 @@ import time
 
 import httpx
 
+_HTTP = httpx.Client(trust_env=False, timeout=15)
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
@@ -63,7 +65,7 @@ def main():
         from scripts.client_ops_agent import _execute
         while True:
             try:
-                resp = httpx.get(BASE_URL + "/link/inbox", headers=headers, params={"receiver": SELF_NODE or None}, timeout=15)
+                resp = _HTTP.get(BASE_URL + "/link/inbox", headers=headers, params={"receiver": SELF_NODE or None}, timeout=15)
                 if resp.status_code != 200:
                     print(f"[link] inbox {resp.status_code}", flush=True)
                     time.sleep(5)
@@ -75,7 +77,7 @@ def main():
                         payload = json.loads(msg.get("payload") or "{}")
                     except Exception:
                         payload = {}
-                    httpx.post(BASE_URL + "/link/ack", headers=headers,
+                    _HTTP.post(BASE_URL + "/link/ack", headers=headers,
                                json={"msg_id": msg_id, "status": "running"}, timeout=15)
                     try:
                         result = _execute(action, payload)
@@ -83,7 +85,7 @@ def main():
                     except Exception as exc:
                         result = {"error": str(exc)}
                         status = "failed"
-                    httpx.post(BASE_URL + "/link/ack", headers=headers,
+                    _HTTP.post(BASE_URL + "/link/ack", headers=headers,
                                json={"msg_id": msg_id, "status": status, "result": result}, timeout=15)
                     print(f"[link] {msg_id} {action} -> {status}", flush=True)
             except Exception as exc:
