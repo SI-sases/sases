@@ -1691,3 +1691,6 @@ window.openGroupSearch = openGroupSearch;
 window.toggleGroupMute = toggleGroupMute;
 window.toggleGroupPin = toggleGroupPin;
 window.openGroupSettings = openGroupSettings;
+
+window.openGroupChat = openGroupChat;
+window.closeGroupChat = closeGroupChat;
