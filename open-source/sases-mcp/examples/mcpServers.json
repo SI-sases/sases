@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "sases": {
+      "command": "python",
+      "args": ["/path/to/sases-mcp/mcp_server.py"],
+      "env": {
+        "SASES_HQ_URL": "http://127.0.0.1:8001",
+        "SASES_HQ_TOKEN": "replace-with-a-user-token"
+      }
+    }
+  }
+}
