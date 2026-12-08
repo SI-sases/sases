@@ -230,7 +230,8 @@ class MainWindow(QMainWindow):
         cfg_title = QLabel("模型服务配置")
         cfg_title.setStyleSheet("color: #fff; font-size: 18px; font-weight: bold;")
         self.cfg_key_input = QLineEdit()
-        self.cfg_key_input.setPlaceholderText("API Key (本地模型可留空)")
+        self.cfg_key_input.setEchoMode(QLineEdit.EchoMode.Password)
+        self.cfg_key_input.setPlaceholderText("API Key（已保存；留空保持不变）")
         self.cfg_key_input.setStyleSheet("background-color: #2b2b2b; color: white; padding: 10px; border-radius: 4px;")
         self.cfg_url_input = QLineEdit()
         self.cfg_url_input.setPlaceholderText("接口地址 (如 https://api.deepseek.com/v1)")
@@ -493,10 +494,24 @@ class MainWindow(QMainWindow):
         url = self.cfg_url_input.text().strip()
         model = self.cfg_model_input.text().strip()
         env_p = os.path.join(self.work_dir, ".env")
+        _env = {}
+        try:
+            if os.path.exists(env_p):
+                for _line in open(env_p, "r", encoding="utf-8", errors="ignore"):
+                    if "=" in _line and not _line.lstrip().startswith("#"):
+                        _k, _v = _line.split("=", 1)
+                        _env[_k.strip()] = _v.rstrip("\n")
+        except Exception:
+            _env = {}
+        if key:
+            _env["DEEPSEEK_API_KEY"] = key
+        if url:
+            _env["DEEPSEEK_BASE_URL"] = url
+        if model:
+            _env["MODEL_NAME"] = model
         with open(env_p, "w", encoding="utf-8") as f:
-            if key: f.write(f"DEEPSEEK_API_KEY={key}\n")
-            if url: f.write(f"DEEPSEEK_BASE_URL={url}\n")
-            if model: f.write(f"MODEL_NAME={model}\n")
+            for _k, _v in _env.items():
+                f.write(f"{_k}={_v}\n")
         try:
             cc_p = os.path.join(self.work_dir, "client_config.json")
             _cc = {}
