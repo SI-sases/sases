@@ -12,7 +12,7 @@ def run(params):
         if window:
             focus(window)
         key_map = {"win": 0x5B, "ctrl": 0x11, "alt": 0x12, "shift": 0x10,
-                   "r": 0x52, "e": 0x45, "escape": 0x1B, "enter": 0x0D,
+                   "r": 0x52, "e": 0x45, "f4": 0x73, "escape": 0x1B, "enter": 0x0D,
                    "tab": 0x09, "space": 0x20}
         vks = [key_map.get(part) for part in hotkey.replace(" ", "").split("+") if part]
         if not vks or any(v is None for v in vks):
