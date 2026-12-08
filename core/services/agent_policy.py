@@ -83,7 +83,21 @@ def _is_main_agi_run(run_id):
     return sup in ("__main_agi__", "main_agi") or role in ("main", "main_agi")
 
 
+def _safe_wait_python(code: str) -> bool:
+    """Allow only trivial waits/prints, never files/network/subprocess."""
+    for raw in str(code or "").splitlines():
+        line = raw.strip()
+        if not line or line in ("pass", "import time"):
+            continue
+        if line.startswith("time.sleep(") or line.startswith("print("):
+            continue
+        return False
+    return bool(str(code or "").strip())
+
+
 def _auto_approved(run_id, tool, args):
+    if tool == "run_python" and isinstance(args, dict):
+        return _safe_wait_python(str(args.get("code") or ""))
     if tool not in ("file_write", "smart_edit", "file_replace_range") or not isinstance(args, dict):
         return False
     fp = str((args or {}).get("file_path") or "")

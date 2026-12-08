@@ -36,7 +36,9 @@ def _focus_window(title):
                 return True
             buf = ctypes.create_unicode_buffer(length + 1)
             user32.GetWindowTextW(hwnd, buf, length + 1)
-            if title.lower() in buf.value.lower() and user32.IsWindowVisible(hwnd):
+            if title.lower() in buf.value.lower():
+                # Do not require IsWindowVisible: some remote-desktop windows are
+                # cloaked/minimized even though UIA can still see them.
                 found.append(hwnd)
                 return False
         except Exception:
