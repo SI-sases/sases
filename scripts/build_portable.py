@@ -137,10 +137,19 @@ def _verify(zip_path: str) -> None:
         if any(part in low for part in forbidden):
             raise SystemExit(f"forbidden file in package: {name}")
     required = ("python-embed/python.exe", "core/bootstrap.py", "launcher/launcher.py", "app_full.py", "agi/main_agi.py",
-                "docs/client-ux/README.md", "docs/client-ux/04-发布与热更新.md")
+                "docs/client-ux/README.md", "docs/client-ux/04-发布与热更新.md",
+                "core/services/node_identity_service.py", "scripts/run_forever.py",
+                "scripts/link_agent.py", "scripts/install_sases_node.ps1",
+                "static/modules/chat_ask.js", "static/modules/voice_message.js",
+                "core/api_routes/mcp_routes.py", "core/api_routes/device_command_routes.py",
+                "client_config.example.json")
     missing = [item for item in required if item not in names]
     if missing:
         raise SystemExit(f"missing required files: {missing}")
+    forbidden_exact = ("client_config.json", "data/node_identity.json")
+    bad = [item for item in names if os.path.basename(item) in forbidden_exact]
+    if bad:
+        raise SystemExit(f"per-install file in package: {bad}")
     print(f"[portable] verified {len(names)} files")
 
 

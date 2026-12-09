@@ -1,8 +1,9 @@
 {
-  "node_id": "node-GZ",
-  "role": "remote",
-  "base_url": "http://47.96.87.147:8001",
-  "update_manifest_url": "http://47.96.87.147:8001/static/downloads/client_version.json",
+  "node_id": "",
+  "role": "local",
+  "base_url": "",
+  "update_manifest_url": "https://vessel-goal-diamonds-blowing.trycloudflare.com/static/downloads/client_version.json",
   "channel": "test",
-  "auto_update": true
+  "auto_update": true,
+  "remote_enabled": false
 }
