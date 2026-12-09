@@ -6,7 +6,7 @@ from typing import Optional
 from jose import jwt, JWTError
 
 from ..auth_service import SECRET_KEY
-from ..services import device_command_service
+from ..services import device_command_service, node_identity_service
 
 router = APIRouter(prefix="/devices", tags=["devices"])
 security = HTTPBearer()
@@ -43,6 +43,13 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
         return int(payload.get("sub"))
     except (JWTError, ValueError):
         raise HTTPException(status_code=401, detail="Invalid token")
+
+
+@router.get("/identity")
+def identity(user_id: int = Depends(get_current_user)):
+    from pathlib import Path as _Path
+    root = _Path(__file__).resolve().parents[2]
+    return node_identity_service.ensure_identity(root)
 
 
 @router.post("/register")

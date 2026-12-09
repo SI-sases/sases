@@ -49,7 +49,9 @@ window.openMyDevices = async function() {
   const token = localStorage.getItem('sases_token') || sessionStorage.getItem('sases_token');
   if (!token) return;
   try {
-    await fetch('/devices/register', {method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+token}, body:JSON.stringify({device_id:'desktop',name:'电脑',device_type:'desktop'})});
+    let _ident = {node_id:'desktop',display_name:'我的电脑'};
+    try { const _ir = await fetch('/devices/identity', {headers:{Authorization:'Bearer '+token}}); if(_ir.ok) _ident = await _ir.json(); } catch(e) {}
+    await fetch('/devices/register', {method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+token}, body:JSON.stringify({device_id:_ident.node_id||'desktop',name:_ident.display_name||'我的电脑',device_type:'desktop'})});
     const r = await fetch('/devices', {headers:{Authorization:'Bearer '+token}});
     const d = await r.json(); const items = d.devices || [];
     const html = '<div class="me-menu">' + (items.length ? items.map(x => '<div class="me-menu-item"><span class="menu-icon">'+(x.device_type==='mobile'?'📱':'💻')+'</span><span class="menu-label">'+String(x.name||x.device_id)+'<div style="font-size:12px;color:#999">'+String(x.device_type||'')+' · '+(x.online?'在线':'离线')+'</div></span></div>').join('') : '<div style="text-align:center;color:#999;padding:20px">暂无设备</div>') + '</div>';
