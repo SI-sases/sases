@@ -49,12 +49,23 @@ def compute_ledger_hash():
             shared = None
         if shared:
             marks = ",".join("?" for _ in shared)
-            cur.execute("SELECT global_group_id,name,owner_id FROM groups WHERE global_group_id IN (%s) ORDER BY 1" % marks, shared)
-            snapshot["groups"] = [tuple(r) for r in cur.fetchall()]
-            cur.execute("SELECT COALESCE(m.global_msg_id,'local:'||m.id),g.global_group_id,m.sender_id,m.content "
-                        "FROM group_messages m JOIN groups g ON g.id=m.group_id "
-                        "WHERE g.global_group_id IN (%s) ORDER BY 1" % marks, shared)
-            snapshot["group_messages"] = [tuple(r) for r in cur.fetchall()]
+            if any("|" in str(x) for x in shared):
+                # Nodes without global_group_id use the stable (name, owner)
+                # identity of replicated groups. Only explicitly listed groups
+                # are compared, so local test groups cannot poison the anchor.
+                cur.execute("SELECT DISTINCT name,owner_id FROM groups WHERE (name||'|'||owner_id) IN (%s) ORDER BY name,owner_id" % marks, shared)
+                snapshot["groups"] = [tuple(r) for r in cur.fetchall()]
+                cur.execute("SELECT g.name,g.owner_id,m.sender_id,m.content "
+                            "FROM group_messages m JOIN groups g ON g.id=m.group_id "
+                            "WHERE (g.name||'|'||g.owner_id) IN (%s) ORDER BY g.name,g.owner_id,m.sender_id,m.content" % marks, shared)
+                snapshot["group_messages"] = [tuple(r) for r in cur.fetchall()]
+            else:
+                cur.execute("SELECT global_group_id,name,owner_id FROM groups WHERE global_group_id IN (%s) ORDER BY 1" % marks, shared)
+                snapshot["groups"] = [tuple(r) for r in cur.fetchall()]
+                cur.execute("SELECT COALESCE(m.global_msg_id,'local:'||m.id),g.global_group_id,m.sender_id,m.content "
+                            "FROM group_messages m JOIN groups g ON g.id=m.group_id "
+                            "WHERE g.global_group_id IN (%s) ORDER BY 1" % marks, shared)
+                snapshot["group_messages"] = [tuple(r) for r in cur.fetchall()]
             total = len(snapshot["groups"]) + len(snapshot["group_messages"])
         else:
             for table, cols in ANCHOR_TABLES:
