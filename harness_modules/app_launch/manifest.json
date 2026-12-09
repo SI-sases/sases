@@ -1,1 +1,22 @@
-﻿{"id":"app_launch","name":"启动程序","description":"启动本地可执行文件或脚本。参数：path, args(可选)。","version":"1.0.0","capabilities":["process","launch"],"permissions":["process_spawn"],"entrypoint":"main.py","params":{"path":{"type":"string"},"args":{"type":"array"}}}
+{
+  "id": "app_launch",
+  "name": "启动程序",
+  "description": "启动本地可执行文件或脚本。参数：path, args(可选)。",
+  "version": "1.0.0",
+  "capabilities": [
+    "process",
+    "launch"
+  ],
+  "permissions": [
+    "process_spawn"
+  ],
+  "entrypoint": "main.py",
+  "params": {
+    "path": {
+      "type": "string"
+    },
+    "args": {
+      "type": "array"
+    }
+  }
+}
