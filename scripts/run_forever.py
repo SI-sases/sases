@@ -26,13 +26,21 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 os.chdir(ROOT)
 
+# Load .env before client_config so an explicit SASES_NODE_ID cannot be
+# silently replaced by a stale client_config.json default.
+try:
+    from dotenv import load_dotenv
+    load_dotenv(os.path.join(ROOT, ".env"), override=False)
+except Exception:
+    pass
+
 # Per-install identity/config. Keeps app and client_ops_agent on the same node.
 try:
     _cfg = json.loads(open(os.path.join(ROOT, "client_config.json"), encoding="utf-8-sig").read())
 except Exception:
     _cfg = {}
-if _cfg.get("node_id"):
-    os.environ.setdefault("SASES_NODE_ID", str(_cfg["node_id"]))
+if _cfg.get("node_id") and not os.environ.get("SASES_NODE_ID"):
+    os.environ["SASES_NODE_ID"] = str(_cfg["node_id"])
 if _cfg.get("role"):
     os.environ.setdefault("SASES_DESKTOP_ROLE", str(_cfg["role"]))
 if _cfg.get("base_url"):
