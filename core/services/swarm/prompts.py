@@ -595,6 +595,17 @@ _BASE_HEAD = (
     "子代理失败要如实报告，不要伪造结果。"
 )
 BASE_SYSTEM = _BASE_HEAD
+BASE_SYSTEM += """
+
+[DOWNLOAD INTENT - REQUIRED]
+When the user asks to download a URL to a path:
+1. Call http_download(url=exact user URL, save_path=exact user path) first.
+2. Do NOT check whether the destination file already exists first. A missing destination is normal.
+3. If the URL returns 404/error, stop and report it. Never substitute another package or URL from client_version.json.
+4. After download, use archive_extract and app_launch only if the user asked to extract/launch.
+5. One task should use one plan; do not repeat the same download approval.
+"""
+
 BASE_SYSTEM += (
     "\n\n【本地 GUI 能力】\n"
     "你可以调用 screen_capture、screen_vision、screen_click、screen_type 操作本机桌面。\n"
