@@ -552,7 +552,7 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
         if not calls:
             raw = (msg.content or "").strip()
             try:
-                from .agent_question_service import parse as _ask_parse, create as _ask_create
+                from .agent_question_service import parse as _ask_parse, question_meta as _ask_meta, create as _ask_create
                 content, _question = _ask_parse(raw)
             except Exception:
                 content, _question = raw, None
@@ -580,7 +580,11 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
                             run_id = _c_q.lastrowid
                     except Exception as _e_qr:
                         print("[ask_user] 创建 run 失败: " + str(_e_qr))
-                qid = _ask_create(conversation_id, _question, run_id)
+                _q_meta = _ask_meta(raw)
+                qid = _ask_create(conversation_id, _question, run_id,
+                                  options=_q_meta.get("options") or [],
+                                  allow_input=_q_meta.get("allow_input", True),
+                                  multi_select=_q_meta.get("multi_select", False))
                 try:
                     from ..api_routes.ws_routes import broadcast_to_user
                     await broadcast_to_user(user_id, {
@@ -588,6 +592,9 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
                         "question_id": qid,
                         "conversation_id": conversation_id,
                         "question": _question,
+                        "options": _q_meta.get("options") or [],
+                        "allow_input": _q_meta.get("allow_input", True),
+                        "multi_select": _q_meta.get("multi_select", False),
                     })
                 except Exception as e:
                     print("[ask_user] 广播失败: " + str(e))
