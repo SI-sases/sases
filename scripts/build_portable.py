@@ -32,6 +32,7 @@ EXCLUDE_DIRS = {
     "__pycache__",
     ".git",
     "build",
+    "build_new",
     "dist",
     "dist-debug",
     "build-debug",
