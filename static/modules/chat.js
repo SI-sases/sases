@@ -726,6 +726,31 @@ async function sendMessage() {
             .slice(-8).map(el => (el.innerText || '').trim()).filter(Boolean) })
       });
       const data = await resp.json().catch(() => ({}));
+      if (!resp.ok && resp.status === 503) {
+        // Standalone clients have no external main-agi observer at :8099.
+        // Fall back to the local agent loop through the normal message path.
+        let cid = chatState.conversationId;
+        if (!cid) {
+          const cr = await fetch('/messages/conversations', {
+            method: 'POST', headers: {'Content-Type':'application/json','Authorization':'Bearer '+token},
+            body: JSON.stringify({agent_id:'__main_agi__', title:'新会话'})
+          });
+          const cd = await cr.json().catch(() => ({}));
+          cid = cd.conversation_id;
+          chatState.conversationId = cid;
+        }
+        const lr = await fetch('/messages/send', {
+          method: 'POST', headers: {'Content-Type':'application/json','Authorization':'Bearer '+token},
+          body: JSON.stringify({conversation_id:cid, agent_id:'__main_agi__', content:text})
+        });
+        const ld = await lr.json().catch(() => ({}));
+        if (!lr.ok) throw new Error(ld.detail || ('HTTP ' + lr.status));
+        updateMessageStatus(tempId, 'sent');
+        const reply = ld.assistant_reply || ld.markdown || ld.detail || t('chat.empty_reply');
+        appendMessage('assistant', reply, '主 AGI', null, new Date().toISOString(), false, chatState);
+        maybeSpeak(reply);
+        return;
+      }
       if (!resp.ok) throw new Error(data.detail || ('HTTP ' + resp.status));
       try { window.reportSasesEvent && window.reportSasesEvent('main_agi_ask_ok', ''); } catch (e) {}
       updateMessageStatus(tempId, 'sent');
