@@ -71,7 +71,13 @@ async def set_primary_agent(agent_id: str, user_id: int = Depends(get_current_us
                        ON CONFLICT(user_id) DO UPDATE SET primary_agent_id=excluded.primary_agent_id,
                        primary_agent_name=excluded.primary_agent_name, updated_at=CURRENT_TIMESTAMP""",
                     (user_id, str(agent_id), name))
-    return {"ok": True, "primary_agent_id": str(agent_id), "primary_agent_name": name}
+        # Legacy conversations opened by the old fixed sentinel follow the
+        # user's chosen primary agent. Message history is untouched.
+        cur.execute("UPDATE conversations SET agent_id=? WHERE user_id=? AND (agent_id='__main_agi__' OR agent_id IS NULL)",
+                    (str(agent_id), user_id))
+        migrated = cur.rowcount
+    return {"ok": True, "primary_agent_id": str(agent_id),
+            "primary_agent_name": name, "migrated_conversations": migrated}
 
 
 @router.get("/friends")
