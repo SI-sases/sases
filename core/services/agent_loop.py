@@ -1098,11 +1098,74 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
 _WRITE_LOCK = asyncio.Lock()
 
 
+
+
+def _download_intent(goal):
+    import re
+    text = str(goal or '')
+    if '下载' not in text and 'download' not in text.lower():
+        return None
+    urls = re.findall(r'https?://[^\s，,。；;]+', text)
+    if not urls:
+        return None
+    m = re.search(r'(?:到|保存到|下载到|存到)\s*[\"“]?([A-Za-z]:[\\/][^\"“\n，,。；;]+)', text)
+    if not m:
+        return None
+    dest = m.group(1).strip().rstrip('。；;')
+    return {'url': urls[0].rstrip('。；;'), 'dest': dest}
+
+
+async def _run_download_intent(goal, run_id=None):
+    intent = _download_intent(goal)
+    if not intent:
+        return None
+    from core import tool_gateway
+    steps = []
+    r = await tool_gateway.invoke_tool_async('http_download', {'url': intent['url'], 'save_path': intent['dest']})
+    ok = bool(getattr(r, 'success', False))
+    result = getattr(r, 'result', None) or getattr(r, 'error', '')
+    steps.append({'tool': 'http_download', 'ok': ok, 'result': result})
+    if not ok:
+        return {'status': 'failed', 'content': '下载失败：' + str(result)[:500], 'steps': steps}
+    lines = ['下载完成 ✅', '', 'URL：' + intent['url'], '保存路径：' + intent['dest']]
+    try:
+        if isinstance(result, dict):
+            lines.append('文件大小：' + str(result.get('size', '?')) + ' 字节')
+            if result.get('sha256'):
+                lines.append('SHA256：' + str(result['sha256']))
+    except Exception:
+        pass
+    text = goal
+    if '解压' in text:
+        import re
+        dm = re.search(r'解压到\s*[\"“]?([A-Za-z]:[\\/][^\"“\n，,。；;]+)', text)
+        dest_dir = dm.group(1).strip().rstrip('。；;') if dm else ''
+        if dest_dir:
+            ex = await tool_gateway.invoke_tool_async('archive_extract', {'archive_path': intent['dest'], 'dest_dir': dest_dir})
+            eok = bool(getattr(ex, 'success', False)); eres = getattr(ex, 'result', None) or getattr(ex, 'error', '')
+            steps.append({'tool': 'archive_extract', 'ok': eok, 'result': eres})
+            lines += ['', ('解压完成 ✅' if eok else '解压失败：' + str(eres)[:400]), '解压目录：' + dest_dir]
+            if eok and '打开' in text:
+                try:
+                    import os, subprocess
+                    if os.name == 'nt':
+                        os.startfile(dest_dir)
+                    else:
+                        subprocess.Popen(['xdg-open', dest_dir])
+                    lines.append('已打开文件夹 ✅')
+                except Exception as exc:
+                    lines.append('打开文件夹失败：' + str(exc)[:200])
+    return {'status': 'ok', 'content': '\n'.join(lines), 'steps': steps}
+
+
 async def run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=8,
               run_id=None, mode="fast", resume=False, supervisor_id=None,
               on_event=None, skill_ids=None, permissions=None, agent_id=None,
               subagent_agent_id=None, multi_agent=False, budget_tokens=0, on_token=None,
               mcp_ids=None):
+    _direct_dl = await _run_download_intent(goal, run_id=run_id)
+    if _direct_dl is not None:
+        return _direct_dl
     if mode == "strict" and _is_write_task(goal):
         async with _WRITE_LOCK:
             result = await _run(user_id, conversation_id, goal, allowed_tool_ids, max_steps,
