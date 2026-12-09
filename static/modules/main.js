@@ -90,6 +90,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initSideDrawer();
   window.openPersonalityPanel = openPersonalityPanel;
   checkAuthState();
+  _ensureDeviceIdentity().catch(() => {});
   const _later = () => {
     initPersonality();
     initChildWindow();
@@ -422,3 +423,21 @@ async function checkNodeSpeedAndRedirect() {
 }
 setTimeout(checkNodeSpeedAndRedirect, 1500);
 // ==============================
+
+async function _ensureDeviceIdentity() {
+  try {
+    const tok = localStorage.getItem('sases_token') || sessionStorage.getItem('sases_token');
+    if (!tok) return;
+    const headers = { 'Authorization': 'Bearer ' + tok };
+    let ident = { node_id: 'desktop', display_name: '我的电脑' };
+    const ir = await fetch('/devices/identity', { headers });
+    if (ir.ok) ident = await ir.json();
+    await fetch('/devices/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify({ device_id: ident.node_id || 'desktop', name: ident.display_name || '我的电脑', device_type: 'desktop' })
+    });
+  } catch (e) {}
+}
+window.ensureDeviceIdentity = _ensureDeviceIdentity;
+
