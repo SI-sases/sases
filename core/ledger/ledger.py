@@ -36,14 +36,35 @@ def compute_ledger_hash():
         cur = conn.cursor()
         snapshot = {}
         total = 0
-        for table, cols in ANCHOR_TABLES:
-            try:
-                cur.execute(f"SELECT {','.join(cols)} FROM {table} ORDER BY rowid")
-                rows = [tuple(r) for r in cur.fetchall()]
-            except Exception:
-                rows = []
-            snapshot[table] = rows
-            total += len(rows)
+        # Hive anchors must cover only groups replicated across nodes. Local-only
+        # groups (for example test groups) must never make two nodes disagree.
+        shared = None
+        try:
+            import os, json
+            fp = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "data", "federated_groups.json")
+            raw = json.loads(open(fp, encoding="utf-8-sig").read())
+            if isinstance(raw, list) and raw:
+                shared = [str(x) for x in raw]
+        except Exception:
+            shared = None
+        if shared:
+            marks = ",".join("?" for _ in shared)
+            cur.execute("SELECT global_group_id,name,owner_id FROM groups WHERE global_group_id IN (%s) ORDER BY 1" % marks, shared)
+            snapshot["groups"] = [tuple(r) for r in cur.fetchall()]
+            cur.execute("SELECT COALESCE(m.global_msg_id,'local:'||m.id),g.global_group_id,m.sender_id,m.content "
+                        "FROM group_messages m JOIN groups g ON g.id=m.group_id "
+                        "WHERE g.global_group_id IN (%s) ORDER BY 1" % marks, shared)
+            snapshot["group_messages"] = [tuple(r) for r in cur.fetchall()]
+            total = len(snapshot["groups"]) + len(snapshot["group_messages"])
+        else:
+            for table, cols in ANCHOR_TABLES:
+                try:
+                    cur.execute(f"SELECT {','.join(cols)} FROM {table} ORDER BY rowid")
+                    rows = [tuple(r) for r in cur.fetchall()]
+                except Exception:
+                    rows = []
+                snapshot[table] = rows
+                total += len(rows)
         payload = json.dumps(snapshot, sort_keys=True, ensure_ascii=False, default=str)
         h = hashlib.sha256(payload.encode("utf-8")).hexdigest()
         return h, total, snapshot
