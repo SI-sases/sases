@@ -1,0 +1,1 @@
+﻿{"id":"archive_extract","name":"解压 ZIP","description":"把 zip 解压到目标目录，拒绝路径穿越。参数：archive_path, dest_dir。","version":"1.0.0","capabilities":["archive","extract"],"permissions":["restricted_file_write"],"entrypoint":"main.py","params":{"archive_path":{"type":"string"},"dest_dir":{"type":"string"}}}

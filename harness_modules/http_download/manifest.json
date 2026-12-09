@@ -1,0 +1,1 @@
+﻿{"id":"http_download","name":"HTTP 下载文件","description":"下载公网 HTTP(S) 文件到指定路径，流式写入并返回大小和 sha256。参数：url, save_path。","version":"1.0.0","capabilities":["http","download"],"permissions":["restricted_file_write","network"],"entrypoint":"main.py","params":{"url":{"type":"string"},"save_path":{"type":"string"}}}

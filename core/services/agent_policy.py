@@ -3,7 +3,7 @@
 """A1: agent loop 的策略钩子（审批/检查点/轨迹）。"""
 WRITE_TOOLS = {"file_write", "smart_edit", "file_replace_range", "delete_block",
                "split_block", "git_ops"}
-NETWORK_TOOLS = {"web_fetch", "api_call", "http_async", "ssh_exec"}
+NETWORK_TOOLS = {"web_fetch", "api_call", "http_download", "http_async", "ssh_exec"}
 _HIGH_RISK_TOOLS = {"delete_block", "split_block", "git_ops", "ssh_exec"}
 
 

@@ -8,7 +8,7 @@ from datetime import datetime
 from ..db import db_cursor
 
 WRITE_TOOLS = {"file_write", "smart_edit", "file_replace_range", "delete_block", "split_block", "git_ops"}
-NETWORK_TOOLS = {"web_fetch", "api_call", "http_async", "ssh_exec"}
+NETWORK_TOOLS = {"web_fetch", "api_call", "http_download", "http_async", "ssh_exec"}
 
 
 def require_enabled() -> bool:
