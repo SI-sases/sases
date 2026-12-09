@@ -34,6 +34,14 @@ try:
 except Exception:
     pass
 
+# Automatic, persistent node identity. No .env editing for normal users.
+try:
+    from core.services.node_identity_service import ensure_identity
+    _identity = ensure_identity(ROOT)
+    os.environ["SASES_NODE_ID"] = str(_identity["node_id"])
+except Exception:
+    pass
+
 # Per-install identity/config. Keeps app and client_ops_agent on the same node.
 try:
     _cfg = json.loads(open(os.path.join(ROOT, "client_config.json"), encoding="utf-8-sig").read())
@@ -129,7 +137,41 @@ if not _port_free(PORT):
 
 _write_runtime_port(PORT, requested_port)
 
+def _start_builtin_node_agent():
+    """Start the hidden Link agent when this install is a remote node."""
+    try:
+        cfg = {}
+        cfg_path = os.path.join(ROOT, "client_config.json")
+        if os.path.exists(cfg_path):
+            cfg = json.loads(open(cfg_path, encoding="utf-8-sig").read())
+        remote = str(cfg.get("role") or "").lower() in ("remote", "node") or os.environ.get("SASES_REMOTE_NODE") == "1"
+        if not remote:
+            return
+        token = os.environ.get("SASES_LINK_TOKEN", "").strip()
+        if not token and not os.path.exists(os.path.join(ROOT, "data", "link_hub.token")):
+            env_path = os.path.join(ROOT, ".env")
+            try:
+                with open(env_path, encoding="utf-8-sig") as handle:
+                    for line in handle:
+                        if line.strip().startswith("SASES_LINK_TOKEN="):
+                            token = line.split("=", 1)[1].strip().strip('"').strip("'")
+                            break
+            except OSError:
+                pass
+        if not token and not os.path.exists(os.path.join(ROOT, "data", "link_hub.token")):
+            return
+        pythonw = os.path.join(ROOT, "python-embed", "pythonw.exe")
+        exe = pythonw if os.path.exists(pythonw) else sys.executable
+        flags = 0x08000000 if os.name == "nt" else 0
+        subprocess.Popen([exe, os.path.join(ROOT, "scripts", "link_agent.py")], cwd=ROOT,
+                         creationflags=flags, close_fds=True)
+        boot("[wrapper] built-in node agent started")
+    except Exception as exc:
+        boot("[wrapper] node agent start failed: " + str(exc))
+
+
 if __name__ == "__main__":
+    _start_builtin_node_agent()
     restart_count = 0
     while True:
         boot("[wrapper] starting uvicorn on " + HOST + ":" + str(PORT) + " (restart#" + str(restart_count) + ")")
