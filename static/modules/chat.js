@@ -336,6 +336,15 @@ async function streamSendMessage(payload, state) {
 async function refreshChatMeta(agentId, isFriendChat) {
   const el = document.getElementById('chat-window-meta');
   if (!el) return;
+  const _mainRole = agentId === '__main_agi__' || chatState.agentType === 'main_agi';
+  const _subRole = ['subagent', 'sub'].includes(chatState.agentType) || (!!localStorage.getItem('sases_subagent_agent_id') && agentId === localStorage.getItem('sases_subagent_agent_id'));
+  // Ordinary agents do not get a header line. Main AGI and subagents keep it.
+  if (!_mainRole && !_subRole) {
+    el.textContent = '';
+    el.style.display = 'none';
+    el.onclick = null;
+    return;
+  }
   el.textContent = agentId ? String(agentId) : '';
   el.style.display = agentId ? 'block' : 'none';
   if (isFriendChat === 1 || !agentId) {
@@ -356,7 +365,7 @@ async function refreshChatMeta(agentId, isFriendChat) {
     if (m.provider) parts.push(m.provider);
     if (m.model_name) parts.push(m.model_name);
   }
-  parts.push(agentId === '__main_agi__' ? '主 AGI' : '普通 Agent');
+  parts.push(_mainRole ? '主 AGI' : '子 AGI');
   parts.push('#' + String(agentId).slice(-6));
   el.textContent = parts.join(' · ');
   el.style.display = 'block';
@@ -1530,7 +1539,7 @@ window.openMainAgiChat = openMainAgiChat;
 export function openMainAgiChat() {
   const _primary = getPrimaryAgent();
   if (_primary.id) {
-    openChatWindow(null, _primary.name || _primary.id, _primary.id, 'my');
+    openChatWindow(null, _primary.name || _primary.id, _primary.id, 'main_agi');
     return;
   }
   try { window.reportSasesEvent && window.reportSasesEvent('main_agi_open', ''); } catch (e) {}
