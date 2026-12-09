@@ -34,6 +34,14 @@ def list_conversations(user_id: int):
     return conversations
 
 def create_conversation(user_id: int, agent_id: str = None, title: str = "新会话"):
+    if not agent_id:
+        try:
+            with db_cursor() as _cur:
+                _row = _cur.execute("SELECT primary_agent_id FROM user_settings WHERE user_id=?", (user_id,)).fetchone()
+            if _row:
+                agent_id = (_row["primary_agent_id"] if isinstance(_row, dict) else _row[0]) or None
+        except Exception:
+            agent_id = None
     if agent_id and title == "新会话":
         if agent_id.startswith('sases_assistant'):
             title = 'SASES 助手'
