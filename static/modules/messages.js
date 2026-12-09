@@ -52,6 +52,23 @@ async function loadConversations(container) {
     const groups = groupData.groups || [];
 
     if (conversations.length === 0 && groups.length === 0) {
+      // First run: put a normal main-AGI conversation in the list instead of
+      // adding onboarding buttons to the empty state.
+      if (!localStorage.getItem('sases_first_main_conv_v1')) {
+        localStorage.setItem('sases_first_main_conv_v1', '1');
+        try {
+          const _tok = localStorage.getItem('sases_token') || '';
+          const _r = await fetch('/messages/conversations', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + _tok},
+            body: JSON.stringify({agent_id: '__main_agi__', title: '主 AGI'})
+          });
+          if (_r.ok) {
+            _loadInFlight = false;
+            return loadConversations(container);
+          }
+        } catch (e) {}
+      }
       container.innerHTML = `<div class="empty">${t('no_conversations')}</div>`;
       return;
     }
