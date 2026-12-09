@@ -160,7 +160,16 @@ def clear_pending(pending_id):
         cur.execute("UPDATE agent_pending_tools SET status='done' WHERE id=?", (int(pending_id),))
 
 
+def _ensure_reason_column():
+    with db_cursor(commit=True) as cur:
+        cur.execute("PRAGMA table_info(approvals)")
+        cols = {r["name"] for r in cur.fetchall()}
+        if "reason" not in cols:
+            cur.execute("ALTER TABLE approvals ADD COLUMN reason TEXT DEFAULT ''")
+
+
 def decide(run_id, step_id, decision, scope="once", reason=""):
+    _ensure_reason_column()
     decision = "allow" if decision in ("allow", "once", "session", "approve") else "deny"
     scope = "session" if scope == "session" else "once"
     now = datetime.utcnow().replace(microsecond=0).isoformat()
