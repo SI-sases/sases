@@ -19,6 +19,38 @@ BASE_URL = os.environ.get("SASES_LINK_BASE", "http://10.10.0.1:8001").rstrip("/"
 IDENTITY = os.environ.get("SASES_LINK_IDENTITY") or os.path.join(ROOT, "node_identity.json")
 TOKEN = os.environ.get("SASES_LINK_TOKEN", "")
 SELF_NODE = os.environ.get("SASES_NODE_ID", "")
+
+
+def _load_local_token():
+    """Load Link token from .env or data/link_hub.token for service use."""
+    global TOKEN, BASE_URL, SELF_NODE
+    if TOKEN:
+        return
+    env_path = os.path.join(ROOT, ".env")
+    try:
+        with open(env_path, encoding="utf-8-sig") as handle:
+            for line in handle:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, value = line.split("=", 1)
+                key = key.strip()
+                value = value.strip().strip('"').strip("'")
+                if key == "SASES_LINK_TOKEN" and not TOKEN:
+                    TOKEN = value
+                elif key == "SASES_LINK_BASE":
+                    BASE_URL = value.rstrip("/")
+                elif key == "SASES_NODE_ID" and not SELF_NODE:
+                    SELF_NODE = value
+    except OSError:
+        pass
+    if not TOKEN:
+        token_path = os.path.join(ROOT, "data", "link_hub.token")
+        try:
+            with open(token_path, encoding="utf-8") as handle:
+                TOKEN = handle.read().strip()
+        except OSError:
+            pass
 LOCK = os.environ.get("SASES_LINK_LOCK") or os.path.join(ROOT, ".link_agent." + str(abs(hash(IDENTITY))) + ".lock")
 
 
@@ -51,6 +83,7 @@ def _release_lock():
 
 
 def main():
+    _load_local_token()
     if not _acquire_lock():
         print("[link] another agent is running", flush=True)
         return 0
