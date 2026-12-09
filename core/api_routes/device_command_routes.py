@@ -45,6 +45,39 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
         raise HTTPException(status_code=401, detail="Invalid token")
 
 
+class RemoteModeBody(BaseModel):
+    enabled: bool = False
+
+
+@router.get("/remote-mode")
+def get_remote_mode(user_id: int = Depends(get_current_user)):
+    import json
+    from pathlib import Path as _Path
+    path = _Path(__file__).resolve().parents[2] / "client_config.json"
+    cfg = {}
+    try:
+        cfg = json.loads(path.read_text(encoding="utf-8-sig")) if path.exists() else {}
+    except Exception:
+        cfg = {}
+    return {"remote_enabled": bool(cfg.get("remote_enabled")), "role": cfg.get("role") or "local"}
+
+
+@router.post("/remote-mode")
+def remote_mode(body: RemoteModeBody, user_id: int = Depends(get_current_user)):
+    import json
+    from pathlib import Path as _Path
+    root = _Path(__file__).resolve().parents[2]
+    path = root / "client_config.json"
+    try:
+        cfg = json.loads(path.read_text(encoding="utf-8-sig")) if path.exists() else {}
+    except Exception:
+        cfg = {}
+    cfg["remote_enabled"] = bool(body.enabled)
+    cfg["role"] = "remote" if body.enabled else "local"
+    path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"ok": True, "remote_enabled": bool(body.enabled), "role": cfg["role"]}
+
+
 @router.get("/identity")
 def identity(user_id: int = Depends(get_current_user)):
     from pathlib import Path as _Path
