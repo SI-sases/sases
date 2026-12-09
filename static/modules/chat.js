@@ -336,9 +336,8 @@ async function streamSendMessage(payload, state) {
 async function refreshChatMeta(agentId, isFriendChat) {
   const el = document.getElementById('chat-window-meta');
   if (!el) return;
-  el.textContent = '助手';
-  el.style.display = 'none';
-  return;
+  el.textContent = agentId ? String(agentId) : '';
+  el.style.display = agentId ? 'block' : 'none';
   if (isFriendChat === 1 || !agentId) {
     el.textContent = '';
     el.onclick = null;
@@ -388,8 +387,14 @@ function openAgentSwitch(currentId) {
       const row = document.createElement('div');
       row.style.cssText = 'padding:7px 8px;border-radius:6px;cursor:pointer;' + (m.id === currentId ? 'background:#eef4ff;' : '');
       row.innerHTML = '<div>' + (m.name || m.id) + '</div><div style="font-size:10px;color:#999">' +
-        (m.provider || '') + (m.model_name ? ' · ' + m.model_name : '') + ' · #' + String(m.id).slice(-6) + '</div>';
-      row.onclick = function () {
+        (m.provider || '') + (m.model_name ? ' · ' + m.model_name : '') + ' · #' + String(m.id).slice(-6) + '</div>' +
+        '<button class="set-primary-btn" style="margin-top:4px;border:none;background:#f0f5ff;color:#1a5fb4;border-radius:5px;padding:3px 7px;font-size:10px">设为主 AGI</button>';
+      row.onclick = function (e) {
+        if (e.target && e.target.classList && e.target.classList.contains('set-primary-btn')) {
+          setPrimaryAgent(m.id, m.name || m.id);
+          menu.remove();
+          return;
+        }
         menu.remove();
         openChatWindow(null, m.name || m.id, m.id, 'my');
       };
@@ -1004,13 +1009,6 @@ function updateInputPlaceholder() {
 }
 
 export function openChatWindow(conversationId, chatName, agentId = null, agentType = 'my', isFriendChat = 0, friendMode = 'normal', targetUserId = null) {
-  // All user-facing conversations are orchestrated by the main AGI.
-  if (!isFriendChat && agentType === 'my' && agentId) {
-    agentId = '__main_agi__';
-    agentType = 'main_agi';
-    chatName = '助手';
-  }
-
   chatState.conversationId = conversationId ? parseInt(conversationId) : null;
   try { _chatView.mount(chatState.conversationId); } catch (e) {}
   chatState.agentId = agentId;
@@ -1465,9 +1463,31 @@ export function restoreActiveChat() {
   } catch (e) { return false; }
 }
 
+export function setPrimaryAgent(agentId, agentName) {
+  try {
+    if (!agentId) return;
+    localStorage.setItem('sases_primary_agent_id', String(agentId));
+    localStorage.setItem('sases_primary_agent_name', String(agentName || agentId));
+    window.dispatchEvent(new CustomEvent('sases_primary_agent_changed', {detail:{agentId, agentName}}));
+  } catch (e) {}
+}
+window.setPrimaryAgent = setPrimaryAgent;
+
+function getPrimaryAgent() {
+  try {
+    return {id: localStorage.getItem('sases_primary_agent_id') || '',
+            name: localStorage.getItem('sases_primary_agent_name') || ''};
+  } catch (e) { return {id:'', name:''}; }
+}
+
 window.openMainAgiChat = openMainAgiChat;
 
 export function openMainAgiChat() {
+  const _primary = getPrimaryAgent();
+  if (_primary.id) {
+    openChatWindow(null, _primary.name || _primary.id, _primary.id, 'my');
+    return;
+  }
   try { window.reportSasesEvent && window.reportSasesEvent('main_agi_open', ''); } catch (e) {}
   if (window.currentGroupChat) {
     try { closeGroupChat(); } catch (e) {}
