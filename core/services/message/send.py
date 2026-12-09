@@ -125,6 +125,22 @@ async def _direct_download_reply(content, conversation_id, agent_id):
         lines.append('文件大小：' + str(res.get('size', '?')) + ' 字节')
         if res.get('sha256'):
             lines.append('SHA256：' + str(res['sha256']))
+    if '解压' in text:
+        dm = re.search(r'解压到\s*[\"“]?([A-Za-z]:[\\/][^\"“\n，,。；;：]+)', text)
+        dest_dir = dm.group(1).strip().rstrip('。；;') if dm else ''
+        if dest_dir:
+            ex = await tool_gateway.invoke_tool_async('archive_extract', {'archive_path': dest, 'dest_dir': dest_dir})
+            eok = bool(getattr(ex, 'success', False))
+            eres = getattr(ex, 'result', None) or getattr(ex, 'error', '')
+            lines += ['', ('解压完成 ✅' if eok else '解压失败：' + str(eres)[:400]), '解压目录：' + dest_dir]
+            if eok and '打开' in text:
+                try:
+                    import os
+                    if os.name == 'nt':
+                        os.startfile(dest_dir)
+                        lines.append('已打开文件夹 ✅')
+                except Exception as exc:
+                    lines.append('打开文件夹失败：' + str(exc)[:200])
     return {'conversation_id': conversation_id, 'agent_id': agent_id,
             'assistant_reply': '\n'.join(lines), 'agent_runtime': 'direct_download'}
 
