@@ -43,6 +43,26 @@ if ($DryRun) {
     return
 }
 
-Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
-Start-ScheduledTask -TaskName $TaskName
-Write-Host "Installed and started scheduled task: $TaskName"
+try {
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+    Start-ScheduledTask -TaskName $TaskName
+    Write-Host "Installed and started scheduled task: $TaskName"
+} catch {
+    # Non-admin fallback: a hidden script in the user's Startup folder.
+    $vbs = Join-Path $root "scripts\sases_node.vbs"
+    $code = 'Set sh=CreateObject("WScript.Shell")' + "`r`n" +
+            'sh.CurrentDirectory="' + $root + '"' + "`r`n" +
+            'sh.Run """' + $python.Replace('python.exe','pythonw.exe') + '"" ""scripts\link_agent.py""",0,False'
+    Set-Content -Path $vbs -Value $code -Encoding ASCII
+    $startup = [Environment]::GetFolderPath('Startup')
+    $lnk = Join-Path $startup ($TaskName + '.lnk')
+    $ws = New-Object -ComObject WScript.Shell
+    $shortcut = $ws.CreateShortcut($lnk)
+    $shortcut.TargetPath = Join-Path $env:WINDIR 'System32\wscript.exe'
+    $shortcut.Arguments = '"' + $vbs + '"'
+    $shortcut.WorkingDirectory = $root
+    $shortcut.WindowStyle = 7
+    $shortcut.Save()
+    Start-Process -FilePath (Join-Path $env:WINDIR 'System32\wscript.exe') -ArgumentList ('"' + $vbs + '"') -WindowStyle Hidden
+    Write-Host "Scheduled task denied; installed hidden startup shortcut: $lnk"
+}
