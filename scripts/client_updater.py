@@ -27,6 +27,7 @@ _env_urls = os.getenv("SASES_CLIENT_UPDATE_URL", "").strip()
 if _env_urls:
     DEFAULT_MANIFEST_URLS = [u.strip() for u in _env_urls.split(",") if u.strip()]
 ALLOWED_ROOTS = ("core", "static", "scripts", "launcher", "wireguard", "harness_modules")
+ALLOWED_ROOT_FILES = ("BUILD_INFO.json", "client_config.example.json", "启动SASES.bat", "启动主AGI.bat")
 EXCLUDED_PARTS = {"__pycache__", ".git", "build", "dist", "node_modules"}
 
 
@@ -107,6 +108,11 @@ def extract_safe(zip_path: str, staging: str) -> None:
             if not parts or name.startswith("/") or ".." in parts:
                 continue
             if parts[0] not in ALLOWED_ROOTS:
+                if len(parts) == 1 and parts[0] in ALLOWED_ROOT_FILES:
+                    target = os.path.join(staging, parts[0])
+                    os.makedirs(os.path.dirname(target), exist_ok=True)
+                    with zf.open(info) as src, open(target, "wb") as dst:
+                        shutil.copyfileobj(src, dst)
                 continue
             if any(part in EXCLUDED_PARTS for part in parts):
                 continue
@@ -134,7 +140,13 @@ def validate_bundle(staging: str, mode: str) -> None:
     required = [
         "core/services",
         "core/api_routes",
+        "core/services/node_identity_service.py",
+        "scripts/run_forever.py",
         "scripts/client_ops_agent.py",
+        "scripts/link_agent.py",
+        "scripts/install_sases_node.ps1",
+        "static/modules/chat_ask.js",
+        "static/modules/voice_message.js",
     ]
     for rel in required:
         if not os.path.exists(os.path.join(staging, *rel.split("/"))):
@@ -194,8 +206,8 @@ def apply_update(root: str, manifest: dict, manifest_url: str) -> dict:
                 new = os.path.join(staging, name)
                 if os.path.exists(new):
                     os.replace(new, src)
-            # Keep /version metadata in sync with the installed code.
-            for meta in ("BUILD_INFO.json",):
+            # Keep /version metadata and first-run template in sync.
+            for meta in ("BUILD_INFO.json", "client_config.example.json"):
                 src_meta = os.path.join(staging, meta)
                 dst_meta = os.path.join(root, meta)
                 if os.path.exists(src_meta):
