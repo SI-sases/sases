@@ -38,6 +38,42 @@ async def list_my_agents(user_id: int = Depends(get_current_user)):
     agents = agent_service.list_my_agents(user_id)
     return {"agents": agents}
 
+def _ensure_user_settings():
+    with db_cursor(commit=True) as cur:
+        cur.execute("""CREATE TABLE IF NOT EXISTS user_settings (
+            user_id INTEGER PRIMARY KEY,
+            primary_agent_id TEXT,
+            primary_agent_name TEXT,
+            updated_at TEXT
+        )""")
+
+
+@router.get("/primary")
+async def get_primary_agent(user_id: int = Depends(get_current_user)):
+    _ensure_user_settings()
+    with db_cursor() as cur:
+        row = cur.execute("SELECT primary_agent_id, primary_agent_name FROM user_settings WHERE user_id=?", (user_id,)).fetchone()
+    return {"primary_agent_id": (row["primary_agent_id"] if row else "") or "",
+            "primary_agent_name": (row["primary_agent_name"] if row else "") or ""}
+
+
+@router.post("/{agent_id}/primary")
+async def set_primary_agent(agent_id: str, user_id: int = Depends(get_current_user)):
+    _ensure_user_settings()
+    agents = agent_service.list_my_agents(user_id)
+    match = next((a for a in agents if str(a.get("agent_id") or a.get("id")) == str(agent_id)), None)
+    if not match:
+        raise HTTPException(status_code=404, detail="agent not found")
+    name = match.get("name") or agent_id
+    with db_cursor(commit=True) as cur:
+        cur.execute("""INSERT INTO user_settings(user_id, primary_agent_id, primary_agent_name, updated_at)
+                       VALUES(?,?,?,CURRENT_TIMESTAMP)
+                       ON CONFLICT(user_id) DO UPDATE SET primary_agent_id=excluded.primary_agent_id,
+                       primary_agent_name=excluded.primary_agent_name, updated_at=CURRENT_TIMESTAMP""",
+                    (user_id, str(agent_id), name))
+    return {"ok": True, "primary_agent_id": str(agent_id), "primary_agent_name": name}
+
+
 @router.get("/friends")
 async def list_friend_agents(user_id: int = Depends(get_current_user)):
     friends = agent_service.list_friend_agents(user_id)

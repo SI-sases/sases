@@ -1468,7 +1468,27 @@ export function setPrimaryAgent(agentId, agentName) {
     if (!agentId) return;
     localStorage.setItem('sases_primary_agent_id', String(agentId));
     localStorage.setItem('sases_primary_agent_name', String(agentName || agentId));
+    const token = localStorage.getItem('sases_token') || sessionStorage.getItem('sases_token');
+    if (token) {
+      fetch('/agents/' + encodeURIComponent(agentId) + '/primary', {
+        method: 'POST', headers: {'Authorization': 'Bearer ' + token}
+      }).catch(() => {});
+    }
     window.dispatchEvent(new CustomEvent('sases_primary_agent_changed', {detail:{agentId, agentName}}));
+  } catch (e) {}
+}
+
+async function loadPrimaryAgent() {
+  try {
+    const token = localStorage.getItem('sases_token') || sessionStorage.getItem('sases_token');
+    if (!token) return;
+    const r = await fetch('/agents/primary', {headers: {'Authorization': 'Bearer ' + token}});
+    if (!r.ok) return;
+    const d = await r.json();
+    if (d.primary_agent_id) {
+      localStorage.setItem('sases_primary_agent_id', String(d.primary_agent_id));
+      localStorage.setItem('sases_primary_agent_name', String(d.primary_agent_name || d.primary_agent_id));
+    }
   } catch (e) {}
 }
 window.setPrimaryAgent = setPrimaryAgent;
@@ -1509,6 +1529,7 @@ export function initChat() {
 
   if (!sendBtn || !input || !backBtn || !infoBtn || !modeBtn || chatState.initialized) return;
   chatState.initialized = true;
+  setTimeout(loadPrimaryAgent, 0);
 
   sendBtn.addEventListener('click', handleSend);
   input.addEventListener('keydown', (e) => {
