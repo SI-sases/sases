@@ -432,11 +432,17 @@ async function _ensureDeviceIdentity() {
     let ident = { node_id: 'desktop', display_name: '我的电脑' };
     const ir = await fetch('/devices/identity', { headers });
     if (ir.ok) ident = await ir.json();
+    const _deviceId = ident.node_id || 'desktop';
     await fetch('/devices/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...headers },
-      body: JSON.stringify({ device_id: ident.node_id || 'desktop', name: ident.display_name || '我的电脑', device_type: 'desktop' })
+      body: JSON.stringify({ device_id: _deviceId, name: ident.display_name || '我的电脑', device_type: 'desktop' })
     });
+    if (!window.__sasesDeviceHeartbeat) {
+      window.__sasesDeviceHeartbeat = setInterval(() => {
+        fetch('/devices/heartbeat', {method:'POST', headers:{'Content-Type':'application/json', ...headers}, body:JSON.stringify({device_id:_deviceId})}).catch(()=>{});
+      }, 60000);
+    }
   } catch (e) {}
 }
 window.ensureDeviceIdentity = _ensureDeviceIdentity;
