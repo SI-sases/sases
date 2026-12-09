@@ -56,3 +56,30 @@ def ensure_identity(root: str | Path) -> dict:
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     os.replace(tmp, path)
     return data
+
+
+def ensure_client_config(root: str | Path) -> dict:
+    """Create a per-install client_config.json from the shipped example.
+
+    The package must never contain a real client_config.json; this is generated
+    once, with the stable node identity and local-only defaults.
+    """
+    root = Path(root)
+    path = root / "client_config.json"
+    if path.exists():
+        try:
+            return json.loads(path.read_text(encoding="utf-8-sig"))
+        except Exception:
+            pass
+    data = {}
+    try:
+        data = json.loads((root / "client_config.example.json").read_text(encoding="utf-8-sig"))
+    except Exception:
+        data = {}
+    ident = ensure_identity(root)
+    data["node_id"] = ident["node_id"]
+    data.setdefault("role", "local")
+    data.setdefault("remote_enabled", False)
+    data.setdefault("auto_update", True)
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return data

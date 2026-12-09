@@ -36,9 +36,10 @@ except Exception:
 
 # Automatic, persistent node identity. No .env editing for normal users.
 try:
-    from core.services.node_identity_service import ensure_identity
+    from core.services.node_identity_service import ensure_identity, ensure_client_config
     _identity = ensure_identity(ROOT)
     os.environ["SASES_NODE_ID"] = str(_identity["node_id"])
+    ensure_client_config(ROOT)
 except Exception:
     pass
 

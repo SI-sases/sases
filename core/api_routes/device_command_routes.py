@@ -75,7 +75,21 @@ def remote_mode(body: RemoteModeBody, user_id: int = Depends(get_current_user)):
     cfg["remote_enabled"] = bool(body.enabled)
     cfg["role"] = "remote" if body.enabled else "local"
     path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
-    return {"ok": True, "remote_enabled": bool(body.enabled), "role": cfg["role"]}
+    started = False
+    if body.enabled:
+        try:
+            import subprocess
+            import sys
+            root = _Path(__file__).resolve().parents[2]
+            pythonw = root / "python-embed" / "pythonw.exe"
+            exe = str(pythonw) if pythonw.exists() else sys.executable
+            subprocess.Popen([exe, str(root / "scripts" / "link_agent.py")], cwd=str(root),
+                             creationflags=0x08000000, close_fds=True)
+            started = True
+        except Exception:
+            started = False
+    return {"ok": True, "remote_enabled": bool(body.enabled),
+            "role": cfg["role"], "agent_started": started}
 
 
 @router.get("/identity")
