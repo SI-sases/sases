@@ -1108,7 +1108,7 @@ def _download_intent(goal):
     urls = re.findall(r'https?://[^\s，,。；;]+', text)
     if not urls:
         return None
-    m = re.search(r'(?:到|保存到|下载到|存到)\s*[\"“]?([A-Za-z]:[\\/][^\"“\n，,。；;]+)', text)
+    m = re.search(r'(?:到|保存到|下载到|存到)\s*[\"“]?([A-Za-z]:[\\/][^\"“\n，,。；;：]+)', text)
     if not m:
         return None
     dest = m.group(1).strip().rstrip('。；;')
@@ -1138,7 +1138,7 @@ async def _run_download_intent(goal, run_id=None):
     text = goal
     if '解压' in text:
         import re
-        dm = re.search(r'解压到\s*[\"“]?([A-Za-z]:[\\/][^\"“\n，,。；;]+)', text)
+        dm = re.search(r'解压到\s*[\"“]?([A-Za-z]:[\\/][^\"“\n，,。；;：]+)', text)
         dest_dir = dm.group(1).strip().rstrip('。；;') if dm else ''
         if dest_dir:
             ex = await tool_gateway.invoke_tool_async('archive_extract', {'archive_path': intent['dest'], 'dest_dir': dest_dir})

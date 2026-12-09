@@ -98,6 +98,37 @@ def _build_human_summary(plan_result, user_input):
     return out
 
 
+
+
+async def _direct_download_reply(content, conversation_id, agent_id):
+    import re
+    text = str(content or '')
+    if '下载' not in text and 'download' not in text.lower():
+        return None
+    if agent_id != '__main_agi__':
+        return None
+    urls = re.findall(r'https?://[^\s，,。；;]+', text)
+    m = re.search(r'(?:到|保存到|下载到|存到)\s*[\"“]?([A-Za-z]:[\\/][^\"“\n，,。；;：]+)', text)
+    if not urls or not m:
+        return None
+    url = urls[0].rstrip('。；;')
+    dest = m.group(1).strip().rstrip('。；;')
+    from core import tool_gateway
+    r = await tool_gateway.invoke_tool_async('http_download', {'url': url, 'save_path': dest})
+    if not bool(getattr(r, 'success', False)):
+        return {'conversation_id': conversation_id, 'agent_id': agent_id,
+                'assistant_reply': '下载失败：' + str(getattr(r, 'error', '') or '')[:500],
+                'agent_runtime': 'direct_download'}
+    res = getattr(r, 'result', None) or {}
+    lines = ['下载完成 ✅', '', 'URL：' + url, '保存路径：' + dest]
+    if isinstance(res, dict):
+        lines.append('文件大小：' + str(res.get('size', '?')) + ' 字节')
+        if res.get('sha256'):
+            lines.append('SHA256：' + str(res['sha256']))
+    return {'conversation_id': conversation_id, 'agent_id': agent_id,
+            'assistant_reply': '\n'.join(lines), 'agent_runtime': 'direct_download'}
+
+
 async def send_message(
     user_id: int,
     conversation_id: int,
