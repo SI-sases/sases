@@ -778,8 +778,8 @@ async def send_message(
     _supervisor_id = sender_agent_id or agent_id
     if agent_id == '__main_agi__' and not sender_agent_id:
         try:
-            from ..db import db_cursor
-            with db_cursor() as _cur:
+            from ..db import db_cursor as _db_cursor
+            with _db_cursor() as _cur:
                 _row = _cur.execute("SELECT primary_agent_id FROM user_settings WHERE user_id=?", (user_id,)).fetchone()
             _primary = (_row["primary_agent_id"] if isinstance(_row, dict) else _row[0]) if _row else None
             if _primary:
