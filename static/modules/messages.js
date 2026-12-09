@@ -52,17 +52,7 @@ async function loadConversations(container) {
     const groups = groupData.groups || [];
 
     if (conversations.length === 0 && groups.length === 0) {
-      container.innerHTML = `<div class="empty">${t('no_conversations')}<div style="margin-top:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
-        <button id="first-chat-btn" style="border:none;border-radius:8px;background:#07c160;color:#fff;padding:9px 16px;font-size:14px">开始对话</button>
-        <button id="first-model-btn" style="border:1px solid #d1d5db;border-radius:8px;background:#fff;color:#333;padding:9px 16px;font-size:14px">配置模型</button>
-      </div><div style="margin-top:10px;color:#999;font-size:12px">第一次使用请先配置模型，再开始对话</div></div>`;
-      setTimeout(() => {
-        const _b = document.getElementById('first-chat-btn');
-        if (_b) _b.onclick = () => { if (window.openMainAgiChat) window.openMainAgiChat(); };
-        const _m = document.getElementById('first-model-btn');
-        if (_m) _m.onclick = () => { if (window.openModelManagement) window.openModelManagement(); };
-      }, 30);
-      return;
+      container.innerHTML = `<div class="empty">${t('no_conversations')}</div>`;
       return;
     }
 
