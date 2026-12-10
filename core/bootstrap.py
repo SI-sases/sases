@@ -582,6 +582,13 @@ async def lifespan(app: FastAPI):
     # P2-3: 旧 plan_task 续跑已停用；只保留 RunService 同 run 恢复
     init_db()
     try:
+        from pathlib import Path as _Path
+        from .services.client_seed_service import ensure_seed
+        _root = _Path(__file__).resolve().parents[1]
+        ensure_seed(_root)
+    except Exception as _seed_exc:
+        print(f"[bootstrap] client seed skipped: {_seed_exc}")
+    try:
         from .services.fts_service import ensure as _fts_ensure
         _fts_ensure()
         from .quiet import boot
