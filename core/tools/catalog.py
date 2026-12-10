@@ -20,6 +20,15 @@ class ToolDescriptor:
         return asdict(self)
 
 
+CORE_NAMES = {
+    "fs", "fs.read", "fs.list", "fs.grep",
+    "http.download", "document.read",
+    "ui.capture", "ui.click", "ui.type",
+    "verify.run", "tool.search", "tool.describe",
+    "subagent.spawn", "subagent.wait", "subagent.retry",
+}
+
+
 class ToolCatalog:
     def __init__(self, root: Path | None = None) -> None:
         self.root = Path(root or Path(__file__).resolve().parents[2])
@@ -84,3 +93,9 @@ class ToolCatalog:
 
     def describe(self, name: str) -> ToolDescriptor | None:
         return self._items.get(str(name or "").strip())
+
+    def core(self, limit: int = 50) -> list[ToolDescriptor]:
+        return [v for v in self._items.values() if v.name in CORE_NAMES][:max(1, min(int(limit), 100))]
+
+    def lazy(self, limit: int = 200) -> list[ToolDescriptor]:
+        return [v for v in self._items.values() if v.name not in CORE_NAMES][:max(1, min(int(limit), 500))]
