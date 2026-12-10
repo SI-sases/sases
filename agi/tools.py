@@ -599,6 +599,23 @@ def build_default_registry() -> ToolRegistry:
 
     registry.register(ToolSpec("verify.run", _verify_run, "read", frozenset({"main", "sub"}),
                                "Run a verify action: claim/evidence/patch/syntax/ui"))
+    # Compatibility aliases for legacy harness names. They resolve to the
+    # canonical bridge above and keep the target's risk/profile/approval.
+    for _alias, _target, _defaults in (
+        ("http_download", "http.download", {}),
+        ("screen_capture", "ui.capture", {}),
+        ("screen_click", "ui.click", {}),
+        ("screen_type", "ui.type", {}),
+        ("verify_claim", "verify.run", {"kind": "claim"}),
+        ("verify_evidence", "verify.run", {"kind": "evidence"}),
+        ("verify_patch", "verify.run", {"kind": "patch"}),
+        ("verify_syntax", "verify.run", {"kind": "syntax"}),
+        ("verify_ui", "verify.run", {"kind": "ui"}),
+    ):
+        try:
+            registry.register_alias(_alias, _target, _defaults)
+        except ValueError:
+            pass
     for tool_id, handler, risk, desc in (
         ("subagent.spawn", subagent_tools.spawn, "write", "Spawn a child agent with explicit steps"),
         ("subagent.wait", subagent_tools.wait, "read", "Wait for a child agent"),
