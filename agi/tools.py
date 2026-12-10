@@ -665,14 +665,6 @@ def build_default_registry() -> ToolRegistry:
                                frozenset({"main", "sub"}), "Click viewport coordinates from a screenshot", hidden=True))
     registry.register(ToolSpec("browser.click", lambda a: _browser(a, "click_page"), "write",
                                frozenset({"main", "sub"}), "Click a selector and screenshot", hidden=True))
-    registry.register(ToolSpec("browser.reddit_post", lambda a: _browser(a, "reddit_post"), "write",
-                               frozenset({"main"}), "Fill and optionally submit a Reddit post", hidden=True))
-    registry.register(ToolSpec("browser.douyin_post", lambda a: _browser(a, "douyin_post"), "write",
-                               frozenset({"main"}), "Upload and optionally publish a Douyin image post", hidden=True))
-    registry.register(ToolSpec("browser.bilibili_post", lambda a: _browser(a, "bilibili_post"), "write",
-                               frozenset({"main"}), "Upload and optionally publish a Bilibili video", hidden=True))
-    registry.register(ToolSpec("browser.youtube_post", lambda a: _browser(a, "youtube_post"), "write",
-                               frozenset({"main"}), "Upload and optionally publish a YouTube video", hidden=True))
     registry.register(ToolSpec("recovery.plan", lambda a: _recovery_plan(a), "read",
                                frozenset({"main"}), "Plan retry or reroute after a failure"))
     registry.register(ToolSpec("platform.policy", lambda a: _platform_check(a), "read",

@@ -151,7 +151,11 @@ P4 remove unused harness modules after telemetry
 ```
 ## Platform-specific migration note
 
-Current vendor-prefixed tools are registered with `hidden=True`:
+Vendor-prefixed tool registrations have been removed. Platform publishing now
+goes through `platform.post` -> `agi.adapters.run`. The old browser functions
+remain internal adapter implementations, not model-facing tools.
+
+Previously hidden names:
 
 ```text
 browser.reddit_post
@@ -159,8 +163,7 @@ browser.douyin_post
 browser.bilibili_post
 browser.youtube_post
 ```
-
-They are not visible to the model. A repository search found references in:
+ A repository search found references in:
 
 ```text
 agi/adapters.py
