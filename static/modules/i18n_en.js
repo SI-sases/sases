@@ -1567,4 +1567,11 @@ export const en = {
   'personality_avatar': 'Change avatar',
   'personality_avatar_reset': 'Reset avatar',
   'personality_avatar_too_large': 'Avatar must be under 500KB',
+  'chat.empty_reply': 'The model returned no content',
+  'sch_freq': 'Frequency',
+  'sch_target': 'Target',
+  'sch_target_conversation': 'Conversation',
+  'sch_target_web': 'Web',
+  'sch_time': 'Time',
 };
+

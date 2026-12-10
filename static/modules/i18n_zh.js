@@ -1566,4 +1566,11 @@ export const zh = {
   'personality_avatar': '更换头像',
   'personality_avatar_reset': '恢复默认头像',
   'personality_avatar_too_large': '头像不能超过 500KB',
+  'chat.empty_reply': '模型没有返回内容',
+  'sch_freq': '频率',
+  'sch_target': '目标',
+  'sch_target_conversation': '会话',
+  'sch_target_web': '网页',
+  'sch_time': '时间',
 };
+
