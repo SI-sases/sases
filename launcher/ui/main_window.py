@@ -1117,6 +1117,17 @@ class MainWindow(QMainWindow):
                 if resp.status == 200:
                     QTimer.singleShot(800, self._open_browser)
         except Exception:
+            try:
+                import time as _time
+                if not hasattr(self, "_wait_started_at"):
+                    self._wait_started_at = _time.time()
+                elapsed = int(_time.time() - self._wait_started_at)
+                if elapsed > 0 and elapsed % 5 == 0 and elapsed != getattr(self, "_last_wait_log", -1):
+                    self._last_wait_log = elapsed
+                    self._log(f"[启动器] 等待服务就绪 {elapsed}s ...")
+                    self.status_label.setText(f"正在启动... {elapsed}s")
+            except Exception:
+                pass
             return
 
     def _open_browser(self):
