@@ -285,9 +285,9 @@
             <span>设备配对</span>
             <span class="menu-arrow">›</span>
           </div>
-          <div class="side-menu-item" id="menu-incidents" onclick="location.href='/static/incidents.html'">
+          <div class="side-menu-item" id="menu-incidents" onclick="openExecutionCenter();return false;">
             <span class="menu-icon">⚠️</span>
-            <span>失败事件</span>
+            <span>执行中心</span>
             <span class="menu-arrow">›</span>
           </div>
         </div>
@@ -326,6 +326,20 @@
 </div>
 <script>
 (function () {
+  window.openExecutionCenter = function(){
+    var old=document.getElementById('execution-center-overlay'); if(old){old.remove();return;}
+    var wrap=document.createElement('div'); wrap.id='execution-center-overlay';
+    wrap.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(5,8,14,.55);display:flex;align-items:center;justify-content:center;';
+    var panel=document.createElement('div');
+    panel.style.cssText='width:min(860px,92vw);height:min(720px,86vh);background:#0f1115;border:1px solid #2a3140;border-radius:14px;overflow:hidden;box-shadow:0 24px 80px rgba(0,0,0,.5);position:relative;';
+    var bar=document.createElement('div'); bar.style.cssText='height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;color:#e8edf5;border-bottom:1px solid #2a3140;font-size:14px;'; bar.textContent='执行中心';
+    var close=document.createElement('button'); close.textContent='关闭'; close.style.cssText='border:0;background:#202736;color:#e8edf5;border-radius:8px;padding:6px 12px;cursor:pointer;';
+    close.onclick=function(){wrap.remove();};
+    var frame=document.createElement('iframe'); frame.src='/static/incidents.html'; frame.style.cssText='width:100%;height:calc(100% - 44px);border:0;background:#0f1115;';
+    bar.appendChild(close); panel.appendChild(bar); panel.appendChild(frame); wrap.appendChild(panel);
+    wrap.onclick=function(e){if(e.target===wrap)wrap.remove();};
+    document.body.appendChild(wrap);
+  };
   function openCapabilitySettings() {
     var m = document.getElementById('cap-modal');
     var f = document.getElementById('cap-modal-frame');
