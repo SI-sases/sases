@@ -264,16 +264,15 @@ def _platform_post(args: dict[str, Any]) -> dict[str, Any]:
     if blocked:
         return blocked
     platform = str(args.get("platform") or "").lower()
-    actions = {"reddit": "reddit_post", "douyin": "douyin_post",
-               "bilibili": "bilibili_post", "youtube": "youtube_post"}
-    if platform not in actions:
+    from . import adapters, budget
+    known = {a["id"] for a in adapters.list_adapters()}
+    if platform not in known:
         return {"ok": False, "error": f"unknown platform: {platform}"}
-    from . import budget
     key = "platform:" + platform
     if not budget.allow(key, "SASES_PLATFORM_DAILY_LIMIT"):
         return {"ok": False, "error": "platform_budget_exhausted", "platform": platform}
     payload = {k: v for k, v in args.items() if k != "platform"}
-    result = _browser(payload, actions[platform])
+    result = adapters.run(platform, payload)
     if result.get("ok") is not False:
         budget.spend(key)
     return result

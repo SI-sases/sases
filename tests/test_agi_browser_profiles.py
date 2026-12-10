@@ -27,8 +27,9 @@ def test_platform_post_dispatches(monkeypatch):
     monkeypatch.setenv("SASES_HIGH_RISK_ALLOW_NO_INCIDENT", "1")
     from agi import tools
     calls = []
-    monkeypatch.setattr(tools, "_browser", lambda args, action: calls.append(action) or {"ok": True})
+    from agi import adapters
+    monkeypatch.setattr(adapters, "run", lambda platform, args: calls.append(platform) or {"ok": True})
     reg = tools.build_default_registry()
     reg.invoke("sub", "platform.post", {"platform": "youtube", "video": "x"})
-    assert calls == ["youtube_post"]
+    assert calls == ["youtube"]
     assert "browser.youtube_post" not in {t.id for t in reg.for_profile("main")}

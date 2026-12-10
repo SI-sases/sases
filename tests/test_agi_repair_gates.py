@@ -10,7 +10,8 @@ def test_platform_post_requires_publish_grant(monkeypatch, tmp_path):
     conn.close()
     monkeypatch.setenv("SASES_AGI_DB", str(tmp_path / "agi.db"))
     calls = []
-    monkeypatch.setattr(tools, "_browser", lambda args, action: calls.append(action) or {"ok": True})
+    from agi import adapters
+    monkeypatch.setattr(adapters, "run", lambda platform, args: calls.append(platform) or {"ok": True})
     reg = tools.build_default_registry()
     denied = reg.invoke("sub", "platform.post", {"platform": "reddit", "incident_id": iid})
     assert denied["error"] == "repair_approval_required"
@@ -18,4 +19,4 @@ def test_platform_post_requires_publish_grant(monkeypatch, tmp_path):
     repair_grants.issue(conn, iid, "publish", 60)
     conn.close()
     ok = reg.invoke("sub", "platform.post", {"platform": "reddit", "incident_id": iid})
-    assert ok["ok"] is True and calls == ["reddit_post"]
+    assert ok["ok"] is True and calls == ["reddit"]
