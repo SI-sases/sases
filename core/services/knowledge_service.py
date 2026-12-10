@@ -32,16 +32,26 @@ HYBRID_LOW = getattr(config, "HYBRID_LOW_THRESHOLD", 0.5)
 HYBRID_HIGH = getattr(config, "HYBRID_HIGH_THRESHOLD", 0.85)
 
 # ========== 本地模型 ==========
-if os.environ.get("SASES_DISABLE_LOCAL_EMBEDDING") == "1" or getattr(config, "EMBEDDING_MODE", "hybrid") == "api":
-    local_embedder = None
-    print("[LocalEmbedding] disabled, API mode")
-else:
+# ========== 本地模型：懒加载，避免拖慢启动 ==========
+local_embedder = None
+_local_embedder_checked = False
+
+
+def _get_local_embedder():
+    global local_embedder, _local_embedder_checked
+    if _local_embedder_checked:
+        return local_embedder
+    _local_embedder_checked = True
+    if os.environ.get("SASES_DISABLE_LOCAL_EMBEDDING") == "1" or getattr(config, "EMBEDDING_MODE", "hybrid") == "api":
+        print("[LocalEmbedding] disabled, API mode")
+        return None
     try:
         local_embedder = LocalEmbedding(model_dir="./bge-small-zh-onnx")
-        print("[LocalEmbedding] loaded")
+        print("[LocalEmbedding] loaded lazily")
     except Exception as e:
         print(f"[LocalEmbedding] failed: {e}")
         local_embedder = None
+    return local_embedder
 
 # ========== DashScope 客户端 ==========
 _dashscope_client = None
