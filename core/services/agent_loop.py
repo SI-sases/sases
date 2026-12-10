@@ -992,11 +992,14 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
                     except Exception as _eng_exc:
                         ok = False
                         text = "[engineering gate] " + str(_eng_exc)
-            if name == "subagent":
+            if name == "subagent" or str(name).startswith("subagent."):
                 _subagent_calls += 1
                 try:
                     from . import subagent_report_service
-                    _sub_status = "completed" if ok else "failed"
+                    _low = str(text or "").lower()
+                    _child_failed = (not ok) or any(x in _low for x in (
+                        "error_code", "success: false", '"success": false', "文件不存在", "not found"))
+                    _sub_status = "failed" if _child_failed else "completed"
                     subagent_report_service.report(
                         parent_run_id=str(run_id or ""),
                         subagent_run_id=str((args or {}).get("agent_id") or (args or {}).get("task_id") or ""),
