@@ -103,3 +103,9 @@ async def children_batch(run_id: int, body: dict, user_id: int = Depends(_user))
         raise HTTPException(status_code=400, detail="tasks required")
     results = await agent_runtime.start_children(run_id, tasks, body.get("max_parallel") or 3)
     return {"results": [r if not isinstance(r, Exception) else {"ok": False, "error": str(r)} for r in results]}
+
+@router.get("/incidents")
+def incidents(parent_run_id: str = "", limit: int = 20, user_id: int = Depends(_user)):
+    from ..services import incident_service
+    rows = incident_service.list_for_parent(parent_run_id, limit=max(1, min(int(limit), 100))) if parent_run_id else []
+    return {"incidents": rows, "parent_run_id": parent_run_id}
