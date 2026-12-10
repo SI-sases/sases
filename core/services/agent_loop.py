@@ -995,14 +995,20 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
             if name == "subagent" or str(name).startswith("subagent."):
                 _subagent_calls += 1
                 try:
+                    import re as _re
                     from . import subagent_report_service
+                    _child_id = str((args or {}).get("agent_id") or (args or {}).get("run_id") or (args or {}).get("task_id") or "")
+                    if not _child_id:
+                        _m = _re.search(r"['\"]?run_id['\"]?\s*[:=]\s*(\d+)", str(text or ""))
+                        if _m:
+                            _child_id = _m.group(1)
                     _low = str(text or "").lower()
                     _child_failed = (not ok) or any(x in _low for x in (
                         "error_code", "success: false", '"success": false', "文件不存在", "not found"))
                     _sub_status = "failed" if _child_failed else "completed"
                     subagent_report_service.report(
                         parent_run_id=str(run_id or ""),
-                        subagent_run_id=str((args or {}).get("agent_id") or (args or {}).get("task_id") or ""),
+                        subagent_run_id=_child_id,
                         agent_id=str((args or {}).get("agent_id") or ""),
                         status=_sub_status,
                         summary=text[:1500] if ok else "",
