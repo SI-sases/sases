@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SASES 失败事件</title>
+<style>
+  body{margin:0;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;background:#0f1115;color:#e8edf5}
+  .wrap{max-width:860px;margin:6vh auto;padding:0 18px}
+  h1{font-size:20px;margin:0 0 8px}
+  p{color:#8b95a7}
+  .bar{display:flex;gap:10px;margin:18px 0}
+  input{flex:1;padding:10px 12px;border-radius:10px;border:1px solid #2a3140;background:#141821;color:#e8edf5}
+  button{padding:10px 16px;border:0;border-radius:10px;background:#4da3ff;color:#08111f;font-weight:600;cursor:pointer}
+  .card{background:#1a1f2b;border:1px solid #2a3140;border-radius:12px;padding:16px;margin:12px 0}
+  .code{color:#ff8a8a;font-weight:700}
+  .meta{color:#8b95a7;font-size:12px}
+  pre{white-space:pre-wrap;background:#0b0e14;padding:10px;border-radius:8px;color:#c9d6ea;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>子 AGI 失败事件</h1>
+  <p>按主 AGI run_id 查看 incident；不要在这里直接重试，让主 AGI 先 triage。</p>
+  <div class="bar">
+    <input id="rid" placeholder="parent_run_id，例如 631">
+    <button id="go">查询</button>
+  </div>
+  <div id="list"></div>
+  <p><a style="color:#4da3ff" href="/static/index.html">返回聊天</a></p>
+</div>
+<script>
+(function(){
+  const token = localStorage.getItem('sases_token') || '';
+  const list = document.getElementById('list');
+  async function load(){
+    const rid=(document.getElementById('rid').value||'').trim();
+    if(!rid){ list.textContent='请输入 parent_run_id'; return; }
+    if(!token){ list.textContent='未登录'; return; }
+    list.textContent='加载中...';
+    try{
+      const r=await fetch('/agent-runtime/incidents?parent_run_id='+encodeURIComponent(rid),{headers:{Authorization:'Bearer '+token}});
+      const d=await r.json();
+      if(!r.ok) throw new Error(d.detail||('HTTP '+r.status));
+      const rows=d.incidents||[];
+      if(!rows.length){ list.textContent='没有 incident'; return; }
+      list.innerHTML='';
+      for(const it of rows){
+        const el=document.createElement('div'); el.className='card';
+        el.innerHTML='<div class="code">'+it.error_code+'</div>'+
+          '<div class="meta">child '+it.child_run_id+' · retryable='+it.retryable+' · '+it.created_at+'</div>'+
+          '<pre>'+String(it.evidence||'').replace(/</g,'&lt;')+'</pre>'+
+          '<div class="meta">'+String(it.suggested_action||'')+'</div>';
+        list.appendChild(el);
+      }
+    }catch(e){ list.textContent='加载失败：'+(e.message||e); }
+  }
+  document.getElementById('go').onclick=load;
+})();
+</script>
+</body>
+</html>
