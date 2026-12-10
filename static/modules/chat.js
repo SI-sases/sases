@@ -558,7 +558,7 @@ async function promptSendMessage(payload) {
       }
       if (ev.type === 'final') { const _p = ev.payload || {}; return { assistant_reply: _p.reply || '', conversation_id: cid }; }
       if (ev.type === 'turn_end') { const _p = ev.payload || {}; return { assistant_reply: _p.status === 'cancelled' ? '已停止' : '', conversation_id: cid, stopped: true }; }
-      if (ev.type === 'error') throw new Error((ev.payload || {}).error || '执行失败');
+      if (ev.type === 'error') { const _em = (ev.payload || {}).error || ev.error || '执行失败'; throw new Error(_em); }
     }
   }
   throw new Error('等待执行超时（120 秒），可重试');

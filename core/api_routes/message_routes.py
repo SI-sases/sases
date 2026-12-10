@@ -55,10 +55,10 @@ def _looks_like_task(text):
 
 
 class SendMessageRequest(BaseModel):
-    enabled_api_ids: list = None
-    enabled_tool_ids: list = None
-    enabled_skill_ids: list = None
-    enabled_mcp_ids: list = None
+    enabled_api_ids: list | None = None
+    enabled_tool_ids: list | None = None
+    enabled_skill_ids: list | None = None
+    enabled_mcp_ids: list | None = None
     agent_mode: Optional[str] = None
     quote_content: Optional[str] = None
     msg_type: Optional[str] = "standard"
