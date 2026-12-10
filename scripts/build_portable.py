@@ -133,8 +133,19 @@ def _copy_tree(src: str, dst: str) -> None:
 
 def _verify(zip_path: str) -> None:
     forbidden = ("users.db", ".env", "static/downloads", "sases_client", "code_update.zip")
+    forbidden_prefixes = (
+        "docs/architecture/",
+        "docs/frontend/",
+        "docs/reference/",
+        "docs/operations/",
+    )
     with zipfile.ZipFile(zip_path) as zf:
         names = zf.namelist()
+        bad_docs = [n for n in names if n.startswith(forbidden_prefixes)]
+        if bad_docs:
+            raise SystemExit("non-generic docs in client package: " + ", ".join(bad_docs[:5]))
+        if "docs/client-ux/README.md" not in names:
+            raise SystemExit("generic client docs missing: docs/client-ux/README.md")
     for name in names:
         low = name.lower()
         if any(part in low for part in forbidden):
