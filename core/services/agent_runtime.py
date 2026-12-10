@@ -30,6 +30,25 @@ def _write_result(run_id, status, content):
     _update(run_id, result=json.dumps({"status": status, "summary": str(content or "")[:200000]}, ensure_ascii=False))
 
 
+
+def _child_failure(result: dict) -> str:
+    """Return failure evidence even when a child labels its run as ok."""
+    loop = result.get("loop") or {}
+    status = str(result.get("status") or loop.get("status") or "")
+    text = str(result.get("error") or loop.get("content") or result.get("summary") or "")
+    if not text:
+        try:
+            import json as _json
+            text = _json.dumps(result, ensure_ascii=False)[:4000]
+        except Exception:
+            pass
+    if status in ("failed", "error", "blocked", "timeout", "cancelled"):
+        return text[:2000] or "child failed"
+    low = text.lower()
+    if "error_code" in low or "success: false" in low or '"success": false' in low or "文件不存在" in text:
+        return text[:2000]
+    return ""
+
 def _children(parent_run_id):
     with db_cursor() as cur:
         cur.execute("SELECT id FROM supervisor_runs WHERE parent_run_id=? AND role='child'", (int(parent_run_id),))
@@ -76,6 +95,18 @@ async def start_child(parent_run_id, goal, tools=None, context_refs=None, budget
                                             run_id=run_id, budget_tokens=int(budget_tokens or 0),
                                             timeout_seconds=int(timeout_seconds or 0), **kwargs)
         _write_result(run_id, result.get("status"), (result.get("loop") or {}).get("content") or result.get("error"))
+        _failure = _child_failure(result)
+        if _failure:
+            try:
+                from . import subagent_report_service
+                subagent_report_service.report(
+                    parent_run_id=parent_run_id, subagent_run_id=run_id,
+                    agent_id="child-" + str(run_id), status="failed",
+                    error=_failure,
+                    summary="child run did not complete",
+                )
+            except Exception as _exc:
+                print("[agent-runtime] report failed: " + str(_exc))
         return {"run_id": run_id, "parent_run_id": parent_run_id, "root_run_id": root_id,
                 "depth": depth, "status": result.get("status"), "loop": result.get("loop")}
     except Exception as exc:
@@ -124,6 +155,18 @@ async def retry_child(run_id, user_id=None):
         )
         _write_result(run_id, result.get("status"),
                       (result.get("loop") or {}).get("content") or result.get("error"))
+        _failure = _child_failure(result)
+        if _failure:
+            try:
+                from . import subagent_report_service
+                subagent_report_service.report(
+                    parent_run_id=str(row.get("parent_run_id") or ""),
+                    subagent_run_id=run_id, agent_id="child-" + str(run_id), status="failed",
+                    error=_failure,
+                    summary="child retry did not complete",
+                )
+            except Exception as _exc:
+                print("[agent-runtime] retry report failed: " + str(_exc))
         return {"run_id": run_id, "status": result.get("status"), "loop": result.get("loop")}
     except Exception as exc:
         _write_result(run_id, "failed", str(exc))
