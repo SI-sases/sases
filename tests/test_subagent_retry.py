@@ -13,4 +13,4 @@ def test_retry_calls_supervisor_route(monkeypatch):
     monkeypatch.setattr(sub, "_call", lambda method, path, body: calls.append((method, path, body)) or {"ok": True})
     out = sub.retry({"run_id": 42})
     assert out["ok"] is True
-    assert calls == [("POST", "/supervisor/runs/42/retry", {})]
+    assert calls == [("POST", "/agent-runtime/runs/42/retry", {})]
