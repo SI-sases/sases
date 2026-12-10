@@ -106,6 +106,7 @@ SASES instances:
 - [MCP client](docs/mcp-client.md)
 - [MCP server](docs/mcp-server.md)
 - [Tool policy](docs/tool-policy.md)
+- [Tool catalog](docs/reference/tool-catalog.md)
 - [Orchestrator slot](docs/architecture/adr-001-orchestrator-slot.md)
 - [Execution loop](docs/architecture/execution-loop.md)
 - [Message UI execution](docs/frontend/message-ui-execution.md)
