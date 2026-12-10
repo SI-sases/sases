@@ -8,6 +8,15 @@ from core.bootstrap import create_app
 _t0 = time.time()
 app = create_app()
 print(f"[timing] create_app {time.time()-_t0:.1f}s", flush=True)
+try:
+    from pathlib import Path as _Path
+    from core.db import init_db as _init_db
+    from core.services.client_seed_service import ensure_seed as _ensure_seed
+    _init_db()
+    _seed_n = _ensure_seed(_Path(__file__).resolve().parent)
+    print(f"[seed] client seed rows inserted: {_seed_n}", flush=True)
+except Exception as _seed_exc:
+    print(f"[seed] skipped: {_seed_exc}", flush=True)
 
 _FORWARD = (os.environ.get("SASES_READ_FORWARD_URL", "") or ("http://10.0.0.1:8001" if os.environ.get("SASES_NODE_ID") == "node-A" else "")).rstrip("/")
 _SKIP = ("/health", "/version", "/hive", "/static", "/docs", "/redoc", "/openapi", "/metrics")
