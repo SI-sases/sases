@@ -10,7 +10,7 @@ TABLE = "client_seed_items"
 
 
 def _seed_path(root: Path) -> Path:
-    return root / "data" / "client_seed.json"
+    return root / "client_seed.json"
 
 
 def ensure_seed(root: Path) -> int:
