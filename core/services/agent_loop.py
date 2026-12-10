@@ -64,6 +64,14 @@ def _tool_schemas(allowed_tool_ids=None, mode="fast", mcp_ids=None):
     from .fast_agent import tool_schema
     from .tool_visibility import visible
     tools = sorted(harness_runtime.list_tools(), key=lambda t: getattr(t, "module_id", "") or "")
+    if os.environ.get("SASES_TOOL_TIER") == "core":
+        _core = {
+            "file_read", "file_write", "dir_tree", "grep_code",
+            "http_download", "archive_extract", "app_launch",
+            "screen_capture", "screen_click", "screen_type", "run_python",
+            "verify_claim", "verify_evidence", "verify_patch", "verify_syntax", "verify_ui",
+        }
+        tools = [t for t in tools if getattr(t, "module_id", "") in _core]
     if allowed_tool_ids is not None:
         allow = set(str(x) for x in allowed_tool_ids)
         tools = [t for t in tools if getattr(t, "module_id", "") in allow]
