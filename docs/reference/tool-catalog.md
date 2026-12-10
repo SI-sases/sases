@@ -202,3 +202,15 @@ verify_syntax  -> python-compile, ok
 
 These validate the core adapters, not model selection. Model task evaluation is
 still required before making `SASES_TOOL_TIER=core` the default.
+## Core model checks (opt-in)
+
+With `SASES_TOOL_TIER=core` and a real chat model:
+
+```text
+file_read       -> returned CORE_TIER_OK
+screen_capture  -> 1920x1080, 157397 bytes, file exists
+verify_syntax   -> syntax_ok=true, engine=python-compile
+```
+
+So core covers file, screen, and verify task selection. Download selection and
+failure paths still need a dedicated model run before switching the default.
