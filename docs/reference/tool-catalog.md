@@ -149,3 +149,28 @@ P4 remove unused harness modules after telemetry
 [ ] risk/approval preserved
 [ ] frontend unchanged
 ```
+## Platform-specific migration note
+
+Current vendor-prefixed tools are registered with `hidden=True`:
+
+```text
+browser.reddit_post
+browser.douyin_post
+browser.bilibili_post
+browser.youtube_post
+```
+
+They are not visible to the model. A repository search found references in:
+
+```text
+agi/adapters.py
+agi/browser.py
+agi/tools.py
+tests/test_agi_browser_profiles.py
+tests/test_agi_supervisor_profile.py
+tests/test_agi_repair_gates.py
+```
+
+Do not delete them before migrating `platform.post` and those tests to the
+adapter contract. Keep them hidden; add a deprecation alias only after the
+call-site count reaches zero.
