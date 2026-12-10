@@ -261,3 +261,22 @@ def call_agent(user_id: int, agent_id: str, query: str):
             """, (rel["provider_id"], provider_income, agent_id, f"来自用户{user_id}的调用"))
 
     return {"status": "charged", "price": price, "provider_income": provider_income, "platform_fee": platform_fee}
+
+def quote_agent_call(user_id: int, agent_id: str) -> dict:
+    """Validate friend access and balance before generating a reply."""
+    with db_cursor() as cur:
+        cur.execute("""
+            SELECT af.id, mc.user_id as provider_id, mc.price
+            FROM agent_friendships af
+            LEFT JOIN model_configs mc ON af.friend_agent_id = mc.id
+            WHERE af.user_id=? AND af.friend_agent_id=? AND af.status='accepted'
+        """, (user_id, agent_id))
+        rel = cur.fetchone()
+        if not rel:
+            raise PermissionError("no friend permission")
+        price = rel["price"] or 1.0
+        cur.execute("SELECT credits FROM users WHERE id=?", (user_id,))
+        user = cur.fetchone()
+        if not user or user["credits"] < price:
+            raise ValueError("insufficient credits")
+        return {"price": float(price), "provider_id": int(rel["provider_id"] or 0)}

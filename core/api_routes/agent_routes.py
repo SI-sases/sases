@@ -292,8 +292,11 @@ async def reject_friend_request(body: AcceptRequest, user_id: int = Depends(get_
 @router.post("/call")
 async def call_agent(body: CallAgentRequest, user_id: int = Depends(get_current_user)):
     try:
-        result = agent_service.call_agent(user_id, body.agent_id, body.query)
-        return result
+        from ..services import chat_service
+        agent_service.quote_agent_call(user_id, body.agent_id)
+        reply = await chat_service.call_agent_chat(user_id, body.agent_id, body.query)
+        charge = agent_service.call_agent(user_id, body.agent_id, body.query)
+        return {"status": "ok", "response": reply, **charge}
     except ValueError as e:
         raise HTTPException(status_code=402, detail=str(e))
     except PermissionError as e:
