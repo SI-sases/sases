@@ -1023,6 +1023,11 @@ class MainWindow(QMainWindow):
         self.proc.finished.connect(self._on_finished)
         self.proc.setWorkingDirectory(self.work_dir)
 
+        try:
+            self._log(f"[启动器] python={self.python_path} script={self.script_path} cwd={self.work_dir}")
+            self.proc.errorOccurred.connect(lambda e: self._log(f"[启动器] QProcess error={e} {self.proc.errorString()}"))
+        except Exception:
+            pass
         self.proc.start(self.python_path, [self.script_path])
         QTimer.singleShot(5000, self._load_version_info)
         self._ready_timer = QTimer(self)
@@ -1122,6 +1127,12 @@ class MainWindow(QMainWindow):
             webbrowser.open(url)
 
     def _log(self, text):
+        try:
+            import os as _os
+            with open(_os.path.join(self.work_dir, "launcher.log"), "a", encoding="utf-8") as _f:
+                _f.write(str(text) + "\n")
+        except Exception:
+            pass
         self.log.appendPlainText(text)
         sb = self.log.verticalScrollBar()
         sb.setValue(sb.maximum())
