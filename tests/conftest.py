@@ -32,5 +32,5 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if Path(str(item.fspath)).name in WINDOWS_ONLY_FILES:
             item.add_marker(skip)
-        elif item.nodeid in OPTIONAL_SKIP_NODEIDS:
+        elif any(item.nodeid.endswith(x) for x in OPTIONAL_SKIP_NODEIDS):
             item.add_marker(pytest.mark.skip(reason="OCR backend is not available on this runner"))
