@@ -58,3 +58,16 @@ def list_for_parent(parent_run_id, limit=5) -> list[dict]:
             (str(parent_run_id or ""), int(limit)),
         )
         return [dict(r) for r in cur.fetchall()]
+
+def allow_retry(child_run_id, max_retries=1) -> bool:
+    ensure_schema()
+    with db_cursor(commit=True) as cur:
+        cur.execute("CREATE TABLE IF NOT EXISTS agent_retry_guard (child_run_id TEXT PRIMARY KEY, retries INTEGER NOT NULL DEFAULT 0)")
+        cur.execute("SELECT retries FROM agent_retry_guard WHERE child_run_id=?", (str(child_run_id),))
+        row = cur.fetchone()
+        used = int(row["retries"] if isinstance(row, dict) else row[0]) if row else 0
+        if used >= int(max_retries):
+            return False
+        cur.execute("INSERT INTO agent_retry_guard(child_run_id,retries) VALUES(?,1) "
+                    "ON CONFLICT(child_run_id) DO UPDATE SET retries=retries+1", (str(child_run_id),))
+        return True

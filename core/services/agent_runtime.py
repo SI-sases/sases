@@ -148,6 +148,9 @@ async def retry_child(run_id, user_id=None):
     if str(row.get("role") or "") != "child":
         raise ValueError("only child runs can be retried")
     try:
+        from .incident_service import allow_retry
+        if not allow_retry(run_id, max_retries=1):
+            raise ValueError("retry budget exhausted for this child run")
         result = await run_service.run_once(
             int(row["user_id"]), int(row["conversation_id"]), str(row["goal"] or ""),
             supervisor_id=str(row.get("supervisor_id") or "sases_assistant"),
