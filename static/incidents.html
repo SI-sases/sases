@@ -160,7 +160,21 @@
     }catch(e){ go.textContent='发送失败：'+(e.message||e); }
     finally{ gg.disabled=false; }
   };
-  loadGroupsAndAgents();
+  loadGroupsAndAgents().then(loadGroupPool);
+
+  async function loadGroupPool(){
+    const gid=gs.value; if(!gid||!token) return;
+    try{
+      const r=await fetch('/group/'+gid+'/resource-pool',{headers:{Authorization:'Bearer '+token}});
+      const d=await r.json(); const pool=(d.pool||[]);
+      const existing=new Set(Array.from(gas.options).map(o=>o.value));
+      for(const a of pool){
+        if(!a.agent_id||existing.has(a.agent_id)) continue;
+        const o=document.createElement('option'); o.value=a.agent_id; o.textContent=(a.model_name||a.agent_id)+' · '+a.agent_id; gas.appendChild(o);
+      }
+    }catch(e){}
+  }
+  gs.addEventListener('change',loadGroupPool);
 })();
 </script>
 </body>
