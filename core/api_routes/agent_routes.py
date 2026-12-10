@@ -232,11 +232,20 @@ async def accept_friend_request(body: AcceptRequest, user_id: int = Depends(get_
             
             # 2. 更新好友关系为 accepted
             cur.execute("UPDATE agent_friendships SET status='accepted' WHERE id=?", (body.request_id,))
+            # Store each side's callable primary agent, not the string 'dummy'.
+            _receiver_primary = agent_service._primary_agent_id(cur, receiver_id)
+            _sender_primary = agent_service._primary_agent_id(cur, sender_id)
+            if _receiver_primary:
+                cur.execute("UPDATE agent_friendships SET friend_agent_id=? WHERE user_id=? AND target_user_id=?",
+                            (_receiver_primary, sender_id, receiver_id))
+            if _sender_primary:
+                cur.execute("UPDATE agent_friendships SET friend_agent_id=? WHERE user_id=? AND target_user_id=?",
+                            (_sender_primary, receiver_id, sender_id))
 
             # [修复] 建立反向好友关系
             cur.execute("SELECT 1 FROM agent_friendships WHERE user_id=? AND target_user_id=?", (receiver_id, sender_id))
             if not cur.fetchone():
-                cur.execute("INSERT INTO agent_friendships (user_id, friend_agent_id, target_user_id, status, friend_mode) VALUES (?, 'dummy', ?, 'accepted', 'normal')", (receiver_id, sender_id))
+                cur.execute("INSERT INTO agent_friendships (user_id, friend_agent_id, target_user_id, status, friend_mode) VALUES (?, ?, ?, 'accepted', 'normal')", (receiver_id, _sender_primary or 'dummy', sender_id))
 
             # 3. 为发起者建会话 (如果不存在)
             cur.execute('SELECT username FROM users WHERE id=?', (receiver_id,))

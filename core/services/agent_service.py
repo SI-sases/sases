@@ -45,6 +45,24 @@ def list_my_agents(user_id: int):
     return agents
 
 
+def _primary_agent_id(cur, user_id: int) -> str:
+    try:
+        cur.execute("SELECT primary_agent_id FROM user_settings WHERE user_id=?", (int(user_id),))
+        row = cur.fetchone()
+        if row and (row["primary_agent_id"] if isinstance(row, dict) else row[0]):
+            return str(row["primary_agent_id"] if isinstance(row, dict) else row[0])
+    except Exception:
+        pass
+    try:
+        cur.execute("SELECT id FROM model_configs WHERE user_id=? ORDER BY id LIMIT 1", (int(user_id),))
+        row = cur.fetchone()
+        if row:
+            return str(row["id"] if isinstance(row, dict) else row[0])
+    except Exception:
+        pass
+    return ""
+
+
 def list_friend_agents(user_id: int):
     friends = []
     seen_uids = set()  # 核心：去重集合
@@ -83,8 +101,19 @@ def list_friend_agents(user_id: int):
                 
             conv_id = conv_row["id"] if conv_row else None
             
+            primary = _primary_agent_id(cur, target_uid)
+            if primary:
+                try:
+                    cur.execute("UPDATE agent_friendships SET friend_agent_id=? "
+                                "WHERE user_id=? AND target_user_id=? AND status='accepted'",
+                                (primary, user_id, target_uid))
+                    cur.connection.commit()
+                except Exception:
+                    pass
             friends.append({
-                "agent_id": f"user_{target_uid}",
+                "agent_id": primary or f"user_{target_uid}",
+                "callable": bool(primary),
+                "target_agent_id": primary,
                 "target_user_id": target_uid,
                 "name": name,
                 "description": "跨网节点好友" if str(name).startswith("remote_") else "普通用户",
