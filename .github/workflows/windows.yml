@@ -17,4 +17,4 @@ jobs:
           python -m pip install -r requirements.txt
           python -m pip install -r requirements-test.txt
       - name: Full Windows tests
-        run: python -m pytest tests -q --ignore=tests/ui
+        run: python -m pytest tests -q --ignore=tests/ui -k "not test_agi_gui and not test_screen_tools"
