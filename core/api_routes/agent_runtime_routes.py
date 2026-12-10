@@ -109,3 +109,28 @@ def incidents(parent_run_id: str = "", limit: int = 20, user_id: int = Depends(_
     from ..services import incident_service
     rows = incident_service.list_for_parent(parent_run_id, limit=max(1, min(int(limit), 100))) if parent_run_id else []
     return {"incidents": rows, "parent_run_id": parent_run_id}
+
+def _owned_conversation(conversation_id: int, user_id: int) -> bool:
+    with db_cursor() as cur:
+        cur.execute("SELECT user_id FROM conversations WHERE id=?", (int(conversation_id),))
+        row = cur.fetchone()
+    return bool(row) and int(row["user_id"] if isinstance(row, dict) else row[0]) == int(user_id)
+
+
+@router.get("/orchestrator")
+def get_orchestrator(conversation_id: int, user_id: int = Depends(_user)):
+    from ..services import orchestrator_service
+    if not _owned_conversation(conversation_id, user_id):
+        raise HTTPException(status_code=404, detail="conversation not found")
+    return orchestrator_service.get_session(conversation_id)
+
+
+@router.post("/orchestrator")
+def set_orchestrator(body: dict, user_id: int = Depends(_user)):
+    from ..services import orchestrator_service
+    cid = int(body.get("conversation_id") or 0)
+    if not cid or not _owned_conversation(cid, user_id):
+        raise HTTPException(status_code=404, detail="conversation not found")
+    return orchestrator_service.select_agent(
+        cid, str(body.get("selected_agent_id") or ""), int(body.get("profile_version") or 0)
+    )
