@@ -190,3 +190,15 @@ reduction:             40.7%
 
 Core mode is opt-in (`SASES_TOOL_TIER=core`). Do not make it the default until
 task-success evaluations on file, download, screen, and verify workflows pass.
+## Core handler checks
+
+Manual, non-model checks through `agi.harness_bridge`:
+
+```text
+http_download  -> 280 bytes, sha256 c48f1870..., status 200
+screen_capture -> 1920x1080, 157447 bytes
+verify_syntax  -> python-compile, ok
+```
+
+These validate the core adapters, not model selection. Model task evaluation is
+still required before making `SASES_TOOL_TIER=core` the default.
