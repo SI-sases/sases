@@ -92,6 +92,21 @@ def report(parent_run_id="", subagent_run_id="", agent_id="", status="completed"
              str(status), str(summary or "")[:4000], str(error or "")[:2000],
              str(correlation_id or ""), _now()),
         )
+    incident_id = 0
+    error_code = ""
+    if str(status) in ("failed", "blocked"):
+        try:
+            from .task_result import classify, retryable
+            from . import incident_service
+            error_code = classify(str(status), str(error or ""), str(summary or ""))
+            incident_id = incident_service.record(
+                parent_run_id=parent_run_id, child_run_id=subagent_run_id,
+                agent_id=agent_id, status=status, error_code=error_code,
+                retryable=retryable(error_code), evidence=str(error or summary or "")[:2000],
+                suggested_action="主 AGI 先补上下文/换工具重试；仍失败再交优化者",
+            )
+        except Exception as exc:
+            print("[subagent-report] incident failed: " + str(exc))
     if str(status) in ("failed", "blocked"):
         try:
             from . import feedback_inbox_service
@@ -150,4 +165,5 @@ def report(parent_run_id="", subagent_run_id="", agent_id="", status="completed"
             queued = True
         except Exception as exc:
             print("[subagent-report] enqueue failed: " + str(exc))
-    return {"ok": True, "event_id": event_id, "queued": queued}
+    return {"ok": True, "event_id": event_id, "queued": queued,
+            "incident_id": incident_id, "error_code": error_code}

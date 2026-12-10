@@ -300,6 +300,21 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
                 messages.append({"role": "user", "content": _runtime})
     except Exception as _e_rc:
         print("[context] runtime 注入失败: " + str(_e_rc))
+    if run_id:
+        try:
+            from .incident_service import list_for_parent
+            _incs = list_for_parent(run_id, limit=3)
+            if _incs:
+                _lines = ["【子 AGI 失败】如果与本任务相关，先判断：补上下文、换工具、重派子 AGI；仍失败再说明需要优化。"]
+                for _i in _incs:
+                    _lines.append(f"- {_i.get('error_code')} {(_i.get('evidence') or '')[:300]}")
+                _ctx = "\n".join(_lines)
+                if messages and messages[-1].get("role") == "user":
+                    messages = messages[:-1] + [{"role": "user", "content": _ctx}, messages[-1]]
+                else:
+                    messages.append({"role": "user", "content": _ctx})
+        except Exception as _e_inc:
+            print("[context] incident inject failed: " + str(_e_inc))
     schemas = _tool_schemas(allowed_tool_ids, mode=mode, mcp_ids=mcp_ids)
     if _is_investigation(goal) and int(max_steps) < 16:
         max_steps = 16
