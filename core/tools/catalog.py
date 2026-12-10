@@ -31,19 +31,32 @@ class ToolCatalog:
         self._load_harness()
         return self
 
-    def _load_agi(self) -> None:
-        try:
-            from agi.tools import build_default_registry
-            registry = build_default_registry()
-        except Exception:
-            return
+    @classmethod
+    def from_registry(cls, registry, root: Path | None = None) -> "ToolCatalog":
+        catalog = cls(root)
+        catalog._items.clear()
+        catalog._load_registry(registry)
+        catalog._load_harness()
+        return catalog
+
+    def _load_registry(self, registry) -> None:
         for spec in registry._tools.values():
+            if spec.hidden:
+                continue
             self._items[spec.id] = ToolDescriptor(
                 name=spec.id, source="agi", risk=spec.risk,
                 description=spec.description, input_schema=spec.input_schema or {},
                 approval_required=spec.approval_required,
                 profiles=sorted(spec.profiles),
             )
+
+    def _load_agi(self) -> None:
+        try:
+            from agi.tools import build_default_registry
+            registry = build_default_registry()
+        except Exception:
+            return
+        self._load_registry(registry)
 
     def _load_harness(self) -> None:
         base = self.root / "harness_modules"

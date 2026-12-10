@@ -531,23 +531,16 @@ def build_default_registry() -> ToolRegistry:
     registry.register(ToolSpec("workflow.run", workflow_run, "read", frozenset({"main"}),
                                "Run a bounded read-only tool workflow"))
     def tool_search(args: dict) -> dict:
-        q = str(args.get("query") or "").strip().lower()
+        from core.tools.catalog import ToolCatalog
+        q = str(args.get("query") or "").strip()
+        source = str(args.get("source") or "").strip().lower()
         limit = max(1, min(int(args.get("limit") or 8), 20))
-        family = str(args.get("family") or "").strip().lower()
-        hits = []
-        for spec in registry._tools.values():
-            if spec.hidden:
-                continue
-            text = (spec.id + " " + spec.description).lower()
-            if q and q not in text:
-                continue
-            if family and not spec.id.startswith(family + "."):
-                continue
-            hits.append({"name": spec.id, "risk": spec.risk,
-                         "description": spec.description[:240]})
-            if len(hits) >= limit:
-                break
-        return {"ok": True, "tools": hits}
+        catalog = ToolCatalog.from_registry(registry)
+        hits = catalog.search(q, source=source, limit=limit)
+        return {"ok": True, "tools": [
+            {"name": h.name, "source": h.source, "risk": h.risk,
+             "description": h.description[:240]} for h in hits
+        ]}
 
     def tool_describe(args: dict) -> dict:
         name = str(args.get("name") or "").strip()
