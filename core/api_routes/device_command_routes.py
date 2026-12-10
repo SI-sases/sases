@@ -158,3 +158,42 @@ def cancel(command_id: int, user_id: int = Depends(get_current_user)):
 def result(command_id: int, body: ResultBody, user_id: int = Depends(get_current_user)):
     ok = device_command_service.finish(user_id, command_id, body.status, body.result)
     return {"ok": ok}
+
+class LinkPairBody(BaseModel):
+    code: str
+    hub_url: str = "https://vessel-goal-diamonds-blowing.trycloudflare.com"
+
+
+@router.post("/link-pair")
+def link_pair(body: LinkPairBody, user_id: int = Depends(get_current_user)):
+    import json, urllib.request
+    from pathlib import Path as _Path
+    root = _Path(__file__).resolve().parents[2]
+    ident = node_identity_service.ensure_identity(root)
+    node_id = str(ident.get("node_id") or "")
+    if not node_id:
+        raise HTTPException(status_code=400, detail="node identity missing")
+    req = urllib.request.Request(
+        body.hub_url.rstrip("/") + "/link/pair/claim",
+        data=json.dumps({"code": body.code, "node_id": node_id}).encode(),
+        headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        data = json.loads(urllib.request.urlopen(req, timeout=20).read().decode())
+    except urllib.error.HTTPError as e:
+        raise HTTPException(status_code=400, detail=e.read().decode()[:300])
+    token = str(data.get("token") or "")
+    if not token:
+        raise HTTPException(status_code=400, detail="no token returned")
+    token_path = root / "data" / "link_hub.token"
+    token_path.parent.mkdir(parents=True, exist_ok=True)
+    token_path.write_text(token, encoding="utf-8")
+    try:
+        import subprocess, sys
+        pythonw = root / "python-embed" / "pythonw.exe"
+        exe = str(pythonw) if pythonw.exists() else sys.executable
+        subprocess.Popen([exe, str(root / "scripts" / "link_agent.py")], cwd=str(root),
+                         creationflags=0x08000000, close_fds=True)
+    except Exception:
+        pass
+    return {"ok": True, "node_id": node_id}
+
