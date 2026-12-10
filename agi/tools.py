@@ -574,6 +574,32 @@ def build_default_registry() -> ToolRegistry:
             registry.register_alias(_alias, "fs", {"action": _action})
         except ValueError:
             pass
+    # Canonical bridges to existing harness modules. The bridge keeps their
+    # implementation and result envelope; registry still owns profile/approval.
+    def _harness(module_id: str, args: dict) -> dict:
+        from . import harness_bridge
+        return harness_bridge.invoke(module_id, args)
+
+    registry.register(ToolSpec("http.download", lambda a: _harness("http_download", a), "write",
+                               frozenset({"main", "sub"}), "Download a URL to a local path"))
+    registry.register(ToolSpec("ui.capture", lambda a: _harness("screen_capture", a), "read",
+                               frozenset({"main", "sub"}), "Capture the screen"))
+    registry.register(ToolSpec("ui.click", lambda a: _harness("screen_click", a), "write",
+                               frozenset({"main", "sub"}), "Click a screen coordinate"))
+    registry.register(ToolSpec("ui.type", lambda a: _harness("screen_type", a), "write",
+                               frozenset({"main", "sub"}), "Type text into the active window"))
+    _verify_map = {"claim": "verify_claim", "evidence": "verify_evidence",
+                   "patch": "verify_patch", "syntax": "verify_syntax", "ui": "verify_ui"}
+
+    def _verify_run(args: dict) -> dict:
+        kind = str(args.get("kind") or "").lower()
+        module_id = _verify_map.get(kind)
+        if not module_id:
+            return {"ok": False, "error_code": "E_UNKNOWN", "error": "kind must be claim/evidence/patch/syntax/ui"}
+        return _harness(module_id, {k: v for k, v in args.items() if k != "kind"})
+
+    registry.register(ToolSpec("verify.run", _verify_run, "read", frozenset({"main", "sub"}),
+                               "Run a verify action: claim/evidence/patch/syntax/ui"))
     for tool_id, handler, risk, desc in (
         ("subagent.spawn", subagent_tools.spawn, "write", "Spawn a child agent with explicit steps"),
         ("subagent.wait", subagent_tools.wait, "read", "Wait for a child agent"),
