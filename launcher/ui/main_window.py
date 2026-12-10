@@ -19,7 +19,7 @@ from i18n import detect_language, translate, translate_prefix
 CURRENT_LAUNCHER_VERSION = "1.0.0"
 
 from PyQt6.QtCore import QProcess, QProcessEnvironment, QTimer, Qt
-from PyQt6.QtGui import QAction, QIcon, QFont
+from PyQt6.QtGui import QAction, QIcon, QFont, QPalette, QColor
 from PyQt6.QtWidgets import (
     QMainWindow, QWidget, QPushButton, QPlainTextEdit,
     QVBoxLayout, QHBoxLayout, QMessageBox, QLabel,
@@ -109,11 +109,17 @@ class MainWindow(QMainWindow):
 
         self.sidebar = QListWidget()
         self.sidebar.setStyleSheet("""
-            QListWidget { background-color: #2b2b2b; color: #aaaaaa; border: none; outline: none; font-size: 14px; }
+            QListWidget { border: none; outline: none; font-size: 14px; }
             QListWidget::item { height: 50px; padding-left: 20px; border-bottom: 1px solid #3c3c3c; }
             QListWidget::item:selected { background-color: #3c3f41; color: #ffffff; border-left: 4px solid #4a90e2; }
             QListWidget::item:hover:!selected { background-color: #333333; }
         """)
+        _pal = self.sidebar.palette()
+        _pal.setColor(QPalette.ColorRole.Base, QColor("#2b2b2b"))
+        _pal.setColor(QPalette.ColorRole.Window, QColor("#2b2b2b"))
+        _pal.setColor(QPalette.ColorRole.Text, QColor("#aaaaaa"))
+        self.sidebar.setPalette(_pal)
+        self.sidebar.setAutoFillBackground(True)
         items = ["📜 运行日志", "🧠 模型管理", "👤 节点账号", "🔑 卡密激活", "⚙️ 设置"]
         self.sidebar.addItems(items)
         self.sidebar.currentRowChanged.connect(self._on_sidebar_changed)
