@@ -1,10 +1,13 @@
 import os
+import time
 import uvicorn
 from fastapi import Request
 from fastapi.responses import JSONResponse, Response
 from core.bootstrap import create_app
 
+_t0 = time.time()
 app = create_app()
+print(f"[timing] create_app {time.time()-_t0:.1f}s", flush=True)
 
 _FORWARD = (os.environ.get("SASES_READ_FORWARD_URL", "") or ("http://10.0.0.1:8001" if os.environ.get("SASES_NODE_ID") == "node-A" else "")).rstrip("/")
 _SKIP = ("/health", "/version", "/hive", "/static", "/docs", "/redoc", "/openapi", "/metrics")

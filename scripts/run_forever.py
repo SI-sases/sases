@@ -12,8 +12,7 @@ BOOT_VERBOSE = os.environ.get("SASES_BOOT_VERBOSE", "").lower() in ("1", "true",
 
 
 def boot(message: str) -> None:
-    if BOOT_VERBOSE:
-        print(message, flush=True)
+    print(f"[boot {time.strftime('%H:%M:%S')}] {message}", flush=True)
 
 
 if os.environ.get("SASES_ENABLE_LOCAL_EMBEDDING") != "1":
