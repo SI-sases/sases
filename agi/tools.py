@@ -524,6 +524,7 @@ def build_default_registry() -> ToolRegistry:
         ("subagent.wait", subagent_tools.wait, "read", "Wait for a child agent"),
         ("subagent.message", subagent_tools.message, "write", "Send a steering message to a child agent"),
         ("subagent.cancel", subagent_tools.cancel, "write", "Cancel a child agent"),
+        ("subagent.retry", subagent_tools.retry, "write", "Retry a failed child run"),
         ("subagent.trace", subagent_tools.trace, "read", "Read a child agent trace"),
     ):
         registry.register(ToolSpec(tool_id, handler, risk, frozenset({"main"}), desc, hidden=True))

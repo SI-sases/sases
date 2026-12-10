@@ -53,3 +53,9 @@ def trace(args: dict) -> dict:
     if not agent_id:
         return {"ok": False, "error": "agent_id is required"}
     return _call("GET", f"/agents/{agent_id}/trace")
+
+def retry(args: dict) -> dict:
+    run_id = str(args.get("run_id") or "").strip()
+    if not run_id:
+        return {"ok": False, "error": "run_id is required"}
+    return _call("POST", f"/supervisor/runs/{run_id}/retry", {})

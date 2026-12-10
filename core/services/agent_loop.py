@@ -305,7 +305,7 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
             from .incident_service import list_for_parent
             _incs = list_for_parent(run_id, limit=3)
             if _incs:
-                _lines = ["【子 AGI 失败】如果与本任务相关，先判断：补上下文、换工具、重派子 AGI；仍失败再说明需要优化。"]
+                _lines = ["【子 AGI 失败】先 triage：E_CONTEXT 补上下文；E_TOOL 换工具；E_PERMISSION 请求确认；E_TIMEOUT 重试；E_UNKNOWN 先重试一次。可用 subagent.retry 或 subagent.spawn 重派；同类失败两次仍不成就说明需要优化，不要把原始错误直接给用户。"]
                 for _i in _incs:
                     _lines.append(f"- {_i.get('error_code')} {(_i.get('evidence') or '')[:300]}")
                 _ctx = "\n".join(_lines)
