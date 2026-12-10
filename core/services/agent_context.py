@@ -58,6 +58,14 @@ def build_runtime_context(user_id, conversation_id, goal, mode="fast"):
                          "  进度：" + str(prog.get("completed", 0)) + "/" + str(prog.get("total", 0)))
     except Exception:
         pass
+    try:
+        from .client_seed_service import search_seed
+        _seeds = search_seed(goal, limit=3)
+        if _seeds:
+            _lines = ["- " + str(s.get("value") or "")[:240] for s in _seeds]
+            parts.append("【客户端知识】\n" + "\n".join(_lines))
+    except Exception:
+        pass
     if not parts:
         return ""
     text = "【运行时上下文】\n" + "\n\n".join(parts)

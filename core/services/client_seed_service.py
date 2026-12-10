@@ -45,3 +45,21 @@ def ensure_seed(root: Path) -> int:
                 )
                 inserted += cur.rowcount
         return inserted
+
+def search_seed(query: str, limit: int = 3) -> list[dict]:
+    q = [w for w in str(query or "").lower().replace("，", " ").replace("。", " ").split() if len(w) >= 2]
+    rows = []
+    try:
+        with db_cursor() as cur:
+            cur.execute("SELECT kind,key,value FROM client_seed_items")
+            rows = [dict(r) for r in cur.fetchall()]
+    except Exception:
+        return []
+    scored = []
+    for row in rows:
+        text = (row.get("key") or "") + " " + (row.get("value") or "")
+        score = sum(1 for w in q if w in text.lower())
+        if score:
+            scored.append((score, row))
+    scored.sort(key=lambda x: x[0], reverse=True)
+    return [row for _, row in scored[:max(1, int(limit))]]
