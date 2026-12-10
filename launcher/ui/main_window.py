@@ -41,7 +41,9 @@ def _decode_child_line(raw):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self):
+    def __init__(self, preloaded: bool = False):
+        self._preloaded = bool(preloaded)
+        self._preload_checks = 0
         self.cfg = launcher_config.ensure_default_config()
         self.language = detect_language(self.cfg)
         self.enable_cdk = os.environ.get("SASES_ENABLE_CDK", "0").lower() in ("1", "true", "yes")
@@ -855,6 +857,14 @@ class MainWindow(QMainWindow):
                 self._set_running_ui(True)
                 self._load_version_info()
         except Exception:
+            # A preloaded process may still be booting.  Wait briefly instead
+            # of starting a duplicate QProcess; after the budget expires fall
+            # back to the normal start path.
+            if self._preloaded and self._preload_checks < 8:
+                self._preload_checks += 1
+                self._log("[启动器] 等待预加载服务启动...")
+                QTimer.singleShot(4000, self._check_existing)
+                return
             # No running service: start automatically; the UI button is only a
             # fallback for a later manual restart.
             try:
