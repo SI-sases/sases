@@ -106,14 +106,41 @@ async def list_approvals(user_id: int = Depends(get_current_user)):
         return {"approvals": [], "available": False, "reason": str(exc.detail)}
 
 
+
+def _local_agents(user_id):
+    from core.db import db_cursor
+    out = []
+    try:
+        with db_cursor() as cur:
+            cur.execute("SELECT id,name,provider FROM model_configs WHERE user_id=? ORDER BY priority,id", (user_id,))
+            for r in cur.fetchall():
+                out.append({
+                    "agent_id": r["id"] if isinstance(r, dict) else r[0],
+                    "id": r["id"] if isinstance(r, dict) else r[0],
+                    "name": (r["name"] if isinstance(r, dict) else r[1]) or "Agent",
+                    "type": "api",
+                    "kind": "agent",
+                    "status": "idle",
+                })
+    except Exception:
+        pass
+    return out or [{"agent_id": "__main_agi__", "id": "__main_agi__", "name": "主 AGI", "type": "main_agi", "kind": "main", "status": "idle"}]
+
+
 @router.get("/agents")
 async def list_agents(user_id: int = Depends(get_current_user)):
-    return _main_request("GET", "/agents")
+    try:
+        return _main_request("GET", "/agents")
+    except HTTPException:
+        return {"agents": _local_agents(user_id), "local": True}
 
 
 @router.get("/background-tasks")
 async def background_tasks(user_id: int = Depends(get_current_user)):
-    data = _main_request("GET", "/agents")
+    try:
+        data = _main_request("GET", "/agents")
+    except HTTPException:
+        return {"tasks": [], "active": 0, "local": True}
     agents = [a for a in data.get("agents", []) if a.get("kind") not in ("subagent", "")]
     return {"tasks": agents, "active": sum(1 for a in agents if a.get("status") == "active")}
 
@@ -152,12 +179,18 @@ async def backlog_action(task_id: int, body: dict, user_id: int = Depends(get_cu
 
 @router.get("/backlog")
 async def backlog(user_id: int = Depends(get_current_user)):
-    return _main_request("GET", "/backlog")
+    try:
+        return _main_request("GET", "/backlog")
+    except HTTPException:
+        return {"items": [], "local": True}
 
 
 @router.get("/observability/agents")
 async def observability_agents(user_id: int = Depends(get_current_user)):
-    return _main_request("GET", "/observability/agents")
+    try:
+        return _main_request("GET", "/observability/agents")
+    except HTTPException:
+        return {"agents": _local_agents(user_id), "local": True}
 
 
 @router.get("/agents/{agent_id}/trace")
@@ -254,7 +287,10 @@ async def worker_status(user_id: int = Depends(get_current_user)):
 
 @router.get("/local-worker/status")
 async def local_worker_status(user_id: int = Depends(get_current_user)):
-    return _main_request("GET", "/local-worker/status")
+    try:
+        return _main_request("GET", "/local-worker/status")
+    except HTTPException:
+        return {"status": "local", "workers": 0, "local": True}
 
 
 @router.post("/approvals/decide")
