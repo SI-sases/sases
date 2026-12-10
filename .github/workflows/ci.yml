@@ -19,6 +19,6 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - run: pip install pytest
-      # Portable smoke subset; the full Windows/client suite runs locally.
-      - run: python -m pytest tests/test_client_updater.py tests/test_agent_runtime.py tests/test_agi_context.py tests/test_agi_context_builder.py -q
+      - run: pip install -r requirements-test.txt
+      # Full cross-platform suite; Windows-only files are skipped by tests/conftest.py.
+      - run: python -m pytest tests -q --ignore=tests/ui
