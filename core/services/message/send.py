@@ -183,9 +183,10 @@ async def send_message(
             _ai_content = str(content) + "\n\n【自主执行授权】用户已明确授权按建议和优先级执行。不要反问、不要要求确认；直接执行并验证。只有涉及不可逆生产写入或缺少必要凭据时才说明风险。"
     except Exception:
         pass
-    _direct_dl = await _direct_download_reply(_ai_content, conversation_id, agent_id)
-    if _direct_dl is not None:
-        return _direct_dl
+    if os.environ.get("SASES_DISABLE_DIRECT_DOWNLOAD") != "1":
+        _direct_dl = await _direct_download_reply(_ai_content, conversation_id, agent_id)
+        if _direct_dl is not None:
+            return _direct_dl
 
     if quote_content:
         _ai_content = "【引用消息】\n" + str(quote_content)[:1000] + "\n\n【用户消息】\n" + str(content)
