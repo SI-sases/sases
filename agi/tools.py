@@ -38,11 +38,19 @@ class ToolSpec:
 class ToolRegistry:
     def __init__(self) -> None:
         self._tools: dict[str, ToolSpec] = {}
+        self._aliases: dict[str, tuple[str, dict[str, Any]]] = {}
 
     def register(self, spec: ToolSpec) -> None:
         if spec.id in self._tools:
             raise ValueError(f"duplicate tool: {spec.id}")
         self._tools[spec.id] = spec
+
+    def register_alias(self, alias: str, target: str, defaults: dict[str, Any] | None = None) -> None:
+        if alias in self._tools:
+            raise ValueError(f"alias collides with tool: {alias}")
+        if target not in self._tools:
+            raise ValueError(f"alias target missing: {target}")
+        self._aliases[alias] = (target, dict(defaults or {}))
 
     def get(self, tool_id: str) -> ToolSpec:
         try:
@@ -54,10 +62,14 @@ class ToolRegistry:
         return [t for t in self._tools.values() if profile in t.profiles and not t.hidden]
 
     def invoke(self, profile: str, tool_id: str, args: dict[str, Any] | None = None) -> dict[str, Any]:
-        spec = self.get(tool_id)
+        data = dict(args or {})
+        canonical = tool_id
+        if tool_id in self._aliases:
+            canonical, defaults = self._aliases[tool_id]
+            data = {**defaults, **data}
+        spec = self.get(canonical)
         if profile not in spec.profiles:
             raise PermissionError(f"tool {tool_id} is not allowed for profile {profile}")
-        data = dict(args or {})
         if spec.input_schema:
             _validate_object(data, spec.input_schema)
         if spec.approval_required and not data.pop("_approved", False):
@@ -519,6 +531,14 @@ def build_default_registry() -> ToolRegistry:
                                "Unified filesystem action: list/read/grep/glob/write/edit/mkdir/copy/move/delete"))
     registry.register(ToolSpec("workflow.run", workflow_run, "read", frozenset({"main"}),
                                "Run a bounded read-only tool workflow"))
+    # Canonical read-only filesystem aliases. Write aliases intentionally omitted:
+    # they must go through fs.write risk/approval, not bypass it.
+    for _alias, _action in (("fs.read", "read"), ("fs.list", "list"), ("fs.grep", "grep"),
+                            ("file_read", "read"), ("dir_tree", "list"), ("grep_code", "grep")):
+        try:
+            registry.register_alias(_alias, "fs", {"action": _action})
+        except ValueError:
+            pass
     for tool_id, handler, risk, desc in (
         ("subagent.spawn", subagent_tools.spawn, "write", "Spawn a child agent with explicit steps"),
         ("subagent.wait", subagent_tools.wait, "read", "Wait for a child agent"),
