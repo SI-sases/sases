@@ -27,6 +27,15 @@
     <button id="go">查询</button>
   </div>
   <div id="list"></div>
+
+  <div class="card">
+    <h2 style="margin:0 0 8px;font-size:16px">好友智能体</h2>
+    <p style="margin:0 0 10px">只显示已配置且可调用的好友 agent；调用失败会返回结构化原因。</p>
+    <select id="friend-select" style="width:100%;padding:10px;border-radius:8px;border:1px solid #2a3140;background:#141821;color:#e8edf5"></select>
+    <textarea id="friend-q" placeholder="输入问题" style="width:100%;box-sizing:border-box;margin-top:10px;min-height:64px;padding:10px;border-radius:8px;border:1px solid #2a3140;background:#141821;color:#e8edf5"></textarea>
+    <button id="friend-go" style="margin-top:10px">调用</button>
+    <pre id="friend-out" style="display:none"></pre>
+  </div>
   <p><a style="color:#4da3ff" href="/static/index.html">返回聊天</a></p>
 </div>
 <script>
@@ -56,6 +65,32 @@
     }catch(e){ list.textContent='加载失败：'+(e.message||e); }
   }
   document.getElementById('go').onclick=load;
+
+  const fs=document.getElementById('friend-select'), fq=document.getElementById('friend-q'), fg=document.getElementById('friend-go'), fo=document.getElementById('friend-out');
+  async function loadFriends(){
+    if(!token) return;
+    try{
+      const r=await fetch('/agents/friends',{headers:{Authorization:'Bearer '+token}}); const d=await r.json();
+      fs.innerHTML='';
+      for(const f of (d.friends||[]).filter(x=>x.callable)){
+        const o=document.createElement('option'); o.value=f.agent_id; o.textContent=f.name+' · '+f.agent_id; fs.appendChild(o);
+      }
+      if(!fs.options.length){ const o=document.createElement('option'); o.value=''; o.textContent='没有可调用好友智能体'; fs.appendChild(o); }
+    }catch(e){ fs.innerHTML='<option>好友加载失败</option>'; }
+  }
+  fg.onclick=async function(){
+    const agent=fs.value, q=fq.value.trim();
+    if(!agent||!q){ fo.style.display='block'; fo.textContent='请选择好友并输入问题'; return; }
+    fg.disabled=true; fo.style.display='block'; fo.textContent='调用中...';
+    try{
+      const r=await fetch('/agents/call',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({agent_id:agent,query:q})});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error(d.detail||d.error||('HTTP '+r.status));
+      fo.textContent=(d.response||'')+'\n\nprice='+(d.price??'')+' provider_income='+(d.provider_income??'');
+    }catch(e){ fo.textContent='调用失败：'+(e.message||e); }
+    finally{ fg.disabled=false; }
+  };
+  loadFriends();
 })();
 </script>
 </body>
