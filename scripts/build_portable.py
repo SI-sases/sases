@@ -35,6 +35,7 @@ EXCLUDE_DIRS = {
     "build",
     "build_new",
     "dist",
+    "onedir",
     "dist-debug",
     "build-debug",
     "downloads",
@@ -223,6 +224,12 @@ def build(root: str, out: str, stage: str, embed: str, launcher_exe: str = "") -
         _vh.write("\n")
 
     shutil.copy2(launcher_exe, os.path.join(stage, "SASES启动器.exe"))
+    _launcher_internal = os.path.join(os.path.dirname(launcher_exe), "_internal")
+    if os.path.isdir(_launcher_internal):
+        _dst_internal = os.path.join(stage, "_internal")
+        if os.path.isdir(_dst_internal):
+            shutil.rmtree(_dst_internal, ignore_errors=True)
+        shutil.copytree(_launcher_internal, _dst_internal)
     with open(os.path.join(stage, "启动SASES.bat"), "w", encoding="utf-8") as handle:
         handle.write(BAT)
     with open(os.path.join(stage, "启动主AGI.bat"), "w", encoding="utf-8") as handle:
