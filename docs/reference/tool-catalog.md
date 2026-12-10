@@ -177,3 +177,16 @@ tests/test_agi_repair_gates.py
 Do not delete them before migrating `platform.post` and those tests to the
 adapter contract. Keep them hidden; add a deprecation alias only after the
 call-site count reaches zero.
+## Schema payload benchmark
+
+`python scripts/tool_schema_bench.py`:
+
+```text
+default visible tools: 23
+core-only tools:       14
+JSON payload:          9449 -> 5602 bytes
+reduction:             40.7%
+```
+
+Core mode is opt-in (`SASES_TOOL_TIER=core`). Do not make it the default until
+task-success evaluations on file, download, screen, and verify workflows pass.
