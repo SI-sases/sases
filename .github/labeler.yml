@@ -1,0 +1,28 @@
+docs:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "**/*.md"
+          - "docs/**"
+
+mcp:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "skills/**/mcp*"
+          - "skills/**/adapter*"
+          - "core/services/mcp*"
+          - "core/api_routes/mcp*"
+
+client:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "launcher/**"
+          - "scripts/build_portable.py"
+          - "static/**"
+
+security:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "SECURITY.md"
+          - "core/auth*"
+          - "core/api_routes/link_routes.py"
+          - "core/services/*token*"

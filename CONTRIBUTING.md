@@ -1,44 +1,93 @@
-# Contributing
+# Contributing to SASES
+
+Thanks for helping. SASES is MIT-licensed; by contributing you agree your
+contribution is licensed under the same terms.
 
 ## Before you start
 
-- Read `docs/architecture.md`.
-- Read `docs/build-your-own-sases-adapter.md`.
-- Search existing issues and discussions.
-- Do not include secrets, databases, cookies, or private node addresses.
+- Small fix: open a PR directly.
+- New capability, adapter, or MCP tool: open an issue/Proposal first.
+- Security issue: do **not** open a public issue; follow [SECURITY.md](SECURITY.md).
+- Do not include real tokens, API keys, user data, databases, or screenshots
+  containing secrets.
 
-## Development
+## Development setup
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate
+# Windows: .venv\Scripts\activate
+# Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
-python -m pytest tests/ -v
+python -m pytest tests -q --ignore=tests/ui
 ```
 
-Docker:
+For a client smoke test:
 
 ```bash
-cd deploy/docker
-cp .env.example .env
-docker compose up -d --build
+python scripts/run_forever.py
+# open http://127.0.0.1:8001/static/index.html
 ```
 
-## Adapter contributions
+## What we review
 
-1. Add `check_login(page)`.
-2. Add `publish(task, page)`.
-3. Return a receipt with `url` and `screenshot`.
-4. Return `needs_login` / `page_error` instead of fake success.
-5. Test dry-run before a real post.
+| Change | Required review | Required checks |
+|---|---|---|
+| Docs only (`docs`, `*.md`) | 1 maintainer, target 24h | markdown/link sanity |
+| Bug fix / small backend | 1 maintainer | `pytest` |
+| New MCP tool / adapter | MCP reviewer + 1 maintainer | contract test + `pytest` |
+| Permission/approval change | 2 reviewers incl. security | tests + explicit threat note |
+| Client packaging | 1 maintainer | clean-zip smoke |
 
-## Pull requests
+## PR rules
 
-- One logical change per PR.
-- Include why, what changed, and how it was verified.
-- Include screenshots for UI or publishing changes.
-- Never commit `.env`, `users.db`, `data/`, or credentials.
+1. Keep the change focused; do not mix refactor and behavior change.
+2. Add or update a test when behavior changes.
+3. Update docs when a public tool, parameter, or permission changes.
+4. Never commit `.env`, `users.db`, tokens, `client_config.json`, or `data/`.
+5. Include exact commands and output used to verify.
+6. If UI changes, include a real-browser screenshot or a short recording.
+7. If MCP changes, list tool names, input schema, permission, and approval
+   behavior.
 
-## License
+Use the PR template. A maintainer may ask for a smaller PR or a design issue
+before review.
 
-Contributions are accepted under the MIT License.
+## MCP and adapter contributions
+
+Put examples under `skills/<name>/` and include:
+
+- `SKILL.md` — what it does, inputs, outputs, failure modes.
+- `mcp.json.example` — placeholders only.
+- `adapter.py` / `mcp_server.py` — implementation.
+- `tests/` — at least one contract test for each exposed tool.
+
+Never commit a real token. Use environment variables or a local, untracked
+config file. `approve` and `execute` must remain separate actions; read-only
+tools do not require approval.
+
+## Commit and PR titles
+
+Prefer Conventional Commits:
+
+```text
+feat: add ...
+fix: correct ...
+docs: explain ...
+test: cover ...
+chore: ...
+```
+
+## Review SLA
+
+Maintainers aim for:
+
+- docs: first response within 1 business day;
+- code: first review within 3 business days;
+- security: within 1 business day, privately.
+
+If a PR is inactive for 30 days after a review request, it may be closed;
+it can be reopened when updated.
+
+## Community
+
+Be respectful. See [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
