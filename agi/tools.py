@@ -531,6 +531,41 @@ def build_default_registry() -> ToolRegistry:
                                "Unified filesystem action: list/read/grep/glob/write/edit/mkdir/copy/move/delete"))
     registry.register(ToolSpec("workflow.run", workflow_run, "read", frozenset({"main"}),
                                "Run a bounded read-only tool workflow"))
+    def tool_search(args: dict) -> dict:
+        q = str(args.get("query") or "").strip().lower()
+        limit = max(1, min(int(args.get("limit") or 8), 20))
+        family = str(args.get("family") or "").strip().lower()
+        hits = []
+        for spec in registry._tools.values():
+            if spec.hidden:
+                continue
+            text = (spec.id + " " + spec.description).lower()
+            if q and q not in text:
+                continue
+            if family and not spec.id.startswith(family + "."):
+                continue
+            hits.append({"name": spec.id, "risk": spec.risk,
+                         "description": spec.description[:240]})
+            if len(hits) >= limit:
+                break
+        return {"ok": True, "tools": hits}
+
+    def tool_describe(args: dict) -> dict:
+        name = str(args.get("name") or "").strip()
+        try:
+            spec = registry.get(name)
+        except KeyError:
+            return {"ok": False, "error_code": "E_TOOL_NOT_FOUND", "name": name}
+        if spec.hidden:
+            return {"ok": False, "error_code": "E_TOOL_NOT_FOUND", "name": name}
+        return {"ok": True, "name": spec.id, "risk": spec.risk,
+                "description": spec.description, "input_schema": spec.input_schema or {},
+                "approval_required": spec.approval_required, "profiles": sorted(spec.profiles)}
+
+    registry.register(ToolSpec("tool.search", tool_search, "read", frozenset({"main", "sub"}),
+                               "Search visible tools by name/description"))
+    registry.register(ToolSpec("tool.describe", tool_describe, "read", frozenset({"main", "sub"}),
+                               "Read one visible tool schema"))
     # Canonical read-only filesystem aliases. Write aliases intentionally omitted:
     # they must go through fs.write risk/approval, not bypass it.
     for _alias, _action in (("fs.read", "read"), ("fs.list", "list"), ("fs.grep", "grep"),
