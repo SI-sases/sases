@@ -1071,9 +1071,9 @@ export function openChatWindow(conversationId, chatName, agentId = null, agentTy
   updateIdentityButton(chatState);
   try {
     const _modeBtn = document.getElementById('mode-btn');
-    const _idBtn = document.getElementById('identity-btn');
     if (_modeBtn) _modeBtn.style.display = 'none';
-    if (_idBtn) _idBtn.style.display = 'none';
+    // Keep the robot/model-switch button visible next to the send button.
+    // Hiding it removed the only agent/model switch entry on local clients.
   } catch (e) {}
   try { initParamBar(); } catch (e) { console.warn('[chat] param_bar 初始化失败 / Failed', e); }
 
