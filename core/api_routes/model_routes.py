@@ -43,6 +43,13 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
         user_id = int(payload.get("sub"))
     except (JWTError, ValueError):
         raise HTTPException(status_code=401, detail="Invalid token")
+    # A client can keep an old JWT after users.db was migrated/copied.  Do not
+    # surface SQLite FOREIGN KEY errors as HTTP 500; make the stale session
+    # explicit so the client can log in again.
+    with db_cursor() as cur:
+        cur.execute("SELECT 1 FROM users WHERE id=?", (user_id,))
+        if not cur.fetchone():
+            raise HTTPException(status_code=401, detail="session stale; login again")
     return user_id
 
 @router.post("/api-key")
