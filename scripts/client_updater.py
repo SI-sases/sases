@@ -30,7 +30,7 @@ if _env_urls:
     DEFAULT_MANIFEST_URLS = [u.strip() for u in _env_urls.split(",") if u.strip()]
 ALLOWED_ROOTS = ("core", "static", "scripts", "launcher", "wireguard", "harness_modules")
 ALLOWED_ROOT_FILES = ("BUILD_INFO.json", "client_config.example.json", "SASES启动器.exe", "启动SASES.bat", "启动主AGI.bat")
-EXCLUDED_PARTS = {"__pycache__", ".git", "build", "dist", "node_modules"}
+EXCLUDED_PARTS = {"__pycache__", ".git", "build", "node_modules"}
 
 
 class UpdateError(Exception):
