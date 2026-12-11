@@ -1113,6 +1113,14 @@ class MainWindow(QMainWindow):
         text = _decode_child_line(raw)
         for line in text.splitlines():
             if any(w in line for w in ["fatal: not a git repository", "PyTorch was not found", "[hive-register] no peers"]): continue
+            # Readiness must be handled before the log filter: the readiness
+            # line may itself be hidden, but it still has to open the browser.
+            _ready = ("Application startup complete" in line or
+                      "[bootstrap] ready" in line or "服务已就绪" in line)
+            if _ready and not self._browser_opened:
+                self._set_running_ui(True)
+                self._load_version_info()
+                self._open_browser()
             if self._hide_noise(line): continue
             self._log(line)
             if (not self._start_success_logged) and ("扫描完成" in line or "除虫机制" in line or "Application startup complete" in line):
