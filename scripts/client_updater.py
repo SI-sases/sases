@@ -21,11 +21,13 @@ from urllib.parse import urljoin
 
 # Built-in update entry.  Do not depend on .env: a freshly copied client
 # must still be able to find the release manifest.
-DEFAULT_UPDATE_BASE = "http://10.0.0.1:8001"
-DEFAULT_MANIFEST_URLS = [
-    DEFAULT_UPDATE_BASE + "/static/downloads/client_version.json",
-    "http://127.0.0.1:8001/static/downloads/client_version.json",
+DEFAULT_UPDATE_BASES = [
+    "http://10.0.0.1:8001",
+    "https://vessel-goal-diamonds-blowing.trycloudflare.com",
 ]
+DEFAULT_MANIFEST_URLS = [base.rstrip("/") + "/static/downloads/client_version.json"
+                         for base in DEFAULT_UPDATE_BASES]
+DEFAULT_MANIFEST_URLS.append("http://127.0.0.1:8001/static/downloads/client_version.json")
 _update_base = os.getenv("SASES_UPDATE_BASE", "").strip().rstrip("/")
 if _update_base:
     DEFAULT_MANIFEST_URLS.append(_update_base + "/static/downloads/client_version.json")
