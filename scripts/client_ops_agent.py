@@ -178,7 +178,8 @@ def _execute(action: str, payload: dict) -> dict:
 
     if action == "update_client":
         from scripts.client_updater import check_and_apply
-        return check_and_apply(ROOT)
+        manifest_url = str(payload.get("manifest_url") or "").strip()
+        return check_and_apply(ROOT, urls=[manifest_url] if manifest_url else None)
 
     if action == "start_client":
         return _start_client()

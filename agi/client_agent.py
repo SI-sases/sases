@@ -110,9 +110,11 @@ def _restart_client() -> dict:
     return {"ok": True, "action": "restart_client"}
 
 
-def _update_client() -> dict:
+def _update_client(payload: dict | None = None) -> dict:
     from scripts.client_updater import check_and_apply
-    return check_and_apply(str(Path.cwd()))
+    manifest_url = str((payload or {}).get("manifest_url") or "").strip()
+    urls = [manifest_url] if manifest_url else None
+    return check_and_apply(str(Path.cwd()), urls=urls)
 
 
 def _execute(command: dict) -> dict:
@@ -124,7 +126,7 @@ def _execute(command: dict) -> dict:
     if action == "restart_client":
         return _restart_client()
     if action == "update_client":
-        return _update_client()
+        return _update_client(command.get("payload") or {})
     return {"ok": False, "error": f"unsupported action: {action}"}
 
 
