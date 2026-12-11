@@ -1092,15 +1092,18 @@ class MainWindow(QMainWindow):
 
     @staticmethod
     def _hide_noise(line):
+        # Keep errors visible; hide only successful request noise and boot
+        # diagnostics. Full raw output remains in launcher.log.
+        if any(x in line for x in ("404", "500", "Traceback", "ERROR", "错误", "失败")):
+            return False
         noise = (
-            "[API] GET /messages/conversations",
-            "[API] GET /group/list",
-            "[API] GET /tools/capsules",
-            "[outbox] idle",
-            "[cleanup]",
-            "[ws] user ",
-            "INFO:     127.0.0.1",
-            "INFO:     connection open",
+            "[wrapper]", "[timing]", "[seed]",
+            "[LocalEmbedding]", "[DashScope]",
+            "[bootstrap] ready", "[除虫机制]",
+            "CDK 已关闭", "检查代码更新",
+            "[API] GET", "[API] POST",
+            "[outbox] idle", "[cleanup]", "[ws] user ",
+            "INFO:     127.0.0.1", "INFO:     connection open",
         )
         return any(item in line for item in noise)
 

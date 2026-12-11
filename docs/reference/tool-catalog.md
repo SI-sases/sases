@@ -214,3 +214,32 @@ verify_syntax   -> syntax_ok=true, engine=python-compile
 
 So core covers file, screen, and verify task selection. Download selection and
 failure paths still need a dedicated model run before switching the default.
+## Click/input: primary vs fallback
+
+Primary (cheap, default):
+
+```text
+browser.open / browser.snapshot / browser.click / browser.fill / browser.act
+screen_click / screen_type
+UIA or native controls
+```
+
+Fallback only (expensive, opt-in):
+
+```text
+screen_vision
+visual_click
+screen_agent
+```
+
+Rules:
+
+```text
+Try DOM/UIA/native first.
+Use vision only after the primary path fails or the target is an image/Canvas.
+At most 2 vision attempts per task; one screenshot per attempt.
+Cache the located target; never loop screenshots.
+Log the fallback reason.
+```
+
+The two suites coexist. Vision must not become the default input path.
