@@ -182,7 +182,8 @@ def check(root: str) -> int:
     print("[portable-check] ok: " + str(len(required)) + " required files")
     return 0
 
-def build(root: str, out: str, stage: str, embed: str, launcher_exe: str = "") -> None:
+def build(root: str, out: str, stage: str, embed: str, launcher_exe: str = "",
+          version: str = "", build_id: str = "") -> None:
     if not os.path.isdir(embed):
         raise SystemExit(f"python-embed not found: {embed}")
     launcher_exe = launcher_exe or os.path.join(root, "launcher", "dist", "SASES启动器.exe")
@@ -227,9 +228,15 @@ def build(root: str, out: str, stage: str, embed: str, launcher_exe: str = "") -
     _data.pop("package_url", None)
     _data.pop("sha256", None)
     _data.pop("size", None)
-    _data.setdefault("version", "local")
-    _data.setdefault("build", "local")
-    _data["channel"] = "local"
+    if version:
+        _data["version"] = version
+    else:
+        _data.setdefault("version", "local")
+    if build_id:
+        _data["build"] = build_id
+    else:
+        _data.setdefault("build", "local")
+    _data["channel"] = "release" if version else "local"
     with open(os.path.join(stage, "client_version.json"), "w", encoding="utf-8") as _vh:
         json.dump(_data, _vh, ensure_ascii=False, indent=2)
         _vh.write("\n")
@@ -269,11 +276,13 @@ def main() -> int:
     parser.add_argument("--stage", default=DEFAULT_STAGE)
     parser.add_argument("--python-embed", default=DEFAULT_EMBED)
     parser.add_argument("--launcher-exe", default="")
+    parser.add_argument("--version", default="")
+    parser.add_argument("--build", default="")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     if args.check:
         return check(os.path.abspath(args.root))
-    build(os.path.abspath(args.root), os.path.abspath(args.out), os.path.abspath(args.stage), os.path.abspath(args.python_embed), os.path.abspath(args.launcher_exe) if args.launcher_exe else "")
+    build(os.path.abspath(args.root), os.path.abspath(args.out), os.path.abspath(args.stage), os.path.abspath(args.python_embed), os.path.abspath(args.launcher_exe) if args.launcher_exe else "", args.version, args.build)
     return 0
 
 

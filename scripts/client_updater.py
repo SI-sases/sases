@@ -20,9 +20,11 @@ import zipfile
 from urllib.parse import urljoin
 
 DEFAULT_MANIFEST_URLS = [
-    "https://github.com/SI-sases/sases/releases/latest/download/client_version.json",
     "http://127.0.0.1:8001/static/downloads/client_version.json",
 ]
+_update_base = os.getenv("SASES_UPDATE_BASE", "").strip().rstrip("/")
+if _update_base:
+    DEFAULT_MANIFEST_URLS.append(_update_base + "/static/downloads/client_version.json")
 _env_urls = os.getenv("SASES_CLIENT_UPDATE_URL", "").strip()
 if _env_urls:
     DEFAULT_MANIFEST_URLS = [u.strip() for u in _env_urls.split(",") if u.strip()]
