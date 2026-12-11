@@ -922,8 +922,7 @@ def create_app() -> FastAPI:
     app.include_router(hq_routes.router)
     from .services import mcp_client
     mcp_client.ensure_schema()
-    from .api_routes import mcp_routes, skill_routes
-    app.include_router(mcp_routes.router)
+    from .api_routes import skill_routes
     app.include_router(skill_routes.router)
     from .services import session_event_service
     session_event_service.ensure_schema()
@@ -942,10 +941,6 @@ def create_app() -> FastAPI:
     app.include_router(memory_routes.router)
     from .services import workflow_service
     workflow_service.ensure_schema()
-    from .api_routes import workflow_routes
-    app.include_router(workflow_routes.router)
-    from .api_routes import marketplace_routes
-    app.include_router(marketplace_routes.router)
     app.include_router(seed_routes.router)
     from .services.edition import is_community
     if not is_community():
@@ -971,8 +966,6 @@ def create_app() -> FastAPI:
     app.include_router(device_command_routes.router)
     app.include_router(telemetry_routes.router)
     app.include_router(control_routes.router)
-    from .api_routes import agent_runtime_routes
-    app.include_router(agent_runtime_routes.router)
     app.include_router(engineering_routes.router)
     app.include_router(device_grant_routes.router)
     app.include_router(message_routes.router)
@@ -1034,5 +1027,36 @@ def create_app() -> FastAPI:
     @app.get("/favicon.ico")
     async def favicon():
         return FileResponse("static/favicon.svg", media_type="image/svg+xml")
+
+    # Heavy optional routers are imported on first request instead of during
+    # startup.  This keeps /health available while these capabilities warm up.
+    class _LazyRouterGroup:
+        _modules = {
+            "/agent-runtime": "core.api_routes.agent_runtime_routes",
+            "/mcp": "core.api_routes.mcp_routes",
+            "/workflows": "core.api_routes.workflow_routes",
+            "/marketplace": "core.api_routes.marketplace_routes",
+        }
+
+        def __init__(self):
+            self._apps = {}
+
+        async def __call__(self, scope, receive, send):
+            path = scope.get("path", "")
+            for prefix, module_name in self._modules.items():
+                if path == prefix or path.startswith(prefix + "/"):
+                    sub = self._apps.get(module_name)
+                    if sub is None:
+                        import importlib
+                        from fastapi import FastAPI as _FastAPI
+                        mod = importlib.import_module(module_name)
+                        sub = _FastAPI()
+                        sub.include_router(mod.router)
+                        self._apps[module_name] = sub
+                    await sub(scope, receive, send)
+                    return
+            await JSONResponse({"detail": "Not Found"}, status_code=404)(scope, receive, send)
+
+    app.mount("/", _LazyRouterGroup())
 
     return app
