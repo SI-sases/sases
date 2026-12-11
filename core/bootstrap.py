@@ -141,7 +141,7 @@ async def poll_cross_network_messages():
             pass
 
 # core/bootstrap.py
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, HTMLResponse
@@ -946,6 +946,13 @@ def create_app() -> FastAPI:
     if not is_community():
         from .api_routes import credit_routes
         app.include_router(credit_routes.router)
+    else:
+        # Community edition has no credit ledger router, but the client still
+        # asks for its balance. Return the user projection instead of 404.
+        from .api_routes.auth_routes import get_current_user
+        @app.get("/credits/balance")
+        async def community_credit_balance(user: dict = Depends(get_current_user)):
+            return {"balance": user.get("credits", 0), "edition": "community"}
     app.include_router(harness_routes.router)
     app.include_router(agi_routes.router)
     from .api_routes import voice_routes
