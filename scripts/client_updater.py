@@ -29,7 +29,7 @@ _env_urls = os.getenv("SASES_CLIENT_UPDATE_URL", "").strip()
 if _env_urls:
     DEFAULT_MANIFEST_URLS = [u.strip() for u in _env_urls.split(",") if u.strip()]
 ALLOWED_ROOTS = ("core", "static", "scripts", "launcher", "wireguard", "harness_modules")
-ALLOWED_ROOT_FILES = ("BUILD_INFO.json", "client_config.example.json", "启动SASES.bat", "启动主AGI.bat")
+ALLOWED_ROOT_FILES = ("BUILD_INFO.json", "client_config.example.json", "SASES启动器.exe", "启动SASES.bat", "启动主AGI.bat")
 EXCLUDED_PARTS = {"__pycache__", ".git", "build", "dist", "node_modules"}
 
 
@@ -130,7 +130,11 @@ def extract_safe(zip_path: str, staging: str) -> None:
 def _safe_rel(name: str) -> str:
     name = name.replace("\\", "/").lstrip("/")
     parts = [p for p in name.split("/") if p and p not in (".", "..")]
-    if not parts or parts[0] not in ALLOWED_ROOTS:
+    if not parts:
+        raise UpdateError("path not allowed: " + name)
+    if len(parts) == 1 and parts[0] in ALLOWED_ROOT_FILES:
+        return parts[0]
+    if parts[0] not in ALLOWED_ROOTS:
         raise UpdateError("path not allowed: " + name)
     return "/".join(parts)
 
