@@ -102,6 +102,18 @@ export function createMessageElement(role, content, senderName, messageId, timeI
     return empty;
   }
   content = stripSummaryPrefix(content);
+  let quoteText = '', quoteId = '', quoteSender = '';
+  if (typeof content === 'string' && content.startsWith('[[QUOTE|')) {
+    var qEnd = content.indexOf(']]');
+    var qClose = content.indexOf('[[/QUOTE]]');
+    if (qEnd > 0 && qClose > qEnd) {
+      var meta = content.slice(8, qEnd).split('|');
+      quoteId = meta[0] || '';
+      quoteSender = meta[1] || '';
+      quoteText = content.slice(qEnd + 2, qClose);
+      content = content.slice(qClose + 10).replace(/^\n/, '');
+    }
+  }
   if (typeof content === 'string' && (content.startsWith('\x89PNG') || content.includes('\x00'))) {
     content = '[二进制内容，未以文本显示]';
   }
@@ -170,7 +182,33 @@ export function createMessageElement(role, content, senderName, messageId, timeI
   }
 
   // 移除发送者名字前缀，保持微信式纯气泡体验
-  if (role === 'assistant' || role === 'friend') {
+  if (quoteText) {
+    bubble.innerHTML = '';
+    var q = document.createElement('div');
+    q.style.cssText = 'margin-bottom:8px;padding:6px 8px;border-left:3px solid ' + (role === 'user' ? '#cfe3ff' : '#2f6fed') + ';border-radius:4px;background:' + (role === 'user' ? 'rgba(255,255,255,.16)' : '#eaf2ff') + ';font-size:13px;line-height:1.4;opacity:.95;cursor:pointer;';
+    q.textContent = (quoteSender ? quoteSender + '：' : '') + quoteText;
+    q.title = '点击定位原消息';
+    q.onclick = function () {
+      if (!quoteId) return;
+      var target = document.querySelector('[data-message-id="' + quoteId + '"]');
+      if (!target) return;
+      target.scrollIntoView({behavior:'smooth', block:'center'});
+      var old = target.style.outline;
+      target.style.outline = '2px solid #2f6fed';
+      setTimeout(function(){ target.style.outline = old; }, 1600);
+    };
+    bubble.appendChild(q);
+    if (role === 'assistant' || role === 'friend') {
+      var body = document.createElement('div');
+      body.innerHTML = renderMarkdown(content);
+      bubble.appendChild(body);
+    } else {
+      var body2 = document.createElement('div');
+      body2.style.whiteSpace = 'pre-wrap';
+      body2.textContent = content;
+      bubble.appendChild(body2);
+    }
+  } else if (role === 'assistant' || role === 'friend') {
     bubble.innerHTML = renderMarkdown(content);
   } else {
     bubble.textContent = content;

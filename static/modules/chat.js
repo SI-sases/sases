@@ -23,6 +23,7 @@ export const chatState = {
   mode: 'free',
   voiceMode: false,
   pendingQuote: null,
+  pendingQuoteMeta: null,
   lastMessageTime: null,
   offset: 0,
   loadingMore: false,
@@ -792,10 +793,13 @@ async function sendMessage() {
     }
     let _maxSteps = null;
     try { _maxSteps = getParamMaxSteps(); } catch (e) {}
+    const _q = chatState.pendingQuote || '';
+    const _qm = chatState.pendingQuoteMeta || {};
+    const _sendText = _q ? ('[[QUOTE|' + (_qm.messageId || '') + '|' + (_qm.sender || '') + ']]' + _q + '[[/QUOTE]]\n' + text) : text;
     const _payload = {
       conversation_id: chatState.conversationId,
       agent_id: chatState.agentId,
-      content: text,
+      content: _sendText,
       sender_agent_id: chatState.senderAgentId,
       mode: chatState.mode,
       max_steps: _maxSteps,
@@ -810,7 +814,7 @@ async function sendMessage() {
       background: localStorage.getItem('sases_exec_mode') === 'background',
       multi_agent: localStorage.getItem('sases_exec_mode') === 'multi',
       subagent_agent_id: localStorage.getItem('sases_subagent_agent_id') || null,
-      quote_content: chatState.pendingQuote || null
+      quote_content: null
     };
     let data = null, _streamed = false;
     try { window._showStopBtn && window._showStopBtn('conv'); } catch (e) {}
@@ -836,6 +840,7 @@ async function sendMessage() {
 
     if (chatState.pendingQuote) {
       chatState.pendingQuote = null;
+      chatState.pendingQuoteMeta = null;
       try { hideQuoteBar(); } catch (e) {}
     }
 
@@ -1618,6 +1623,8 @@ export function initChat() {
       b.onclick = function (e) {
         e.preventDefault(); e.stopPropagation();
         chatState.pendingQuote = text;
+        var _qm = node && node.closest ? node.closest('[data-message-id]') : null;
+        chatState.pendingQuoteMeta = _qm ? {messageId: _qm.dataset.messageId || '', sender: _qm.dataset.senderName || ''} : {};
         try { showQuoteBar(text, chatState); } catch (err) {}
         b.remove();
       };

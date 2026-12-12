@@ -181,6 +181,7 @@ export function showContextMenu(x, y, wrapper, chatState) {
 
   menu.querySelector('[data-action="quote"]').addEventListener('click', () => {
     chatState.pendingQuote = messageText(wrapper);
+    chatState.pendingQuoteMeta = { messageId: wrapper.dataset.messageId || '', sender: wrapper.dataset.senderName || '' };
     showQuoteBar(chatState.pendingQuote, chatState);
     closeContextMenu();
   });
