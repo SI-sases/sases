@@ -30,6 +30,7 @@ def ensure_schema() -> None:
             ("score", "REAL NOT NULL DEFAULT 0"),
             ("stake", "REAL NOT NULL DEFAULT 0"),
             ("capabilities", "TEXT NOT NULL DEFAULT '[]'"),
+            ("promoted_from", "TEXT NOT NULL DEFAULT ''"),
         ):
             try:
                 cur.execute(f"ALTER TABLE node_registry ADD COLUMN {col} {ddl}")
@@ -149,7 +150,7 @@ def promote_hub() -> dict:
         return {"promoted": "", "reason": "no active small hub"}
     node_id = str(r["node_id"])
     with db_cursor(commit=True) as cur:
-        cur.execute("UPDATE node_registry SET role='large_hub' WHERE node_id=?", (node_id,))
+        cur.execute("UPDATE node_registry SET role='large_hub',promoted_from='small_hub' WHERE node_id=?", (node_id,))
     return {"promoted": node_id, "reason": "no active large hub"}
 
 
@@ -162,3 +163,18 @@ def cluster_state() -> dict:
         small = int(cur.fetchone()[0] or 0)
     mode = "normal" if large else ("degraded" if small else "read_only")
     return {"mode": mode, "large_hubs": large, "small_hubs": small}
+
+
+def recover_hubs() -> dict:
+    """Demote auto-promoted hubs once an official trust hub is active again."""
+    ensure_schema()
+    with db_cursor(commit=True) as cur:
+        cur.execute("SELECT COUNT(*) FROM node_registry WHERE role='official_trust' AND status='active'")
+        official = int(cur.fetchone()[0] or 0)
+        if not official:
+            return {"demoted": [], "reason": "official trust hub not active"}
+        cur.execute("SELECT node_id FROM node_registry WHERE role='large_hub' AND promoted_from='small_hub'")
+        rows = [str(r["node_id"]) for r in cur.fetchall()]
+        if rows:
+            cur.executemany("UPDATE node_registry SET role='small_hub',promoted_from='' WHERE node_id=?", [(x,) for x in rows])
+    return {"demoted": rows, "reason": "official trust hub recovered"}
