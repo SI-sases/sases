@@ -1,0 +1,42 @@
+"""Local node workspace endpoints."""
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from jose import jwt, JWTError
+
+from ..auth_service import SECRET_KEY
+from ..db import db_cursor
+from ..services import node_graph_service, node_workspace_service
+
+router = APIRouter(prefix="/node-workspace", tags=["node-workspace"])
+security = HTTPBearer()
+
+
+def _user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> int:
+    try:
+        return int(jwt.decode(credentials.credentials, SECRET_KEY, algorithms=["HS256"]).get("sub"))
+    except (JWTError, ValueError):
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+
+def _sid(user_id: int) -> str:
+    with db_cursor() as cur:
+        cur.execute("SELECT sases_id FROM users WHERE id=?", (int(user_id),))
+        r = cur.fetchone()
+    return str(r["sases_id"]) if r else ""
+
+
+@router.get("/info")
+async def info(user_id: int = Depends(_user)):
+    return node_workspace_service.info(_sid(user_id))
+
+
+@router.post("/graphs/{graph_uid}/export")
+async def export_graph(graph_uid: str, user_id: int = Depends(_user)):
+    sid = _sid(user_id)
+    g = node_graph_service.get_graph(sid, graph_uid)
+    if not g:
+        raise HTTPException(status_code=404, detail="graph not found")
+    try:
+        return node_workspace_service.save_graph(sid, graph_uid, g.get("graph") or {}, g.get("name") or "", int(g.get("version") or 1))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
