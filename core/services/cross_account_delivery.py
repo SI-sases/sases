@@ -1,9 +1,11 @@
 # core/services/cross_account_delivery.py
 import json
+import os
 import asyncio
 from core.db import db_cursor
 from datetime import datetime
 from ..db import db_cursor
+from ..master_config import master_url
 
 async def deliver_to_linked_accounts(user_id, conversation_id, content, sender_agent_id, msg_type='standard', attachments=None):
     try:

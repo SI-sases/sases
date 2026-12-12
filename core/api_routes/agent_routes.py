@@ -9,6 +9,7 @@ from jose import jwt, JWTError
 from ..auth_service import SECRET_KEY
 from ..services import agent_service
 from ..db import db_cursor
+from ..master_config import master_url
 
 router = APIRouter(prefix="/agents", tags=["agents"])
 security = HTTPBearer()

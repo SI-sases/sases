@@ -5,6 +5,7 @@
 - record_heartbeat_ok: 心跳成功后记时间（P1-A）
 """
 import os
+from ..master_config import master_url
 import sys
 import json
 import time
