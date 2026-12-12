@@ -40,7 +40,7 @@ export async function openWallet() {
       <div class="me-menu-item" id="menu-exchange"><span class="menu-label">${t('exchange')}</span><span class="menu-arrow">›</span></div>
     </div>
   `;
-  window.openSubpage(t('wallet'), contentHtml);
+  window.openSubpage(t('wallet'), contentHtml, { showMore: false, route: 'wallet' });
 
   setTimeout(() => {
     const _seedCard = document.querySelectorAll('.wallet-card')[0];
@@ -48,7 +48,7 @@ export async function openWallet() {
     if (_seedCard) _seedCard.onclick = () => openCreditDetail('seed');
     const _computeCard = document.getElementById('wallet-compute-entry');
     if (_computeCard) _computeCard.onclick = () => openCreditDetail('compute');
-    document.getElementById('credit-risk-entry').onclick = openCreditRiskPage;
+    const _risk = document.getElementById('credit-risk-entry'); if (_risk) _risk.onclick = openCreditRiskPage;
     document.getElementById('menu-exchange').onclick = openExchangePage;
 
   }, 100);
@@ -163,7 +163,7 @@ function openCreditRiskPage() {
     '<p>' + t('risk_22') + '</p>' +
     '<p>' + t('risk_23') + '</p>' +
     '</div>';
-  window.openSubpage(t('credit_risk_title'), html, { showMore: false, returnAction: () => openWallet() });
+  window.openSubpage(t('credit_risk_title'), html, { showMore: false, route: 'credit-risk', returnAction: () => openWallet() });
 }
 if (typeof window !== 'undefined' && typeof openWallet === 'function') registerSubpageRoute('wallet', openWallet, { title: t('wallet') });
 if (typeof window !== 'undefined') registerSubpageRoute('wallet-detail', (args) => openCreditDetail((args && args.kind) || 'seed'), { title: 'wallet-detail' });
