@@ -418,6 +418,8 @@ export const api = {
   getRedPacketDetail: (tx_id) => request(`/transfer/detail/${tx_id}`),
 
   listNodeManifests: () => request('/node-workspace/manifests'),
+  getFeatures: () => request('/features'),
+  redeemCdk: (code) => request('/features/cdk/redeem', { method: 'POST', body: JSON.stringify({ code }) }),
   getNodeRecommendations: () => request('/node-workspace/recommend'),
   getNodeManifest: (uid) => request('/node-workspace/manifests/' + encodeURIComponent(uid)),
   getNodeContent: (uid) => request('/node-workspace/content/' + encodeURIComponent(uid)),

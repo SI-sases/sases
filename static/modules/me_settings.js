@@ -27,6 +27,7 @@ export function openSettings() {
       <div class="me-menu-item" id="set-privacy"><span class="menu-label">${t('privacy')}</span><span class="menu-arrow">›</span></div>
       <div class="me-menu-item" id="set-language"><span class="menu-label">${t('language_settings')}</span><span class="menu-arrow">›</span></div>
       <div class="me-menu-item" id="set-node" onclick="window.openNodeIdentity && window.openNodeIdentity()"><span class="menu-label">${t('node_identity')}</span><span class="menu-value">${getNodeProfile() || t('node_not_set')}</span><span class="menu-arrow">›</span></div>
+      <div class="me-menu-item" id="set-cdk"><span class="menu-label">CDK 激活</span><span class="menu-arrow">›</span></div>
       <div class="me-menu-item" id="set-about" onclick="window.openAboutPage && window.openAboutPage()"><span class="menu-label">${t('about_sases')}</span><span class="menu-arrow">›</span></div>
       <div class="me-menu-item" id="set-restart"><span class="menu-label">${t('restart_service')}</span><span class="menu-arrow">›</span></div>
       <div class="me-menu-item" id="set-logout" style="justify-content:center;"><span class="menu-label" style="color:#ff3b30;">${t('logout')}</span></div>
@@ -45,6 +46,16 @@ export function openSettings() {
     document.getElementById('set-privacy').onclick = openPrivacySettings;
     document.getElementById('set-language').onclick = openLanguageSettings;
     document.getElementById('set-node').onclick = openNodeIdentity;
+    const _cdk = document.getElementById('set-cdk');
+    if (_cdk) _cdk.onclick = async () => {
+      const code = prompt('输入 CDK');
+      if (!code) return;
+      try {
+        const r = await api.redeemCdk(code.trim());
+        alert('已激活：' + (r.feature || ''));
+        window.closeSubpage();
+      } catch (e) { alert('激活失败：' + (e.message || e)); }
+    };
     document.getElementById('set-about').onclick = openAboutPage;
     const _restart = document.getElementById('set-restart');
     if (_restart) _restart.onclick = async () => {
