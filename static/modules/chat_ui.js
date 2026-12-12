@@ -186,8 +186,12 @@ export function createMessageElement(role, content, senderName, messageId, timeI
     bubble.innerHTML = '';
     var q = document.createElement('div');
     q.style.cssText = 'margin-bottom:8px;padding:6px 8px;border-left:3px solid ' + (role === 'user' ? '#cfe3ff' : '#2f6fed') + ';border-radius:4px;background:' + (role === 'user' ? 'rgba(255,255,255,.16)' : '#eaf2ff') + ';font-size:13px;line-height:1.4;opacity:.95;cursor:pointer;';
-    q.textContent = (quoteSender ? quoteSender + '：' : '') + quoteText;
-    q.title = '点击定位原消息';
+    var _qfull = (quoteSender ? quoteSender + '：' : '') + quoteText;
+    q.textContent = _qfull.length > 180 ? _qfull.slice(0, 180) + '…' : _qfull;
+    q.title = _qfull + '（点击定位原消息）';
+    q.style.whiteSpace = 'nowrap';
+    q.style.overflow = 'hidden';
+    q.style.textOverflow = 'ellipsis';
     q.onclick = function () {
       if (!quoteId) return;
       var target = document.querySelector('[data-message-id="' + quoteId + '"]');

@@ -308,12 +308,14 @@ export function showQuoteBar(text, chatState) {
     bar.style.display = 'flex';
     bar.style.alignItems = 'center';
     bar.style.justifyContent = 'space-between';
-    bar.style.padding = '8px 12px';
-    bar.style.background = '#f7f7f7';
-    bar.style.borderRadius = '8px';
-    bar.style.margin = '0 12px 8px';
+    bar.style.padding = '5px 10px';
+    bar.style.background = '#eaf2ff';
+    bar.style.borderLeft = '3px solid #2f6fed';
+    bar.style.borderRadius = '7px';
+    bar.style.margin = '0 12px 6px';
+    bar.style.maxWidth = 'min(560px, 72vw)';
     bar.innerHTML = `
-      <span class="quote-text" style="flex:1; color:#666; font-size:14px;"></span>
+      <span class="quote-text" style="flex:1; min-width:0; color:#2563eb; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"></span>
       <button class="quote-close" style="background:none; border:none; font-size:18px; cursor:pointer;">×</button>
     `;
     const inputArea = document.querySelector('.chat-input-area') || document.querySelector('.chat-input-row') || document.querySelector('.chat-bottom') || (document.getElementById('chat-input') && document.getElementById('chat-input').parentElement);
@@ -324,7 +326,8 @@ export function showQuoteBar(text, chatState) {
       hideQuoteBar();
     });
   }
-  bar.querySelector('.quote-text').textContent = text;
+  const _short = String(text || '').replace(/\s+/g, ' ').trim();
+  bar.querySelector('.quote-text').textContent = _short.length > 90 ? _short.slice(0, 90) + '…' : _short;
   bar.style.display = 'flex';
 }
 
