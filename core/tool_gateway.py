@@ -124,7 +124,18 @@ def invoke_tool(module_id: str, params: Dict[str, Any]) -> ToolInvokeResponse:
 
 async def invoke_tool_async(module_id: str, params: Dict[str, Any]) -> ToolInvokeResponse:
     """异步入口。用于 async 上下文，内部用 to_thread 包装同步路由。"""
-    return await asyncio.to_thread(_route, module_id, params)
+    _timeout = 45 if (str(module_id).startswith(("screen_", "browser_"))
+                      or module_id in ("app_launch", "visual_click", "screen_agent")) else None
+    try:
+        _coro = asyncio.to_thread(_route, module_id, params)
+        if _timeout:
+            return await asyncio.wait_for(_coro, timeout=_timeout)
+        return await _coro
+    except asyncio.TimeoutError:
+        return ToolInvokeResponse(
+            module_id=module_id, success=False,
+            error="tool timeout after " + str(_timeout) + "s: " + str(module_id),
+        )
 
 
 
