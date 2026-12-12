@@ -1,0 +1,17 @@
+{
+  "id": "sases_task",
+  "name": "SASES 提交任务",
+  "description": "向本地 SASES 提交一个 agent 任务，返回 run_id 和结果；用于让 SASES 自己执行，不依赖聊天窗口。",
+  "version": "1.0.0",
+  "capabilities": ["agent", "task"],
+  "permissions": ["network", "agent"],
+  "entrypoint": "main.py",
+  "node_type": "harness",
+  "params": {
+    "goal": {"type": "string", "desc": "任务内容"},
+    "agent_id": {"type": "string", "desc": "模型/agent id"},
+    "conversation_id": {"type": "integer", "desc": "可选，复用会话"},
+    "user_id": {"type": "integer", "desc": "可选，默认 1"},
+    "max_steps": {"type": "integer", "desc": "默认 8"}
+  }
+}
