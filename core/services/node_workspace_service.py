@@ -101,6 +101,11 @@ def verify_manifest(manifest: dict) -> bool:
 def publish_graph(sases_id: str, graph_uid: str, graph: dict, name: str = "", version: int = 1, visibility: str = "public") -> dict:
     _ensure_manifest_table()
     node_uid = "u." + sases_id + "." + graph_uid
+    try:
+        from core.services import node_catalog_service
+        node_catalog_service.create_user_node(sases_id, graph_uid, name or node_uid)
+    except Exception:
+        pass
     payload = json.dumps(graph, ensure_ascii=False, sort_keys=True).encode("utf-8")
     content_hash = hashlib.sha256(payload).hexdigest()
     manifest_path = user_dir(sases_id) / "published"
