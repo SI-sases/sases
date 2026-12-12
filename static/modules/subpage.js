@@ -63,6 +63,9 @@ function render(state) {
   window.__currentReturnAction = (state.options || {}).returnAction || null;
   subpageTitle.textContent = state.title;
   subpageContent.innerHTML = state.html;
+  if ((state.options || {}).route === 'wisdom' && typeof window.__wisdomAfterRestore === 'function') {
+    setTimeout(() => { try { window.__wisdomAfterRestore(); } catch (e) {} }, 0);
+  }
   if (viewSubpage) {
     viewSubpage.classList.add('active');
     const full = !!(state.options || {}).fullscreen;

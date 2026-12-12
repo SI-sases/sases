@@ -58,13 +58,19 @@ function renderDiscoverEntries(container) {
 }
 
 // ==================== 智维空间地图 ====================
+let wisdomLoadSeq = 0;
+let wisdomIconsCache = null;
+let wisdomIconsPromise = null;
+
 async function openWisdomMap() {
+  const seq = ++wisdomLoadSeq;
   if (typeof window.onboarding?.report === 'function') {
     window.onboarding.report('open_wisdom');
   }
 
   window.openSubpage(t('wisdom_space'), `<div class="subpage-placeholder">${t('loading')}</div>`, { showMore: false, fullscreen: true, route: 'wisdom' });
   const mapData = await loadMapData();
+  if (seq !== wisdomLoadSeq) return;
 
   const html = `
     <div class="wisdom-map">
@@ -129,6 +135,13 @@ async function openWisdomMap() {
 
   window.openSubpage(t('wisdom_space'), html, { showMore: false, fullscreen: true, route: 'wisdom' });
 
+  window.__wisdomData = mapData;
+  window.__wisdomAfterRestore = function () {
+    if (!window.__wisdomData) return;
+    renderMapNodes(window.__wisdomData);
+    renderDemoNodes(window.__wisdomData);
+    bindWisdomMapEvents();
+  };
   renderMapNodes(mapData);
   renderDemoNodes(mapData);
   bindWisdomMapEvents();
@@ -340,8 +353,16 @@ async function renderDemoNodes(mapData) {
   const users = document.getElementById('map-users-container');
   if (!users) return;
   users.innerHTML = '';
-  let manifest = null;
-  try { manifest = await (await fetch('/static/assets/wisdom/users/manifest.json')).json(); } catch (e) {}
+  let manifest = wisdomIconsCache;
+  if (!manifest) {
+    try {
+      if (!wisdomIconsPromise) wisdomIconsPromise = fetch('/static/assets/wisdom/users/manifest.json').then(r => r.json());
+      manifest = await wisdomIconsPromise;
+      wisdomIconsCache = manifest;
+    } catch (e) {
+      return;
+    }
+  }
   const icons = (manifest && manifest.icons) || [];
   const rings = [180,180,180, 280,280,280,280, 380,380,380, 400,400,400,400];
   icons.forEach(function (item, i) {
