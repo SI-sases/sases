@@ -78,7 +78,7 @@ window.openMyDevices = async function() {
 let initialized = false;
 
 window.openMyCard = function() {
-  var cardUrl = 'http://127.0.0.1:8001/static/u.html?id=' + (sasesId || '');
+  var cardUrl = '/static/u.html?id=' + (sasesId || '');
   var name = (displayName || username || '');
   var handle = (username || '');
   var html = '<div style="padding:24px;text-align:center;">' +

@@ -1,5 +1,7 @@
 """Same-account cross-device transfer channel (WeChat File Transfer style)."""
 from __future__ import annotations
+
+from ..master_config import master_url
 import json
 from datetime import datetime
 from ..db import db_cursor

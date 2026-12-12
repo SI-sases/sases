@@ -5,5 +5,8 @@
   "update_manifest_url": "https://vessel-goal-diamonds-blowing.trycloudflare.com/static/downloads/client_version.json",
   "channel": "test",
   "auto_update": true,
-  "remote_enabled": false
+  "remote_enabled": false,
+  "master_url": "",
+  "hive_peers": [],
+  "hive_node_id": ""
 }

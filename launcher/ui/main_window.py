@@ -1031,6 +1031,17 @@ class MainWindow(QMainWindow):
 
         env = QProcessEnvironment.systemEnvironment()
         env.insert("SASES_PORT", str(self._chosen_port))
+        try:
+            from core.master_config import master_url, hive_peers
+            _master = master_url()
+            if _master:
+                env.insert("SASES_MASTER_URL", _master)
+                env.insert("HIVE_MASTER", _master)
+            _peers = ",".join(hive_peers())
+            if _peers:
+                env.insert("SASES_HIVE_PEERS", _peers)
+        except Exception:
+            pass
 
         self.proc = QProcess(self)
         self.proc.setProcessEnvironment(env)

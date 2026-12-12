@@ -47,7 +47,7 @@ class LicenseDialog(QDialog):
         identity = load_or_create(os.getcwd())
         
         # 这里填你云端的真实 IP
-        api_url = "http://127.0.0.1:8001/auth/license/activate"
+        api_url = (os.environ.get("SASES_MASTER_URL") or os.environ.get("HIVE_MASTER") or "http://127.0.0.1:8001").rstrip("/") + "/auth/license/activate"
         payload = json.dumps({
             "key_code": key,
             "device_fingerprint": fp,

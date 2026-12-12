@@ -51,7 +51,7 @@ def _load_pub():
 
 # ---------- 云端 URL ----------
 def _cloud_url():
-    return os.environ.get("SASES_CLOUD_URL", "http://127.0.0.1:8001").rstrip("/")
+    return (master_url() or os.environ.get("SASES_CLOUD_URL", "")).rstrip("/")
 
 
 # ---------- 进程内 token 缓存 ----------
