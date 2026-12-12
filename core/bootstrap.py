@@ -415,6 +415,7 @@ async def periodic_source_vesting():
         try:
             await asyncio.to_thread(source_credit_service.settle_due, 200)
             await asyncio.to_thread(node_trust_service.sweep_stale, 120)
+            await asyncio.to_thread(node_trust_service.promote_hub)
         except Exception as exc:
             print(f"[vesting] {exc}")
         await asyncio.sleep(600)
