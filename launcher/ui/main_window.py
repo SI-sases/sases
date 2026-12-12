@@ -18,7 +18,7 @@ from i18n import detect_language, translate, translate_prefix
 
 CURRENT_LAUNCHER_VERSION = "1.0.0"
 
-from PyQt6.QtCore import QProcess, QProcessEnvironment, QTimer, Qt
+from PyQt6.QtCore import QProcess, QProcessEnvironment, QTimer, Qt, QSize
 from PyQt6.QtGui import QAction, QIcon, QFont, QPalette, QColor
 from PyQt6.QtWidgets import (
     QMainWindow, QWidget, QPushButton, QPlainTextEdit,
@@ -127,13 +127,19 @@ class MainWindow(QMainWindow):
         self.sidebar.currentRowChanged.connect(self._on_sidebar_changed)
         sidebar_layout.addWidget(self.sidebar)
         
-        logo_bottom = QLabel()
-        logo_bottom.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        _bottom_pix = self._logo_pixmap(36)
+        self.btn_node_editor = QPushButton("节点编辑器")
+        self.btn_node_editor.setToolTip("节点编辑器（需 CDK，暂未开放）")
+        _bottom_pix = self._logo_pixmap(28)
         if _bottom_pix is not None:
-            logo_bottom.setPixmap(_bottom_pix)
-        logo_bottom.setStyleSheet("padding: 8px 0 0 0;")
-        sidebar_layout.addWidget(logo_bottom)
+            self.btn_node_editor.setIcon(QIcon(_bottom_pix))
+            self.btn_node_editor.setIconSize(QSize(24, 24))
+        self.btn_node_editor.setStyleSheet(
+            "QPushButton { background: #2b2b2b; color: #bbbbbb; border: none; "
+            "padding: 10px 8px; text-align: left; font-size: 12px; } "
+            "QPushButton:hover { background: #3c3f41; color: #ffffff; }"
+        )
+        self.btn_node_editor.clicked.connect(self._open_node_editor)
+        sidebar_layout.addWidget(self.btn_node_editor)
 
         ver_label = QLabel(f"v{CURRENT_LAUNCHER_VERSION}")
         ver_label.setStyleSheet("color: #666; padding: 15px; font-size: 12px;")
@@ -168,9 +174,15 @@ class MainWindow(QMainWindow):
         self.btn_quick_web.setStyleSheet("background-color: #34c759; color: white; padding: 5px 15px; border-radius: 4px; font-weight: bold;")
         self.btn_quick_web.clicked.connect(self._open_browser_manual)
         self.btn_quick_web.setEnabled(False)
-        
+
+        self.btn_quick_wisdom = QPushButton('打开智维空间')
+        self.btn_quick_wisdom.setStyleSheet("background-color: #5856d6; color: white; padding: 5px 15px; border-radius: 4px; font-weight: bold;")
+        self.btn_quick_wisdom.clicked.connect(self._open_wisdom_manual)
+        self.btn_quick_wisdom.setEnabled(False)
+
         top_layout.addWidget(self.btn_quick_start)
         top_layout.addWidget(self.btn_quick_web)
+        top_layout.addWidget(self.btn_quick_wisdom)
 
         top_layout.addStretch(1)
         
@@ -330,6 +342,13 @@ class MainWindow(QMainWindow):
 
         settings_layout.addWidget(sys_title)
         settings_layout.addWidget(self.chk_autostart)
+
+        self.chk_node_editor_cdk = QCheckBox("节点编辑器 CDK（暂未开放）")
+        self.chk_node_editor_cdk.setChecked(False)
+        self.chk_node_editor_cdk.setEnabled(False)
+        self.chk_node_editor_cdk.setStyleSheet("color: #dddddd; padding: 6px 0;")
+        self.chk_node_editor_cdk.setToolTip("未来通过 CDK 开启节点编辑器与积分闭环；当前不开放")
+        settings_layout.addWidget(self.chk_node_editor_cdk)
 
         self.language_button = QPushButton("语言 / Language：中文")
         self.language_button.setStyleSheet("background-color: #3c3f41; color: white; padding: 7px 14px; border-radius: 4px;")
@@ -763,6 +782,7 @@ class MainWindow(QMainWindow):
             self.btn_toggle.setStyleSheet("QPushButton { background-color: #ff5c5c; color: white; border-radius: 30px; font-size: 24px; } QPushButton:hover { background-color: #d94b4b; }")
             self.btn_quick_start.setVisible(False)
             self.btn_quick_web.setEnabled(True)
+            self.btn_quick_wisdom.setEnabled(True)
         else:
             self.status_label.setText("未运行")
             self.status_label.setStyleSheet("color: #ff5c5c; font-weight: bold; font-size: 14px;")
@@ -770,10 +790,23 @@ class MainWindow(QMainWindow):
             self.btn_toggle.setStyleSheet("QPushButton { background-color: #4a90e2; color: white; border-radius: 30px; font-size: 24px; padding-left: 5px; } QPushButton:hover { background-color: #357abd; }")
             self.btn_quick_start.setVisible(True)
             self.btn_quick_web.setEnabled(False)
+            self.btn_quick_wisdom.setEnabled(False)
 
     def _open_browser_manual(self):
         url = f"http://127.0.0.1:{self._chosen_port}/static/index.html"
         webbrowser.open(url)
+
+    def _open_wisdom_manual(self):
+        url = f"http://127.0.0.1:{self._chosen_port}/static/index.html#wisdom"
+        webbrowser.open(url)
+
+    def _open_node_editor(self):
+        QMessageBox.information(
+            self,
+            "节点编辑器",
+            "节点编辑器需要 CDK 授权，当前未开放。\n\n"
+            "入口已预留，后续通过 CDK 开关启用。"
+        )
 
     def _toggle_service(self):
         if self.proc is None:

@@ -6,7 +6,8 @@ DEFAULT_CONFIG = {
     "port": 8001,
     "python_path": "python",
     "script_path": "scripts/run_forever.py",
-    "work_dir": "."
+    "work_dir": ".",
+    "node_editor_cdk_enabled": False
 }
 
 def _config_path():
