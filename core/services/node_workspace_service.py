@@ -168,6 +168,32 @@ def read_content(reader_sases_id: str, node_uid: str) -> dict:
         raise KeyError("manifest owner missing")
     from core.services import node_graph_service
     g = node_graph_service.get_graph(owner, str(m.get("graph_uid") or ""))
+    if g:
+        return {"manifest": m, "graph": g}
+    # Cross-node: published content is public and fetched from an online peer.
+    try:
+        import httpx
+        from core import config as _cfg
+        for peer in (_cfg.HIVE_PEERS or []):
+            try:
+                r = httpx.get(peer.rstrip("/") + "/node-workspace/public-content/" + node_uid, timeout=5, trust_env=False)
+                if r.status_code == 200:
+                    data = r.json()
+                    if data.get("graph"):
+                        return {"manifest": data.get("manifest") or m, "graph": data.get("graph")}
+            except Exception:
+                continue
+    except Exception:
+        pass
+    raise KeyError("content unavailable on this node")
+
+
+def read_public_content(node_uid: str) -> dict:
+    m = get_manifest(node_uid)
+    if not m:
+        raise KeyError("manifest not found")
+    from core.services import node_graph_service
+    g = node_graph_service.get_graph(str(m.get("owner_sases_id") or ""), str(m.get("graph_uid") or ""))
     if not g:
-        raise KeyError("content unavailable on this node")
+        raise KeyError("content unavailable")
     return {"manifest": m, "graph": g}
