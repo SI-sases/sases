@@ -141,4 +141,19 @@ def recommend(sases_id: str, limit: int = 20) -> list[dict]:
             out.append(d)
     import random
     random.shuffle(out)
+    out.sort(key=lambda x: str(x.get("updated_at") or ""), reverse=True)
     return out
+
+
+def get_manifest(node_uid: str) -> dict | None:
+    _ensure_manifest_table()
+    from core.db import db_cursor
+    with db_cursor() as cur:
+        cur.execute("SELECT * FROM node_manifests WHERE node_uid=?", (node_uid,))
+        r = cur.fetchone()
+        if not r:
+            return None
+        d = dict(r)
+        try: d["manifest"] = json.loads(d.pop("manifest_json") or "{}")
+        except Exception: d["manifest"] = {}
+        return d

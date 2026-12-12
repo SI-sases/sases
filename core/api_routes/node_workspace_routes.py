@@ -35,6 +35,14 @@ async def list_manifests(user_id: int = Depends(_user)):
     return {"manifests": node_workspace_service.list_manifests(_sid(user_id))}
 
 
+@router.get("/manifests/{node_uid}")
+async def get_manifest(node_uid: str, user_id: int = Depends(_user)):
+    m = node_workspace_service.get_manifest(node_uid)
+    if not m:
+        raise HTTPException(status_code=404, detail="manifest not found")
+    return m
+
+
 @router.get("/recommend")
 async def recommend(user_id: int = Depends(_user)):
     return {"items": node_workspace_service.recommend(_sid(user_id))}

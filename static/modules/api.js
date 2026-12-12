@@ -419,4 +419,5 @@ export const api = {
 
   listNodeManifests: () => request('/node-workspace/manifests'),
   getNodeRecommendations: () => request('/node-workspace/recommend'),
+  getNodeManifest: (uid) => request('/node-workspace/manifests/' + encodeURIComponent(uid)),
 };

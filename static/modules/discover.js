@@ -408,7 +408,13 @@ async function renderDemoNodes(mapData) {
       el.style.left = (18 + i * 16) + '%';
       el.style.top = (40 + (i % 2) * 12) + '%';
       el.innerHTML = '<b>🧩</b><span>' + String(m.title || m.node_uid) + '</span>';
-      el.onclick = function (e) { e.stopPropagation(); window.open('/static/node_editor.html', '_blank'); };
+      el.onclick = async function (e) {
+        e.stopPropagation();
+        try {
+          const d = await api.getNodeManifest(m.node_uid);
+          alert(String(d.title || m.title) + '\n所有者：' + String(d.owner_sases_id || '') + '\n版本：' + String(d.version || '') + '\n状态：' + String(d.availability || '') + '\n\n完整图拉取尚未开放');
+        } catch (err) { alert('节点信息读取失败'); }
+      };
       demo.appendChild(el);
     });
   } catch (e) {}
