@@ -192,6 +192,17 @@ async def source_progress(user_id: int = Depends(get_current_user)):
     return source_credit_service.progress(user_id)
 
 
+@router.get("/source/vesting")
+async def source_vesting(user_id: int = Depends(get_current_user)):
+    return {"vesting": source_credit_service.list_vesting(user_id)}
+
+
+@router.post("/source/settle")
+async def source_settle(request: Request):
+    _admin(request)
+    return source_credit_service.settle_due()
+
+
 @router.get("/source/history")
 async def source_history(limit: int = 50, user_id: int = Depends(get_current_user)):
     return {"history": source_credit_service.history(user_id, limit)}

@@ -12,6 +12,20 @@ def _now() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%S")
 
 
+def _account_age_days(user_id: int) -> float:
+    from datetime import datetime
+    with db_cursor() as cur:
+        cur.execute("SELECT created_at FROM users WHERE id=?", (int(user_id),))
+        r = cur.fetchone()
+    if not r or not r["created_at"]:
+        return 0.0
+    try:
+        created = datetime.fromisoformat(str(r["created_at"]).replace("Z", "+00:00")).replace(tzinfo=None)
+        return max(0.0, (datetime.now() - created).total_seconds() / 86400.0)
+    except Exception:
+        return 0.0
+
+
 def ensure_schema() -> None:
     with db_cursor(commit=True) as cur:
         cur.execute(
@@ -25,6 +39,20 @@ def ensure_schema() -> None:
                 origin_node TEXT,
                 logical_clock INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL
+            )
+            """
+        )
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS source_credit_vesting (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                request_id TEXT NOT NULL UNIQUE,
+                reward INTEGER NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending',
+                release_at TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                settled_at TEXT NOT NULL DEFAULT ''
             )
             """
         )
@@ -90,7 +118,17 @@ def accrue(user_id: int, request_id: str, total_tokens: int, origin_node: str = 
             "VALUES (?,?,?,?,?,?,?)",
             (int(user_id), rid, tokens, reward, str(origin_node or ""), 0, _now()),
         )
-        if reward:
+        vested = False
+        if reward and _account_age_days(user_id) < 7:
+            from datetime import datetime, timedelta
+            release = (datetime.now() + timedelta(hours=24)).isoformat()
+            cur.execute("INSERT INTO source_credit_vesting(user_id,request_id,reward,status,release_at,created_at) VALUES(?,?,?,?,?,?)",
+                        (int(user_id), rid, int(reward), "pending", release, _now()))
+            cur.execute("SELECT balance FROM user_compute_balance WHERE user_id=?", (int(user_id),))
+            r = cur.fetchone()
+            bal = int(r["balance"]) if r else 0
+            vested = True
+        elif reward:
             cur.execute(
                 "INSERT INTO user_compute_balance(user_id,balance,updated_at) VALUES (?,?,?) "
                 "ON CONFLICT(user_id) DO UPDATE SET balance=balance+excluded.balance, updated_at=excluded.updated_at",
@@ -108,7 +146,7 @@ def accrue(user_id: int, request_id: str, total_tokens: int, origin_node: str = 
             cur.execute("SELECT balance FROM user_compute_balance WHERE user_id=?", (int(user_id),))
             r = cur.fetchone()
             bal = int(r["balance"]) if r else 0
-        if reward:
+        if reward and not vested:
             from .hive_event_service import enqueue_cur
             cur.execute("SELECT sases_id FROM users WHERE id=?", (int(user_id),))
             _row = cur.fetchone()
@@ -120,7 +158,7 @@ def accrue(user_id: int, request_id: str, total_tokens: int, origin_node: str = 
             enqueue_cur(cur, {"event_id": eid, "idempotency_key": eid, "origin_node": str(origin_node or ""),
                               "aggregate_type": "source_credit", "aggregate_id": str(rid),
                               "sequence": 0, "payload": payload})
-    return {"ok": True, "reward": reward, "carry_tokens": carry, "balance": bal}
+    return {"ok": True, "reward": reward, "carry_tokens": carry, "balance": bal, "vested": vested}
 
 
 def _enqueue_hive_sync(user_id: int, request_id: str, tokens: int, reward: int, origin_node: str) -> None:
@@ -215,3 +253,31 @@ def history(user_id: int, limit: int = 50) -> list[dict]:
         cur.execute("SELECT request_id,tokens,reward,origin_node,created_at FROM source_credit_ledger "
                     "WHERE user_id=? ORDER BY id DESC LIMIT ?", (int(user_id), int(limit)))
         return [dict(r) for r in cur.fetchall()]
+
+
+def list_vesting(user_id: int, limit: int = 50) -> list[dict]:
+    ensure_schema()
+    with db_cursor() as cur:
+        cur.execute("SELECT * FROM source_credit_vesting WHERE user_id=? ORDER BY id DESC LIMIT ?", (int(user_id), int(limit)))
+        return [dict(r) for r in cur.fetchall()]
+
+
+def settle_due(limit: int = 200) -> dict:
+    ensure_schema()
+    from datetime import datetime
+    now = datetime.now().isoformat()
+    with db_cursor(commit=True) as cur:
+        cur.execute("SELECT * FROM source_credit_vesting WHERE status='pending' AND release_at<=? ORDER BY id LIMIT ?", (now, int(limit)))
+        rows = cur.fetchall()
+        settled = 0
+        for r in rows:
+            reward = int(r["reward"])
+            if reward <= 0:
+                continue
+            cur.execute("INSERT INTO user_compute_balance(user_id,balance,updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET balance=balance+excluded.balance, updated_at=excluded.updated_at", (int(r["user_id"]), reward, now))
+            cur.execute("SELECT balance FROM user_compute_balance WHERE user_id=?", (int(r["user_id"]),))
+            bal = int(cur.fetchone()["balance"])
+            cur.execute("INSERT INTO compute_transactions(user_id,tx_type,amount,balance_after,detail,created_at) VALUES (?,?,?,?,?,?)", (int(r["user_id"]), "vesting_release", reward, bal, "source vesting", now))
+            cur.execute("UPDATE source_credit_vesting SET status='settled',settled_at=? WHERE id=?", (now, int(r["id"])))
+            settled += 1
+    return {"settled": settled}
