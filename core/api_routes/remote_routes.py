@@ -38,6 +38,13 @@ class RevokeBody(BaseModel):
     link_id: int
 
 
+class ProfileBody(BaseModel):
+    node_id: str
+    allow_remote: bool | None = None
+    code_mode: str | None = None
+    secret: str | None = None
+
+
 @router.post("/code")
 def create_code(body: CodeBody, user_id: int = Depends(_user)):
     try:
@@ -86,3 +93,16 @@ def poll_link(x_sases_pair_token: str = Header(default="")):
         return remote_link_service.poll(x_sases_pair_token)
     except ValueError as exc:
         raise HTTPException(401, str(exc))
+
+
+@router.get("/profile")
+def get_profile(node_id: str, user_id: int = Depends(_user)):
+    return remote_link_service.get_profile(user_id, node_id)
+
+
+@router.put("/profile")
+def put_profile(body: ProfileBody, user_id: int = Depends(_user)):
+    try:
+        return remote_link_service.set_profile(user_id, body.node_id, body.allow_remote, body.code_mode, body.secret)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))

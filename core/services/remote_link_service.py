@@ -63,6 +63,15 @@ def ensure_schema():
             error_code TEXT,
             created_at TEXT NOT NULL,
             finished_at TEXT)""")
+        cur.execute("""CREATE TABLE IF NOT EXISTS remote_profiles (
+            user_id INTEGER NOT NULL,
+            node_id TEXT NOT NULL,
+            remote_id TEXT,
+            allow_remote INTEGER NOT NULL DEFAULT 0,
+            code_mode TEXT NOT NULL DEFAULT 'temp',
+            secret_hash TEXT,
+            updated_at TEXT,
+            PRIMARY KEY (user_id, node_id))""")
 
 
 def create_code(owner_user_id, node_id, node_pubkey):
@@ -150,3 +159,39 @@ def poll(poll_token):
         cur.execute("UPDATE remote_links SET node_token_plain=NULL WHERE id=?", (int(row["id"]),))
         return {"status": "active", "node_id": row["node_id"], "manifest": row["manifest"],
                 "node_token": token, "grant_id": row["grant_id"], "scope": row["scope"]}
+
+
+def get_profile(user_id, node_id):
+    ensure_schema()
+    rid = remote_id_for(node_id)
+    with db_cursor(commit=True) as cur:
+        row = cur.execute("SELECT * FROM remote_profiles WHERE user_id=? AND node_id=?", (int(user_id), str(node_id))).fetchone()
+        if not row:
+            cur.execute("INSERT INTO remote_profiles(user_id,node_id,remote_id,updated_at) VALUES(?,?,?,?)",
+                        (int(user_id), str(node_id), rid, _now()))
+            row = cur.execute("SELECT * FROM remote_profiles WHERE user_id=? AND node_id=?", (int(user_id), str(node_id))).fetchone()
+        data = dict(row)
+    data["remote_id"] = data.get("remote_id") or rid
+    data["allow_remote"] = bool(data.get("allow_remote"))
+    data.pop("secret_hash", None)
+    return data
+
+
+def set_profile(user_id, node_id, allow_remote=None, code_mode=None, secret=None):
+    ensure_schema()
+    prof = get_profile(user_id, node_id)
+    mode = code_mode or prof.get("code_mode") or "temp"
+    if mode not in ("temp", "custom", "both"):
+        raise ValueError("invalid code_mode")
+    secret_hash = prof.get("secret_hash") if False else None
+    if secret is not None:
+        secret_hash = hashlib.sha256(str(secret).encode()).hexdigest() if secret else None
+    with db_cursor(commit=True) as cur:
+        if allow_remote is None:
+            allow_remote = 1 if prof.get("allow_remote") else 0
+        if secret_hash is None:
+            row = cur.execute("SELECT secret_hash FROM remote_profiles WHERE user_id=? AND node_id=?", (int(user_id), str(node_id))).fetchone()
+            secret_hash = row["secret_hash"] if row else None
+        cur.execute("UPDATE remote_profiles SET allow_remote=?, code_mode=?, secret_hash=?, remote_id=?, updated_at=? WHERE user_id=? AND node_id=?",
+                    (1 if allow_remote else 0, mode, secret_hash, remote_id_for(node_id), _now(), int(user_id), str(node_id)))
+    return get_profile(user_id, node_id)
