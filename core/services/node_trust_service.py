@@ -121,3 +121,16 @@ def health(stale_seconds: int = 120) -> dict:
         rows = [_row(r) for r in cur.fetchall()]
     stale = [r for r in rows if str(r.get("last_seen") or "") < cutoff and r.get("status") == "active"]
     return {"nodes": len(rows), "stale": len(stale), "stale_nodes": [r["node_id"] for r in stale]}
+
+
+def sweep_stale(stale_seconds: int = 120) -> dict:
+    """Mark active nodes with stale heartbeats as degraded."""
+    ensure_schema()
+    from datetime import datetime, timedelta
+    cutoff = (datetime.now() - timedelta(seconds=int(stale_seconds))).strftime("%Y-%m-%dT%H:%M:%S")
+    with db_cursor(commit=True) as cur:
+        cur.execute("SELECT node_id FROM node_registry WHERE status='active' AND (last_seen='' OR last_seen<?)", (cutoff,))
+        stale = [str(r["node_id"]) for r in cur.fetchall()]
+        if stale:
+            cur.executemany("UPDATE node_registry SET status='degraded' WHERE node_id=?", [(x,) for x in stale])
+    return {"degraded": stale, "count": len(stale)}
