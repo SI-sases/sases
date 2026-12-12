@@ -856,6 +856,7 @@ class MainWindow(QMainWindow):
                 self._log("[启动器] 检测到服务已在后台运行")
                 self._set_running_ui(True)
                 self._load_version_info()
+                self._open_browser()
         except Exception:
             # A preloaded process may still be booting.  Wait briefly instead
             # of starting a duplicate QProcess; after the budget expires fall
@@ -1124,6 +1125,7 @@ class MainWindow(QMainWindow):
 
     def stop(self):
         self._log("[启动器] 正在停止 SASES 服务...")
+        self._stopping = True
         if self.proc:
             pid = self.proc.processId()
             if pid:
@@ -1132,6 +1134,7 @@ class MainWindow(QMainWindow):
             self.proc.terminate()
             if not self.proc.waitForFinished(1000): self.proc.kill()
         self._on_finished()
+        self._stopping = False
 
     def _on_finished(self):
         if self._ready_timer is not None:
@@ -1140,6 +1143,14 @@ class MainWindow(QMainWindow):
         self._startup_logged = False
         self._start_success_logged = False
         self.proc = None
+        # run_forever may exit after spawning the real service.  Do not show
+        # "stopped" or force a second click when :8001 is still healthy.
+        if not getattr(self, "_stopping", False) and self._sases_service_ready(self._chosen_port):
+            self._set_running_ui(True)
+            self._load_version_info()
+            self._open_browser()
+            self._log("[启动器] 启动进程退出，但 SASES 服务仍在运行")
+            return
         self._set_running_ui(False)
         self._log("[启动器] 服务已停止")
 
@@ -1192,6 +1203,8 @@ class MainWindow(QMainWindow):
             with urllib.request.urlopen(
                     f"http://127.0.0.1:{self._chosen_port}/health", timeout=1.5) as resp:
                 if resp.status == 200:
+                    if self._ready_timer is not None:
+                        self._ready_timer.stop()
                     QTimer.singleShot(800, self._open_browser)
         except Exception:
             try:
