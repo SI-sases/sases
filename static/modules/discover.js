@@ -339,7 +339,7 @@ function openWisdomAddNode() {
       el.onclick = function () {
         if (el.dataset.add === 'editor') {
           window.closeSubpage();
-          window.openSubpage('节点编辑器', '<div class="embedded-editor"><iframe class="node-editor-frame" id="node-editor-frame" src="/static/node_editor.html?embed=1" title="节点编辑器"></iframe><div class="embedded-editor-bar"><input id="embedded-editor-cmd" placeholder="直接说你要做什么"><button id="embedded-editor-send">发送</button></div></div>', { fullscreen: true, showMore: false, returnAction: () => openWisdomMap() });
+          window.openSubpage('节点编辑器', '<div class="embedded-editor"><iframe class="node-editor-frame" id="node-editor-frame" src="/static/node_editor.html?embed=1" title="节点编辑器"></iframe><div class="embedded-editor-bar"><div class="embedded-editor-capsules"><button data-embed="agi">✨ AGI</button><button data-embed="nodes">＋ 节点</button><button data-embed="run">▶ 运行</button></div><input id="embedded-editor-cmd" placeholder="直接说你要做什么"><button id="embedded-editor-send">发送</button></div></div>', { fullscreen: true, showMore: false, returnAction: () => openWisdomMap() });
           setTimeout(function () {
             const send = document.getElementById('embedded-editor-send');
             const input = document.getElementById('embedded-editor-cmd');
@@ -353,6 +353,16 @@ function openWisdomAddNode() {
             };
             send.onclick = go;
             input.onkeydown = function (e) { if (e.key === 'Enter') go(); };
+            const post = function (action) {
+              const frame = document.getElementById('node-editor-frame');
+              if (frame && frame.contentWindow) frame.contentWindow.postMessage({ type: 'sases-ui', action: action }, '*');
+            };
+            document.querySelectorAll('[data-embed]').forEach(function (b) {
+              b.onclick = function () {
+                if (b.dataset.embed === 'agi') { input.focus(); return; }
+                post(b.dataset.embed === 'nodes' ? 'palette' : 'run');
+              };
+            });
           }, 100);
           return;
         }

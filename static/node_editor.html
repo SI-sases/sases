@@ -100,7 +100,7 @@ document.getElementById('agiHelp').onclick=function(){document.getElementById('c
 document.getElementById('depthToggle').onclick=function(){depth3d=!depth3d;this.style.background=depth3d?'#8b5cf6':'#1c2740';say(depth3d?'3D 层：拖动节点时显示 z 深度':'2D 视图');render();};
 document.getElementById('manualToggle').onclick=function(){const a=document.querySelector('aside');a.style.display=(a.style.display==='block'?'none':'block');};
 if(embedded){document.querySelector('header').style.display='none';document.querySelector('main').style.height='100%';document.querySelector('footer').style.display='none';}
-window.addEventListener('message',function(ev){if(!ev.data||ev.data.type!=='sases-command')return;const input=document.getElementById('cmd');if(!input)return;input.value=String(ev.data.text||'');const send=document.getElementById('send');if(send)send.click();});
+window.addEventListener('message',function(ev){if(!ev.data)return;if(ev.data.type==='sases-ui'){if(ev.data.action==='palette'){document.querySelector('aside').style.display='block';say('选择要添加的节点');}else if(ev.data.action==='run'){runGraph();}return;}if(ev.data.type!=='sases-command')return;const input=document.getElementById('cmd');if(!input)return;input.value=String(ev.data.text||'');const send=document.getElementById('send');if(send)send.click();});
 boot();
 </script>
 </body></html>
