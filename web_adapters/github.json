@@ -1,0 +1,17 @@
+﻿{
+  "id": "github",
+  "name": "GitHub",
+  "version": "1.0.0",
+  "match": ["github.com", "*.github.com"],
+  "base_path": "/",
+  "actions": {
+    "open_repo": {"url": "https://github.com/{owner}/{repo}", "ready": "main"},
+    "open_releases": {"url": "https://github.com/{owner}/{repo}/releases", "ready": "main"},
+    "download_asset": {"selector": "a[href$='.zip']", "click": true}
+  },
+  "selectors": {
+    "repo_name": "strong[itemprop='name'] a",
+    "release_tag": "span[data-view-component='true']",
+    "asset_links": "a[href$='.zip'], a[href$='.exe']"
+  }
+}

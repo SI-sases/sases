@@ -1,0 +1,20 @@
+﻿{
+  "id": "sases",
+  "name": "SASES Web",
+  "version": "1.0.0",
+  "match": ["127.0.0.1", "localhost", "*.sases.*"],
+  "base_path": "/static/",
+  "actions": {
+    "open_chat": {"url": "/static/index.html", "ready": "#message-input"},
+    "send_message": {"input": "#message-input", "submit": "#send-btn"},
+    "open_devices": {"url": "/static/link.html", "ready": "#remote-id"},
+    "generate_pair_code": {"click": "#gen-code", "read": "#pair-code"}
+  },
+  "selectors": {
+    "conversation_list": ".session-item",
+    "message_input": "#message-input",
+    "send_button": "#send-btn",
+    "remote_id": "#remote-id",
+    "pair_code": "#pair-code"
+  }
+}
