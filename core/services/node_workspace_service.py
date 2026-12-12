@@ -72,6 +72,32 @@ def _ensure_manifest_table() -> None:
             pass
 
 
+def _node_identity() -> tuple[str, str]:
+    from core.services import node_identity_service
+    from core.node import identity
+    from pathlib import Path as _P
+    ident = node_identity_service.ensure_identity(_P("."))
+    node_id = str(ident.get("node_id") or "local")
+    return node_id, identity.get_public_key_b64(node_id)
+
+
+def _sign_manifest(manifest: dict) -> dict:
+    from core.node import identity
+    node_id, pub = _node_identity()
+    body = json.dumps(manifest, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    sig = identity.sign(node_id, body)
+    return {**manifest, "node_id": node_id, "public_key": pub, "signature": sig}
+
+
+def verify_manifest(manifest: dict) -> bool:
+    if not manifest.get("signature") or not manifest.get("public_key"):
+        return False
+    from core.node import identity
+    body = {k: v for k, v in manifest.items() if k not in ("signature", "public_key", "node_id")}
+    raw = json.dumps(body, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    return identity.verify(str(manifest.get("public_key")), str(manifest.get("signature")), raw)
+
+
 def publish_graph(sases_id: str, graph_uid: str, graph: dict, name: str = "", version: int = 1, visibility: str = "public") -> dict:
     _ensure_manifest_table()
     node_uid = "u." + sases_id + "." + graph_uid
@@ -84,6 +110,7 @@ def publish_graph(sases_id: str, graph_uid: str, graph: dict, name: str = "", ve
         "title": name or node_uid, "node_type": "user", "version": int(version),
         "content_hash": content_hash, "availability": "local", "visibility": visibility,
     }
+    manifest = _sign_manifest(manifest)
     (manifest_path / (graph_uid + ".json")).write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     from core.db import db_cursor
     now = __import__("time").strftime("%Y-%m-%dT%H:%M:%S")
@@ -121,6 +148,8 @@ def apply_manifest(payload: dict) -> dict:
     owner = str(payload.get("owner_sases_id") or "")
     if not node_uid or not owner:
         raise ValueError("invalid manifest")
+    if payload.get("signature") and not verify_manifest(payload):
+        raise ValueError("invalid manifest signature")
     from core.db import db_cursor
     now = __import__("time").strftime("%Y-%m-%dT%H:%M:%S")
     with db_cursor(commit=True) as cur:
