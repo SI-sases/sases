@@ -16,6 +16,18 @@ def _now() -> str:
 def ensure_schema() -> None:
     with db_cursor(commit=True) as cur:
         cur.execute("""
+            CREATE TABLE IF NOT EXISTS node_graph_results (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                graph_uid TEXT NOT NULL,
+                node_id TEXT NOT NULL,
+                run_id TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT '',
+                result_json TEXT NOT NULL DEFAULT '{}',
+                updated_at TEXT NOT NULL,
+                UNIQUE(graph_uid,node_id)
+            )
+        """)
+        cur.execute("""
             CREATE TABLE IF NOT EXISTS node_graph_runs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 run_id TEXT UNIQUE NOT NULL,
@@ -112,10 +124,10 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
                 if not ok:
                     status = "failed"; break
                 continue
-            if ntype == "si.agent":
+            if ntype in ("si.agent", "si.subagent"):
                 prompt = str(cfg.get("prompt") or "").strip()
                 if not prompt:
-                    raise ValueError("si.agent requires config.prompt")
+                    raise ValueError(ntype + " requires config.prompt")
                 text = await chat_service.call_default_agent_chat(user_id, prompt)
                 results.append({"id": nid, "type": ntype, "ok": True, "result": str(text)[:1000]})
                 continue
@@ -123,6 +135,11 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
     except Exception as exc:
         status = "failed"
         results.append({"ok": False, "error": str(exc)[:300]})
+    with db_cursor(commit=True) as cur:
+        for r in results:
+            if r.get("id"):
+                cur.execute("INSERT INTO node_graph_results(graph_uid,node_id,run_id,status,result_json,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(graph_uid,node_id) DO UPDATE SET run_id=excluded.run_id,status=excluded.status,result_json=excluded.result_json,updated_at=excluded.updated_at",
+                            (graph_uid, str(r.get("id")), run_id, "ok" if r.get("ok") else "failed", json.dumps(r, ensure_ascii=False), _now()))
     if charged:
         from core.services import credit_ledger_service as _ledger
         with db_cursor(commit=True) as cur:
@@ -149,3 +166,10 @@ def get_run(user_id: int, run_id: str) -> dict | None:
         cur.execute("SELECT * FROM node_graph_runs WHERE user_id=? AND run_id=?", (int(user_id), run_id))
         r = cur.fetchone()
         return dict(r) if r else None
+
+
+def get_results(graph_uid: str) -> list[dict]:
+    ensure_schema()
+    with db_cursor() as cur:
+        cur.execute("SELECT * FROM node_graph_results WHERE graph_uid=? ORDER BY updated_at DESC", (graph_uid,))
+        return [dict(r) for r in cur.fetchall()]

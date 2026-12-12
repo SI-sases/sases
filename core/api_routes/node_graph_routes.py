@@ -61,6 +61,14 @@ async def create_graph(body: GraphBody, user_id: int = Depends(_user)):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@router.get("/{graph_uid}/results")
+async def graph_results(graph_uid: str, user_id: int = Depends(_user)):
+    g = node_graph_service.get_graph(_sid(user_id), graph_uid)
+    if not g:
+        raise HTTPException(status_code=404, detail="graph not found")
+    return {"results": node_graph_run_service.get_results(graph_uid)}
+
+
 @router.get("/{graph_uid}/quote")
 async def quote_graph(graph_uid: str, user_id: int = Depends(_user)):
     g = node_graph_service.get_graph(_sid(user_id), graph_uid)

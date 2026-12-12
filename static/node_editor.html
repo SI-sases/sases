@@ -23,7 +23,7 @@ footer{flex-wrap:wrap}footer .capsules{width:100%;display:flex;gap:6px;margin-bo
 const token=localStorage.getItem('sases_token')||'';
 const H={'Authorization':'Bearer '+token,'Content-Type':'application/json'};
 const svg=document.getElementById('canvas'), statusEl=document.getElementById('status');
-let graph=null, catalog=[];
+let graph=null, catalog=[], results={};
 let connectMode=false, pendingFrom=null;
 const NS='http://www.w3.org/2000/svg';
 function el(tag,attrs={}){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);return e}
@@ -32,11 +32,11 @@ async function api(method,path,body){const r=await fetch(path,{method,headers:H,
 async function apply(ops){
  if(!graph)return;
  graph=await api('POST','/node-graphs/'+graph.graph_uid+'/patch',{base_version:graph.version,ops});
- render();
+ await loadResults(); render();
 }
 async function boot(){
  if(!token){say('请先登录');return}
- try{catalog=(await api('GET','/node-catalog')).nodes||[];renderPalette();const gs=(await api('GET','/node-graphs')).graphs||[];if(gs.length){graph=gs[0]}else{graph=await api('POST','/node-graphs',{name:'未命名图',graph:{nodes:[],edges:[]}})};say('已加载 '+graph.graph_uid);render()}catch(e){say(e.message)}
+ try{catalog=(await api('GET','/node-catalog')).nodes||[];renderPalette();const gs=(await api('GET','/node-graphs')).graphs||[];if(gs.length){graph=gs[0]}else{graph=await api('POST','/node-graphs',{name:'未命名图',graph:{nodes:[],edges:[]}})};say('已加载 '+graph.graph_uid);await loadResults();render()}catch(e){say(e.message)}
 }
 function renderPalette(){
  document.getElementById('official').innerHTML='';document.getElementById('mine').innerHTML='';
@@ -48,12 +48,13 @@ async function addNode(cat){
  try{await apply([{op:'add_node',id,node_type:cat.node_uid,x:120+Math.random()*300,y:100+Math.random()*240,z:0}]);}
  catch(e){say('添加失败：'+e.message)}
 }
+async function loadResults(){if(!graph)return;try{const r=await api('GET','/node-graphs/'+graph.graph_uid+'/results');results={};(r.results||[]).forEach(x=>results[x.node_id]=x)}catch(e){results={}}}
 function render(){
  svg.innerHTML='';
  const nodes=graph.graph.nodes||[]; const edges=graph.graph.edges||[]; const by={};nodes.forEach(n=>by[n.id]=n);
  edges.forEach(e=>{const a=by[e.from],b=by[e.to];if(!a||!b)return;const line=el('line',{x1:a.x+80,y1:a.y+30,x2:b.x,y2:b.y+30,stroke:'#4da3ff','stroke-width':2});svg.appendChild(line)});
  nodes.forEach(n=>{const g=el('g',{transform:`translate(${n.x},${n.y})`,style:'cursor:grab'});
-  const box=el('rect',{width:160,height:60,rx:10,fill:'#1a2a4a',stroke:'#4da3ff'});g.appendChild(box);
+  const rr=results[n.id];const stroke=rr?(rr.status==='ok'?'#34c759':'#ff453a'):'#4da3ff';const box=el('rect',{width:160,height:60,rx:10,fill:'#1a2a4a',stroke});g.appendChild(box);
   const t=el('text',{x:10,y:24,fill:'#fff','font-size':12});t.textContent=n.node_type;g.appendChild(t);
   const idt=el('text',{x:10,y:44,fill:'#8fa3c8','font-size':10});idt.textContent=n.id;g.appendChild(idt);
   let drag=null;g.addEventListener('pointerdown',ev=>{drag={dx:ev.clientX-n.x,dy:ev.clientY-n.y};g.setPointerCapture(ev.pointerId)});g.addEventListener('pointermove',ev=>{if(!drag)return;n.x=Math.max(0,ev.clientX-drag.dx);n.y=Math.max(0,ev.clientY-drag.dy);g.setAttribute('transform',`translate(${n.x},${n.y})`)});g.addEventListener('pointerup',()=>{drag=null});
@@ -66,7 +67,7 @@ document.getElementById('saveGraph').onclick=persist;
 document.getElementById('newGraph').onclick=async()=>{try{graph=await api('POST','/node-graphs',{name:'新图',graph:{nodes:[],edges:[]}});render();say('已新建 '+graph.graph_uid)}catch(e){say(e.message)}};
 document.getElementById('connectMode').onclick=()=>{connectMode=!connectMode;pendingFrom=null;document.getElementById('connectMode').style.background=connectMode?'#ff9f0a':'#1c2740';say(connectMode?'连线模式：依次点击两个节点':'连线模式已关闭')};
 async function showRuns(){if(!graph)return;try{const r=await api('GET','/node-graphs/'+graph.graph_uid+'/runs');const rows=(r.runs||[]).slice(0,8).map(x=>x.created_at+' '+x.status+' '+x.run_id);alert(rows.length?rows.join('\n'):'暂无运行记录')}catch(e){say('读取记录失败：'+e.message)}}
-async function runGraph(){if(!graph)return;try{const q=await api('GET','/node-graphs/'+graph.graph_uid+'/quote');const plan=await api('POST','/node-graphs/'+graph.graph_uid+'/run',{dry_run:true,max_cost:q.estimated_cost});say('计划：'+plan.plan.map(x=>x.node_type).join(' → ')+' / '+q.estimated_cost+' 积分');if(confirm('执行这张图？预计 '+q.estimated_cost+' 积分')){const r=await api('POST','/node-graphs/'+graph.graph_uid+'/run',{dry_run:false,approve:false,max_cost:q.estimated_cost});const bad=(r.results||[]).find(x=>x.ok===false);say('运行 '+r.status+'：'+r.run_id+(bad?(' / '+bad.error):''));}}catch(e){say('运行失败：'+e.message)}}
+async function runGraph(){if(!graph)return;try{const q=await api('GET','/node-graphs/'+graph.graph_uid+'/quote');const plan=await api('POST','/node-graphs/'+graph.graph_uid+'/run',{dry_run:true,max_cost:q.estimated_cost});say('计划：'+plan.plan.map(x=>x.node_type).join(' → ')+' / '+q.estimated_cost+' 积分');if(confirm('执行这张图？预计 '+q.estimated_cost+' 积分')){const r=await api('POST','/node-graphs/'+graph.graph_uid+'/run',{dry_run:false,approve:false,max_cost:q.estimated_cost});await loadResults();render();const bad=(r.results||[]).find(x=>x.ok===false);say('运行 '+r.status+'：'+r.run_id+(bad?(' / '+bad.error):''));}}catch(e){say('运行失败：'+e.message)}}
 document.querySelectorAll('[data-cap]').forEach(function(b){b.onclick=function(){const k=b.dataset.cap;if(k==='add'){document.querySelector('aside').scrollTop=0;say('从左侧选择要添加的节点');}else if(k==='connect'){document.getElementById('connectMode').click();}else if(k==='run'){runGraph();}else if(k==='publish'){say('发布需要 CDK 和审核');}else if(k==='quote'){say('积分报价需要接 credits.quote');}else if(k==='history'){showRuns();}}});
 document.getElementById('send').onclick=async()=>{const v=document.getElementById('cmd').value.trim();if(!v)return;const add=v.match(/添加\s*(.+)/);if(add){const c=catalog.find(x=>x.title.includes(add[1])||x.node_uid.includes(add[1]));if(c){await addNode(c);document.getElementById('cmd').value='';return}}
  let m=v.match(/连接\s+(\S+)\s+(\S+)/);if(m){try{await apply([{op:'connect',from:m[1],to:m[2]}]);document.getElementById('cmd').value='';return}catch(e){say('连线失败：'+e.message);return}}
