@@ -611,10 +611,10 @@ async def delete_conversation(conversation_id: int, user_id: int = Depends(get_c
 
 # ============ FIX_MENU_V2_DELETE: 单条消息删除 ============
 @router.delete("/message/{message_id}")
-async def delete_single_message(message_id: int, user: dict = Depends(get_current_user)):
+async def delete_single_message(message_id: int, user_id: int = Depends(get_current_user)):
     """删除单条消息（只能删自己会话里的）"""
     from ..db import db_cursor
-    _uid = user.get("id") or user.get("user_id")
+    _uid = user_id
     with db_cursor(commit=True) as cur:
         cur.execute("SELECT id FROM messages WHERE id = ?", (message_id,))
         if not cur.fetchone():
