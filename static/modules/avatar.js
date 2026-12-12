@@ -19,6 +19,7 @@ export function resolveAvatarUrl(role, senderName, explicitUrl) {
 export function applyAvatar(el, role, senderName, explicitUrl) {
   const url = resolveAvatarUrl(role, senderName, explicitUrl);
   if (url) {
+    el.style.backgroundColor = '#f2f3f5';
     el.style.backgroundImage = "url('" + url + "')";
     el.style.backgroundSize = "cover";
     el.style.backgroundPosition = "center";
