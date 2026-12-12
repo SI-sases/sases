@@ -223,3 +223,135 @@ async def stake_credits(body: StakeRequest, user_id: int = Depends(get_current_u
     if not success:
         raise HTTPException(status_code=500, detail="质押失败")
     return {"status": "success", "staked": credits, "duration_days": days, "expected_reward": reward}
+
+
+# ==================== 转账报价 / 确认 ====================
+import uuid as _uuid
+import json as _json
+from datetime import datetime as _dt, timedelta as _td
+
+
+class TransferQuoteRequest(BaseModel):
+    target_sases_id: str
+    amount: float
+
+
+class TransferConfirmRequest(BaseModel):
+    quote_id: str
+
+
+def _ensure_quote_table() -> None:
+    from ..db import db_cursor
+    with db_cursor(commit=True) as cur:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS credit_transfer_quotes (
+                quote_id TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL,
+                target_sases_id TEXT NOT NULL,
+                amount REAL NOT NULL,
+                target_node TEXT NOT NULL DEFAULT '',
+                cross_node INTEGER NOT NULL DEFAULT 0,
+                status TEXT NOT NULL DEFAULT 'pending',
+                result_json TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL
+            )
+        """)
+
+
+def _resolve_target_node(target_sases_id: str) -> tuple[bool, str]:
+    from ..db import db_cursor
+    from .. import config as _cfg
+    import httpx as _httpx
+    with db_cursor() as cur:
+        cur.execute("SELECT id FROM users WHERE sases_id=?", (target_sases_id,))
+        if cur.fetchone():
+            return True, "local"
+    for peer in (_cfg.HIVE_PEERS or []):
+        try:
+            r = _httpx.get(peer.rstrip("/") + "/hive/resolve", params={"sases_id": target_sases_id}, timeout=3, trust_env=False)
+            if r.status_code == 200 and r.json().get("exists"):
+                return True, str(r.json().get("node_id") or peer)
+        except Exception:
+            continue
+    return False, ""
+
+
+@router.post("/transfer/quote")
+async def transfer_quote(body: TransferQuoteRequest, user_id: int = Depends(get_current_user)):
+    _ensure_quote_table()
+    amount = float(body.amount or 0)
+    target = (body.target_sases_id or "").strip()
+    if amount <= 0:
+        raise HTTPException(status_code=400, detail="amount must be positive")
+    if not target:
+        raise HTTPException(status_code=400, detail="target required")
+    from ..db import db_cursor
+    with db_cursor() as cur:
+        cur.execute("SELECT sases_id FROM users WHERE id=?", (user_id,))
+        row = cur.fetchone()
+    if row and row["sases_id"] == target:
+        raise HTTPException(status_code=400, detail="cannot transfer to yourself")
+    exists, target_node = _resolve_target_node(target)
+    if not exists:
+        raise HTTPException(status_code=404, detail="target account not found")
+    cross = target_node != "local"
+    if cross:
+        import os as _os
+        if _os.environ.get("SASES_CROSS_TRANSFER_ENABLED", "").lower() not in ("1", "true", "yes"):
+            raise HTTPException(status_code=503, detail="cross-node transfer is disabled")
+    quote_id = "q_" + _uuid.uuid4().hex
+    now = _dt.now()
+    expires = now + _td(minutes=5)
+    with db_cursor(commit=True) as cur:
+        cur.execute("INSERT INTO credit_transfer_quotes(quote_id,user_id,target_sases_id,amount,target_node,cross_node,status,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?,?)",
+                    (quote_id, user_id, target, amount, target_node, 1 if cross else 0, "pending", now.isoformat(), expires.isoformat()))
+    return {"quote_id": quote_id, "target_sases_id": target, "amount": amount, "target_node": target_node,
+            "cross_node": cross, "can_transfer": True, "expires_at": expires.isoformat()}
+
+
+@router.get("/transfer/quote/{quote_id}")
+async def transfer_quote_status(quote_id: str, user_id: int = Depends(get_current_user)):
+    _ensure_quote_table()
+    from ..db import db_cursor
+    with db_cursor() as cur:
+        cur.execute("SELECT * FROM credit_transfer_quotes WHERE quote_id=? AND user_id=?", (quote_id, user_id))
+        r = cur.fetchone()
+    if not r:
+        raise HTTPException(status_code=404, detail="quote not found")
+    d = dict(r)
+    try:
+        d["result"] = _json.loads(d.pop("result_json") or "{}")
+    except Exception:
+        d["result"] = {}
+    d["cross_node"] = bool(d.get("cross_node"))
+    return d
+
+
+@router.post("/transfer/confirm")
+async def transfer_confirm(body: TransferConfirmRequest, request: Request, user_id: int = Depends(get_current_user)):
+    _ensure_quote_table()
+    from ..db import db_cursor
+    with db_cursor() as cur:
+        cur.execute("SELECT * FROM credit_transfer_quotes WHERE quote_id=? AND user_id=?", (body.quote_id, user_id))
+        r = cur.fetchone()
+    if not r:
+        raise HTTPException(status_code=404, detail="quote not found")
+    q = dict(r)
+    if q["status"] == "confirmed":
+        return {"ok": True, "quote_id": q["quote_id"], "status": "confirmed", "result": _json.loads(q.get("result_json") or "{}")}
+    if q["status"] != "pending":
+        raise HTTPException(status_code=400, detail="quote is not pending")
+    if _dt.fromisoformat(q["expires_at"]) < _dt.now():
+        with db_cursor(commit=True) as cur:
+            cur.execute("UPDATE credit_transfer_quotes SET status='expired' WHERE quote_id=?", (q["quote_id"],))
+        raise HTTPException(status_code=400, detail="quote expired")
+    try:
+        result = await transfer_credits(TransferRequest(target_sases_id=q["target_sases_id"], amount=float(q["amount"]), idempotency_key=q["quote_id"]), request, user_id)
+    except HTTPException:
+        with db_cursor(commit=True) as cur:
+            cur.execute("UPDATE credit_transfer_quotes SET status='failed' WHERE quote_id=?", (q["quote_id"],))
+        raise
+    with db_cursor(commit=True) as cur:
+        cur.execute("UPDATE credit_transfer_quotes SET status='confirmed', result_json=? WHERE quote_id=?", (_json.dumps(result, ensure_ascii=False), q["quote_id"]))
+    return {"ok": True, "quote_id": q["quote_id"], "status": "confirmed", "result": result}
