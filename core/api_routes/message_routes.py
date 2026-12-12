@@ -642,7 +642,7 @@ class _SuggestExecReq(_BM_v2):
 @router.post("/messages/suggest-execute")
 async def suggest_execute_route(body: _SuggestExecReq, user: dict = Depends(get_current_user)):
     """根据最近聊天上下文生成 #4 执行指令"""
-    from ..config import MODEL
+    from ..config import MODEL_NAME as MODEL
     from openai import OpenAI
     import os as _os_v2
 

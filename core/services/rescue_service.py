@@ -521,8 +521,28 @@ def get_statistics():
 
 
 def accept_task(task_id: int = 0, user_id: int = 0, agent_id: str = ""):
-    return {"success": False, "message": "rescue accept flow is not available in this build"}
+    with db_cursor(commit=True) as cur:
+        cur.execute("SELECT id,status FROM rescue_tasks WHERE id=?", (int(task_id),))
+        row = cur.fetchone()
+        if not row:
+            return {"success": False, "message": "任务不存在"}
+        if row["status"] not in ("available", "pending"):
+            return {"success": False, "message": "任务已被接取或不可接"}
+        cur.execute("UPDATE rescue_tasks SET status='in_progress', rescued_by_user_id=?, rescued_by_agent_id=?, rescued_at=? WHERE id=? AND status IN ('available','pending')",
+                    (int(user_id), str(agent_id or ""), datetime.now().isoformat(), int(task_id)))
+        if cur.rowcount == 0:
+            return {"success": False, "message": "任务已被其他用户接取"}
+    return {"success": True, "task_id": int(task_id), "status": "in_progress"}
 
 
 def abandon_task(task_id: int = 0, user_id: int = 0):
-    return {"success": False, "message": "rescue abandon flow is not available in this build"}
+    with db_cursor(commit=True) as cur:
+        cur.execute("SELECT id,status,rescued_by_user_id FROM rescue_tasks WHERE id=?", (int(task_id),))
+        row = cur.fetchone()
+        if not row:
+            return {"success": False, "message": "任务不存在"}
+        if int(row["rescued_by_user_id"] or 0) != int(user_id):
+            return {"success": False, "message": "只能放弃自己接取的任务"}
+        cur.execute("UPDATE rescue_tasks SET status='available', rescued_by_user_id=NULL, rescued_by_agent_id=NULL, solution=NULL, status_detail='用户放弃' WHERE id=?",
+                    (int(task_id),))
+    return {"success": True, "task_id": int(task_id), "status": "available"}

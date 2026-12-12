@@ -170,7 +170,9 @@ async def send_friend_request(body: FriendRequest, user_id: int = Depends(get_cu
                 if _target_username.startswith("remote_") or "shadow" in str(_target_username):
                     import httpx, os
                     from ..broadcast.node_relay import hive_headers
-                    _master_url = (master_url() or os.environ.get("HIVE_MASTER", ""))
+                    _master_url = (master_url() or os.environ.get("HIVE_MASTER", "")).rstrip("/")
+                    if not _master_url:
+                        raise HTTPException(status_code=503, detail="master_url_not_configured")
                     
                     cur.execute("SELECT sases_id FROM users WHERE id=?", (user_id,))
                     _sender_sases = cur.fetchone()["sases_id"]
