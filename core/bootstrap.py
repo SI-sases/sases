@@ -953,8 +953,10 @@ def create_app() -> FastAPI:
     app.include_router(seed_routes.router)
     from .services.edition import is_community
     if not is_community():
-        from .api_routes import credit_routes
+        from .api_routes import credit_routes, credit_stake_routes, credit_risk_routes
         app.include_router(credit_routes.router)
+        app.include_router(credit_stake_routes.router)
+        app.include_router(credit_risk_routes.router)
     else:
         # Community edition has no credit ledger router, but the client still
         # asks for its balance. Return the user projection instead of 404.

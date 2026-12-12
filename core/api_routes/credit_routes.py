@@ -46,11 +46,6 @@ async def get_balance(user_id: int = Depends(get_current_user)):
     return {"balance": balance}
 
 
-@router.get("/risk")
-async def my_risk(user_id: int = Depends(get_current_user)):
-    return credit_risk_service.risk(user_id)
-
-
 @router.get("/ledger")
 async def get_ledger(limit: int = 50, user_id: int = Depends(get_current_user)):
     account = "user:" + str(int(user_id))
@@ -222,37 +217,6 @@ async def exchange_credits(body: ExchangeRequest, user_id: int = Depends(get_cur
             "compute_balance": result["compute_balance"]}
 
 
-@router.post("/stake")
-async def stake_credits(body: StakeRequest, user_id: int = Depends(get_current_user)):
-    try:
-        return credit_stake_service.create(user_id, body.credits, body.duration_days)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
-@router.get("/stakes")
-async def list_stakes(user_id: int = Depends(get_current_user)):
-    return {"stakes": credit_stake_service.list_user(user_id)}
-
-
-@router.get("/stakes/{stake_id}")
-async def get_stake(stake_id: str, user_id: int = Depends(get_current_user)):
-    s = credit_stake_service.get(user_id, stake_id)
-    if not s:
-        raise HTTPException(status_code=404, detail="stake not found")
-    return s
-
-
-@router.post("/stakes/{stake_id}/release")
-async def release_stake(stake_id: str, user_id: int = Depends(get_current_user)):
-    try:
-        return credit_stake_service.release(user_id, stake_id)
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail="stake not found") from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
 # ==================== 转账报价 / 确认 ====================
 import uuid as _uuid
 import json as _json
@@ -385,12 +349,3 @@ async def transfer_confirm(body: TransferConfirmRequest, request: Request, user_
     return {"ok": True, "quote_id": q["quote_id"], "status": "confirmed", "result": result}
 
 
-@router.post("/admin/stakes/{stake_id}/slash")
-async def admin_slash_stake(stake_id: str, request: Request):
-    _admin(request)
-    try:
-        return credit_stake_service.slash(stake_id, "admin slash")
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail="stake not found") from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
