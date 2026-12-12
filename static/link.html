@@ -32,7 +32,7 @@
         <input id="allow-remote" type="checkbox" style="width:auto">
       </label>
       <span class="muted">本设备 ID</span><code id="remote-id">-</code>
-      <button id="gen-code" onclick="genCode()">生成验证码</button>
+      <button id="gen-code" type="button">生成验证码</button>
       <code id="pair-code" style="font-size:18px;letter-spacing:2px">-</code>
       <span id="pair-status" class="muted"></span>
     </div>
@@ -76,6 +76,10 @@
     }catch(e){ $('pair-status').textContent = e.message; $('pair-status').className='bad'; }
     finally{ btn.disabled = false; }
   };
+  document.getElementById('gen-code').addEventListener('click', function (e) {
+    e.preventDefault();
+    window.genCode();
+  });
   window.connectRemote = async function(){
     const code = ($('peer-code').value||'').trim();
     if(!code){ $('peer-status').textContent='请输入验证码'; $('peer-status').className='bad'; return; }
