@@ -912,12 +912,13 @@ def create_app() -> FastAPI:
         return _log_result(response)
 
     app.include_router(auth_routes.router)
-    from .api_routes import node_catalog_routes, capability_routes, node_graph_routes, node_workspace_routes, node_trust_routes
+    from .api_routes import node_catalog_routes, capability_routes, node_graph_routes, node_workspace_routes, node_trust_routes, tool_server_routes
     app.include_router(node_catalog_routes.router)
     app.include_router(capability_routes.router)
     app.include_router(node_graph_routes.router)
     app.include_router(node_workspace_routes.router)
     app.include_router(node_trust_routes.router)
+    app.include_router(tool_server_routes.router)
     from .api_routes import node_routes
     app.include_router(node_routes.router)
     from .api_routes import client_ops_routes
