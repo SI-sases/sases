@@ -195,3 +195,15 @@ def set_profile(user_id, node_id, allow_remote=None, code_mode=None, secret=None
         cur.execute("UPDATE remote_profiles SET allow_remote=?, code_mode=?, secret_hash=?, remote_id=?, updated_at=? WHERE user_id=? AND node_id=?",
                     (1 if allow_remote else 0, mode, secret_hash, remote_id_for(node_id), _now(), int(user_id), str(node_id)))
     return get_profile(user_id, node_id)
+
+
+def lookup(remote_id):
+    ensure_schema()
+    key = str(remote_id or "").replace(" ", "").strip()
+    if not key:
+        raise ValueError("remote_id required")
+    with db_cursor() as cur:
+        row = cur.execute("SELECT remote_id,node_id,user_id FROM remote_profiles WHERE replace(remote_id,' ','')=?", (key,)).fetchone()
+    if not row:
+        return {"exists": False}
+    return {"exists": True, "remote_id": row["remote_id"], "node_id": row["node_id"]}

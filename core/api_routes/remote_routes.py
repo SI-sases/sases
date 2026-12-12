@@ -60,7 +60,25 @@ def create_code(body: CodeBody, user_id: int = Depends(_user)):
                     if pub:
                         break
         if not pub:
-            raise ValueError("ed25519_pubkey required")
+            from core import node_identity as _ni
+            import json as _json, os as _os
+            target = _os.path.join(_os.getcwd(), "data", "node_identity.json")
+            data = {}
+            if _os.path.exists(target):
+                try:
+                    data = _json.loads(open(target, encoding="utf-8").read())
+                except Exception:
+                    data = {}
+            priv, generated = _ni.generate_node_keypair()
+            data.setdefault("node_id", "local-assistant")
+            data["ed25519_private_key"] = priv
+            data["ed25519_public_key"] = generated
+            _os.makedirs(_os.path.dirname(target), exist_ok=True)
+            with open(target + ".bak", "w", encoding="utf-8") as f:
+                f.write(_json.dumps(data, ensure_ascii=False, indent=2))
+            with open(target, "w", encoding="utf-8") as f:
+                f.write(_json.dumps(data, ensure_ascii=False, indent=2))
+            pub = generated
         return remote_link_service.create_code(user_id, body.node_id, pub)
     except Exception as exc:
         raise HTTPException(400, str(exc))
@@ -117,5 +135,13 @@ def get_profile(node_id: str, user_id: int = Depends(_user)):
 def put_profile(body: ProfileBody, user_id: int = Depends(_user)):
     try:
         return remote_link_service.set_profile(user_id, body.node_id, body.allow_remote, body.code_mode, body.secret)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@router.get("/lookup")
+def lookup_remote(remote_id: str):
+    try:
+        return remote_link_service.lookup(remote_id)
     except ValueError as exc:
         raise HTTPException(400, str(exc))

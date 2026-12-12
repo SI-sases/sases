@@ -41,8 +41,12 @@
   <section>
     <h2>远程伙伴设备</h2>
     <div class="row">
+      <input id="peer-id" placeholder="输入对方设备 ID" style="flex:1;min-width:180px">
+      <button type="button" onclick="lookupPeer()">查找</button>
+    </div>
+    <div class="row" id="peer-code-row" style="display:none;margin-top:8px">
       <input id="peer-code" placeholder="输入对方验证码" style="flex:1;min-width:180px">
-      <button id="connect-btn" onclick="connectRemote()">连接</button>
+      <button id="connect-btn" type="button" onclick="connectRemote()">连接</button>
       <span id="peer-status" class="muted"></span>
     </div>
   </section>
@@ -81,6 +85,18 @@
     e.preventDefault();
     window.genCode();
   });
+
+  window.lookupPeer = async function(){
+    const rid = ($('peer-id').value || '').trim();
+    if (!rid) { $('peer-status').textContent = '请输入对方设备 ID'; return; }
+    try {
+      const d = await api('/remote/lookup?remote_id=' + encodeURIComponent(rid));
+      if (!d.exists) { $('peer-status').textContent = '未找到该设备'; $('peer-code-row').style.display = 'none'; return; }
+      $('peer-code-row').style.display = 'flex';
+      $('peer-status').textContent = '已找到设备，请输入验证码';
+      $('peer-code').focus();
+    } catch(e) { $('peer-status').textContent = e.message; }
+  };
   window.connectRemote = async function(){
     const code = ($('peer-code').value||'').trim();
     if(!code){ $('peer-status').textContent='请输入验证码'; $('peer-status').className='bad'; return; }
