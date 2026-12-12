@@ -1,0 +1,91 @@
+"""Node trust registry: roles, trust levels, stake, score."""
+from __future__ import annotations
+
+import json
+import time
+
+from core.db import db_cursor
+
+ROLES = {"official_trust", "large_hub", "small_hub", "tool_server", "observer"}
+LEVELS = {"trusted", "verified", "probation", "untrusted"}
+
+
+def ensure_schema() -> None:
+    with db_cursor(commit=True) as cur:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS node_registry (
+                node_id TEXT PRIMARY KEY,
+                public_key TEXT DEFAULT '',
+                url TEXT DEFAULT '',
+                role TEXT DEFAULT 'observer',
+                status TEXT DEFAULT 'unknown',
+                first_seen TEXT DEFAULT '',
+                last_seen TEXT DEFAULT '',
+                master_epoch INTEGER DEFAULT 0,
+                priority INTEGER DEFAULT 100
+            )
+        """)
+        for col, ddl in (
+            ("trust_level", "TEXT NOT NULL DEFAULT 'probation'"),
+            ("score", "REAL NOT NULL DEFAULT 0"),
+            ("stake", "REAL NOT NULL DEFAULT 0"),
+            ("capabilities", "TEXT NOT NULL DEFAULT '[]'"),
+        ):
+            try:
+                cur.execute(f"ALTER TABLE node_registry ADD COLUMN {col} {ddl}")
+            except Exception:
+                pass
+
+
+def _row(r) -> dict:
+    d = dict(r)
+    try:
+        d["capabilities"] = json.loads(d.get("capabilities") or "[]")
+    except Exception:
+        d["capabilities"] = []
+    return d
+
+
+def upsert(node_id: str, public_key: str = "", url: str = "", role: str = "observer", trust_level: str = "probation", stake: float = 0, capabilities: list | None = None) -> dict:
+    ensure_schema()
+    node_id = (node_id or "").strip()
+    if not node_id:
+        raise ValueError("node_id required")
+    if role not in ROLES:
+        raise ValueError("invalid role")
+    if trust_level not in LEVELS:
+        raise ValueError("invalid trust_level")
+    now = time.strftime("%Y-%m-%dT%H:%M:%S")
+    caps = json.dumps(capabilities or [], ensure_ascii=False)
+    with db_cursor(commit=True) as cur:
+        cur.execute("SELECT node_id FROM node_registry WHERE node_id=?", (node_id,))
+        exists = cur.fetchone()
+        if exists:
+            cur.execute("UPDATE node_registry SET public_key=?,url=?,role=?,status='active',last_seen=?,trust_level=?,stake=?,capabilities=? WHERE node_id=?",
+                        (public_key, url, role, now, trust_level, float(stake), caps, node_id))
+        else:
+            cur.execute("INSERT INTO node_registry(node_id,public_key,url,role,status,first_seen,last_seen,master_epoch,priority,trust_level,score,stake,capabilities) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (node_id, public_key, url, role, "active", now, now, 0, 100, trust_level, 0, float(stake), caps))
+    return get(node_id) or {}
+
+
+def get(node_id: str) -> dict | None:
+    ensure_schema()
+    with db_cursor() as cur:
+        cur.execute("SELECT * FROM node_registry WHERE node_id=?", (node_id,))
+        r = cur.fetchone()
+        return _row(r) if r else None
+
+
+def list_nodes(role: str = "", trust_level: str = "") -> list[dict]:
+    ensure_schema()
+    with db_cursor() as cur:
+        where = []
+        params = []
+        if role:
+            where.append("role=?"); params.append(role)
+        if trust_level:
+            where.append("trust_level=?"); params.append(trust_level)
+        sql = "SELECT * FROM node_registry" + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY score DESC, last_seen DESC"
+        cur.execute(sql, params)
+        return [_row(r) for r in cur.fetchall()]
