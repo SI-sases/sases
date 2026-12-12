@@ -48,6 +48,14 @@ async def node(node_id: str, user_id: int = Depends(_user)):
     return n
 
 
+@router.post("/promote-hub")
+async def promote_hub(request: Request, user_id: int = Depends(_user)):
+    admin = os.environ.get("SASES_ADMIN_TOKEN", "").strip()
+    if not admin or request.headers.get("X-SASES-Admin-Token", "") != admin:
+        raise HTTPException(status_code=403, detail="admin token required")
+    return node_trust_service.promote_hub()
+
+
 @router.post("/sweep")
 async def sweep(request: Request, stale_seconds: int = 120, user_id: int = Depends(_user)):
     admin = os.environ.get("SASES_ADMIN_TOKEN", "").strip()

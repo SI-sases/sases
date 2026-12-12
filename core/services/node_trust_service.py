@@ -134,3 +134,20 @@ def sweep_stale(stale_seconds: int = 120) -> dict:
         if stale:
             cur.executemany("UPDATE node_registry SET status='degraded' WHERE node_id=?", [(x,) for x in stale])
     return {"degraded": stale, "count": len(stale)}
+
+
+def promote_hub() -> dict:
+    """If no active large hub exists, promote the best small hub."""
+    ensure_schema()
+    with db_cursor() as cur:
+        cur.execute("SELECT node_id FROM node_registry WHERE role IN ('official_trust','large_hub') AND status='active' LIMIT 1")
+        if cur.fetchone():
+            return {"promoted": "", "reason": "active large hub exists"}
+        cur.execute("SELECT node_id FROM node_registry WHERE role='small_hub' AND status='active' ORDER BY score DESC, last_seen DESC LIMIT 1")
+        r = cur.fetchone()
+    if not r:
+        return {"promoted": "", "reason": "no active small hub"}
+    node_id = str(r["node_id"])
+    with db_cursor(commit=True) as cur:
+        cur.execute("UPDATE node_registry SET role='large_hub' WHERE node_id=?", (node_id,))
+    return {"promoted": node_id, "reason": "no active large hub"}
