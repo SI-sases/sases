@@ -1,0 +1,38 @@
+"""Unified node asset read API."""
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from jose import jwt, JWTError
+
+from ..auth_service import SECRET_KEY
+from ..db import db_cursor
+from ..services import node_asset_service
+
+router = APIRouter(prefix="/node-assets", tags=["node-assets"])
+security = HTTPBearer()
+
+
+def _user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> int:
+    try:
+        return int(jwt.decode(credentials.credentials, SECRET_KEY, algorithms=["HS256"]).get("sub"))
+    except (JWTError, ValueError):
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+
+def _sid(user_id: int) -> str:
+    with db_cursor() as cur:
+        cur.execute("SELECT sases_id FROM users WHERE id=?", (int(user_id),))
+        r = cur.fetchone()
+    return str(r["sases_id"]) if r else ""
+
+
+@router.get("")
+async def assets(user_id: int = Depends(_user)):
+    return {"assets": node_asset_service.list_assets(_sid(user_id))}
+
+
+@router.get("/{node_uid}")
+async def asset(node_uid: str, user_id: int = Depends(_user)):
+    a = node_asset_service.get_asset(_sid(user_id), node_uid)
+    if not a:
+        raise HTTPException(status_code=404, detail="asset not found")
+    return a
