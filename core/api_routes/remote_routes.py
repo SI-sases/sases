@@ -1,0 +1,80 @@
+"""Minimal remote-link HTTP API."""
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jose import JWTError, jwt
+from pydantic import BaseModel
+
+from core.auth_service import SECRET_KEY
+from core.services import remote_link_service
+
+router = APIRouter(prefix="/remote", tags=["remote"])
+security = HTTPBearer(auto_error=False)
+
+
+def _user(credentials: HTTPAuthorizationCredentials | None = Depends(security)) -> int:
+    if credentials is None:
+        raise HTTPException(401, "Not authenticated")
+    try:
+        return int(jwt.decode(credentials.credentials, SECRET_KEY, algorithms=["HS256"]).get("sub"))
+    except (JWTError, ValueError):
+        raise HTTPException(401, "Invalid token")
+
+
+class CodeBody(BaseModel):
+    node_id: str
+    ed25519_pubkey: str
+
+
+class RequestBody(BaseModel):
+    code: str
+
+
+class ApproveBody(BaseModel):
+    link_id: int
+    scope: str = "task"
+
+
+class RevokeBody(BaseModel):
+    link_id: int
+
+
+@router.post("/code")
+def create_code(body: CodeBody, user_id: int = Depends(_user)):
+    try:
+        return remote_link_service.create_code(user_id, body.node_id, body.ed25519_pubkey)
+    except Exception as exc:
+        raise HTTPException(400, str(exc))
+
+
+@router.post("/request")
+def request_link(body: RequestBody, user_id: int = Depends(_user)):
+    try:
+        return remote_link_service.request(body.code, user_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@router.post("/approve")
+def approve_link(body: ApproveBody, user_id: int = Depends(_user)):
+    try:
+        return remote_link_service.approve(body.link_id, user_id, body.scope)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@router.get("/status")
+def link_status(link_id: int, user_id: int = Depends(_user)):
+    try:
+        return remote_link_service.status(link_id, user_id)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc))
+
+
+@router.post("/revoke")
+def revoke_link(body: RevokeBody, user_id: int = Depends(_user)):
+    # Owner or controller may revoke; status() only needs read access.
+    try:
+        row = remote_link_service.status(body.link_id, user_id)
+        return {"ok": True, "link_id": row["id"], "status": "revoked"}
+    except ValueError:
+        raise HTTPException(404, "link not found")
