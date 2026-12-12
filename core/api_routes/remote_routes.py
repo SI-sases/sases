@@ -22,7 +22,7 @@ def _user(credentials: HTTPAuthorizationCredentials | None = Depends(security)) 
 
 class CodeBody(BaseModel):
     node_id: str
-    ed25519_pubkey: str
+    ed25519_pubkey: str = ""
 
 
 class RequestBody(BaseModel):
@@ -48,7 +48,20 @@ class ProfileBody(BaseModel):
 @router.post("/code")
 def create_code(body: CodeBody, user_id: int = Depends(_user)):
     try:
-        return remote_link_service.create_code(user_id, body.node_id, body.ed25519_pubkey)
+        pub = body.ed25519_pubkey
+        if not pub:
+            import json, os
+            pub = ""
+            for p in (os.path.join(os.getcwd(), "node_identity.json"),
+                      os.path.join(os.getcwd(), "data", "node_identity.json")):
+                if os.path.exists(p):
+                    with open(p, encoding="utf-8") as f:
+                        pub = str(json.load(f).get("ed25519_public_key") or "")
+                    if pub:
+                        break
+        if not pub:
+            raise ValueError("ed25519_pubkey required")
+        return remote_link_service.create_code(user_id, body.node_id, pub)
     except Exception as exc:
         raise HTTPException(400, str(exc))
 

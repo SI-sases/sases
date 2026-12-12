@@ -26,6 +26,26 @@
 <header><h1>SASES Link 节点</h1><span id="who" class="muted"></span><button onclick="refresh()">刷新</button></header>
 <main>
   <section>
+    <h2 style="font-size:14px;margin:0 0 10px">本设备</h2>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+      <label style="display:flex;align-items:center;gap:8px">允许他人远程协助
+        <input id="allow-remote" type="checkbox" style="width:auto">
+      </label>
+      <span class="muted">本设备 ID</span><code id="remote-id">-</code>
+      <button onclick="genCode()">生成验证码</button>
+      <code id="pair-code" style="font-size:16px">-</code>
+      <span id="pair-status" class="muted"></span>
+    </div>
+  </section>
+  <section>
+    <h2 style="font-size:14px;margin:0 0 10px">远程伙伴设备</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <input id="peer-code" placeholder="输入对方验证码" style="flex:1;min-width:180px">
+      <button onclick="connectRemote()">连接</button>
+      <span id="peer-status" class="muted"></span>
+    </div>
+  </section>
+  <section>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <input id="peer" placeholder="目标节点 ID，例如 node_c2ef..." style="flex:1;min-width:220px">
       <select id="action"><option>status</option><option>start_sases</option><option>restart_sases</option><option>update_client</option><option>wg_install</option></select>
@@ -64,6 +84,48 @@ async function send(){
 }
 if(!token) document.getElementById('who').textContent = '未登录：请从 SASES 获取 token';
 refresh();
+</script>
+
+<script>
+(function(){
+  const token = localStorage.getItem('sases_token') || '';
+  let nodeId = localStorage.getItem('sases_node_id') || 'local-assistant';
+  async function api(path, opt={}){
+    const r=await fetch(path,{...opt,headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json',...(opt.headers||{})}});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(d.detail||d.error||('HTTP '+r.status));
+    return d;
+  }
+  async function init(){
+    if(!token) return;
+    try{ const id=await api('/devices/identity'); nodeId=id.node_id||nodeId; localStorage.setItem('sases_node_id',nodeId); }catch(e){}
+    try{
+      const p=await api('/remote/profile?node_id='+encodeURIComponent(nodeId));
+      document.getElementById('remote-id').textContent=p.remote_id||'-';
+      document.getElementById('allow-remote').checked=!!p.allow_remote;
+    }catch(e){ document.getElementById('pair-status').textContent=e.message; }
+  }
+  window.genCode=async function(){
+    try{
+      const d=await api('/remote/code',{method:'POST',body:JSON.stringify({node_id:nodeId})});
+      document.getElementById('pair-code').textContent=d.code||'-';
+      document.getElementById('pair-status').textContent='10 分钟内有效';
+    }catch(e){ document.getElementById('pair-status').textContent=e.message; }
+  };
+  window.connectRemote=async function(){
+    const code=(document.getElementById('peer-code').value||'').trim();
+    if(!code){ document.getElementById('peer-status').textContent='请输入验证码'; return; }
+    try{
+      const d=await api('/remote/request',{method:'POST',body:JSON.stringify({code:code})});
+      document.getElementById('peer-status').textContent='已请求，等待对方同意';
+    }catch(e){ document.getElementById('peer-status').textContent=e.message; }
+  };
+  document.getElementById('allow-remote').onchange=async function(e){
+    try{ await api('/remote/profile',{method:'PUT',body:JSON.stringify({node_id:nodeId,allow_remote:e.target.checked})}); }
+    catch(err){ e.target.checked=!e.target.checked; document.getElementById('pair-status').textContent=err.message; }
+  };
+  init();
+})();
 </script>
 </body>
 </html>
