@@ -72,6 +72,11 @@ async def heartbeat(body: HeartbeatBody, user_id: int = Depends(_user)):
         raise HTTPException(status_code=404, detail="node not found") from exc
 
 
+@router.get("/cluster-state")
+async def cluster_state(user_id: int = Depends(_user)):
+    return node_trust_service.cluster_state()
+
+
 @router.get("/health")
 async def health(user_id: int = Depends(_user)):
     return node_trust_service.health()

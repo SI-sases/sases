@@ -151,3 +151,14 @@ def promote_hub() -> dict:
     with db_cursor(commit=True) as cur:
         cur.execute("UPDATE node_registry SET role='large_hub' WHERE node_id=?", (node_id,))
     return {"promoted": node_id, "reason": "no active large hub"}
+
+
+def cluster_state() -> dict:
+    ensure_schema()
+    with db_cursor() as cur:
+        cur.execute("SELECT COUNT(*) FROM node_registry WHERE role IN ('official_trust','large_hub') AND status='active'")
+        large = int(cur.fetchone()[0] or 0)
+        cur.execute("SELECT COUNT(*) FROM node_registry WHERE role='small_hub' AND status='active'")
+        small = int(cur.fetchone()[0] or 0)
+    mode = "normal" if large else ("degraded" if small else "read_only")
+    return {"mode": mode, "large_hubs": large, "small_hubs": small}
