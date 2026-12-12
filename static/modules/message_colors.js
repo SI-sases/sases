@@ -156,3 +156,29 @@
     e.stopPropagation();
     if (typeof window.openMyDevices === 'function') window.openMyDevices();
   }, true);
+
+  // Keep the device list on the agent page, but route device actions to 设备与远程.
+  window.openMyDevices = async function () {
+    var token = localStorage.getItem('sases_token') || sessionStorage.getItem('sases_token');
+    if (!token) return;
+    try {
+      await fetch('/devices/register', {method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+token}, body:JSON.stringify({device_id:'desktop',name:'电脑',device_type:'desktop'})});
+      var r = await fetch('/devices', {headers:{Authorization:'Bearer '+token}});
+      var d = await r.json(); var items = d.devices || [];
+      var rows = items.length ? items.map(function (x) {
+        return '<div class="me-menu-item device-row" data-device-id="'+String(x.device_id||'')+'" style="cursor:pointer"><span class="menu-icon">'+(x.device_type==='mobile'?'📱':'💻')+'</span><span class="menu-label">'+String(x.name||x.device_id)+'<div style="font-size:12px;color:#999">'+String(x.device_type||'')+' · '+(x.online?'在线':'离线')+' · '+String(x.device_id||'')+'</div></span><span class="menu-arrow">›</span></div>';
+      }).join('') : '<div style="text-align:center;color:#999;padding:20px">暂无设备</div>';
+      var html = '<div class="me-menu"><div class="me-menu-item" id="open-devices-remote" style="cursor:pointer"><span class="menu-icon">🔗</span><span class="menu-label">设备与远程<div style="font-size:12px;color:#999">配对、允许远程协助、验证码</div></span><span class="menu-arrow">›</span></div>'+rows+'</div>';
+      if (typeof window.openSubpage !== 'function') return;
+      window.openSubpage('我的设备', html);
+      setTimeout(function () {
+        function openRemote(id) {
+          var src = '/static/link.html?embed=1' + (id ? '&device=' + encodeURIComponent(id) : '');
+          window.openSubpage('设备与远程', '<iframe src="'+src+'" style="width:100%;height:calc(100vh - 120px);border:0;border-radius:12px;background:#fff"></iframe>');
+        }
+        var entry = document.getElementById('open-devices-remote');
+        if (entry) entry.onclick = function () { openRemote(''); };
+        document.querySelectorAll('.device-row').forEach(function (row) { row.onclick = function () { openRemote(row.dataset.deviceId || ''); }; });
+      }, 120);
+    } catch (e) {}
+  };

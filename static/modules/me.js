@@ -54,23 +54,19 @@ window.openMyDevices = async function() {
     await fetch('/devices/register', {method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+token}, body:JSON.stringify({device_id:_ident.node_id||'desktop',name:_ident.display_name||'我的电脑',device_type:'desktop'})});
     const r = await fetch('/devices', {headers:{Authorization:'Bearer '+token}});
     const d = await r.json(); const items = d.devices || [];
-    let _rm = {remote_enabled:false};
-    try { const _r = await fetch('/devices/remote-mode', {headers:{Authorization:'Bearer '+token}}); if(_r.ok) _rm = await _r.json(); } catch(e) {}
-    const _toggle = '<div class="me-menu-item" id="remote-mode-toggle"><span class="menu-icon">🛰️</span><span class="menu-label">允许远程协助<div style="font-size:12px;color:#999">'+(_rm.remote_enabled?'已开启':'未开启')+'</div></span></div>';
-    const html = '<div class="me-menu">' + _toggle + (items.length ? items.map(x => '<div class="me-menu-item"><span class="menu-icon">'+(x.device_type==='mobile'?'📱':'💻')+'</span><span class="menu-label">'+String(x.name||x.device_id)+'<div style="font-size:12px;color:#999">'+String(x.device_type||'')+' · '+(x.online?'在线':'离线')+' · '+String(x.device_id||'')+'</div></span></div>').join('') : '<div style="text-align:center;color:#999;padding:20px">暂无设备</div>') + '</div>';
+    const rows = items.length ? items.map(x => '<div class="me-menu-item device-row" data-device-id="'+String(x.device_id||'')+'" style="cursor:pointer"><span class="menu-icon">'+(x.device_type==='mobile'?'📱':'💻')+'</span><span class="menu-label">'+String(x.name||x.device_id)+'<div style="font-size:12px;color:#999">'+String(x.device_type||'')+' · '+(x.online?'在线':'离线')+' · '+String(x.device_id||'')+'</div></span><span class="menu-arrow">›</span></div>').join('') : '<div style="text-align:center;color:#999;padding:20px">暂无设备</div>';
+    const html = '<div class="me-menu">' +
+      '<div class="me-menu-item" id="open-devices-remote" style="cursor:pointer"><span class="menu-icon">🔗</span><span class="menu-label">设备与远程<div style="font-size:12px;color:#999">配对、允许远程协助、验证码</div></span><span class="menu-arrow">›</span></div>' +
+      rows + '</div>';
     window.openSubpage('我的设备', html);
     setTimeout(() => {
-      const el = document.getElementById('remote-mode-toggle');
-      if (!el) return;
-      el.onclick = async () => {
-        try {
-          const cur = await (await fetch('/devices/remote-mode', {headers:{Authorization:'Bearer '+token}})).json();
-          const next = !cur.remote_enabled;
-          await fetch('/devices/remote-mode', {method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+token}, body:JSON.stringify({enabled:next})});
-          alert(next ? '已开启远程协助，重启 SASES 后生效' : '已关闭远程协助');
-          window.openMyDevices();
-        } catch(e) { alert('设置失败: '+e.message); }
+      const openRemote = (deviceId) => {
+        const src = '/static/link.html?embed=1' + (deviceId ? '&device=' + encodeURIComponent(deviceId) : '');
+        window.openSubpage('设备与远程', '<iframe src="'+src+'" style="width:100%;height:calc(100vh - 120px);border:0;border-radius:12px;background:#fff"></iframe>');
       };
+      const entry = document.getElementById('open-devices-remote');
+      if (entry) entry.onclick = () => openRemote('');
+      document.querySelectorAll('.device-row').forEach(row => { row.onclick = () => openRemote(row.dataset.deviceId || ''); });
     }, 120);
   } catch(e) { alert('设备加载失败: '+e.message); }
 };
