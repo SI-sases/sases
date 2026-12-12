@@ -35,8 +35,9 @@ async def stream_chat(user_id: int, conversation_id: int, content: str, quote_co
     except Exception as _e_sk:
         print("[stream] 技能注入失败: " + str(_e_sk))
     if quote_content:
-        messages.append({"role": "user", "content": "【引用消息】\n" + str(quote_content)[:1000]})
-    messages.append({"role": "user", "content": content})
+        messages.append({"role": "user", "content": "【引用消息】\n" + str(quote_content)[:1000] + "\n\n" + content})
+    else:
+        messages.append({"role": "user", "content": content})
     loop = asyncio.get_running_loop()
     q: asyncio.Queue = asyncio.Queue()
 

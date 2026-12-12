@@ -315,8 +315,9 @@ export function showQuoteBar(text, chatState) {
       <span class="quote-text" style="flex:1; color:#666; font-size:14px;"></span>
       <button class="quote-close" style="background:none; border:none; font-size:18px; cursor:pointer;">×</button>
     `;
-    const inputArea = document.querySelector('.chat-input-area');
-    inputArea.parentElement.insertBefore(bar, inputArea);
+    const inputArea = document.querySelector('.chat-input-area') || document.querySelector('.chat-input-row') || document.querySelector('.chat-bottom') || (document.getElementById('chat-input') && document.getElementById('chat-input').parentElement);
+    if (inputArea && inputArea.parentElement) inputArea.parentElement.insertBefore(bar, inputArea);
+    else document.body.appendChild(bar);
     bar.querySelector('.quote-close').addEventListener('click', () => {
       chatState.pendingQuote = null;
       hideQuoteBar();
