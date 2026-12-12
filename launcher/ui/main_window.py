@@ -877,20 +877,19 @@ class MainWindow(QMainWindow):
                 pass
 
     def _ensure_autostart(self):
-        """First run: register HKCU Run entry; no admin and no UAC."""
-        import os as _os
+        """Do not auto-start SASES. Remove the legacy SASES Run value."""
         try:
             import winreg
-            bat = _os.path.join(self.work_dir, "SASES-start.bat")
-            if not _os.path.isfile(bat):
-                return
             key = winreg.OpenKey(
                 winreg.HKEY_CURRENT_USER,
                 r"Software\Microsoft\Windows\CurrentVersion\Run",
                 0,
                 winreg.KEY_SET_VALUE,
             )
-            winreg.SetValueEx(key, "SASES", 0, winreg.REG_SZ, '"' + bat + '"')
+            try:
+                winreg.DeleteValue(key, "SASES")
+            except FileNotFoundError:
+                pass
             winreg.CloseKey(key)
         except Exception:
             pass
@@ -1153,9 +1152,6 @@ class MainWindow(QMainWindow):
         noise = (
             "[wrapper]", "[timing]", "[seed]",
             "[LocalEmbedding]", "[DashScope]",
-            "[bootstrap] ready", "[除虫机制]",
-            "CDK 已关闭", "检查代码更新",
-            "[API] GET", "[API] POST",
             "[outbox] idle", "[cleanup]", "[ws] user ",
             "INFO:     127.0.0.1", "INFO:     connection open",
         )
