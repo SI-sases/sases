@@ -338,8 +338,8 @@ function openWisdomAddNode() {
     document.querySelectorAll('[data-add]').forEach(function (el) {
       el.onclick = function () {
         if (el.dataset.add === 'editor') {
-          window.open('/static/node_editor.html', '_blank');
           window.closeSubpage();
+          window.openSubpage('节点编辑器', '<iframe class="node-editor-frame" src="/static/node_editor.html?embed=1" title="节点编辑器"></iframe>', { fullscreen: true, showMore: false, returnAction: () => openWisdomMap() });
           return;
         }
         window.closeSubpage();

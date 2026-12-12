@@ -26,6 +26,7 @@ const token=localStorage.getItem('sases_token')||'';
 const params=new URLSearchParams(location.search);
 const targetGraph=params.get('graph_uid')||'';
 const readOnly=params.get('readonly')==='1';
+const embedded=params.get('embed')==='1';
 const H={'Authorization':'Bearer '+token,'Content-Type':'application/json'};
 const svg=document.getElementById('canvas'), statusEl=document.getElementById('status');
 let graph=null, catalog=[], results={}, selectedId=null, depth3d=false;
@@ -98,6 +99,7 @@ document.getElementById('minimap').onclick=function(ev){const r=this.getBounding
 document.getElementById('agiHelp').onclick=function(){document.getElementById('cmd').focus();say('直接说你要做什么，我来搭节点');};
 document.getElementById('depthToggle').onclick=function(){depth3d=!depth3d;this.style.background=depth3d?'#8b5cf6':'#1c2740';say(depth3d?'3D 层：拖动节点时显示 z 深度':'2D 视图');render();};
 document.getElementById('manualToggle').onclick=function(){const a=document.querySelector('aside');a.style.display=(a.style.display==='block'?'none':'block');};
+if(embedded){document.querySelector('header').style.display='none';document.querySelector('main').style.height='100%';}
 boot();
 </script>
 </body></html>
