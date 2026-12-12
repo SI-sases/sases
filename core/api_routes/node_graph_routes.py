@@ -60,6 +60,19 @@ async def create_graph(body: GraphBody, user_id: int = Depends(_user)):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@router.get("/{graph_uid}/runs")
+async def list_runs(graph_uid: str, user_id: int = Depends(_user)):
+    return {"runs": node_graph_run_service.list_runs(user_id, graph_uid)}
+
+
+@router.get("/{graph_uid}/runs/{run_id}")
+async def get_run(graph_uid: str, run_id: str, user_id: int = Depends(_user)):
+    r = node_graph_run_service.get_run(user_id, run_id)
+    if not r or r.get("graph_uid") != graph_uid:
+        raise HTTPException(status_code=404, detail="run not found")
+    return r
+
+
 @router.post("/{graph_uid}/run")
 async def run_graph(graph_uid: str, body: RunBody, user_id: int = Depends(_user)):
     try:

@@ -100,3 +100,18 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
     with db_cursor(commit=True) as cur:
         cur.execute("UPDATE node_graph_runs SET status=?,result_json=?,finished_at=? WHERE run_id=?", (status, json.dumps(results, ensure_ascii=False), _now(), run_id))
     return {"graph_uid": graph_uid, "run_id": run_id, "status": status, "results": results}
+
+
+def list_runs(user_id: int, graph_uid: str, limit: int = 20) -> list[dict]:
+    ensure_schema()
+    with db_cursor() as cur:
+        cur.execute("SELECT * FROM node_graph_runs WHERE user_id=? AND graph_uid=? ORDER BY id DESC LIMIT ?", (int(user_id), graph_uid, int(limit)))
+        return [dict(r) for r in cur.fetchall()]
+
+
+def get_run(user_id: int, run_id: str) -> dict | None:
+    ensure_schema()
+    with db_cursor() as cur:
+        cur.execute("SELECT * FROM node_graph_runs WHERE user_id=? AND run_id=?", (int(user_id), run_id))
+        r = cur.fetchone()
+        return dict(r) if r else None
