@@ -234,6 +234,32 @@ function renderMapNodes(mapData) {
 
     container.appendChild(node);
   });
+
+  if (mapData.tasks.length > visibleTasks.length) {
+    const more = document.createElement('button');
+    more.className = 'map-more-tasks';
+    more.textContent = '更多任务 +' + (mapData.tasks.length - visibleTasks.length);
+    more.onclick = function (e) {
+      e.stopPropagation();
+      openTaskList(mapData.tasks.slice(visibleTasks.length));
+    };
+    container.appendChild(more);
+  }
+}
+
+function openTaskList(tasks) {
+  const html = '<div class="me-menu">' + tasks.map(function (task) {
+    return '<div class="me-menu-item map-more-item" data-task-id="' + task.id + '" style="cursor:pointer"><div class="menu-text"><div class="menu-title">' + String(task.title || '解救任务') + '</div><div class="menu-desc">' + task.distance_meters + 'm · ' + String(task.difficulty || '') + ' · 宠物 ' + String(task.pet_level || '') + '</div></div><span class="menu-arrow">›</span></div>';
+  }).join('') + '</div>';
+  window.openSubpage('更多任务', html, { showMore: false, returnAction: function () { openWisdomMap(); } });
+  setTimeout(function () {
+    document.querySelectorAll('.map-more-item').forEach(function (el) {
+      el.onclick = function () {
+        const task = tasks.find(function (x) { return String(x.id) === el.dataset.taskId; });
+        if (task) openTaskPreview(task);
+      };
+    });
+  }, 100);
 }
 
 
@@ -244,6 +270,13 @@ function bindWisdomMapEvents() {
       b.classList.add('active');
       const box = document.getElementById('map-users-container');
       if (box) box.style.opacity = b.dataset.wmapTab === 'recommend' ? '0.85' : '1';
+      const tasks = (window.__wisdomTasks || []).slice();
+      if (b.dataset.wmapTab === 'recommend') {
+        tasks.sort((a, c) => String(c.pet_level || '').localeCompare(String(a.pet_level || '')) || Number(a.distance_meters || 0) - Number(c.distance_meters || 0));
+      } else {
+        tasks.sort((a, c) => Number(a.distance_meters || 0) - Number(c.distance_meters || 0));
+      }
+      renderMapNodes({ tasks: tasks });
     };
   });
   const add = document.getElementById('wisdom-add-node');
