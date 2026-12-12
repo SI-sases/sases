@@ -60,14 +60,19 @@ def _ensure_manifest_table() -> None:
                 version INTEGER NOT NULL DEFAULT 1,
                 content_hash TEXT NOT NULL,
                 availability TEXT NOT NULL DEFAULT 'local',
+                visibility TEXT NOT NULL DEFAULT 'public',
                 manifest_json TEXT NOT NULL DEFAULT '{}',
                 published_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             )
         """)
+        try:
+            cur.execute("ALTER TABLE node_manifests ADD COLUMN visibility TEXT NOT NULL DEFAULT 'public'")
+        except Exception:
+            pass
 
 
-def publish_graph(sases_id: str, graph_uid: str, graph: dict, name: str = "", version: int = 1) -> dict:
+def publish_graph(sases_id: str, graph_uid: str, graph: dict, name: str = "", version: int = 1, visibility: str = "public") -> dict:
     _ensure_manifest_table()
     node_uid = "u." + sases_id + "." + graph_uid
     payload = json.dumps(graph, ensure_ascii=False, sort_keys=True).encode("utf-8")
@@ -77,14 +82,14 @@ def publish_graph(sases_id: str, graph_uid: str, graph: dict, name: str = "", ve
     manifest = {
         "node_uid": node_uid, "owner_sases_id": sases_id, "graph_uid": graph_uid,
         "title": name or node_uid, "node_type": "user", "version": int(version),
-        "content_hash": content_hash, "availability": "local",
+        "content_hash": content_hash, "availability": "local", "visibility": visibility,
     }
     (manifest_path / (graph_uid + ".json")).write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     from core.db import db_cursor
     now = __import__("time").strftime("%Y-%m-%dT%H:%M:%S")
     with db_cursor(commit=True) as cur:
-        cur.execute("INSERT INTO node_manifests(node_uid,owner_sases_id,graph_uid,title,node_type,version,content_hash,availability,manifest_json,published_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(node_uid) DO UPDATE SET title=excluded.title,version=excluded.version,content_hash=excluded.content_hash,manifest_json=excluded.manifest_json,updated_at=excluded.updated_at",
-                    (node_uid, sases_id, graph_uid, manifest["title"], "user", int(version), content_hash, "local", json.dumps(manifest, ensure_ascii=False), now, now))
+        cur.execute("INSERT INTO node_manifests(node_uid,owner_sases_id,graph_uid,title,node_type,version,content_hash,availability,visibility,manifest_json,published_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(node_uid) DO UPDATE SET title=excluded.title,version=excluded.version,content_hash=excluded.content_hash,visibility=excluded.visibility,manifest_json=excluded.manifest_json,updated_at=excluded.updated_at",
+                    (node_uid, sases_id, graph_uid, manifest["title"], "user", int(version), content_hash, "local", visibility, json.dumps(manifest, ensure_ascii=False), now, now))
     try:
         from core.services import hive_event_service
         eid = "node_manifest:" + node_uid + ":" + str(int(version))
@@ -123,8 +128,8 @@ def apply_manifest(payload: dict) -> dict:
         row = cur.fetchone()
         if row and row["owner_sases_id"] != owner:
             raise ValueError("manifest owner mismatch")
-        cur.execute("INSERT INTO node_manifests(node_uid,owner_sases_id,graph_uid,title,node_type,version,content_hash,availability,manifest_json,published_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(node_uid) DO UPDATE SET title=excluded.title,version=excluded.version,content_hash=excluded.content_hash,manifest_json=excluded.manifest_json,availability=excluded.availability,updated_at=excluded.updated_at",
-                    (node_uid, owner, str(payload.get("graph_uid") or ""), str(payload.get("title") or node_uid), str(payload.get("node_type") or "user"), int(payload.get("version") or 1), str(payload.get("content_hash") or ""), "remote", json.dumps(payload, ensure_ascii=False), now, now))
+        cur.execute("INSERT INTO node_manifests(node_uid,owner_sases_id,graph_uid,title,node_type,version,content_hash,availability,visibility,manifest_json,published_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(node_uid) DO UPDATE SET title=excluded.title,version=excluded.version,content_hash=excluded.content_hash,manifest_json=excluded.manifest_json,availability=excluded.availability,visibility=excluded.visibility,updated_at=excluded.updated_at",
+                    (node_uid, owner, str(payload.get("graph_uid") or ""), str(payload.get("title") or node_uid), str(payload.get("node_type") or "user"), int(payload.get("version") or 1), str(payload.get("content_hash") or ""), "remote", str(payload.get("visibility") or "public"), json.dumps(payload, ensure_ascii=False), now, now))
     return {"ok": True, "node_uid": node_uid}
 
 
@@ -132,7 +137,7 @@ def recommend(sases_id: str, limit: int = 20) -> list[dict]:
     _ensure_manifest_table()
     from core.db import db_cursor
     with db_cursor() as cur:
-        cur.execute("SELECT * FROM node_manifests WHERE owner_sases_id<>? ORDER BY updated_at DESC LIMIT ?", (sases_id, int(limit)))
+        cur.execute("SELECT * FROM node_manifests WHERE owner_sases_id<>? AND visibility='public' ORDER BY updated_at DESC LIMIT ?", (sases_id, int(limit)))
         out = []
         for r in cur.fetchall():
             d = dict(r)
@@ -166,6 +171,8 @@ def read_content(reader_sases_id: str, node_uid: str) -> dict:
     owner = str(m.get("owner_sases_id") or "")
     if not owner:
         raise KeyError("manifest owner missing")
+    if reader_sases_id != owner and str(m.get("visibility") or "public") != "public":
+        raise PermissionError("manifest is private")
     from core.services import node_graph_service
     g = node_graph_service.get_graph(owner, str(m.get("graph_uid") or ""))
     if g:
@@ -192,6 +199,8 @@ def read_public_content(node_uid: str) -> dict:
     m = get_manifest(node_uid)
     if not m:
         raise KeyError("manifest not found")
+    if str(m.get("visibility") or "public") != "public":
+        raise KeyError("manifest is private")
     from core.services import node_graph_service
     g = node_graph_service.get_graph(str(m.get("owner_sases_id") or ""), str(m.get("graph_uid") or ""))
     if not g:

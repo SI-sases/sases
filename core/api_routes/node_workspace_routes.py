@@ -1,5 +1,6 @@
 """Local node workspace endpoints."""
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import jwt, JWTError
 
@@ -35,6 +36,10 @@ async def list_manifests(user_id: int = Depends(_user)):
     return {"manifests": node_workspace_service.list_manifests(_sid(user_id))}
 
 
+class PublishBody(BaseModel):
+    visibility: str = "public"
+
+
 @router.get("/public-content/{node_uid}")
 async def public_content(node_uid: str):
     try:
@@ -47,6 +52,8 @@ async def public_content(node_uid: str):
 async def content(node_uid: str, user_id: int = Depends(_user)):
     try:
         return node_workspace_service.read_content(_sid(user_id), node_uid)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail="manifest is private") from exc
     except KeyError as exc:
         raise HTTPException(status_code=409, detail="content unavailable on this node") from exc
 
@@ -65,13 +72,13 @@ async def recommend(user_id: int = Depends(_user)):
 
 
 @router.post("/graphs/{graph_uid}/publish")
-async def publish_graph(graph_uid: str, user_id: int = Depends(_user)):
+async def publish_graph(graph_uid: str, body: PublishBody | None = None, user_id: int = Depends(_user)):
     sid = _sid(user_id)
     g = node_graph_service.get_graph(sid, graph_uid)
     if not g:
         raise HTTPException(status_code=404, detail="graph not found")
     try:
-        return node_workspace_service.publish_graph(sid, graph_uid, g.get("graph") or {}, g.get("name") or "", int(g.get("version") or 1))
+        return node_workspace_service.publish_graph(sid, graph_uid, g.get("graph") or {}, g.get("name") or "", int(g.get("version") or 1), (body.visibility if body else "public"))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
