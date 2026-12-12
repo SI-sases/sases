@@ -84,6 +84,7 @@ async function openWisdomMap() {
       </div>
       
       <div class="map-canvas" id="map-canvas">
+        <button id="wisdom-center-btn" class="wisdom-center-btn" title="回到中心">◎</button>
         <div class="map-ring map-ring-near"></div>
         <div class="map-ring map-ring-mid"></div>
         <div class="map-ring map-ring-far"></div>
@@ -281,6 +282,17 @@ function bindWisdomMapEvents() {
   });
   const add = document.getElementById('wisdom-add-node');
   if (add) add.onclick = openWisdomAddNode;
+  const centerBtn = document.getElementById('wisdom-center-btn');
+  if (centerBtn) centerBtn.onclick = function () {
+    const center = document.querySelector('.map-user');
+    const canvas = document.getElementById('map-canvas');
+    if (canvas) canvas.scrollTo({left: (canvas.scrollWidth - canvas.clientWidth) / 2, top: (canvas.scrollHeight - canvas.clientHeight) / 2, behavior: 'smooth'});
+    if (center) {
+      center.scrollIntoView({behavior: 'smooth', block: 'center'});
+      center.classList.add('center-pulse');
+      setTimeout(function () { center.classList.remove('center-pulse'); }, 1200);
+    }
+  };
   document.querySelectorAll('[data-wmap-rail]').forEach(function (b) {
     b.onclick = function () {
       const k = b.dataset.wmapRail;

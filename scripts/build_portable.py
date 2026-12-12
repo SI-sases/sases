@@ -16,7 +16,7 @@ DEFAULT_OUT = r"D:\sases_build\sases-portable.zip"
 DEFAULT_STAGE = r"D:\sases_build\portable_stage"
 DEFAULT_EMBED = r"D:\sases\python-embed"
 
-ROOT_DIRS = ("core", "static", "harness_modules", "launcher", "scripts", "wireguard", "agi", "docs/client-ux")
+ROOT_DIRS = ("core", "static", "harness_modules", "launcher", "scripts", "wireguard", "agi", "docs/client-ux", "web_adapters")
 ROOT_FILES = (
     "app_full.py",
     "requirements.txt",
@@ -156,7 +156,11 @@ def _verify(zip_path: str) -> None:
                 "scripts/link_agent.py", "scripts/install_sases_node.ps1",
                 "static/modules/chat_ask.js", "static/modules/voice_message.js",
                 "core/api_routes/mcp_routes.py", "core/api_routes/device_command_routes.py",
-                "client_config.example.json")
+                "client_config.example.json",
+                "static/dist/app.v2.min.js",
+                "static/assets/wisdom/users/manifest.json",
+                "web_adapters/sases.json",
+                "web_adapters/github.json")
     missing = [item for item in required if item not in names]
     if missing:
         raise SystemExit(f"missing required files: {missing}")
