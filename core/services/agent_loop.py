@@ -16,6 +16,38 @@ from core.services.swarm.llm_parser import client, MODEL
 from core.services.swarm.prompts import BASE_SYSTEM, BASE_PREFIX_HASH
 
 
+def _record_main_failure(run_id, conversation_id, user_id, agent_id, error):
+    """Record a failure of the root/main run, not just child runs.
+
+    A main model failure has no child to report upwards.  Persist an incident
+    against the main run so the execution center and any supervisor can see it,
+    and return a stable user-facing summary instead of a raw provider error.
+    """
+    import re
+    from .task_result import classify, retryable
+    from . import incident_service
+    text = str(error or "")
+    code = classify("failed", text)
+    clean = re.sub(r"(?i)(api[_ -]?key|authorization|bearer)[^,;\s]*", r"\1=***", text)[:800]
+    try:
+        incident_service.record(
+            parent_run_id=str(run_id or ""),
+            child_run_id="",
+            agent_id=str(agent_id or "main"),
+            status="failed",
+            error_code=code,
+            retryable=retryable(code),
+            attempts=1,
+            evidence=clean,
+            suggested_action="switch_model_or_check_api_key",
+        )
+    except Exception as exc:
+        print("[incident] main failure record failed: " + str(exc))
+    return ("执行失败：模型调用未成功（" + code + "）。"
+            "已记录主任务 incident，请切换可用模型或检查 API Key；"
+            "原始错误：" + clean)
+
+
 def _direct_syntax_error(path):
     """独立于 verify_syntax 的语法回读校验（Python compile + tree-sitter JS）。"""
     try:
@@ -556,7 +588,8 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
                     extra_body={"thinking": {"type": "disabled"}},
                 )
         except Exception as e:
-            return {"status": "error", "content": "LLM 调用失败: " + str(e), "steps": step, "history": used}
+            _summary = _record_main_failure(run_id, conversation_id, user_id, agent_id, e)
+            return {"status": "error", "content": _summary, "steps": step, "history": used}
 
         try:
             from .llm_usage_service import record_from_response
