@@ -416,4 +416,6 @@ export const api = {
 
 
   getRedPacketDetail: (tx_id) => request(`/transfer/detail/${tx_id}`),
+
+  listNodeManifests: () => request('/node-workspace/manifests'),
 };

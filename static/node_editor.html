@@ -17,7 +17,7 @@ footer{flex-wrap:wrap}footer .capsules{width:100%;display:flex;gap:6px;margin-bo
 </style>
 </head>
 <body>
-<header><b>节点编辑器</b><span id="status" style="font-size:12px;color:#8fa3c8">加载中…</span><span class="grow"></span><button class="ghost" id="newGraph">新建图</button><button class="ghost" id="connectMode">连线</button><button id="saveGraph">保存</button></header>
+<header><b>节点编辑器</b><span id="status" style="font-size:12px;color:#8fa3c8">加载中…</span><span class="grow"></span><button class="ghost" onclick="location.href='/static/index.html#wisdom'">智维空间</button><button class="ghost" id="newGraph">新建图</button><button class="ghost" id="connectMode">连线</button><button id="saveGraph">保存</button></header>
 <main><aside><h3>官方节点</h3><div id="official"></div><h3>我的节点</h3><div id="mine"></div></aside><section><svg id="canvas"></svg><footer><div class="capsules"><button data-cap="agi">✨ AGI 修改</button><button data-cap="add">＋ 节点</button><button data-cap="run">▶ 运行</button><button data-cap="more">⋯ 更多</button></div><input id="cmd" placeholder="直接说：把任务节点放到日志节点后面"><button id="send">发送</button><span class="hint">一句话交给主 AGI，复杂操作不用手动</span><div id="moreMenu" class="more-menu" hidden><button data-more="connect">🔗 连线</button><button data-more="quote">💰 报价</button><button data-more="history">🕘 记录</button><button data-more="save">💾 保存</button><button data-more="publish">📦 发布</button></div></footer></section></main>
 <script>
 const token=localStorage.getItem('sases_token')||'';

@@ -457,3 +457,6 @@
 .wisdom-center-btn{position:absolute;right:12px;top:10px;z-index:35;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.35);color:#fff;font-size:22px;line-height:1;cursor:pointer;backdrop-filter:blur(6px)}
 .map-user.center-pulse{animation:centerPulse 1.2s ease}
 @keyframes centerPulse{0%{transform:translate(-50%,-50%) scale(1)}40%{transform:translate(-50%,-50%) scale(1.18)}100%{transform:translate(-50%,-50%) scale(1)}}
+
+.wisdom-manifest-node{position:absolute;transform:translate(-50%,-50%);text-align:center;pointer-events:auto;cursor:pointer;z-index:8;color:#fff;font-size:11px;text-shadow:0 1px 3px #000}
+.wisdom-manifest-node b{display:flex;align-items:center;justify-content:center;width:56px;height:56px;margin:0 auto 2px;border-radius:16px;background:linear-gradient(135deg,#2f6fed,#8b5cf6);font-size:26px;box-shadow:0 4px 16px rgba(47,111,237,.5)}

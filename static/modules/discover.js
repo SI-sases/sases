@@ -331,11 +331,17 @@ function openWisdomAddNode() {
     '<div class="me-menu-item" data-add="facility">🏪 添加基础设施</div>' +
     '<div class="me-menu-item" data-add="pet">🐾 添加宠物</div>' +
     '<div class="me-menu-item" data-add="user">👤 添加用户节点</div>' +
+    '<div class="me-menu-item" data-add="editor">🧩 打开节点编辑器</div>' +
     '</div>';
   window.openSubpage('添加节点', html, { showMore: false, returnAction: () => openWisdomMap() });
   setTimeout(function () {
     document.querySelectorAll('[data-add]').forEach(function (el) {
       el.onclick = function () {
+        if (el.dataset.add === 'editor') {
+          window.open('/static/node_editor.html', '_blank');
+          window.closeSubpage();
+          return;
+        }
         window.closeSubpage();
         const demo = document.createElement('div');
         demo.className = 'wisdom-demo-node';
@@ -391,6 +397,18 @@ async function renderDemoNodes(mapData) {
       el.style.top = (72 + (i % 2) * 10) + '%';
       el.innerHTML = '<b>🏪</b><span>' + String(f.facility_type || '基础设施') + '</span>';
       el.onclick = function () { alert('基础设施 Demo：暂未开放实际产出'); };
+      demo.appendChild(el);
+    });
+  } catch (e) {}
+  try {
+    const ms = (await api.listNodeManifests()).manifests || [];
+    ms.slice(0, 4).forEach(function (m, i) {
+      const el = document.createElement('div');
+      el.className = 'wisdom-manifest-node';
+      el.style.left = (18 + i * 16) + '%';
+      el.style.top = (40 + (i % 2) * 12) + '%';
+      el.innerHTML = '<b>🧩</b><span>' + String(m.title || m.node_uid) + '</span>';
+      el.onclick = function (e) { e.stopPropagation(); window.open('/static/node_editor.html', '_blank'); };
       demo.appendChild(el);
     });
   } catch (e) {}
