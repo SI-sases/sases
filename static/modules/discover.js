@@ -63,6 +63,7 @@ async function openWisdomMap() {
     window.onboarding.report('open_wisdom');
   }
 
+  window.openSubpage(t('wisdom_space'), `<div class="subpage-placeholder">${t('loading')}</div>`, { showMore: false });
   const mapData = await loadMapData();
 
   const html = `
