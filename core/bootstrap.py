@@ -409,6 +409,17 @@ async def periodic_syntax_check():
         await asyncio.sleep(600)
 
 
+async def periodic_source_vesting():
+    from .services import source_credit_service, node_trust_service
+    while True:
+        try:
+            await asyncio.to_thread(source_credit_service.settle_due, 200)
+            await asyncio.to_thread(node_trust_service.sweep_stale, 120)
+        except Exception as exc:
+            print(f"[vesting] {exc}")
+        await asyncio.sleep(600)
+
+
 async def periodic_rescue_maintenance():
     """每 5 分钟回收超时任务"""
     while True:
@@ -678,6 +689,7 @@ async def lifespan(app: FastAPI):
     _background_tasks.append(asyncio.create_task(poll_cross_network_messages()))
 
     # 【分钟级】
+    _background_tasks.append(asyncio.create_task(periodic_source_vesting()))
     _background_tasks.append(asyncio.create_task(periodic_rescue_maintenance()))
     _background_tasks.append(asyncio.create_task(periodic_group_red_packet()))
     _background_tasks.append(asyncio.create_task(periodic_red_packet_expire()))
