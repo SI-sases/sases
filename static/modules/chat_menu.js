@@ -156,6 +156,12 @@ export function createContextMenu() {
   document.body.appendChild(menu);
 }
 
+function messageText(wrapper) {
+  const raw = wrapper && wrapper.dataset ? (wrapper.dataset.content || '') : '';
+  if (raw.startsWith('\x89PNG') || raw.includes('\x00') || raw.includes('\uFFFD')) return '';
+  return raw;
+}
+
 export function showContextMenu(x, y, wrapper, chatState) {
   const menu = document.getElementById('message-context-menu');
   if (!menu) return;
@@ -174,7 +180,7 @@ export function showContextMenu(x, y, wrapper, chatState) {
   menu.style.top = y + 'px';
 
   menu.querySelector('[data-action="quote"]').addEventListener('click', () => {
-    chatState.pendingQuote = wrapper.dataset.content;
+    chatState.pendingQuote = messageText(wrapper);
     showQuoteBar(chatState.pendingQuote, chatState);
     closeContextMenu();
   });
@@ -186,7 +192,7 @@ export function showContextMenu(x, y, wrapper, chatState) {
   });
 
   menu.querySelector('[data-action="copy"]').addEventListener('click', async () => {
-    const text = wrapper.dataset.content || '';
+    const text = messageText(wrapper);
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         await navigator.clipboard.writeText(text);
@@ -205,7 +211,7 @@ export function showContextMenu(x, y, wrapper, chatState) {
   });
 
   menu.querySelector('[data-action="retry"]').addEventListener('click', () => {
-    const text = wrapper.dataset.content || '';
+    const text = messageText(wrapper);
     const input = document.getElementById('chat-input');
     closeContextMenu();
     if (!input || !text) return;
@@ -219,7 +225,7 @@ export function showContextMenu(x, y, wrapper, chatState) {
   const _editBtn = menu.querySelector('[data-action="edit"]');
   if (_editBtn) {
     _editBtn.addEventListener('click', () => {
-      const text = wrapper.dataset.content || '';
+      const text = messageText(wrapper);
       const input = document.getElementById('chat-input');
       closeContextMenu();
       if (!input) return;
@@ -232,8 +238,9 @@ export function showContextMenu(x, y, wrapper, chatState) {
 
   // FIX_MENU_V2: 删除单条消息
   menu.querySelector('[data-action="delete"]').addEventListener('click', async () => {
-    const messageId = wrapper.dataset.messageId;
-    if (!messageId) { alert(t('cm_no_message')); return; }
+    const host = wrapper.closest('[data-message-id]') || wrapper;
+    const messageId = (host && host.dataset ? host.dataset.messageId : '') || wrapper.dataset.messageId;
+    if (!messageId) { alert('这条消息未保存，无法删除'); return; }
     if (!confirm(t('cm_delete_confirm'))) { closeContextMenu(); return; }
     try {
       const token = localStorage.getItem('sases_token') || '';

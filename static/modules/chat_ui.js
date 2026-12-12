@@ -102,6 +102,9 @@ export function createMessageElement(role, content, senderName, messageId, timeI
     return empty;
   }
   content = stripSummaryPrefix(content);
+  if (typeof content === 'string' && (content.startsWith('\x89PNG') || content.includes('\x00'))) {
+    content = '[二进制内容，未以文本显示]';
+  }
   if (typeof content === 'string' && content.startsWith('[SUPERVISOR_PROGRESS]:')) {
     const _pd = document.createElement('div');
     _pd.style.cssText = 'text-align:center;font-size:12px;color:#888;margin:6px 12px;';
