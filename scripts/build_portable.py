@@ -159,6 +159,15 @@ def _verify(zip_path: str) -> None:
                 "client_config.example.json",
                 "static/dist/app.v2.min.js",
                 "static/assets/wisdom/users/manifest.json",
+                "static/node_editor.html",
+                "core/services/node_catalog_service.py",
+                "core/services/node_graph_service.py",
+                "core/services/node_graph_intent_service.py",
+                "core/services/node_graph_run_service.py",
+                "core/services/credit_stake_service.py",
+                "core/api_routes/node_catalog_routes.py",
+                "core/api_routes/node_graph_routes.py",
+                "core/api_routes/capability_routes.py",
                 "web_adapters/sases.json",
                 "web_adapters/github.json")
     missing = [item for item in required if item not in names]
