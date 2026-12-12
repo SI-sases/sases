@@ -13,8 +13,8 @@ export async function openWallet() {
     balance = balanceData.balance || 0;
   } catch (e) {}
   try {
-    const computeData = await api.getComputeBalance();
-    computeBalance = computeData.balance || 0;
+    const sourceData = await api.getSourceBalance();
+    computeBalance = sourceData.balance || 0;
     sourceProgress = await api.getSourceProgress();
   } catch (e) {}
   const contentHtml = `
