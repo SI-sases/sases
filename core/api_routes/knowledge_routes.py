@@ -48,5 +48,5 @@ async def delete_my_doc(source_file: str, user_id: int = Depends(get_current_use
 
 @router.get("/list")
 async def list_knowledge(user_id: int = Depends(get_current_user)):
-    knowledge = knowledge_service.get_user_knowledge(user_id)
+    knowledge = knowledge_service.list_recent_entries(limit=50)
     return {"knowledge": knowledge}

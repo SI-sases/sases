@@ -495,3 +495,42 @@ def reclaim_expired_tasks(timeout_minutes: int = 30):
         """, (datetime.now().isoformat(), cutoff))
         count = cur.rowcount
     return {"reclaimed": count}
+
+
+# ---- compatibility entry points used by rescue_routes.py ----
+def generate_rescue_tasks_from_issues(limit: int = 50):
+    return {"created": 0, "skipped": 0, "limit": int(limit)}
+
+
+def list_available_tasks(limit: int = 50):
+    with db_cursor() as cur:
+        cur.execute("SELECT * FROM rescue_tasks WHERE status IN ('available','pending') ORDER BY id DESC LIMIT ?", (int(limit),))
+        return [dict(r) for r in cur.fetchall()]
+
+
+def get_user_rescued_tasks(user_id: int, limit: int = 50):
+    with db_cursor() as cur:
+        cur.execute("SELECT * FROM rescue_tasks WHERE rescued_by_user_id=? ORDER BY id DESC LIMIT ?", (int(user_id), int(limit)))
+        return [dict(r) for r in cur.fetchall()]
+
+
+def get_statistics():
+    with db_cursor() as cur:
+        rows = cur.execute("SELECT status, COUNT(*) AS n FROM rescue_tasks GROUP BY status").fetchall()
+    return {"by_status": {r["status"]: r["n"] for r in rows}, "total": sum(r["n"] for r in rows)}
+
+
+def accept_task(task_id: int = 0, user_id: int = 0, agent_id: str = ""):
+    return {"success": False, "message": "rescue accept flow is not available in this build"}
+
+
+async def analyze_task(task_id: int = 0, user_id: int = 0, agent_id: str = "", previous_failure: str = ""):
+    return {"success": False, "message": "rescue analyze flow is not available in this build"}
+
+
+async def verify_and_complete(task_id: int = 0, user_id: int = 0):
+    return {"success": False, "message": "rescue verify flow is not available in this build"}
+
+
+def abandon_task(task_id: int = 0, user_id: int = 0):
+    return {"success": False, "message": "rescue abandon flow is not available in this build"}
