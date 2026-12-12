@@ -63,7 +63,7 @@ async function openWisdomMap() {
     window.onboarding.report('open_wisdom');
   }
 
-  window.openSubpage(t('wisdom_space'), `<div class="subpage-placeholder">${t('loading')}</div>`, { showMore: false });
+  window.openSubpage(t('wisdom_space'), `<div class="subpage-placeholder">${t('loading')}</div>`, { showMore: false, fullscreen: true, route: 'wisdom' });
   const mapData = await loadMapData();
 
   const html = `
@@ -166,10 +166,10 @@ async function loadMapData() {
 }
 
 const RING_RADIUS = {
-  near: 80,
-  mid: 150,
-  far: 220,
-  remote: 300
+  near: 130,
+  mid: 240,
+  far: 350,
+  remote: 400
 };
 
 function getTaskRing(distance) {
@@ -193,14 +193,15 @@ function renderMapNodes(mapData) {
     return;
   }
 
+  const visibleTasks = mapData.tasks.slice(0, 24);
   const ringCounters = { near: 0, mid: 0, far: 0, remote: 0 };
   const ringTotals = { near: 0, mid: 0, far: 0, remote: 0 };
-  mapData.tasks.forEach(t => {
+  visibleTasks.forEach(t => {
     const ring = getTaskRing(t.distance_meters);
     ringTotals[ring]++;
   });
 
-  mapData.tasks.forEach(task => {
+  visibleTasks.forEach(task => {
     const ring = getTaskRing(task.distance_meters);
     const radius = RING_RADIUS[ring];
     const index = ringCounters[ring]++;
@@ -297,7 +298,7 @@ async function renderDemoNodes(mapData) {
   let manifest = null;
   try { manifest = await (await fetch('/static/assets/wisdom/users/manifest.json')).json(); } catch (e) {}
   const icons = (manifest && manifest.icons) || [];
-  const rings = [80,80,80, 140,140,140,140, 200,200,200, 260,260,260,260];
+  const rings = [180,180,180, 280,280,280,280, 380,380,380, 400,400,400,400];
   icons.forEach(function (item, i) {
     const el = document.createElement('div');
     el.className = 'wisdom-user-node';

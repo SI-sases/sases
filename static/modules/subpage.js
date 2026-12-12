@@ -65,8 +65,22 @@ function render(state) {
   subpageContent.innerHTML = state.html;
   if (viewSubpage) {
     viewSubpage.classList.add('active');
-    viewSubpage.classList.toggle('subpage-full', !!(state.options || {}).fullscreen);
+    const full = !!(state.options || {}).fullscreen;
+    viewSubpage.classList.toggle('subpage-full', full);
     viewSubpage.style.display = 'flex';
+    if (full) {
+      viewSubpage.style.padding = '0';
+      viewSubpage.style.background = '#070b14';
+      const card = viewSubpage.querySelector('.subpage-card');
+      if (card) {
+        card.style.width = '100vw';
+        card.style.height = '100vh';
+        card.style.maxWidth = 'none';
+        card.style.maxHeight = 'none';
+        card.style.borderRadius = '0';
+        card.style.boxShadow = 'none';
+      }
+    }
   }
   save(state);
 
