@@ -1,0 +1,74 @@
+{
+  "icons": [
+    {
+      "id": "u1",
+      "icon": "/static/assets/wisdom/users/1.webp",
+      "label": "探索者 1"
+    },
+    {
+      "id": "u2",
+      "icon": "/static/assets/wisdom/users/2.webp",
+      "label": "探索者 2"
+    },
+    {
+      "id": "u3",
+      "icon": "/static/assets/wisdom/users/3.webp",
+      "label": "探索者 3"
+    },
+    {
+      "id": "u4",
+      "icon": "/static/assets/wisdom/users/4.webp",
+      "label": "探索者 4"
+    },
+    {
+      "id": "u5",
+      "icon": "/static/assets/wisdom/users/5.webp",
+      "label": "探索者 5"
+    },
+    {
+      "id": "u6",
+      "icon": "/static/assets/wisdom/users/6.webp",
+      "label": "探索者 6"
+    },
+    {
+      "id": "u7",
+      "icon": "/static/assets/wisdom/users/7.webp",
+      "label": "探索者 7"
+    },
+    {
+      "id": "u8",
+      "icon": "/static/assets/wisdom/users/8.webp",
+      "label": "探索者 8"
+    },
+    {
+      "id": "u9",
+      "icon": "/static/assets/wisdom/users/9.webp",
+      "label": "探索者 9"
+    },
+    {
+      "id": "u10",
+      "icon": "/static/assets/wisdom/users/10.webp",
+      "label": "探索者 10"
+    },
+    {
+      "id": "u11",
+      "icon": "/static/assets/wisdom/users/11.webp",
+      "label": "探索者 11"
+    },
+    {
+      "id": "u12",
+      "icon": "/static/assets/wisdom/users/12.webp",
+      "label": "探索者 12"
+    },
+    {
+      "id": "u13",
+      "icon": "/static/assets/wisdom/users/13.webp",
+      "label": "探索者 13"
+    },
+    {
+      "id": "u14",
+      "icon": "/static/assets/wisdom/users/14.webp",
+      "label": "探索者 14"
+    }
+  ]
+}

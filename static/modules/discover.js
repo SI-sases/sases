@@ -68,6 +68,10 @@ async function openWisdomMap() {
 
   const html = `
     <div class="wisdom-map">
+      <div class="wisdom-top-tabs">
+        <button class="wisdom-tab active" data-wmap-tab="near">附近</button>
+        <button class="wisdom-tab" data-wmap-tab="recommend">推荐</button>
+      </div>
       <div class="map-header">
         <div class="map-stat">
           <span class="map-stat-label">${t('discover_points')}</span>
@@ -91,10 +95,26 @@ async function openWisdomMap() {
         </div>
         
         <div class="map-user">
-          <div class="map-user-avatar">😊</div>
+          <img class="map-user-logo" src="/static/favicon.svg" alt="SASES">
         </div>
+        <div id="map-users-container"></div>
+        <div id="map-demo-container"></div>
         
         <div id="map-nodes-container"></div>
+      </div>
+      <div class="wisdom-right-rail">
+        <button data-wmap-rail="friends">👥<span>好友</span></button>
+        <button data-wmap-rail="messages">💬<span>消息</span></button>
+        <button data-wmap-rail="kb">📚<span>知识库</span></button>
+        <button data-wmap-rail="agents">🧠<span>智能体</span></button>
+        <button data-wmap-rail="settings">⚙️<span>设置</span></button>
+      </div>
+      <div class="wisdom-bottom">
+        <button data-wmap-nav="messages">消息</button>
+        <button data-wmap-nav="agents">智能体</button>
+        <button class="wisdom-add" id="wisdom-add-node">＋</button>
+        <button data-wmap-nav="discover">发现</button>
+        <button data-wmap-nav="me">我的</button>
       </div>
       
       <div class="map-legend">
@@ -109,6 +129,8 @@ async function openWisdomMap() {
   window.openSubpage(t('wisdom_space'), html, { showMore: false });
 
   renderMapNodes(mapData);
+  renderDemoNodes(mapData);
+  bindWisdomMapEvents();
   startRefreshCountdown(mapData.next_refresh_seconds);
 
   document.getElementById('map-yunchong-node').onclick = () => openYunchongCamp();
@@ -211,6 +233,108 @@ function renderMapNodes(mapData) {
 
     container.appendChild(node);
   });
+}
+
+
+function bindWisdomMapEvents() {
+  document.querySelectorAll('[data-wmap-tab]').forEach(function (b) {
+    b.onclick = function () {
+      document.querySelectorAll('[data-wmap-tab]').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      const box = document.getElementById('map-users-container');
+      if (box) box.style.opacity = b.dataset.wmapTab === 'recommend' ? '0.85' : '1';
+    };
+  });
+  const add = document.getElementById('wisdom-add-node');
+  if (add) add.onclick = openWisdomAddNode;
+  document.querySelectorAll('[data-wmap-rail]').forEach(function (b) {
+    b.onclick = function () {
+      const k = b.dataset.wmapRail;
+      if (k === 'friends' && window.activateMainView) window.activateMainView('contacts');
+      else if (k === 'messages' && window.activateMainView) window.activateMainView('messages');
+      else if (k === 'kb' && window.openKnowledgeBase) window.openKnowledgeBase();
+      else if (k === 'agents' && window.activateMainView) window.activateMainView('contacts');
+      else if (k === 'settings' && window.openSettings) window.openSettings();
+    };
+  });
+  document.querySelectorAll('[data-wmap-nav]').forEach(function (b) {
+    b.onclick = function () {
+      const k = b.dataset.wmapNav;
+      if (window.activateMainView) window.activateMainView(k === 'me' ? 'me' : (k === 'agents' ? 'contacts' : k));
+    };
+  });
+}
+
+function openWisdomAddNode() {
+  const html = '<div class="me-menu">' +
+    '<div class="me-menu-item" data-add="task">📌 发布任务节点</div>' +
+    '<div class="me-menu-item" data-add="facility">🏪 添加基础设施</div>' +
+    '<div class="me-menu-item" data-add="pet">🐾 添加宠物</div>' +
+    '<div class="me-menu-item" data-add="user">👤 添加用户节点</div>' +
+    '</div>';
+  window.openSubpage('添加节点', html, { showMore: false, returnAction: () => openWisdomMap() });
+  setTimeout(function () {
+    document.querySelectorAll('[data-add]').forEach(function (el) {
+      el.onclick = function () {
+        window.closeSubpage();
+        const demo = document.createElement('div');
+        demo.className = 'wisdom-demo-node';
+        demo.style.left = (30 + Math.random() * 40) + '%';
+        demo.style.top = (30 + Math.random() * 35) + '%';
+        demo.textContent = el.textContent.trim();
+        demo.title = 'Demo 节点';
+        demo.onclick = function () { alert('Demo 节点：暂未开放实际内容'); };
+        (document.getElementById('map-demo-container') || document.getElementById('map-canvas')).appendChild(demo);
+      };
+    });
+  }, 100);
+}
+
+async function renderDemoNodes(mapData) {
+  const users = document.getElementById('map-users-container');
+  if (!users) return;
+  users.innerHTML = '';
+  let manifest = null;
+  try { manifest = await (await fetch('/static/assets/wisdom/users/manifest.json')).json(); } catch (e) {}
+  const icons = (manifest && manifest.icons) || [];
+  const rings = [52, 62, 72, 84, 96, 108, 120, 132, 145, 158, 170, 182, 194, 206];
+  icons.forEach(function (item, i) {
+    const el = document.createElement('div');
+    el.className = 'wisdom-user-node';
+    el.style.left = 'calc(50% + ' + (Math.cos((i * 137.5) * Math.PI / 180) * rings[i]) + 'px)';
+    el.style.top = 'calc(50% + ' + (Math.sin((i * 137.5) * Math.PI / 180) * rings[i]) + 'px)';
+    el.innerHTML = '<img src="' + item.icon + '" alt=""><span>' + item.label + '</span>';
+    el.onclick = function (e) { e.stopPropagation(); alert(item.label + ' · Demo 用户节点'); };
+    users.appendChild(el);
+  });
+
+  const demo = document.getElementById('map-demo-container');
+  if (!demo) return;
+  demo.innerHTML = '';
+  try {
+    const facilities = (await api.listBaseFacilities()).facilities || [];
+    facilities.slice(0, 4).forEach(function (f, i) {
+      const el = document.createElement('div');
+      el.className = 'wisdom-facility-node';
+      el.style.left = (20 + i * 18) + '%';
+      el.style.top = (72 + (i % 2) * 10) + '%';
+      el.innerHTML = '<b>🏪</b><span>' + String(f.facility_type || '基础设施') + '</span>';
+      el.onclick = function () { alert('基础设施 Demo：暂未开放实际产出'); };
+      demo.appendChild(el);
+    });
+  } catch (e) {}
+  try {
+    const pets = (await api.getPetList()).pets || [];
+    pets.slice(0, 4).forEach(function (p, i) {
+      const el = document.createElement('div');
+      el.className = 'wisdom-pet-node';
+      el.style.left = (68 - i * 12) + '%';
+      el.style.top = (66 + (i % 2) * 12) + '%';
+      el.innerHTML = '<b>🐾</b><span>' + String(p.pet_name || '宠物') + '</span>';
+      el.onclick = function () { alert('宠物：' + (p.pet_name || '')); };
+      demo.appendChild(el);
+    });
+  } catch (e) {}
 }
 
 function openTaskPreview(task) {

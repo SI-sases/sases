@@ -425,3 +425,31 @@
   font-weight: 600;
   color: var(--text-primary);
 }
+
+/* ===== 智维空间 2.0 Demo ===== */
+.wisdom-top-tabs{position:absolute;left:50%;top:8px;transform:translateX(-50%);display:flex;gap:18px;z-index:20;background:rgba(0,0,0,.25);padding:5px 14px;border-radius:20px;backdrop-filter:blur(8px)}
+.wisdom-tab{border:0;background:none;color:rgba(255,255,255,.65);font-size:14px;padding:3px 6px;cursor:pointer}
+.wisdom-tab.active{color:#fff;font-weight:700;border-bottom:2px solid #4da3ff}
+.map-user-logo{width:96px;height:96px;border-radius:50%;background:#f2f3f5;border:3px solid #fff;box-shadow:0 0 0 6px rgba(77,163,255,.35),0 0 28px rgba(77,163,255,.75);object-fit:contain;animation:mapPulse 2s infinite}
+#map-users-container,#map-demo-container{position:absolute;inset:0;pointer-events:none}
+.wisdom-user-node{position:absolute;transform:translate(-50%,-50%);width:58px;text-align:center;pointer-events:auto;cursor:pointer;z-index:4}
+.wisdom-user-node:nth-child(3n){width:50px}
+.wisdom-user-node:nth-child(4n){width:44px}
+.wisdom-user-node img{width:100%;height:auto;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:#f2f3f5;box-shadow:0 3px 10px rgba(0,0,0,.35)}
+.wisdom-user-node span{display:block;margin-top:2px;color:#fff;font-size:10px;white-space:nowrap;text-shadow:0 1px 3px #000;overflow:hidden;text-overflow:ellipsis}
+.wisdom-facility-node,.wisdom-pet-node,.wisdom-demo-node{position:absolute;transform:translate(-50%,-50%);text-align:center;pointer-events:auto;cursor:pointer;z-index:6;color:#fff;font-size:11px;text-shadow:0 1px 3px #000}
+.wisdom-facility-node b,.wisdom-pet-node b{display:flex;align-items:center;justify-content:center;width:52px;height:52px;margin:0 auto 2px;border-radius:14px;background:rgba(255,255,255,.9);font-size:26px;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.wisdom-pet-node b{border-radius:50%;background:rgba(255,245,220,.95)}
+.wisdom-demo-node{padding:10px 12px;border-radius:12px;background:rgba(47,111,237,.85);font-size:12px}
+.wisdom-right-rail{position:absolute;right:10px;bottom:110px;display:flex;flex-direction:column;gap:10px;z-index:15}
+.wisdom-right-rail button{border:0;background:rgba(0,0,0,.28);color:#fff;border-radius:50%;width:46px;height:46px;font-size:19px;cursor:pointer;backdrop-filter:blur(6px);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.wisdom-right-rail button span{font-size:9px;margin-top:2px}
+.wisdom-bottom{position:absolute;left:0;right:0;bottom:0;height:62px;background:rgba(12,18,28,.82);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:space-around;z-index:30;padding:0 8px}
+.wisdom-bottom button{border:0;background:none;color:#cfd8e6;font-size:12px;cursor:pointer}
+.wisdom-bottom .wisdom-add{width:52px;height:52px;border-radius:50%;background:#2f6fed;color:#fff;font-size:30px;line-height:1;margin-top:-22px;box-shadow:0 6px 18px rgba(47,111,237,.55)}
+.map-yunchong-node{left:76%!important;top:70%!important;transform:translate(-50%,-50%)!important}
+.map-yunchong-icon{width:86px!important;height:86px!important;background:radial-gradient(circle at 40% 40%,#1b2a6b,#05070d 60%)!important;border-color:#4da3ff!important;box-shadow:0 0 30px rgba(77,163,255,.65)!important;font-size:0!important;position:relative}
+.map-yunchong-icon:after{content:"";position:absolute;inset:14px;border-radius:50%;border:2px solid rgba(120,190,255,.6);box-shadow:0 0 18px rgba(120,190,255,.7)}
+
+.map-node-icon{width:42px!important;height:42px!important;background:radial-gradient(circle at 35% 30%,#ff6b6b,#c1121f 65%)!important;border:2px solid #fff!important;box-shadow:0 0 14px rgba(255,59,48,.7)!important;position:relative}
+.map-node-icon:after{content:"!";color:#fff;font-weight:900;font-size:22px}
