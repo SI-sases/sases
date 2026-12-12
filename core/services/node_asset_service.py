@@ -4,7 +4,7 @@ from __future__ import annotations
 import time
 
 from core.db import db_cursor
-from core.services import node_catalog_service, node_workspace_service
+from core.services import node_catalog_service, node_workspace_service, node_asset_store
 
 
 def ensure_schema() -> None:
@@ -39,22 +39,17 @@ def rebuild_assets(owner_sases_id: str) -> int:
         for n in catalog:
             uid = n.get("node_uid")
             m = manifests.get(uid) or {}
-            cur.execute("INSERT OR REPLACE INTO node_assets(node_uid,owner_sases_id,scope,title,visibility,version,content_hash,signature,availability,published,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                        (uid, n.get("owner_sases_id", ""), n.get("scope", ""), n.get("title", ""),
-                         (m.get("visibility") or "private") if m else "private", int(n.get("version") or 1),
-                         m.get("content_hash", ""), (m.get("manifest") or {}).get("signature", ""),
-                         m.get("availability", "local"), 1 if m else 0, now))
+            node_asset_store.upsert({"node_uid": uid, "owner_sases_id": n.get("owner_sases_id", ""), "scope": n.get("scope", ""), "title": n.get("title", ""),
+                         "visibility": (m.get("visibility") or "private") if m else "private", "version": int(n.get("version") or 1),
+                         "content_hash": m.get("content_hash", ""), "signature": (m.get("manifest") or {}).get("signature", ""),
+                         "availability": m.get("availability", "local"), "published": bool(m)})
     return len(catalog)
 
 
 def list_assets(owner_sases_id: str) -> list[dict]:
-    rebuild_assets(owner_sases_id)
-    with db_cursor() as cur:
-        cur.execute("SELECT * FROM node_assets WHERE owner_sases_id=? OR scope='official' ORDER BY scope DESC, node_uid", (owner_sases_id,))
-        out = []
-        for r in cur.fetchall():
-            d = dict(r); d["published"] = bool(d.get("published")); out.append(d)
-        return out
+    if node_asset_store.count() == 0:
+        rebuild_assets(owner_sases_id)
+    return node_asset_store.list_for(owner_sases_id)
 
 
 def get_asset(owner_sases_id: str, node_uid: str) -> dict | None:

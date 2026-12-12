@@ -123,6 +123,13 @@ def publish_graph(sases_id: str, graph_uid: str, graph: dict, name: str = "", ve
         cur.execute("INSERT INTO node_manifests(node_uid,owner_sases_id,graph_uid,title,node_type,version,content_hash,availability,visibility,manifest_json,published_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(node_uid) DO UPDATE SET title=excluded.title,version=excluded.version,content_hash=excluded.content_hash,visibility=excluded.visibility,manifest_json=excluded.manifest_json,updated_at=excluded.updated_at",
                     (node_uid, sases_id, graph_uid, manifest["title"], "user", int(version), content_hash, "local", visibility, json.dumps(manifest, ensure_ascii=False), now, now))
     try:
+        from core.services import node_asset_store
+        node_asset_store.upsert({"node_uid": node_uid, "owner_sases_id": sases_id, "scope": "user", "title": manifest["title"],
+                                 "visibility": visibility, "version": int(version), "content_hash": content_hash,
+                                 "signature": manifest.get("signature", ""), "availability": "local", "published": True})
+    except Exception:
+        pass
+    try:
         from core.services import hive_event_service
         eid = "node_manifest:" + node_uid + ":" + str(int(version))
         hive_event_service.enqueue({"event_id": eid, "idempotency_key": eid, "origin_node": sases_id,

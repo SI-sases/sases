@@ -100,7 +100,13 @@ def create_user_node(owner_sases_id: str, slug: str, title: str = "", descriptio
             )
         except Exception as exc:
             raise ValueError("node already exists") from exc
-    return get_node(uid) or {}
+    n = get_node(uid) or {}
+    try:
+        from core.services import node_asset_store
+        node_asset_store.upsert({"node_uid": uid, "owner_sases_id": owner_sases_id, "scope": "user", "title": n.get("title", ""), "visibility": "private", "version": n.get("version", 1), "published": False})
+    except Exception:
+        pass
+    return n
 
 
 def update_user_node(owner_sases_id: str, node_uid: str, fields: dict) -> dict:
@@ -117,7 +123,13 @@ def update_user_node(owner_sases_id: str, node_uid: str, fields: dict) -> dict:
     with db_cursor(commit=True) as cur:
         cur.execute("UPDATE node_catalog SET title=?,description=?,config_json=?,version=version+1,updated_at=? WHERE node_uid=?",
                     (title, description, json.dumps(config, ensure_ascii=False), _now(), node_uid))
-    return get_node(node_uid) or {}
+    n = get_node(node_uid) or {}
+    try:
+        from core.services import node_asset_store
+        node_asset_store.upsert({"node_uid": node_uid, "owner_sases_id": owner_sases_id, "scope": "user", "title": n.get("title", ""), "visibility": "private", "version": n.get("version", 1), "published": False})
+    except Exception:
+        pass
+    return n
 
 
 def delete_user_node(owner_sases_id: str, node_uid: str) -> None:
@@ -130,6 +142,11 @@ def delete_user_node(owner_sases_id: str, node_uid: str) -> None:
         raise PermissionError("not owner")
     with db_cursor(commit=True) as cur:
         cur.execute("DELETE FROM node_catalog WHERE node_uid=?", (node_uid,))
+    try:
+        from core.services import node_asset_store
+        node_asset_store.delete(node_uid)
+    except Exception:
+        pass
 
 
 def fork_official(owner_sases_id: str, source_uid: str, slug: str, title: str = "") -> dict:
