@@ -19,15 +19,11 @@ import urllib.request
 import zipfile
 from urllib.parse import urljoin
 
-# Built-in update entry.  Do not depend on .env: a freshly copied client
-# must still be able to find the release manifest.
-DEFAULT_UPDATE_BASES = [
-    "http://10.0.0.1:8001",
-    "https://vessel-goal-diamonds-blowing.trycloudflare.com",
+# Stable release entry.  Never replace this with a per-environment IP.
+DEFAULT_MANIFEST_URLS = [
+    "https://github.com/SI-sases/sases/releases/latest/download/client_version.json",
+    "http://127.0.0.1:8001/static/downloads/client_version.json",
 ]
-DEFAULT_MANIFEST_URLS = [base.rstrip("/") + "/static/downloads/client_version.json"
-                         for base in DEFAULT_UPDATE_BASES]
-DEFAULT_MANIFEST_URLS.append("http://127.0.0.1:8001/static/downloads/client_version.json")
 _update_base = os.getenv("SASES_UPDATE_BASE", "").strip().rstrip("/")
 if _update_base:
     DEFAULT_MANIFEST_URLS.append(_update_base + "/static/downloads/client_version.json")
@@ -68,7 +64,8 @@ def fetch_manifest(urls=None) -> tuple[dict, str]:
     errors = []
     for url in urls or DEFAULT_MANIFEST_URLS:
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "SASES-Updater"})
+            _fetch_url = url + ("&" if "?" in url else "?") + "_sases_ts=" + str(int(time.time()))
+            req = urllib.request.Request(_fetch_url, headers={"User-Agent": "SASES-Updater"})
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
             with opener.open(req, timeout=6) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
