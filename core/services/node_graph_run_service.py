@@ -116,12 +116,25 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
                 if not tool:
                     raise ValueError("si.tool requires config.tool")
                 server_ids = cfg.get("tool_server_ids") or []
+                high_risk = bool(tool_policy.requires_approval(tool, args))
+                if high_risk:
+                    from core.services import tool_server_service
+                    if len(server_ids) < 2:
+                        raise PermissionError("high-risk tool requires two tool servers")
+                    for sid in server_ids:
+                        srv = tool_server_service.get(sid)
+                        if not srv or srv.get("trust_level") == "untrusted":
+                            raise PermissionError("untrusted tool server")
                 if server_ids:
                     from core.services import tool_server_service
                     q = int(cfg.get("quorum") or 2)
+                    if high_risk and q < 2:
+                        raise PermissionError("high-risk tool requires quorum >= 2")
                     payload = tool_server_service.invoke_quorum(server_ids, run_id + ":" + nid, tool, args, q)
                     results.append({"id": nid, "type": ntype, "ok": True, "result": payload.get("payload"), "servers": payload.get("servers")})
                     continue
+                if high_risk:
+                    raise PermissionError("high-risk tool cannot run locally")
                 if tool_policy.requires_approval(tool, args) and not approve:
                     raise PermissionError("approval required for tool: " + tool)
                 from core import tool_gateway
