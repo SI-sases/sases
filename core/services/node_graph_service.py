@@ -129,3 +129,68 @@ def delete_graph(owner_sases_id: str, graph_uid: str) -> None:
         raise KeyError("not found")
     with db_cursor(commit=True) as cur:
         cur.execute("DELETE FROM node_graphs WHERE graph_uid=? AND owner_sases_id=?", (graph_uid, owner_sases_id))
+
+
+class VersionConflict(Exception):
+    pass
+
+
+def apply_patch(owner_sases_id: str, graph_uid: str, base_version: int, ops: list) -> dict:
+    g = get_graph(owner_sases_id, graph_uid)
+    if not g:
+        raise KeyError("not found")
+    if int(base_version) != int(g.get("version") or 0):
+        raise VersionConflict("graph version conflict")
+    graph = g.get("graph") or {}
+    nodes = [dict(n) for n in (graph.get("nodes") or [])]
+    edges = [dict(e) for e in (graph.get("edges") or [])]
+    by_id = {str(n["id"]): n for n in nodes}
+    for op in ops or []:
+        if not isinstance(op, dict):
+            raise ValueError("invalid op")
+        kind = str(op.get("op") or "")
+        if kind == "add_node":
+            nid = str(op.get("id") or "").strip()
+            if not nid or nid in by_id:
+                raise ValueError("duplicate or empty node id")
+            ntype = str(op.get("node_type") or "").strip()
+            cat = node_catalog_service.get_node(ntype)
+            if not cat:
+                raise ValueError("unknown node_type: " + ntype)
+            if cat.get("scope") != "official" and cat.get("owner_sases_id") != owner_sases_id:
+                raise ValueError("node not owned: " + ntype)
+            n = {"id": nid, "node_type": ntype, "x": float(op.get("x", 0) or 0),
+                 "y": float(op.get("y", 0) or 0), "z": float(op.get("z", 0) or 0),
+                 "config": op.get("config") or {}}
+            nodes.append(n); by_id[nid] = n
+        elif kind in ("move", "update_node"):
+            nid = str(op.get("id") or "")
+            if nid not in by_id:
+                raise ValueError("node not found: " + nid)
+            for key in ("x", "y", "z"):
+                if key in op:
+                    by_id[nid][key] = float(op[key] or 0)
+            if kind == "update_node" and "config" in op:
+                by_id[nid]["config"] = op.get("config") or {}
+        elif kind == "remove":
+            nid = str(op.get("id") or "")
+            if nid not in by_id:
+                raise ValueError("node not found: " + nid)
+            nodes = [n for n in nodes if str(n["id"]) != nid]
+            by_id.pop(nid, None)
+            edges = [e for e in edges if str(e.get("from")) != nid and str(e.get("to")) != nid]
+        elif kind == "connect":
+            a, b = str(op.get("from") or ""), str(op.get("to") or "")
+            if a not in by_id or b not in by_id or a == b:
+                raise ValueError("invalid edge endpoint")
+            edges.append({"from": a, "to": b, "from_port": str(op.get("from_port") or "out"), "to_port": str(op.get("to_port") or "in")})
+        elif kind == "disconnect":
+            a, b = str(op.get("from") or ""), str(op.get("to") or "")
+            edges = [e for e in edges if not (str(e.get("from")) == a and str(e.get("to")) == b)]
+        else:
+            raise ValueError("unknown op: " + kind)
+    clean = validate_graph(owner_sases_id, {"nodes": nodes, "edges": edges})
+    with db_cursor(commit=True) as cur:
+        cur.execute("UPDATE node_graphs SET graph_json=?,version=version+1,updated_at=? WHERE graph_uid=? AND owner_sases_id=?",
+                    (json.dumps(clean, ensure_ascii=False), _now(), graph_uid, owner_sases_id))
+    return get_graph(owner_sases_id, graph_uid) or {}

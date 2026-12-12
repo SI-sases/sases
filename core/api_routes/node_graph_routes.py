@@ -33,6 +33,11 @@ class GraphBody(BaseModel):
     status: str = "draft"
 
 
+class PatchBody(BaseModel):
+    base_version: int
+    ops: list = []
+
+
 @router.get("")
 async def list_graphs(user_id: int = Depends(_user)):
     return {"graphs": node_graph_service.list_graphs(_sid(user_id))}
@@ -42,6 +47,18 @@ async def list_graphs(user_id: int = Depends(_user)):
 async def create_graph(body: GraphBody, user_id: int = Depends(_user)):
     try:
         return node_graph_service.create_graph(_sid(user_id), body.name, body.description, body.graph)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/{graph_uid}/patch")
+async def patch_graph(graph_uid: str, body: PatchBody, user_id: int = Depends(_user)):
+    try:
+        return node_graph_service.apply_patch(_sid(user_id), graph_uid, body.base_version, body.ops)
+    except node_graph_service.VersionConflict as exc:
+        raise HTTPException(status_code=409, detail="version conflict") from exc
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="graph not found") from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

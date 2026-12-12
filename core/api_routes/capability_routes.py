@@ -28,6 +28,7 @@ CAPABILITIES = [
     {"id": "nodes.list", "name": "节点目录", "risk": "read", "confirm": False},
     {"id": "nodes.create", "name": "创建用户节点", "risk": "write", "confirm": True},
     {"id": "nodes.fork", "name": "复制官方节点", "risk": "write", "confirm": True},
+    {"id": "graphs.patch", "name": "修改节点图", "risk": "write", "confirm": True, "versioned": True},
     {"id": "agents.chat", "name": "与智能体对话", "risk": "write", "confirm": False},
     {"id": "messages.send", "name": "发消息", "risk": "write", "confirm": False},
     {"id": "rescue.accept", "name": "接取解救任务", "risk": "write", "confirm": True},
