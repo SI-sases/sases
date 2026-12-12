@@ -410,13 +410,17 @@ async def periodic_syntax_check():
 
 
 async def periodic_source_vesting():
-    from .services import source_credit_service, node_trust_service
+    from .services import source_credit_service, node_trust_service, readonly_queue_service
     while True:
         try:
             await asyncio.to_thread(source_credit_service.settle_due, 200)
             await asyncio.to_thread(node_trust_service.sweep_stale, 120)
             await asyncio.to_thread(node_trust_service.promote_hub)
             await asyncio.to_thread(node_trust_service.recover_hubs)
+            try:
+                await asyncio.to_thread(readonly_queue_service.replay_publish)
+            except Exception:
+                pass
         except Exception as exc:
             print(f"[vesting] {exc}")
         await asyncio.sleep(600)
@@ -835,8 +839,21 @@ def create_app() -> FastAPI:
         except Exception:
             state = {"mode": "normal"}
         if state.get("mode") != "normal":
+            queued = False
+            if request.method == "POST" and path.endswith("/publish") and "/node-workspace/graphs/" in path:
+                try:
+                    from core.auth_service import SECRET_KEY
+                    from jose import jwt
+                    token = (request.headers.get("Authorization") or "").replace("Bearer ", "")
+                    uid = int(jwt.decode(token, SECRET_KEY, algorithms=["HS256"]).get("sub"))
+                    body = await request.json()
+                    from core.services import readonly_queue_service
+                    readonly_queue_service.enqueue(uid, request.method, path, body if isinstance(body, dict) else {})
+                    queued = True
+                except Exception:
+                    queued = False
             from fastapi.responses import JSONResponse
-            return JSONResponse({"error": "read_only_mode", "mode": state.get("mode"), "code": 503}, status_code=503)
+            return JSONResponse({"error": "read_only_mode", "mode": state.get("mode"), "code": 503, "queued": queued}, status_code=503)
         return await call_next(request)
 
     @app.middleware("http")
