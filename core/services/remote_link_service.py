@@ -33,12 +33,16 @@ def ensure_schema():
             manifest TEXT,
             grant_id INTEGER,
             node_token_hash TEXT,
+            node_token_plain TEXT,
             status TEXT NOT NULL DEFAULT 'waiting',
             scope TEXT NOT NULL DEFAULT 'task',
             created_at TEXT NOT NULL,
             approved_at TEXT,
             expires_at TEXT,
             revoked_at TEXT)""")
+        cols = {r[1] for r in cur.execute("PRAGMA table_info(remote_links)").fetchall()}
+        if "node_token_plain" not in cols:
+            cur.execute("ALTER TABLE remote_links ADD COLUMN node_token_plain TEXT")
         cur.execute("""CREATE TABLE IF NOT EXISTS remote_tasks (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             link_id INTEGER NOT NULL,
@@ -107,8 +111,8 @@ def approve(link_id, owner_user_id, scope="task"):
         grant = device_grant_service.grant(owner_user_id, node_id, controller,
                                            ["control", "view", "feedback"], None)
         token = secrets.token_urlsafe(32)
-        cur.execute("UPDATE remote_links SET status='active', scope=?, device_id=?, manifest=?, grant_id=?, node_token_hash=?, approved_at=? WHERE id=?",
-                    (scope, node_id, manifest, int(grant["id"]), hashlib.sha256(token.encode()).hexdigest(), _now(), int(link_id)))
+        cur.execute("UPDATE remote_links SET status='active', scope=?, device_id=?, manifest=?, grant_id=?, node_token_hash=?, node_token_plain=?, approved_at=? WHERE id=?",
+                    (scope, node_id, manifest, int(grant["id"]), hashlib.sha256(token.encode()).hexdigest(), token, _now(), int(link_id)))
         return {"link_id": int(link_id), "node_id": node_id, "grant_id": int(grant["id"]),
                 "manifest": manifest, "node_token": token, "status": "active"}
 
@@ -121,3 +125,19 @@ def status(link_id, controller_user_id):
     if not row:
         raise ValueError("link not found")
     return {k: row[k] for k in ("id", "node_id", "device_id", "status", "scope", "grant_id")}
+
+
+def poll(poll_token):
+    """B fetches manifest/node_token exactly once using its poll secret."""
+    ensure_schema()
+    h = hashlib.sha256((poll_token or "").encode()).hexdigest()
+    with db_cursor(commit=True) as cur:
+        row = cur.execute("SELECT * FROM remote_links WHERE poll_hash=?", (h,)).fetchone()
+        if not row:
+            raise ValueError("invalid poll token")
+        if row["status"] != "active":
+            return {"status": row["status"]}
+        token = row["node_token_plain"] or ""
+        cur.execute("UPDATE remote_links SET node_token_plain=NULL WHERE id=?", (int(row["id"]),))
+        return {"status": "active", "node_id": row["node_id"], "manifest": row["manifest"],
+                "node_token": token, "grant_id": row["grant_id"], "scope": row["scope"]}

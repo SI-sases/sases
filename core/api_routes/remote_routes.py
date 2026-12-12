@@ -1,5 +1,5 @@
 """Minimal remote-link HTTP API."""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
 from pydantic import BaseModel
@@ -78,3 +78,11 @@ def revoke_link(body: RevokeBody, user_id: int = Depends(_user)):
         return {"ok": True, "link_id": row["id"], "status": "revoked"}
     except ValueError:
         raise HTTPException(404, "link not found")
+
+
+@router.get("/poll")
+def poll_link(x_sases_pair_token: str = Header(default="")):
+    try:
+        return remote_link_service.poll(x_sases_pair_token)
+    except ValueError as exc:
+        raise HTTPException(401, str(exc))
