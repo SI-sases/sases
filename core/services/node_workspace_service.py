@@ -157,3 +157,17 @@ def get_manifest(node_uid: str) -> dict | None:
         try: d["manifest"] = json.loads(d.pop("manifest_json") or "{}")
         except Exception: d["manifest"] = {}
         return d
+
+
+def read_content(reader_sases_id: str, node_uid: str) -> dict:
+    m = get_manifest(node_uid)
+    if not m:
+        raise KeyError("manifest not found")
+    owner = str(m.get("owner_sases_id") or "")
+    if not owner:
+        raise KeyError("manifest owner missing")
+    from core.services import node_graph_service
+    g = node_graph_service.get_graph(owner, str(m.get("graph_uid") or ""))
+    if not g:
+        raise KeyError("content unavailable on this node")
+    return {"manifest": m, "graph": g}

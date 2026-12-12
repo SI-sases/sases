@@ -411,9 +411,10 @@ async function renderDemoNodes(mapData) {
       el.onclick = async function (e) {
         e.stopPropagation();
         try {
-          const d = await api.getNodeManifest(m.node_uid);
-          alert(String(d.title || m.title) + '\n所有者：' + String(d.owner_sases_id || '') + '\n版本：' + String(d.version || '') + '\n状态：' + String(d.availability || '') + '\n\n完整图拉取尚未开放');
-        } catch (err) { alert('节点信息读取失败'); }
+          const d = await api.getNodeContent(m.node_uid);
+          const g = d.graph || {};
+          window.open('/static/node_editor.html?graph_uid=' + encodeURIComponent(g.graph_uid) + '&readonly=1', '_blank');
+        } catch (err) { alert('该节点内容不在当前服务器，跨节点拉取尚未开放'); }
       };
       demo.appendChild(el);
     });

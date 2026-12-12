@@ -35,6 +35,14 @@ async def list_manifests(user_id: int = Depends(_user)):
     return {"manifests": node_workspace_service.list_manifests(_sid(user_id))}
 
 
+@router.get("/content/{node_uid}")
+async def content(node_uid: str, user_id: int = Depends(_user)):
+    try:
+        return node_workspace_service.read_content(_sid(user_id), node_uid)
+    except KeyError as exc:
+        raise HTTPException(status_code=409, detail="content unavailable on this node") from exc
+
+
 @router.get("/manifests/{node_uid}")
 async def get_manifest(node_uid: str, user_id: int = Depends(_user)):
     m = node_workspace_service.get_manifest(node_uid)

@@ -21,6 +21,9 @@ footer{flex-wrap:wrap}footer .capsules{width:100%;display:flex;gap:6px;margin-bo
 <main><aside><h3>官方节点</h3><div id="official"></div><h3>我的节点</h3><div id="mine"></div></aside><section><svg id="canvas"></svg><footer><div class="capsules"><button data-cap="agi">✨ AGI 修改</button><button data-cap="add">＋ 节点</button><button data-cap="run">▶ 运行</button><button data-cap="more">⋯ 更多</button></div><input id="cmd" placeholder="直接说：把任务节点放到日志节点后面"><button id="send">发送</button><span class="hint">一句话交给主 AGI，复杂操作不用手动</span><div id="moreMenu" class="more-menu" hidden><button data-more="connect">🔗 连线</button><button data-more="quote">💰 报价</button><button data-more="history">🕘 记录</button><button data-more="save">💾 保存</button><button data-more="publish">📦 发布</button></div></footer></section></main>
 <script>
 const token=localStorage.getItem('sases_token')||'';
+const params=new URLSearchParams(location.search);
+const targetGraph=params.get('graph_uid')||'';
+const readOnly=params.get('readonly')==='1';
 const H={'Authorization':'Bearer '+token,'Content-Type':'application/json'};
 const svg=document.getElementById('canvas'), statusEl=document.getElementById('status');
 let graph=null, catalog=[], results={};
@@ -36,7 +39,7 @@ async function apply(ops){
 }
 async function boot(){
  if(!token){say('请先登录');return}
- try{catalog=(await api('GET','/node-catalog')).nodes||[];renderPalette();const gs=(await api('GET','/node-graphs')).graphs||[];if(gs.length){graph=gs[0]}else{graph=await api('POST','/node-graphs',{name:'未命名图',graph:{nodes:[],edges:[]}})};say('已加载 '+graph.graph_uid);await loadResults();render()}catch(e){say(e.message)}
+ try{catalog=(await api('GET','/node-catalog')).nodes||[];renderPalette();const gs=(await api('GET','/node-graphs')).graphs||[];if(targetGraph){graph=await api('GET','/node-graphs/'+encodeURIComponent(targetGraph));}else if(gs.length){graph=gs[0]}else{graph=await api('POST','/node-graphs',{name:'未命名图',graph:{nodes:[],edges:[]}})};say((readOnly?'只读：':'已加载 ')+graph.graph_uid);if(readOnly){document.querySelector('aside').style.display='none';document.getElementById('newGraph').style.display='none';document.getElementById('saveGraph').style.display='none';document.getElementById('cmd').disabled=true;document.getElementById('send').disabled=true;}await loadResults();render()}catch(e){say(e.message)}
 }
 function renderPalette(){
  document.getElementById('official').innerHTML='';document.getElementById('mine').innerHTML='';
