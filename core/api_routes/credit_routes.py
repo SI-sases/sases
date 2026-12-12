@@ -6,7 +6,7 @@ from typing import Optional
 from jose import jwt, JWTError
 
 from ..auth_service import SECRET_KEY
-from ..services import credit_service, source_credit_service, credit_ledger_service, credit_stake_service
+from ..services import credit_service, source_credit_service, credit_ledger_service, credit_stake_service, credit_risk_service
 from .. import credit_protocol
 
 router = APIRouter(prefix="/credits", tags=["credits"])
@@ -71,7 +71,10 @@ async def transfer_credits(body: TransferRequest, request: Request, user_id: int
     sender_sases = sender["sases_id"] if sender else ""
     if row:
         try:
-            return credit_service.transfer_local(user_id, int(row["id"]), body.amount)
+            credit_risk_service.check_transfer(user_id, int(row["id"]), body.amount)
+            result = credit_service.transfer_local(user_id, int(row["id"]), body.amount)
+            credit_risk_service.record_transfer(user_id, int(row["id"]), body.amount)
+            return result
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
     import httpx as _httpx
@@ -98,6 +101,7 @@ async def transfer_credits(body: TransferRequest, request: Request, user_id: int
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     txid = created["tx_id"]
+    credit_risk_service.record_transfer(user_id, 0, body.amount)
     hive_event_service.enqueue({"event_id": "credit_transfer:" + txid, "idempotency_key": "credit_transfer:" + txid,
                                 "origin_node": sender_sases, "aggregate_type": "credit_transfer",
                                 "aggregate_id": txid, "sequence": 0,

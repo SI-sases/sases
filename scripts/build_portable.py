@@ -165,6 +165,7 @@ def _verify(zip_path: str) -> None:
                 "core/services/node_graph_intent_service.py",
                 "core/services/node_graph_run_service.py",
                 "core/services/credit_stake_service.py",
+                "core/services/credit_risk_service.py",
                 "core/services/node_workspace_service.py",
                 "core/services/node_trust_service.py",
                 "core/api_routes/node_workspace_routes.py",
