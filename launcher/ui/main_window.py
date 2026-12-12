@@ -1035,6 +1035,18 @@ class MainWindow(QMainWindow):
         except Exception as e:
             QTimer.singleShot(0, lambda: self._log(f"[启动器] 更新检查跳过或失败: {e}"))
 
+    def _wait_for_existing_service(self, attempts=0):
+        if self._sases_service_ready(self._chosen_port):
+            self._set_running_ui(True)
+            self._load_version_info()
+            self._open_browser()
+            return
+        if attempts >= 60:
+            self._log("[启动器] 等待现有服务超时，请手动检查 :" + str(self._chosen_port))
+            self._set_running_ui(False)
+            return
+        QTimer.singleShot(1000, lambda: self._wait_for_existing_service(attempts + 1))
+
     def _sases_service_ready(self, port):
         try:
             with urllib.request.urlopen(
@@ -1061,7 +1073,9 @@ class MainWindow(QMainWindow):
             self._open_browser()
             return
         if self._port_in_use(self._chosen_port):
-            self._log(f"[启动器] 端口 {self._chosen_port} 已被其他程序占用，已停止启动，未杀进程")
+            self._log(f"[启动器] 端口 {self._chosen_port} 已被占用，等待现有服务就绪")
+            self._set_running_ui(True)
+            self._wait_for_existing_service()
             return
         self._log("[启动器] 启动中，请稍后...")
         self._log(f"[启动器] 正在启动 SASES 服务 :{self._chosen_port}")
@@ -1150,6 +1164,11 @@ class MainWindow(QMainWindow):
             self._load_version_info()
             self._open_browser()
             self._log("[启动器] 启动进程退出，但 SASES 服务仍在运行")
+            return
+        if not getattr(self, "_stopping", False) and self._port_in_use(self._chosen_port):
+            self._set_running_ui(True)
+            self._log("[启动器] 启动进程退出，端口已占用，等待服务就绪")
+            self._wait_for_existing_service()
             return
         self._set_running_ui(False)
         self._log("[启动器] 服务已停止")
