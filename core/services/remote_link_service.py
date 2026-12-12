@@ -15,6 +15,12 @@ from core import node_identity as ni
 from . import device_command_service, device_grant_service
 
 
+def remote_id_for(node_id):
+    n = int(hashlib.sha256(str(node_id).encode()).hexdigest(), 16) % 900000000 + 100000000
+    s = str(n)
+    return s[:3] + " " + s[3:6] + " " + s[6:]
+
+
 def _now():
     return datetime.utcnow().isoformat()
 
@@ -25,6 +31,7 @@ def ensure_schema():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             code_hash TEXT UNIQUE,
             poll_hash TEXT,
+            remote_id TEXT,
             owner_user_id INTEGER NOT NULL,
             controller_user_id INTEGER,
             node_id TEXT NOT NULL,
@@ -43,6 +50,8 @@ def ensure_schema():
         cols = {r[1] for r in cur.execute("PRAGMA table_info(remote_links)").fetchall()}
         if "node_token_plain" not in cols:
             cur.execute("ALTER TABLE remote_links ADD COLUMN node_token_plain TEXT")
+        if "remote_id" not in cols:
+            cur.execute("ALTER TABLE remote_links ADD COLUMN remote_id TEXT")
         cur.execute("""CREATE TABLE IF NOT EXISTS remote_tasks (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             link_id INTEGER NOT NULL,
@@ -62,12 +71,12 @@ def create_code(owner_user_id, node_id, node_pubkey):
     poll = secrets.token_urlsafe(24)
     now = datetime.utcnow()
     with db_cursor(commit=True) as cur:
-        cur.execute("INSERT INTO remote_links(code_hash,poll_hash,owner_user_id,node_id,node_pubkey,created_at,expires_at) VALUES(?,?,?,?,?,?,?)",
-                    (hashlib.sha256(code.encode()).hexdigest(), hashlib.sha256(poll.encode()).hexdigest(),
+        cur.execute("INSERT INTO remote_links(code_hash,poll_hash,remote_id,owner_user_id,node_id,node_pubkey,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?)",
+                    (hashlib.sha256(code.encode()).hexdigest(), hashlib.sha256(poll.encode()).hexdigest(), remote_id_for(node_id),
                      int(owner_user_id), str(node_id), str(node_pubkey), now.isoformat(),
                      (now + timedelta(minutes=10)).isoformat()))
         link_id = cur.lastrowid
-    return {"link_id": link_id, "code": code, "poll_token": poll, "expires_in": 600}
+    return {"link_id": link_id, "remote_id": remote_id_for(node_id), "code": code, "poll_token": poll, "expires_in": 600}
 
 
 def request(code, controller_user_id):
