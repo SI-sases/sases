@@ -85,3 +85,47 @@ def verify_result(public_key: str, signature: str, payload: dict) -> bool:
     from core.node import identity
     raw = json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
     return identity.verify(public_key, signature, raw)
+
+
+def invoke(server_id: str, task_id: str, tool: str, params: dict | None = None, timeout: float = 15) -> dict:
+    s = get(server_id)
+    if not s:
+        raise KeyError("server not found")
+    endpoint = str(s.get("endpoint") or "").rstrip("/")
+    if not endpoint:
+        raise ValueError("server endpoint missing")
+    import httpx
+    payload = {"task_id": task_id, "tool": tool, "params": params or {}, "server_id": server_id}
+    with httpx.Client(timeout=timeout, trust_env=False) as client:
+        r = client.post(endpoint + "/invoke", json=payload)
+    if r.status_code != 200:
+        raise ValueError("tool server HTTP " + str(r.status_code))
+    data = r.json()
+    out = data.get("payload")
+    sig = str(data.get("signature") or "")
+    if not isinstance(out, dict) or not sig:
+        raise ValueError("invalid tool response")
+    if not verify_result(str(s.get("public_key") or ""), sig, out):
+        raise ValueError("invalid tool result signature")
+    import hashlib
+    h = hashlib.sha256(json.dumps(out, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
+    return {"server_id": server_id, "payload": out, "signature": sig, "result_hash": h}
+
+
+def invoke_quorum(server_ids: list[str], task_id: str, tool: str, params: dict | None = None, quorum: int = 2) -> dict:
+    if not server_ids:
+        raise ValueError("tool_server_ids required")
+    results = []
+    errors = []
+    for sid in server_ids:
+        try:
+            results.append(invoke(sid, task_id, tool, params))
+        except Exception as exc:
+            errors.append({"server_id": sid, "error": str(exc)})
+    counts: dict[str, list] = {}
+    for r in results:
+        counts.setdefault(r["result_hash"], []).append(r)
+    for h, rows in counts.items():
+        if len(rows) >= int(quorum):
+            return {"ok": True, "quorum": True, "result_hash": h, "payload": rows[0]["payload"], "servers": [x["server_id"] for x in rows], "errors": errors}
+    raise ValueError("tool quorum not reached: " + json.dumps({"matches": {h: len(v) for h, v in counts.items()}, "errors": errors}, ensure_ascii=False))

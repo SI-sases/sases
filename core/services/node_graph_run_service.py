@@ -115,6 +115,13 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
                 args = cfg.get("params") or {}
                 if not tool:
                     raise ValueError("si.tool requires config.tool")
+                server_ids = cfg.get("tool_server_ids") or []
+                if server_ids:
+                    from core.services import tool_server_service
+                    q = int(cfg.get("quorum") or 2)
+                    payload = tool_server_service.invoke_quorum(server_ids, run_id + ":" + nid, tool, args, q)
+                    results.append({"id": nid, "type": ntype, "ok": True, "result": payload.get("payload"), "servers": payload.get("servers")})
+                    continue
                 if tool_policy.requires_approval(tool, args) and not approve:
                     raise PermissionError("approval required for tool: " + tool)
                 from core import tool_gateway
