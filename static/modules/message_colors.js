@@ -112,3 +112,12 @@
   setInterval(refreshNames, 3000);
   refreshNames();
 })();
+
+  // Desktop contacts: device rows must stay in the app, not jump to mobile transfer.html.
+  document.addEventListener('click', function (e) {
+    var row = e.target && e.target.closest ? e.target.closest('.device-row') : null;
+    if (!row) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (typeof window.openMyDevices === 'function') window.openMyDevices();
+  }, true);
