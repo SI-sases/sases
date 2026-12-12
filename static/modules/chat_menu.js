@@ -308,24 +308,21 @@ export function showQuoteBar(text, chatState) {
     bar.style.display = 'flex';
     bar.style.alignItems = 'center';
     bar.style.justifyContent = 'space-between';
-    bar.style.padding = '5px 10px';
-    bar.style.background = '#eaf2ff';
-    bar.style.borderLeft = '3px solid #2f6fed';
-    bar.style.borderRadius = '7px';
-    bar.style.margin = '0 12px 6px';
+    bar.style.padding = '6px 10px';
+    bar.style.background = '#eef5ff';
+    bar.style.border = '1px solid #b9d4ff';
+    bar.style.borderLeft = '4px solid #2f6fed';
+    bar.style.borderRadius = '9px';
+    bar.style.margin = '0 12px 7px';
     bar.style.maxWidth = 'min(560px, 72vw)';
+    bar.style.boxShadow = '0 1px 3px rgba(47,111,237,.10)';
     bar.innerHTML = `
       <span class="quote-text" style="flex:1; min-width:0; color:#2563eb; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"></span>
       <button class="quote-close" style="background:none; border:none; font-size:18px; cursor:pointer;">×</button>
     `;
-    const host = document.querySelector('.chat-input-wrapper') || document.querySelector('.chat-input-area') || document.body;
-    if (host && host.style) host.style.flexWrap = 'wrap';
-    if (host) host.insertBefore(bar, host.firstChild);
+    const inputArea = document.querySelector('.chat-input-area') || document.body;
+    if (inputArea && inputArea.parentElement) inputArea.parentElement.insertBefore(bar, inputArea);
     else document.body.appendChild(bar);
-    bar.style.flexBasis = '100%';
-    bar.style.width = 'auto';
-    bar.style.boxSizing = 'border-box';
-    bar.style.margin = '3px 5px 0';
     bar.querySelector('.quote-close').addEventListener('click', () => {
       chatState.pendingQuote = null;
       hideQuoteBar();
