@@ -214,3 +214,9 @@
 }
 .subpage-card .subpage-header { flex: 0 0 auto; }
 .subpage-card .subpage-content { flex: 1 1 auto; }
+
+/* Fullscreen wisdom map */
+.subpage.subpage-full { padding:0 !important; background:#070b14 !important; }
+.subpage.subpage-full .subpage-card { width:100vw !important; height:100vh !important; max-width:none !important; max-height:none !important; border-radius:0 !important; box-shadow:none !important; }
+.subpage.subpage-full .subpage-header { height:48px; }
+.subpage.subpage-full .subpage-content { padding:0 !important; }

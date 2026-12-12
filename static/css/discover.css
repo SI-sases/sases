@@ -141,10 +141,10 @@
   border: 1px dashed rgba(255, 255, 255, 0.12);
   pointer-events: none;
 }
-.map-ring-near { width: 100px; height: 100px; }
-.map-ring-mid { width: 180px; height: 180px; }
-.map-ring-far { width: 260px; height: 260px; }
-.map-ring-remote { width: 340px; height: 340px; }
+.map-ring-near { width: 28vmin; height: 28vmin; }
+.map-ring-mid { width: 48vmin; height: 48vmin; }
+.map-ring-far { width: 68vmin; height: 68vmin; }
+.map-ring-remote { width: 88vmin; height: 88vmin; }
 
 /* 用户中心 */
 .map-user {
@@ -430,13 +430,11 @@
 .wisdom-top-tabs{position:absolute;left:50%;top:8px;transform:translateX(-50%);display:flex;gap:18px;z-index:20;background:rgba(0,0,0,.25);padding:5px 14px;border-radius:20px;backdrop-filter:blur(8px)}
 .wisdom-tab{border:0;background:none;color:rgba(255,255,255,.65);font-size:14px;padding:3px 6px;cursor:pointer}
 .wisdom-tab.active{color:#fff;font-weight:700;border-bottom:2px solid #4da3ff}
-.map-user-logo{width:96px;height:96px;border-radius:50%;background:#f2f3f5;border:3px solid #fff;box-shadow:0 0 0 6px rgba(77,163,255,.35),0 0 28px rgba(77,163,255,.75);object-fit:contain;animation:mapPulse 2s infinite}
+.map-user-logo{width:64px;height:64px;border-radius:50%;background:#f2f3f5;border:3px solid #fff;box-shadow:0 0 0 6px rgba(77,163,255,.35),0 0 28px rgba(77,163,255,.75);object-fit:contain;animation:mapPulse 2s infinite}
 #map-users-container,#map-demo-container{position:absolute;inset:0;pointer-events:none}
-.wisdom-user-node{position:absolute;transform:translate(-50%,-50%);width:58px;text-align:center;pointer-events:auto;cursor:pointer;z-index:4}
-.wisdom-user-node:nth-child(3n){width:50px}
-.wisdom-user-node:nth-child(4n){width:44px}
-.wisdom-user-node img{width:100%;height:auto;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:#f2f3f5;box-shadow:0 3px 10px rgba(0,0,0,.35)}
-.wisdom-user-node span{display:block;margin-top:2px;color:#fff;font-size:10px;white-space:nowrap;text-shadow:0 1px 3px #000;overflow:hidden;text-overflow:ellipsis}
+.wisdom-user-node{position:absolute;transform:translate(-50%,-50%);width:48px;text-align:center;pointer-events:auto;cursor:pointer;z-index:4;background:transparent}
+.wisdom-user-node img{width:48px;height:48px;object-fit:contain;border:0;background:transparent;border-radius:0;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}
+.wisdom-user-node span{display:block;margin-top:2px;color:#fff;font-size:9px;white-space:nowrap;text-shadow:0 1px 3px #000;overflow:hidden;text-overflow:ellipsis}
 .wisdom-facility-node,.wisdom-pet-node,.wisdom-demo-node{position:absolute;transform:translate(-50%,-50%);text-align:center;pointer-events:auto;cursor:pointer;z-index:6;color:#fff;font-size:11px;text-shadow:0 1px 3px #000}
 .wisdom-facility-node b,.wisdom-pet-node b{display:flex;align-items:center;justify-content:center;width:52px;height:52px;margin:0 auto 2px;border-radius:14px;background:rgba(255,255,255,.9);font-size:26px;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 .wisdom-pet-node b{border-radius:50%;background:rgba(255,245,220,.95)}

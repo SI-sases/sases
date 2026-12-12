@@ -65,6 +65,7 @@ function render(state) {
   subpageContent.innerHTML = state.html;
   if (viewSubpage) {
     viewSubpage.classList.add('active');
+    viewSubpage.classList.toggle('subpage-full', !!(state.options || {}).fullscreen);
     viewSubpage.style.display = 'flex';
   }
   save(state);

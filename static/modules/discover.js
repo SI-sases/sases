@@ -126,7 +126,7 @@ async function openWisdomMap() {
     </div>
   `;
 
-  window.openSubpage(t('wisdom_space'), html, { showMore: false });
+  window.openSubpage(t('wisdom_space'), html, { showMore: false, fullscreen: true, route: 'wisdom' });
 
   renderMapNodes(mapData);
   renderDemoNodes(mapData);
@@ -166,10 +166,10 @@ async function loadMapData() {
 }
 
 const RING_RADIUS = {
-  near: 42,
-  mid: 78,
-  far: 114,
-  remote: 150
+  near: 80,
+  mid: 150,
+  far: 220,
+  remote: 300
 };
 
 function getTaskRing(distance) {
@@ -297,12 +297,15 @@ async function renderDemoNodes(mapData) {
   let manifest = null;
   try { manifest = await (await fetch('/static/assets/wisdom/users/manifest.json')).json(); } catch (e) {}
   const icons = (manifest && manifest.icons) || [];
-  const rings = [52, 62, 72, 84, 96, 108, 120, 132, 145, 158, 170, 182, 194, 206];
+  const rings = [80,80,80, 140,140,140,140, 200,200,200, 260,260,260,260];
   icons.forEach(function (item, i) {
     const el = document.createElement('div');
     el.className = 'wisdom-user-node';
-    el.style.left = 'calc(50% + ' + (Math.cos((i * 137.5) * Math.PI / 180) * rings[i]) + 'px)';
-    el.style.top = 'calc(50% + ' + (Math.sin((i * 137.5) * Math.PI / 180) * rings[i]) + 'px)';
+    const ringStart = [0,0,0,3,3,3,3,7,7,7,10,10,10,10][i] || 0;
+    const ringLen = [3,3,3,4,4,4,4,3,3,3,4,4,4,4][i] || 1;
+    const ang = ((i - ringStart) / ringLen) * Math.PI * 2 + (i % 2 ? 0.18 : -0.18);
+    el.style.left = 'calc(50% + ' + (Math.cos(ang) * rings[i]) + 'px)';
+    el.style.top = 'calc(50% + ' + (Math.sin(ang) * rings[i]) + 'px)';
     el.innerHTML = '<img src="' + item.icon + '" alt=""><span>' + item.label + '</span>';
     el.onclick = function (e) { e.stopPropagation(); alert(item.label + ' · Demo 用户节点'); };
     users.appendChild(el);
