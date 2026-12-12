@@ -24,7 +24,7 @@ CAPABILITIES = [
     {"id": "credits.transfer.confirm", "name": "确认转账", "risk": "write", "confirm": True},
     {"id": "credits.transfer.status", "name": "查转账状态", "risk": "read", "confirm": False},
     {"id": "credits.exchange", "name": "兑换算力", "risk": "write", "confirm": True},
-    {"id": "credits.stake", "name": "质押积分", "risk": "high", "confirm": True, "enabled": False, "reason": "stake lifecycle not implemented"},
+    {"id": "credits.stake", "name": "质押积分", "risk": "high", "confirm": True, "enabled": True},
     {"id": "nodes.list", "name": "节点目录", "risk": "read", "confirm": False},
     {"id": "nodes.create", "name": "创建用户节点", "risk": "write", "confirm": True},
     {"id": "nodes.fork", "name": "复制官方节点", "risk": "write", "confirm": True},

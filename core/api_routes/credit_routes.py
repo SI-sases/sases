@@ -6,7 +6,7 @@ from typing import Optional
 from jose import jwt, JWTError
 
 from ..auth_service import SECRET_KEY
-from ..services import credit_service, source_credit_service, credit_ledger_service
+from ..services import credit_service, source_credit_service, credit_ledger_service, credit_stake_service
 from .. import credit_protocol
 
 router = APIRouter(prefix="/credits", tags=["credits"])
@@ -213,16 +213,33 @@ async def exchange_credits(body: ExchangeRequest, user_id: int = Depends(get_cur
 
 @router.post("/stake")
 async def stake_credits(body: StakeRequest, user_id: int = Depends(get_current_user)):
-    credits = body.credits
-    days = body.duration_days
-    if credits <= 0:
-        raise HTTPException(status_code=400, detail="积分数量必须大于0")
-    # 简单计算收益（年化10%）
-    reward = credits * (0.1 * days / 365.0)
-    success = credit_service.add_credit(user_id, -credits, "积分质押", f"质押 {credits} 积分 {days} 天")
-    if not success:
-        raise HTTPException(status_code=500, detail="质押失败")
-    return {"status": "success", "staked": credits, "duration_days": days, "expected_reward": reward}
+    try:
+        return credit_stake_service.create(user_id, body.credits, body.duration_days)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/stakes")
+async def list_stakes(user_id: int = Depends(get_current_user)):
+    return {"stakes": credit_stake_service.list_user(user_id)}
+
+
+@router.get("/stakes/{stake_id}")
+async def get_stake(stake_id: str, user_id: int = Depends(get_current_user)):
+    s = credit_stake_service.get(user_id, stake_id)
+    if not s:
+        raise HTTPException(status_code=404, detail="stake not found")
+    return s
+
+
+@router.post("/stakes/{stake_id}/release")
+async def release_stake(stake_id: str, user_id: int = Depends(get_current_user)):
+    try:
+        return credit_stake_service.release(user_id, stake_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="stake not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 # ==================== 转账报价 / 确认 ====================
@@ -355,3 +372,14 @@ async def transfer_confirm(body: TransferConfirmRequest, request: Request, user_
     with db_cursor(commit=True) as cur:
         cur.execute("UPDATE credit_transfer_quotes SET status='confirmed', result_json=? WHERE quote_id=?", (_json.dumps(result, ensure_ascii=False), q["quote_id"]))
     return {"ok": True, "quote_id": q["quote_id"], "status": "confirmed", "result": result}
+
+
+@router.post("/admin/stakes/{stake_id}/slash")
+async def admin_slash_stake(stake_id: str, request: Request):
+    _admin(request)
+    try:
+        return credit_stake_service.slash(stake_id, "admin slash")
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="stake not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
