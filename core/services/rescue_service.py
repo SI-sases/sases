@@ -524,13 +524,5 @@ def accept_task(task_id: int = 0, user_id: int = 0, agent_id: str = ""):
     return {"success": False, "message": "rescue accept flow is not available in this build"}
 
 
-async def analyze_task(task_id: int = 0, user_id: int = 0, agent_id: str = "", previous_failure: str = ""):
-    return {"success": False, "message": "rescue analyze flow is not available in this build"}
-
-
-async def verify_and_complete(task_id: int = 0, user_id: int = 0):
-    return {"success": False, "message": "rescue verify flow is not available in this build"}
-
-
 def abandon_task(task_id: int = 0, user_id: int = 0):
     return {"success": False, "message": "rescue abandon flow is not available in this build"}
