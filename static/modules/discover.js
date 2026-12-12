@@ -64,6 +64,7 @@ let wisdomIconsPromise = null;
 
 async function openWisdomMap() {
   const seq = ++wisdomLoadSeq;
+  try { if (location.hash !== '#wisdom') history.replaceState(null, '', '#wisdom'); } catch (e) {}
   if (typeof window.onboarding?.report === 'function') {
     window.onboarding.report('open_wisdom');
   }
@@ -930,3 +931,8 @@ function getRarityColor(rarity) {
 }
 
 window.openWisdomMap = openWisdomMap;
+
+
+if (location.hash === '#wisdom') {
+  setTimeout(function () { try { openWisdomMap(); } catch (e) {} }, 1200);
+}
