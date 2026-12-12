@@ -242,14 +242,17 @@ async def resume_run(run_id: int, user_id: int = Depends(get_current_user)):
     except Exception as _e_res:
         print('[resume] 解除暂停信号失败: ' + str(_e_res))
     # 续跑失败不能吞掉：返回 resumed 标记，前端据此提示
-    resumed = False
     try:
         from ..services import execution_gateway
-        asyncio.create_task(execution_gateway.resume_run(run_id, "继续"))
-        resumed = True
+        result = await execution_gateway.resume_run(run_id, "继续")
+        resumed = bool(result.get("ok"))
+        status = result.get("status") or ("completed" if resumed else "failed")
+        return {"ok": True, "run_id": run_id, "status": status,
+                "resumed": resumed, "error": result.get("error")}
     except Exception as _e_run:
-        print('[resume] 续跑调度失败: ' + str(_e_run))
-    return {"ok": True, "run_id": run_id, "status": "running", "resumed": resumed}
+        print('[resume] 继续调度失败: ' + str(_e_run))
+        return {"ok": False, "run_id": run_id, "status": "failed", "resumed": False,
+                "error": str(_e_run)}
 
 
 @router.post("/propose")
