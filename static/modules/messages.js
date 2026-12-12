@@ -74,6 +74,10 @@ async function loadConversations(container) {
     }
 
     let html = '';
+    const _colorMap = (() => {
+      try { return JSON.parse(localStorage.getItem('sases_conversation_colors') || '{}') || {}; }
+      catch(e) { return {}; }
+    })();
 
     // 安全转义函数，防止 XSS 和 HTML 结构破坏
     const escapeHtml = (str) => {
@@ -88,7 +92,12 @@ async function loadConversations(container) {
 
     // ================= 渲染单聊会话 =================
     conversations.forEach(conv => {
-      const agentName = escapeHtml(conv.title || t('msg_session'));
+      const _rawTitle = String(conv.title || '').trim();
+      const _genericTitle = !_rawTitle || _rawTitle === '对话' || _rawTitle === '新对话' || _rawTitle === t('msg_session');
+      const _fallbackTitle = conv.agent_name || conv.model_name || conv.provider || ('会话 #' + conv.id);
+      const agentName = escapeHtml(_genericTitle ? _fallbackTitle : _rawTitle);
+      const _colorKey = 'single:' + conv.id;
+      const _color = _colorMap[_colorKey] || '';
       const lastMessage = escapeHtml(stripSummaryPrefix(conv.last_message || ''));
       const unread = conv.unread_count || 0;
       const pinned = conv.is_pinned ? 'pinned' : '';
@@ -101,8 +110,8 @@ async function loadConversations(container) {
       const _sub = _modelLine ? (_modelLine + (_sid ? ' · #' + _sid : '')) : '';
 
       html += `
-        <div class="session-item ${pinned}" data-type="single" data-conversation-id="${conv.id}" data-agent-id="${conv.agent_id || ''}" data-title="${agentName}" data-target-user-id="${conv.target_user_id || ''}" data-is-friend="${conv.is_friend_chat || 0}" data-friend-mode="${conv.friend_mode || 'normal'}" data-skill-ids="${encodeURIComponent(conv.skill_ids || '[]')}">
-          <div class="session-avatar">
+        <div class="session-item ${pinned}" data-type="single" data-conversation-id="${conv.id}" data-agent-id="${conv.agent_id || ''}" data-title="${agentName}" data-target-user-id="${conv.target_user_id || ''}" data-is-friend="${conv.is_friend_chat || 0}" data-friend-mode="${conv.friend_mode || 'normal'}" data-skill-ids="${encodeURIComponent(conv.skill_ids || '[]')}" style="${_color ? 'border-left:4px solid ' + _color + ';' : ''}">
+          <div class="session-avatar" style="${_color ? 'background:' + _color + '22;border:1px solid ' + _color + '55;' : ''}">
             ${agentName.charAt(0)}
             ${unread > 0 ? `<span class="unread-badge">${unread}</span>` : ''}
           </div>
@@ -111,6 +120,7 @@ async function loadConversations(container) {
             ${_sub ? `<div class="session-sub" style="font-size:11px;color:#999;margin-top:1px;">${escapeHtml(_sub)}</div>` : ''}
             <div class="session-last">${displayLast}</div>
           </div>
+          <button class="session-color-btn" data-type="single" data-id="${conv.id}" title="颜色" style="background:none;border:none;cursor:pointer;padding:4px;"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${_color || '#c7c7cc'};"></span></button>
           <button class="session-more-btn" data-type="single" data-id="${conv.id}" data-pinned="${pinnedVal}">⋯</button>
         </div>
       `;
@@ -129,10 +139,12 @@ async function loadConversations(container) {
 
       const _groupPinned = group.is_pinned ? 'pinned' : '';
       const _groupUnread = group.unread_count || 0;
+      const _groupColorKey = 'group:' + groupId;
+      const _groupColor = _colorMap[_groupColorKey] || '';
       
       html += `
-        <div class="session-item ${_groupPinned}" data-type="group" data-group-id="${groupId}" data-title="${groupName}" data-pinned="${group.is_pinned ? 1 : 0}">
-          <div class="session-avatar">
+        <div class="session-item ${_groupPinned}" data-type="group" data-group-id="${groupId}" data-title="${groupName}" data-pinned="${group.is_pinned ? 1 : 0}" style="${_groupColor ? 'border-left:4px solid ' + _groupColor + ';' : ''}">
+          <div class="session-avatar" style="${_groupColor ? 'background:' + _groupColor + '22;border:1px solid ' + _groupColor + '55;' : ''}">
             ${groupName.charAt(0)}
             ${_groupUnread > 0 ? `<span class="unread-badge">${_groupUnread}</span>` : ''}
           </div>
@@ -140,6 +152,7 @@ async function loadConversations(container) {
             <div class="session-name">${groupName}</div>
             <div class="session-last">${displayLast}</div>
           </div>
+          <button class="session-color-btn" data-type="group" data-id="${groupId}" title="颜色" style="background:none;border:none;cursor:pointer;padding:4px;"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${_groupColor || '#c7c7cc'};"></span></button>
           <button class="session-more-btn" data-type="group" data-id="${groupId}">⋯</button>
         </div>
       `;
@@ -184,6 +197,32 @@ async function loadConversations(container) {
           const title = item.dataset.title;
           openGroupChat(groupId, title);
         }
+      });
+    });
+
+    container.querySelectorAll('.session-color-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const type = btn.dataset.type;
+        const id = btn.dataset.id;
+        const key = type + ':' + id;
+        const palette = [
+          ['#ff3b30', '红'], ['#ff9500', '橙'], ['#ffcc00', '黄'],
+          ['#34c759', '绿'], ['#007aff', '蓝'], ['#af52de', '紫'],
+          ['#8e8e93', '灰'], ['', '清除']
+        ];
+        showSessionMenu(btn, palette.map(([v, label]) => ({ label, action: v })), (color) => {
+          const map = (() => { try { return JSON.parse(localStorage.getItem('sases_conversation_colors') || '{}') || {}; } catch(e) { return {}; } })();
+          if (color) map[key] = color; else delete map[key];
+          localStorage.setItem('sases_conversation_colors', JSON.stringify(map));
+          const row = btn.closest('.session-item');
+          if (!row) return;
+          row.style.borderLeft = color ? ('4px solid ' + color) : '';
+          const av = row.querySelector('.session-avatar');
+          if (av) { av.style.background = color ? (color + '22') : ''; av.style.border = color ? ('1px solid ' + color + '55') : ''; }
+          const dot = btn.querySelector('span');
+          if (dot) dot.style.background = color || '#c7c7cc';
+        });
       });
     });
 
