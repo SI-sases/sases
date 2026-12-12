@@ -1471,7 +1471,7 @@ export const en = {
   'gr2_save': 'Save answer',
   'gr2_note': 'When a member asks a question that is not in the group knowledge base, it appears here. After you add an answer, it is added to the knowledge base automatically.',
   'side_child_window': 'Child Window',
-  'side_nodes': 'Nodes',
+  'side_nodes': 'Devices & Remote',
   'side_external_api': 'Capabilities',
   'child_window_title': 'Child Window',
   'child_agents': 'Subagents',

@@ -1470,7 +1470,7 @@ export const zh = {
   'gr2_save': '保存答案',
   'gr2_note': '员工提问时，如果群知识库没有答案，会自动出现在这里。补充答案后，会自动进入群知识库。',
   'side_child_window': '子窗口',
-  'side_nodes': '节点',
+  'side_nodes': '设备与远程',
   'side_external_api': '能力',
   'child_window_title': '子窗口',
   'child_agents': '子智能体',
