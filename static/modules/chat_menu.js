@@ -318,9 +318,14 @@ export function showQuoteBar(text, chatState) {
       <span class="quote-text" style="flex:1; min-width:0; color:#2563eb; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"></span>
       <button class="quote-close" style="background:none; border:none; font-size:18px; cursor:pointer;">×</button>
     `;
-    const inputArea = document.querySelector('.chat-input-area') || document.querySelector('.chat-input-row') || document.querySelector('.chat-bottom') || (document.getElementById('chat-input') && document.getElementById('chat-input').parentElement);
-    if (inputArea && inputArea.parentElement) inputArea.parentElement.insertBefore(bar, inputArea);
+    const host = document.querySelector('.chat-input-wrapper') || document.querySelector('.chat-input-area') || document.body;
+    if (host && host.style) host.style.flexWrap = 'wrap';
+    if (host) host.insertBefore(bar, host.firstChild);
     else document.body.appendChild(bar);
+    bar.style.flexBasis = '100%';
+    bar.style.width = 'auto';
+    bar.style.boxSizing = 'border-box';
+    bar.style.margin = '3px 5px 0';
     bar.querySelector('.quote-close').addEventListener('click', () => {
       chatState.pendingQuote = null;
       hideQuoteBar();
