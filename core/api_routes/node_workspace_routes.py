@@ -40,6 +40,14 @@ class PublishBody(BaseModel):
     visibility: str = "public"
 
 
+@router.get("/availability/{node_uid}")
+async def availability(node_uid: str, user_id: int = Depends(_user)):
+    try:
+        return node_workspace_service.availability(node_uid)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="manifest not found") from exc
+
+
 @router.get("/public-content/{node_uid}")
 async def public_content(node_uid: str):
     try:

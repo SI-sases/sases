@@ -206,3 +206,26 @@ def read_public_content(node_uid: str) -> dict:
     if not g:
         raise KeyError("content unavailable")
     return {"manifest": m, "graph": g}
+
+
+def availability(node_uid: str) -> dict:
+    m = get_manifest(node_uid)
+    if not m:
+        raise KeyError("manifest not found")
+    if str(m.get("availability") or "") == "local":
+        from core.services import node_graph_service
+        g = node_graph_service.get_graph(str(m.get("owner_sases_id") or ""), str(m.get("graph_uid") or ""))
+        return {"node_uid": node_uid, "online": bool(g), "source": "local"}
+    try:
+        import httpx
+        from core import config as _cfg
+        for peer in (_cfg.HIVE_PEERS or []):
+            try:
+                r = httpx.get(peer.rstrip("/") + "/node-workspace/public-content/" + node_uid, timeout=3, trust_env=False)
+                if r.status_code == 200:
+                    return {"node_uid": node_uid, "online": True, "source": peer}
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return {"node_uid": node_uid, "online": False, "source": "remote"}

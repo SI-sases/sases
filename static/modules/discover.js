@@ -411,6 +411,8 @@ async function renderDemoNodes(mapData) {
       el.onclick = async function (e) {
         e.stopPropagation();
         try {
+          const a = await api.getNodeAvailability(m.node_uid);
+          if (!a.online) { alert('节点离线，暂时无法打开'); return; }
           const d = await api.getNodeContent(m.node_uid);
           const g = d.graph || {};
           window.open('/static/node_editor.html?graph_uid=' + encodeURIComponent(g.graph_uid) + '&readonly=1', '_blank');
