@@ -1,0 +1,15 @@
+{
+  "id": "window_focus",
+  "name": "窗口聚焦/恢复",
+  "description": "按标题查找窗口，恢复最小化并切到前台；不改动其他窗口。",
+  "version": "1.0.0",
+  "capabilities": ["computer_use", "window"],
+  "permissions": ["screen"],
+  "entrypoint": "main.py",
+  "node_type": "harness",
+  "params": {
+    "title": {"type": "string", "desc": "窗口标题包含的文本"},
+    "confirm": {"type": "boolean", "desc": "true 才真正恢复/聚焦"},
+    "list_only": {"type": "boolean", "desc": "只列窗口，不聚焦"}
+  }
+}
