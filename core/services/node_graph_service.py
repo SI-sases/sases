@@ -84,7 +84,11 @@ def validate_graph(owner_sases_id: str, graph: dict) -> dict:
 
 def create_graph(owner_sases_id: str, name: str, description: str = "", graph: dict | None = None) -> dict:
     ensure_schema()
-    clean = validate_graph(owner_sases_id, graph or {})
+    graph = graph or {}
+    if not graph.get("nodes"):
+        clean = {"nodes": [], "edges": []}
+    else:
+        clean = validate_graph(owner_sases_id, graph)
     uid = "g_" + secrets.token_hex(8)
     with db_cursor(commit=True) as cur:
         cur.execute("INSERT INTO node_graphs(graph_uid,owner_sases_id,name,description,status,graph_json,version,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)",

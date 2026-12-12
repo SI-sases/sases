@@ -17,17 +17,23 @@ footer .hint{font-size:11px;color:#8fa3c8;align-self:center;max-width:280px}
 </style>
 </head>
 <body>
-<header><b>节点编辑器</b><span id="status" style="font-size:12px;color:#8fa3c8">加载中…</span><span class="grow"></span><button class="ghost" id="newGraph">新建图</button><button id="saveGraph">保存</button></header>
+<header><b>节点编辑器</b><span id="status" style="font-size:12px;color:#8fa3c8">加载中…</span><span class="grow"></span><button class="ghost" id="newGraph">新建图</button><button class="ghost" id="connectMode">连线</button><button id="saveGraph">保存</button></header>
 <main><aside><h3>官方节点</h3><div id="official"></div><h3>我的节点</h3><div id="mine"></div></aside><section><svg id="canvas"></svg><footer><input id="cmd" placeholder="用自然语言描述修改，例如：添加一个任务节点"><button id="send">发送</button><span class="hint">当前为本地命令演示；主 AGI 接入后自动生成节点图</span></footer></section></main>
 <script>
 const token=localStorage.getItem('sases_token')||'';
 const H={'Authorization':'Bearer '+token,'Content-Type':'application/json'};
 const svg=document.getElementById('canvas'), statusEl=document.getElementById('status');
 let graph=null, catalog=[];
+let connectMode=false, pendingFrom=null;
 const NS='http://www.w3.org/2000/svg';
 function el(tag,attrs={}){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);return e}
 function say(s){statusEl.textContent=s}
 async function api(method,path,body){const r=await fetch(path,{method,headers:H,body:body?JSON.stringify(body):undefined});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||d.detail||('HTTP '+r.status));return d}
+async function apply(ops){
+ if(!graph)return;
+ graph=await api('POST','/node-graphs/'+graph.graph_uid+'/patch',{base_version:graph.version,ops});
+ render();
+}
 async function boot(){
  if(!token){say('请先登录');return}
  try{catalog=(await api('GET','/node-catalog')).nodes||[];renderPalette();const gs=(await api('GET','/node-graphs')).graphs||[];if(gs.length){graph=gs[0]}else{graph=await api('POST','/node-graphs',{name:'未命名图',graph:{nodes:[],edges:[]}})};say('已加载 '+graph.graph_uid);render()}catch(e){say(e.message)}
@@ -38,8 +44,9 @@ function renderPalette(){
 }
 async function addNode(cat){
  if(!graph)return;
- const id='n'+(Date.now()%100000);const node={id,node_type:cat.node_uid,x:120+Math.random()*300,y:100+Math.random()*240,z:0,config:{}};
- graph.graph.nodes.push(node);render();await persist();
+ const id='n'+(Date.now()%100000);
+ try{await apply([{op:'add_node',id,node_type:cat.node_uid,x:120+Math.random()*300,y:100+Math.random()*240,z:0}]);}
+ catch(e){say('添加失败：'+e.message)}
 }
 function render(){
  svg.innerHTML='';
@@ -49,13 +56,19 @@ function render(){
   const box=el('rect',{width:160,height:60,rx:10,fill:'#1a2a4a',stroke:'#4da3ff'});g.appendChild(box);
   const t=el('text',{x:10,y:24,fill:'#fff','font-size':12});t.textContent=n.node_type;g.appendChild(t);
   const idt=el('text',{x:10,y:44,fill:'#8fa3c8','font-size':10});idt.textContent=n.id;g.appendChild(idt);
-  let drag=null;g.addEventListener('pointerdown',ev=>{drag={dx:ev.clientX-n.x,dy:ev.clientY-n.y};g.setPointerCapture(ev.pointerId)});g.addEventListener('pointermove',ev=>{if(!drag)return;n.x=Math.max(0,ev.clientX-drag.dx);n.y=Math.max(0,ev.clientY-drag.dy);g.setAttribute('transform',`translate(${n.x},${n.y})`)});g.addEventListener('pointerup',()=>{drag=null});svg.appendChild(g)});
+  let drag=null;g.addEventListener('pointerdown',ev=>{drag={dx:ev.clientX-n.x,dy:ev.clientY-n.y};g.setPointerCapture(ev.pointerId)});g.addEventListener('pointermove',ev=>{if(!drag)return;n.x=Math.max(0,ev.clientX-drag.dx);n.y=Math.max(0,ev.clientY-drag.dy);g.setAttribute('transform',`translate(${n.x},${n.y})`)});g.addEventListener('pointerup',()=>{drag=null});
+  g.addEventListener('click',async(ev)=>{ev.stopPropagation();if(!connectMode)return;if(!pendingFrom){pendingFrom=n.id;box.setAttribute('stroke','#ffd60a');return}if(pendingFrom!==n.id){try{await apply([{op:'connect',from:pendingFrom,to:n.id}]);}catch(e){say('连线失败：'+e.message)}}pendingFrom=null});
+  svg.appendChild(g)});
  say('节点 '+nodes.length+' / 连线 '+edges.length);
 }
 async function persist(){if(!graph)return;try{graph=await api('PATCH','/node-graphs/'+graph.graph_uid,{name:graph.name,description:graph.description,graph:graph.graph,status:graph.status||'draft'});say('已保存 '+graph.graph_uid)}catch(e){say('保存失败：'+e.message)}}
 document.getElementById('saveGraph').onclick=persist;
 document.getElementById('newGraph').onclick=async()=>{try{graph=await api('POST','/node-graphs',{name:'新图',graph:{nodes:[],edges:[]}});render();say('已新建 '+graph.graph_uid)}catch(e){say(e.message)}};
-document.getElementById('send').onclick=async()=>{const v=document.getElementById('cmd').value.trim();if(!v)return;const m=v.match(/添加\s*(.+)/);if(m){const c=catalog.find(x=>x.title.includes(m[1])||x.node_uid.includes(m[1]));if(c){await addNode(c);document.getElementById('cmd').value='';return}};say('已收到；主 AGI 接入后才能自动生成节点图')};
+document.getElementById('connectMode').onclick=()=>{connectMode=!connectMode;pendingFrom=null;document.getElementById('connectMode').style.background=connectMode?'#ff9f0a':'#1c2740';say(connectMode?'连线模式：依次点击两个节点':'连线模式已关闭')};
+document.getElementById('send').onclick=async()=>{const v=document.getElementById('cmd').value.trim();if(!v)return;const add=v.match(/添加\s*(.+)/);if(add){const c=catalog.find(x=>x.title.includes(add[1])||x.node_uid.includes(add[1]));if(c){await addNode(c);document.getElementById('cmd').value='';return}}
+ let m=v.match(/连接\s+(\S+)\s+(\S+)/);if(m){try{await apply([{op:'connect',from:m[1],to:m[2]}]);document.getElementById('cmd').value='';return}catch(e){say('连线失败：'+e.message);return}}
+ m=v.match(/删除\s+(\S+)/);if(m){try{await apply([{op:'remove',id:m[1]}]);document.getElementById('cmd').value='';return}catch(e){say('删除失败：'+e.message);return}}
+ say('已收到；主 AGI 接入后才能解释复杂指令')};
 boot();
 </script>
 </body></html>
