@@ -149,14 +149,16 @@ async def upload_avatar(body: AvatarBody, user_info=Depends(get_current_user)):
     if len(raw) > 5 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="avatar too large")
     try:
-        image = Image.open(io.BytesIO(raw)).convert("RGB")
-        _moderate_avatar(image, raw, _uid)
+        image = Image.open(io.BytesIO(raw))
+        if image.mode not in ("RGBA", "LA"):
+            image = image.convert("RGBA")
+        _moderate_avatar(image.convert("RGB"), raw, _uid)
         image.thumbnail((512, 512))
         digest = hashlib.sha256(raw).hexdigest()[:16]
         out_dir = _Path("uploads") / "avatars"
         out_dir.mkdir(parents=True, exist_ok=True)
-        name = f"u{_uid}_{digest}.jpg"
-        image.save(out_dir / name, "JPEG", quality=88, optimize=True)
+        name = f"u{_uid}_{digest}.png"
+        image.save(out_dir / name, "PNG", optimize=True)
     except Exception:
         raise HTTPException(status_code=400, detail="invalid image")
     url = f"/uploads/avatars/{name}?v={digest}"
@@ -177,14 +179,16 @@ async def upload_ai_avatar(body: AvatarBody, user_info=Depends(get_current_user)
     if len(raw) > 5 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="avatar too large")
     try:
-        image = Image.open(io.BytesIO(raw)).convert("RGB")
-        _moderate_avatar(image, raw, _uid)
+        image = Image.open(io.BytesIO(raw))
+        if image.mode not in ("RGBA", "LA"):
+            image = image.convert("RGBA")
+        _moderate_avatar(image.convert("RGB"), raw, _uid)
         image.thumbnail((512, 512))
         digest = hashlib.sha256(raw).hexdigest()[:16]
         out_dir = _Path("uploads") / "avatars"
         out_dir.mkdir(parents=True, exist_ok=True)
-        name = f"ai{_uid}_{digest}.jpg"
-        image.save(out_dir / name, "JPEG", quality=88, optimize=True)
+        name = f"ai{_uid}_{digest}.png"
+        image.save(out_dir / name, "PNG", optimize=True)
     except Exception:
         raise HTTPException(status_code=400, detail="invalid image")
     url = f"/uploads/avatars/{name}?v={digest}"

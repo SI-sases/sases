@@ -218,7 +218,7 @@ function cropAvatarFile(file, size = 512) {
         const canvas = document.createElement('canvas');
         canvas.width = size; canvas.height = size;
         canvas.getContext('2d').drawImage(img, sx, sy, side, side, 0, 0, size, size);
-        resolve(canvas.toDataURL('image/jpeg', 0.9));
+        resolve(canvas.toDataURL('image/png'));
       };
       img.src = String(reader.result || '');
     };
