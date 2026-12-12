@@ -30,6 +30,11 @@ def _record_main_failure(run_id, conversation_id, user_id, agent_id, error):
     code = classify("failed", text)
     clean = re.sub(r"(?i)(api[_ -]?key|authorization|bearer)[^,;\s]*", r"\1=***", text)[:800]
     try:
+        incident_service.record_attempt(
+            task_id=str(run_id or ""), path="main_model", tool="llm",
+            status="failed", error_code=code, evidence=clean,
+            next_action="switch_model_or_retry",
+        )
         incident_service.record(
             parent_run_id=str(run_id or ""),
             child_run_id="",

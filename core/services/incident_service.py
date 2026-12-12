@@ -13,6 +13,19 @@ def _now() -> str:
 def ensure_schema() -> None:
     with db_cursor(commit=True) as cur:
         cur.execute(
+            """CREATE TABLE IF NOT EXISTS execution_attempts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                task_id TEXT NOT NULL,
+                attempt INTEGER NOT NULL,
+                path TEXT NOT NULL,
+                tool TEXT,
+                status TEXT NOT NULL,
+                error_code TEXT,
+                evidence TEXT,
+                next_action TEXT,
+                created_at TEXT NOT NULL)"""
+        )
+        cur.execute(
             """
             CREATE TABLE IF NOT EXISTS agent_incidents (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -71,3 +84,48 @@ def allow_retry(child_run_id, max_retries=1) -> bool:
         cur.execute("INSERT INTO agent_retry_guard(child_run_id,retries) VALUES(?,1) "
                     "ON CONFLICT(child_run_id) DO UPDATE SET retries=retries+1", (str(child_run_id),))
         return True
+
+
+def record_attempt(task_id, path, tool="", status="failed", error_code="", evidence="", next_action=""):
+    """Append one execution attempt so blocked decisions have evidence."""
+    ensure_schema()
+    with db_cursor(commit=True) as cur:
+        cur.execute(
+            """CREATE TABLE IF NOT EXISTS execution_attempts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                task_id TEXT NOT NULL,
+                attempt INTEGER NOT NULL,
+                path TEXT NOT NULL,
+                tool TEXT,
+                status TEXT NOT NULL,
+                error_code TEXT,
+                evidence TEXT,
+                next_action TEXT,
+                created_at TEXT NOT NULL)"""
+        )
+        cur.execute("SELECT COUNT(*) FROM execution_attempts WHERE task_id=?", (str(task_id or ""),))
+        row = cur.fetchone()
+        attempt = int(row["COUNT(*)"] if isinstance(row, dict) else row[0]) + 1
+        cur.execute(
+            "INSERT INTO execution_attempts(task_id,attempt,path,tool,status,error_code,evidence,next_action,created_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?)",
+            (str(task_id or ""), attempt, str(path or ""), str(tool or ""), str(status),
+             str(error_code or ""), str(evidence or "")[:2000], str(next_action or ""), _now()),
+        )
+        return attempt
+
+
+def can_report_blocked(task_id) -> bool:
+    """Do not let a main agent tell the user 'cannot' after one attempt."""
+    ensure_schema()
+    with db_cursor() as cur:
+        cur.execute("SELECT COUNT(*), COUNT(DISTINCT path), MAX(evidence) FROM execution_attempts WHERE task_id=?",
+                    (str(task_id or ""),))
+        row = cur.fetchone()
+        count = int(row[0] if not isinstance(row, dict) else row["COUNT(*)"])
+        paths = int(row[1] if not isinstance(row, dict) else row["COUNT(DISTINCT path)"])
+        evidence = (row[2] if not isinstance(row, dict) else row["MAX(evidence)"]) or ""
+        cur.execute("SELECT COUNT(*) FROM agent_incidents WHERE parent_run_id=?", (str(task_id or ""),))
+        inc = cur.fetchone()
+        incidents = int(inc[0] if not isinstance(inc, dict) else inc["COUNT(*)"])
+    return bool(count >= 2 and paths >= 2 and evidence.strip() and incidents >= 1)

@@ -63,6 +63,20 @@ async def run_once(user_id, conversation_id, goal, source="chat",
                       resume=resume, on_event=on_event, permissions=permissions, agent_id=agent_id,
                       subagent_agent_id=subagent_agent_id, multi_agent=multi_agent,
                       budget_tokens=budget_tokens, on_token=on_token, mcp_ids=mcp_ids)
+        # Output gate: never let a main run claim a final "cannot" after a
+        # single attempt.  A failed/blocked status needs at least two attempts,
+        # two distinct paths, evidence, and an incident.
+        try:
+            from . import incident_service
+            _text = str(r.get("content") or "")
+            _failure_words = ("无法", "不能", "失败", "不行", "做不了", "blocked", "failed")
+            if any(w in _text for w in _failure_words) and not incident_service.can_report_blocked(rid):
+                r = dict(r)
+                r["status"] = "partial"
+                r["content"] = ("任务尚未达到最终失败条件；已记录本次尝试。"
+                                "继续重试或切换路径后再向用户反馈。")
+        except Exception as _gate_exc:
+            print("[gate] output check failed: " + str(_gate_exc))
         status = str(r.get("status") or "")
         mapped = "completed" if status == "ok" else (
             "failed" if status in ("max_steps", "verification_failed", "plan_incomplete",
