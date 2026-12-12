@@ -6,7 +6,7 @@ from jose import jwt, JWTError
 
 from ..auth_service import SECRET_KEY
 from ..db import db_cursor
-from ..services import node_graph_service, node_graph_intent_service
+from ..services import node_graph_service, node_graph_intent_service, node_graph_run_service
 
 router = APIRouter(prefix="/node-graphs", tags=["node-graphs"])
 security = HTTPBearer()
@@ -42,6 +42,11 @@ class IntentBody(BaseModel):
     request: str = ""
 
 
+class RunBody(BaseModel):
+    dry_run: bool = True
+    approve: bool = False
+
+
 @router.get("")
 async def list_graphs(user_id: int = Depends(_user)):
     return {"graphs": node_graph_service.list_graphs(_sid(user_id))}
@@ -51,6 +56,18 @@ async def list_graphs(user_id: int = Depends(_user)):
 async def create_graph(body: GraphBody, user_id: int = Depends(_user)):
     try:
         return node_graph_service.create_graph(_sid(user_id), body.name, body.description, body.graph)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/{graph_uid}/run")
+async def run_graph(graph_uid: str, body: RunBody, user_id: int = Depends(_user)):
+    try:
+        return await node_graph_run_service.run(user_id, _sid(user_id), graph_uid, body.dry_run, body.approve)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="graph not found") from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

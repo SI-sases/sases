@@ -1,0 +1,102 @@
+"""Minimal graph runner: plan, tool nodes, agent nodes."""
+from __future__ import annotations
+
+import json
+import secrets
+import time
+
+from core.db import db_cursor
+from core.services import chat_service, node_graph_service, tool_policy
+
+
+def _now() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def ensure_schema() -> None:
+    with db_cursor(commit=True) as cur:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS node_graph_runs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                run_id TEXT UNIQUE NOT NULL,
+                graph_uid TEXT NOT NULL,
+                user_id INTEGER NOT NULL,
+                status TEXT NOT NULL,
+                result_json TEXT NOT NULL DEFAULT '[]',
+                created_at TEXT NOT NULL,
+                finished_at TEXT NOT NULL DEFAULT ''
+            )
+        """)
+
+
+def _order(graph: dict) -> list[str]:
+    nodes = {str(n["id"]): n for n in (graph.get("nodes") or [])}
+    indeg = {k: 0 for k in nodes}
+    adj = {k: [] for k in nodes}
+    for e in graph.get("edges") or []:
+        a, b = str(e.get("from")), str(e.get("to"))
+        if a in nodes and b in nodes:
+            adj[a].append(b); indeg[b] += 1
+    q = [k for k, v in indeg.items() if v == 0]
+    out = []
+    while q:
+        k = q.pop(0); out.append(k)
+        for nxt in adj[k]:
+            indeg[nxt] -= 1
+            if indeg[nxt] == 0: q.append(nxt)
+    if len(out) != len(nodes):
+        raise ValueError("graph has a cycle")
+    return out
+
+
+async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool = True, approve: bool = False) -> dict:
+    g = node_graph_service.get_graph(owner_sases_id, graph_uid)
+    if not g:
+        raise KeyError("graph not found")
+    order = _order(g.get("graph") or {})
+    nodes = {str(n["id"]): n for n in (g.get("graph") or {}).get("nodes", [])}
+    plan = [{"id": nid, "node_type": nodes[nid].get("node_type")} for nid in order]
+    if dry_run:
+        return {"graph_uid": graph_uid, "dry_run": True, "plan": plan}
+    ensure_schema()
+    run_id = "gr_" + secrets.token_hex(8)
+    with db_cursor(commit=True) as cur:
+        cur.execute("INSERT INTO node_graph_runs(run_id,graph_uid,user_id,status,created_at) VALUES(?,?,?,?,?)", (run_id, graph_uid, user_id, "running", _now()))
+    results = []
+    status = "completed"
+    try:
+        for nid in order:
+            n = nodes[nid]
+            ntype = str(n.get("node_type") or "")
+            cfg = n.get("config") or {}
+            if ntype == "si.task":
+                results.append({"id": nid, "type": ntype, "ok": True})
+                continue
+            if ntype == "si.tool":
+                tool = str(cfg.get("tool") or "")
+                args = cfg.get("params") or {}
+                if not tool:
+                    raise ValueError("si.tool requires config.tool")
+                if tool_policy.requires_approval(tool, args) and not approve:
+                    raise PermissionError("approval required for tool: " + tool)
+                from core import tool_gateway
+                res = await tool_gateway.invoke_tool_async(tool, args)
+                ok = bool(getattr(res, "success", False))
+                results.append({"id": nid, "type": ntype, "ok": ok, "result": str(getattr(res, "result", ""))[:1000], "error": None if ok else str(getattr(res, "error", "failed"))[:300]})
+                if not ok:
+                    status = "failed"; break
+                continue
+            if ntype == "si.agent":
+                prompt = str(cfg.get("prompt") or "").strip()
+                if not prompt:
+                    raise ValueError("si.agent requires config.prompt")
+                text = await chat_service.call_default_agent_chat(user_id, prompt)
+                results.append({"id": nid, "type": ntype, "ok": True, "result": str(text)[:1000]})
+                continue
+            results.append({"id": nid, "type": ntype, "ok": True, "skipped": True})
+    except Exception as exc:
+        status = "failed"
+        results.append({"ok": False, "error": str(exc)[:300]})
+    with db_cursor(commit=True) as cur:
+        cur.execute("UPDATE node_graph_runs SET status=?,result_json=?,finished_at=? WHERE run_id=?", (status, json.dumps(results, ensure_ascii=False), _now(), run_id))
+    return {"graph_uid": graph_uid, "run_id": run_id, "status": status, "results": results}
