@@ -1625,8 +1625,8 @@ export function initChat() {
       b.style.cssText = 'position:fixed;z-index:100001;background:#2f6fed;color:#fff;border:0;border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.2)';
       b.style.left = Math.max(8, rect.left + rect.width / 2 - 28) + 'px';
       b.style.top = Math.max(8, rect.top - 38) + 'px';
-      b.onclick = function (e) {
-        e.preventDefault(); e.stopPropagation();
+      var applyQuote = function (e) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
         chatState.pendingQuote = text;
         var _qm = node && node.closest ? node.closest('[data-message-id]') : null;
         chatState.pendingQuoteMeta = _qm ? {messageId: _qm.dataset.messageId || '', sender: _qm.dataset.senderName || ''} : {};
@@ -1634,6 +1634,8 @@ export function initChat() {
         try { var _inp = document.getElementById('chat-input'); if (_inp) _inp.focus(); } catch (err) {}
         b.remove();
       };
+      b.onmousedown = applyQuote;
+      b.onclick = applyQuote;
       document.body.appendChild(b);
       setTimeout(function () {
         var close = function (ev) { if (ev.target !== b) { b.remove(); document.removeEventListener('mousedown', close); } };
