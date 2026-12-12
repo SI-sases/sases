@@ -8,7 +8,7 @@
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:#0b1020;color:#e8eefc;font:14px system-ui,"Microsoft YaHei",sans-serif}
 header{height:48px;display:flex;align-items:center;gap:10px;padding:0 14px;background:#11182b;border-bottom:1px solid #23304d}
 header b{font-size:15px}header .grow{flex:1}button{border:0;border-radius:7px;padding:8px 12px;background:#2f6fed;color:#fff;cursor:pointer}button.ghost{background:#1c2740;color:#b9c7e6}
-main{display:flex;height:calc(100% - 48px)}aside{width:190px;background:#0f1628;border-right:1px solid #23304d;overflow:auto;padding:10px}
+main{display:flex;height:calc(100% - 48px)}aside{display:none;width:190px;background:#0f1628;border-right:1px solid #23304d;overflow:auto;padding:10px}
 aside h3{font-size:12px;color:#8fa3c8;margin:8px 4px}aside .item{padding:8px;border-radius:6px;background:#16213a;margin:5px 0;cursor:pointer;font-size:12px}
 section{flex:1;position:relative;overflow:hidden}#canvas{width:100%;height:100%;display:block;background:radial-gradient(circle at 50% 40%,#111d38,#080d18 70%)}
 footer{position:absolute;left:0;right:0;bottom:0;padding:10px;background:rgba(9,14,26,.92);border-top:1px solid #23304d;display:flex;gap:8px}
@@ -17,8 +17,8 @@ footer{flex-wrap:wrap}footer .capsules{width:100%;display:flex;gap:6px;margin-bo
 </style>
 </head>
 <body>
-<header><b>节点编辑器</b><span id="status" style="font-size:12px;color:#8fa3c8">加载中…</span><span class="grow"></span><button class="ghost" onclick="location.href='/static/index.html#wisdom'">智维空间</button><button class="ghost" id="newGraph">新建图</button><button class="ghost" id="connectMode">连线</button><button id="saveGraph">保存</button></header>
-<main><aside><h3>官方节点</h3><div id="official"></div><h3>我的节点</h3><div id="mine"></div></aside><section><svg id="canvas"></svg><footer><div class="capsules"><button data-cap="agi">✨ AGI 修改</button><button data-cap="add">＋ 节点</button><button data-cap="run">▶ 运行</button><button data-cap="more">⋯ 更多</button></div><input id="cmd" placeholder="直接说：把任务节点放到日志节点后面"><button id="send">发送</button><span class="hint">一句话交给主 AGI，复杂操作不用手动</span><div id="moreMenu" class="more-menu" hidden><button data-more="connect">🔗 连线</button><button data-more="quote">💰 报价</button><button data-more="history">🕘 记录</button><button data-more="save">💾 保存</button><button data-more="publish">📦 发布</button></div></footer></section></main>
+<header><b>节点编辑器</b><span id="status" style="font-size:12px;color:#8fa3c8">加载中…</span><span class="grow"></span><button id="agiHelp">✨ AGI 帮我</button><button class="ghost" id="manualToggle">手动添加</button><button class="ghost" onclick="location.href='/static/index.html#wisdom'">智维空间</button><button class="ghost" id="newGraph">新建图</button><button id="saveGraph">保存</button></header>
+<main><aside><h3>官方节点</h3><div id="official"></div><h3>我的节点</h3><div id="mine"></div></aside><section><div id="emptyHint" style="position:absolute;left:50%;top:32%;transform:translate(-50%,-50%);text-align:center;color:#8fa3c8;pointer-events:none;z-index:2"><div style="font-size:22px;color:#fff;margin-bottom:8px">直接说你要做什么</div><div>例如：帮我做一个读取日志并总结的节点</div></div><svg id="canvas"></svg><footer><div class="capsules"><button data-cap="agi">✨ AGI 修改</button><button data-cap="add">＋ 节点</button><button data-cap="run">▶ 运行</button><button data-cap="more">⋯ 更多</button></div><input id="cmd" placeholder="直接说：把任务节点放到日志节点后面"><button id="send">发送</button><span class="hint">一句话交给主 AGI，复杂操作不用手动</span><div id="moreMenu" class="more-menu" hidden><button data-more="connect">🔗 连线</button><button data-more="quote">💰 报价</button><button data-more="history">🕘 记录</button><button data-more="save">💾 保存</button><button data-more="publish">📦 发布</button></div></footer></section></main>
 <script>
 const token=localStorage.getItem('sases_token')||'';
 const params=new URLSearchParams(location.search);
@@ -53,13 +53,13 @@ async function addNode(cat){
 }
 async function loadResults(){if(!graph)return;try{const r=await api('GET','/node-graphs/'+graph.graph_uid+'/results');results={};(r.results||[]).forEach(x=>results[x.node_id]=x)}catch(e){results={}}}
 function render(){
- svg.innerHTML='';
+ svg.innerHTML='';document.getElementById('emptyHint').style.display=((graph.graph.nodes||[]).length?'none':'block');
  const nodes=graph.graph.nodes||[]; const edges=graph.graph.edges||[]; const by={};nodes.forEach(n=>by[n.id]=n);
  edges.forEach(e=>{const a=by[e.from],b=by[e.to];if(!a||!b)return;const line=el('line',{x1:a.x+80,y1:a.y+30,x2:b.x,y2:b.y+30,stroke:'#4da3ff','stroke-width':2});svg.appendChild(line)});
  nodes.forEach(n=>{const g=el('g',{transform:`translate(${n.x},${n.y})`,style:'cursor:grab'});
   const rr=results[n.id];const stroke=rr?(rr.status==='ok'?'#34c759':'#ff453a'):'#4da3ff';const box=el('rect',{width:160,height:60,rx:10,fill:'#1a2a4a',stroke});g.appendChild(box);
-  const t=el('text',{x:10,y:24,fill:'#fff','font-size':12});t.textContent=n.node_type;g.appendChild(t);
-  const idt=el('text',{x:10,y:44,fill:'#8fa3c8','font-size':10});idt.textContent=n.id;g.appendChild(idt);
+  const _cat=catalog.find(x=>x.node_uid===n.node_type);const t=el('text',{x:10,y:24,fill:'#fff','font-size':12});t.textContent=(_cat&&_cat.title)||n.node_type;g.appendChild(t);
+  const idt=el('text',{x:10,y:44,fill:'#8fa3c8','font-size':10});idt.textContent=rr?(rr.status==='ok'?'已完成':'未完成'):'';g.appendChild(idt);
   let drag=null;g.addEventListener('pointerdown',ev=>{drag={dx:ev.clientX-n.x,dy:ev.clientY-n.y};g.setPointerCapture(ev.pointerId)});g.addEventListener('pointermove',ev=>{if(!drag)return;n.x=Math.max(0,ev.clientX-drag.dx);n.y=Math.max(0,ev.clientY-drag.dy);g.setAttribute('transform',`translate(${n.x},${n.y})`)});g.addEventListener('pointerup',()=>{drag=null});
   g.addEventListener('click',async(ev)=>{ev.stopPropagation();if(!connectMode)return;if(!pendingFrom){pendingFrom=n.id;box.setAttribute('stroke','#ffd60a');return}if(pendingFrom!==n.id){try{await apply([{op:'connect',from:pendingFrom,to:n.id}]);}catch(e){say('连线失败：'+e.message)}}pendingFrom=null});
   svg.appendChild(g)});
@@ -79,6 +79,8 @@ document.getElementById('send').onclick=async()=>{const v=document.getElementByI
  m=v.match(/删除\s+(\S+)/);if(m){try{await apply([{op:'remove',id:m[1]}]);document.getElementById('cmd').value='';return}catch(e){say('删除失败：'+e.message);return}}
  try{const p=await api('POST','/node-graphs/'+graph.graph_uid+'/intent',{request:v});if(p.ops&&p.ops.length){const destructive=p.ops.some(function(o){return o.op==='remove'||o.op==='disconnect'});if(!destructive||confirm('主 AGI 建议 '+p.ops.length+' 个修改，是否应用？')){await apply(p.ops);document.getElementById('cmd').value='';return}}}catch(e){say('主 AGI 失败：'+e.message);return}
  say('已收到；主 AGI 未返回可执行修改')};
+document.getElementById('agiHelp').onclick=function(){document.getElementById('cmd').focus();say('直接说你要做什么，我来搭节点');};
+document.getElementById('manualToggle').onclick=function(){const a=document.querySelector('aside');a.style.display=(a.style.display==='block'?'none':'block');};
 boot();
 </script>
 </body></html>
