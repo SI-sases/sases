@@ -148,14 +148,6 @@
   refreshNames();
 })();
 
-  // Desktop contacts: device rows must stay in the app, not jump to mobile transfer.html.
-  document.addEventListener('click', function (e) {
-    var row = e.target && e.target.closest ? e.target.closest('.device-row') : null;
-    if (!row) return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (typeof window.openMyDevices === 'function') window.openMyDevices();
-  }, true);
 
   // Keep the device list on the agent page, but route device actions to 设备与远程.
   window.openMyDevices = async function () {
