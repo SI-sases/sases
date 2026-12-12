@@ -46,6 +46,11 @@ async def get_balance(user_id: int = Depends(get_current_user)):
     return {"balance": balance}
 
 
+@router.get("/risk")
+async def my_risk(user_id: int = Depends(get_current_user)):
+    return credit_risk_service.risk(user_id)
+
+
 @router.get("/ledger")
 async def get_ledger(limit: int = 50, user_id: int = Depends(get_current_user)):
     account = "user:" + str(int(user_id))
@@ -76,6 +81,8 @@ async def transfer_credits(body: TransferRequest, request: Request, user_id: int
             credit_risk_service.record_transfer(user_id, int(row["id"]), body.amount)
             return result
         except ValueError as exc:
+            _kind = "circular_transfer" if "circular" in str(exc) else ("daily_limit" if "limit" in str(exc) else "self_transfer" if "yourself" in str(exc) else "transfer_rejected")
+            credit_risk_service.record_event(user_id, _kind, str(exc))
             raise HTTPException(status_code=400, detail=str(exc)) from exc
     import httpx as _httpx
     from .. import config as _cfg

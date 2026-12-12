@@ -18,6 +18,15 @@ def ensure_schema() -> None:
                 created_at TEXT NOT NULL
             )
         """)
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS credit_risk_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                kind TEXT NOT NULL,
+                detail TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
+            )
+        """)
 
 
 def _account_age_days(user_id: int) -> float:
@@ -87,3 +96,24 @@ def record_transfer(sender_id: int, target_id: int, amount: float) -> None:
     with db_cursor(commit=True) as cur:
         cur.execute("INSERT INTO credit_transfer_edges(sender_id,target_id,amount,created_at) VALUES(?,?,?,?)",
                     (int(sender_id), int(target_id), float(amount), datetime.now().isoformat()))
+
+
+def record_event(user_id: int, kind: str, detail: str = "") -> None:
+    ensure_schema()
+    with db_cursor(commit=True) as cur:
+        cur.execute("INSERT INTO credit_risk_events(user_id,kind,detail,created_at) VALUES(?,?,?,?)",
+                    (int(user_id), str(kind)[:50], str(detail)[:300], datetime.now().isoformat()))
+
+
+def risk(user_id: int) -> dict:
+    ensure_schema()
+    since = (datetime.now() - timedelta(days=30)).isoformat()
+    with db_cursor() as cur:
+        cur.execute("SELECT kind, COUNT(*) AS n FROM credit_risk_events WHERE user_id=? AND created_at>=? GROUP BY kind", (int(user_id), since))
+        rows = cur.fetchall()
+        cur.execute("SELECT COUNT(*) FROM credit_risk_events WHERE user_id=? AND created_at>=?", (int(user_id), since))
+        total = int(cur.fetchone()[0] or 0)
+    weights = {"self_transfer": 30, "circular_transfer": 50, "daily_limit": 20}
+    score = min(100, sum(weights.get(str(r["kind"]), 5) * int(r["n"]) for r in rows))
+    level = "high" if score >= 60 else ("medium" if score >= 25 else "low")
+    return {"user_id": int(user_id), "score": score, "level": level, "events": total, "by_kind": {str(r["kind"]): int(r["n"]) for r in rows}}
