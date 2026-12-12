@@ -1,6 +1,7 @@
 """Local-first node workspace. User content stays on the user's machine."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -43,3 +44,59 @@ def save_graph(sases_id: str, graph_uid: str, graph: dict, name: str = "", versi
     manifest = {"graph_uid": graph_uid, "owner": sases_id, "name": name, "version": int(version), "file": str(path.name)}
     (p / "manifest.json").write_text(json.dumps({"graphs": [manifest]}, ensure_ascii=False, indent=2), encoding="utf-8")
     return {"path": str(path), "manifest": str(p / "manifest.json")}
+
+
+def _ensure_manifest_table() -> None:
+    from core.db import db_cursor
+    with db_cursor(commit=True) as cur:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS node_manifests (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                node_uid TEXT UNIQUE NOT NULL,
+                owner_sases_id TEXT NOT NULL,
+                graph_uid TEXT NOT NULL,
+                title TEXT NOT NULL DEFAULT '',
+                node_type TEXT NOT NULL DEFAULT 'user',
+                version INTEGER NOT NULL DEFAULT 1,
+                content_hash TEXT NOT NULL,
+                availability TEXT NOT NULL DEFAULT 'local',
+                manifest_json TEXT NOT NULL DEFAULT '{}',
+                published_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+        """)
+
+
+def publish_graph(sases_id: str, graph_uid: str, graph: dict, name: str = "", version: int = 1) -> dict:
+    _ensure_manifest_table()
+    node_uid = "u." + sases_id + "." + graph_uid
+    payload = json.dumps(graph, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    content_hash = hashlib.sha256(payload).hexdigest()
+    manifest_path = user_dir(sases_id) / "published"
+    manifest_path.mkdir(exist_ok=True)
+    manifest = {
+        "node_uid": node_uid, "owner_sases_id": sases_id, "graph_uid": graph_uid,
+        "title": name or node_uid, "node_type": "user", "version": int(version),
+        "content_hash": content_hash, "availability": "local",
+    }
+    (manifest_path / (graph_uid + ".json")).write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    from core.db import db_cursor
+    now = __import__("time").strftime("%Y-%m-%dT%H:%M:%S")
+    with db_cursor(commit=True) as cur:
+        cur.execute("INSERT INTO node_manifests(node_uid,owner_sases_id,graph_uid,title,node_type,version,content_hash,availability,manifest_json,published_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(node_uid) DO UPDATE SET title=excluded.title,version=excluded.version,content_hash=excluded.content_hash,manifest_json=excluded.manifest_json,updated_at=excluded.updated_at",
+                    (node_uid, sases_id, graph_uid, manifest["title"], "user", int(version), content_hash, "local", json.dumps(manifest, ensure_ascii=False), now, now))
+    return {"manifest": manifest, "path": str(manifest_path / (graph_uid + ".json"))}
+
+
+def list_manifests(sases_id: str) -> list[dict]:
+    _ensure_manifest_table()
+    from core.db import db_cursor
+    with db_cursor() as cur:
+        cur.execute("SELECT * FROM node_manifests WHERE owner_sases_id=? ORDER BY updated_at DESC", (sases_id,))
+        out = []
+        for r in cur.fetchall():
+            d = dict(r)
+            try: d["manifest"] = json.loads(d.pop("manifest_json") or "{}")
+            except Exception: d["manifest"] = {}
+            out.append(d)
+        return out

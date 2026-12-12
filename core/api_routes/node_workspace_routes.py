@@ -30,6 +30,23 @@ async def info(user_id: int = Depends(_user)):
     return node_workspace_service.info(_sid(user_id))
 
 
+@router.get("/manifests")
+async def list_manifests(user_id: int = Depends(_user)):
+    return {"manifests": node_workspace_service.list_manifests(_sid(user_id))}
+
+
+@router.post("/graphs/{graph_uid}/publish")
+async def publish_graph(graph_uid: str, user_id: int = Depends(_user)):
+    sid = _sid(user_id)
+    g = node_graph_service.get_graph(sid, graph_uid)
+    if not g:
+        raise HTTPException(status_code=404, detail="graph not found")
+    try:
+        return node_workspace_service.publish_graph(sid, graph_uid, g.get("graph") or {}, g.get("name") or "", int(g.get("version") or 1))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @router.post("/graphs/{graph_uid}/export")
 async def export_graph(graph_uid: str, user_id: int = Depends(_user)):
     sid = _sid(user_id)
