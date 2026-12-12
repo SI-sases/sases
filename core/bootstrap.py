@@ -819,6 +819,26 @@ def create_app() -> FastAPI:
         return await call_next(request)
 
     @app.middleware("http")
+    async def _cluster_readonly_middleware(request, call_next):
+        import os as _os
+        if _os.environ.get("SASES_READONLY_ENFORCE", "0").lower() not in ("1", "true", "yes"):
+            return await call_next(request)
+        path = request.url.path
+        if request.method in ("GET", "HEAD", "OPTIONS"):
+            return await call_next(request)
+        if path.startswith(("/health", "/version", "/static", "/docs", "/openapi", "/node-trust", "/hive", "/auth", "/ws")):
+            return await call_next(request)
+        try:
+            from core.services import node_trust_service
+            state = node_trust_service.cluster_state()
+        except Exception:
+            state = {"mode": "normal"}
+        if state.get("mode") != "normal":
+            from fastapi.responses import JSONResponse
+            return JSONResponse({"error": "read_only_mode", "mode": state.get("mode"), "code": 503}, status_code=503)
+        return await call_next(request)
+
+    @app.middleware("http")
     async def _replica_read_only_middleware(request, call_next):
         """副本拦截 + 主节点验签 + 业务日志黑匣子。"""
         import time, logging
