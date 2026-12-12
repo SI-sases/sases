@@ -69,7 +69,8 @@ document.querySelectorAll('[data-cap]').forEach(function(b){b.onclick=function()
 document.getElementById('send').onclick=async()=>{const v=document.getElementById('cmd').value.trim();if(!v)return;const add=v.match(/添加\s*(.+)/);if(add){const c=catalog.find(x=>x.title.includes(add[1])||x.node_uid.includes(add[1]));if(c){await addNode(c);document.getElementById('cmd').value='';return}}
  let m=v.match(/连接\s+(\S+)\s+(\S+)/);if(m){try{await apply([{op:'connect',from:m[1],to:m[2]}]);document.getElementById('cmd').value='';return}catch(e){say('连线失败：'+e.message);return}}
  m=v.match(/删除\s+(\S+)/);if(m){try{await apply([{op:'remove',id:m[1]}]);document.getElementById('cmd').value='';return}catch(e){say('删除失败：'+e.message);return}}
- say('已收到；主 AGI 接入后才能解释复杂指令')};
+ try{const p=await api('POST','/node-graphs/'+graph.graph_uid+'/intent',{request:v});if(p.ops&&p.ops.length){if(confirm('主 AGI 建议 '+p.ops.length+' 个修改，是否应用？')){await apply(p.ops);document.getElementById('cmd').value='';return}}}catch(e){say('主 AGI 失败：'+e.message);return}
+ say('已收到；主 AGI 未返回可执行修改')};
 boot();
 </script>
 </body></html>
