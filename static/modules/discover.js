@@ -401,7 +401,7 @@ async function renderDemoNodes(mapData) {
     });
   } catch (e) {}
   try {
-    const ms = (await api.listNodeManifests()).manifests || [];
+    const ms = (await api.getNodeRecommendations()).items || [];
     ms.slice(0, 4).forEach(function (m, i) {
       const el = document.createElement('div');
       el.className = 'wisdom-manifest-node';

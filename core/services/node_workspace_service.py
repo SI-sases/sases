@@ -85,6 +85,14 @@ def publish_graph(sases_id: str, graph_uid: str, graph: dict, name: str = "", ve
     with db_cursor(commit=True) as cur:
         cur.execute("INSERT INTO node_manifests(node_uid,owner_sases_id,graph_uid,title,node_type,version,content_hash,availability,manifest_json,published_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(node_uid) DO UPDATE SET title=excluded.title,version=excluded.version,content_hash=excluded.content_hash,manifest_json=excluded.manifest_json,updated_at=excluded.updated_at",
                     (node_uid, sases_id, graph_uid, manifest["title"], "user", int(version), content_hash, "local", json.dumps(manifest, ensure_ascii=False), now, now))
+    try:
+        from core.services import hive_event_service
+        eid = "node_manifest:" + node_uid + ":" + str(int(version))
+        hive_event_service.enqueue({"event_id": eid, "idempotency_key": eid, "origin_node": sases_id,
+            "aggregate_type": "node_manifest", "aggregate_id": node_uid, "sequence": int(version),
+            "payload": manifest})
+    except Exception:
+        pass
     return {"manifest": manifest, "path": str(manifest_path / (graph_uid + ".json"))}
 
 
@@ -100,3 +108,37 @@ def list_manifests(sases_id: str) -> list[dict]:
             except Exception: d["manifest"] = {}
             out.append(d)
         return out
+
+
+def apply_manifest(payload: dict) -> dict:
+    _ensure_manifest_table()
+    node_uid = str(payload.get("node_uid") or "")
+    owner = str(payload.get("owner_sases_id") or "")
+    if not node_uid or not owner:
+        raise ValueError("invalid manifest")
+    from core.db import db_cursor
+    now = __import__("time").strftime("%Y-%m-%dT%H:%M:%S")
+    with db_cursor(commit=True) as cur:
+        cur.execute("SELECT owner_sases_id FROM node_manifests WHERE node_uid=?", (node_uid,))
+        row = cur.fetchone()
+        if row and row["owner_sases_id"] != owner:
+            raise ValueError("manifest owner mismatch")
+        cur.execute("INSERT INTO node_manifests(node_uid,owner_sases_id,graph_uid,title,node_type,version,content_hash,availability,manifest_json,published_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(node_uid) DO UPDATE SET title=excluded.title,version=excluded.version,content_hash=excluded.content_hash,manifest_json=excluded.manifest_json,availability=excluded.availability,updated_at=excluded.updated_at",
+                    (node_uid, owner, str(payload.get("graph_uid") or ""), str(payload.get("title") or node_uid), str(payload.get("node_type") or "user"), int(payload.get("version") or 1), str(payload.get("content_hash") or ""), "remote", json.dumps(payload, ensure_ascii=False), now, now))
+    return {"ok": True, "node_uid": node_uid}
+
+
+def recommend(sases_id: str, limit: int = 20) -> list[dict]:
+    _ensure_manifest_table()
+    from core.db import db_cursor
+    with db_cursor() as cur:
+        cur.execute("SELECT * FROM node_manifests WHERE owner_sases_id<>? ORDER BY updated_at DESC LIMIT ?", (sases_id, int(limit)))
+        out = []
+        for r in cur.fetchall():
+            d = dict(r)
+            try: d["manifest"] = json.loads(d.pop("manifest_json") or "{}")
+            except Exception: d["manifest"] = {}
+            out.append(d)
+    import random
+    random.shuffle(out)
+    return out

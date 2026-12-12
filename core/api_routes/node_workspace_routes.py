@@ -35,6 +35,11 @@ async def list_manifests(user_id: int = Depends(_user)):
     return {"manifests": node_workspace_service.list_manifests(_sid(user_id))}
 
 
+@router.get("/recommend")
+async def recommend(user_id: int = Depends(_user)):
+    return {"items": node_workspace_service.recommend(_sid(user_id))}
+
+
 @router.post("/graphs/{graph_uid}/publish")
 async def publish_graph(graph_uid: str, user_id: int = Depends(_user)):
     sid = _sid(user_id)

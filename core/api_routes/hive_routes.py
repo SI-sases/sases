@@ -377,6 +377,8 @@ async def sync_event(body: dict):
         handler = sync_transfer(payload)
     elif kind == "credit_transfer_ack":
         handler = sync_transfer_ack(payload)
+    elif kind == "node_manifest":
+        handler = sync_node_manifest(payload)
     elif kind in ("group_task", "group_task_submission", "group_task_result", "group_task_status"):
         from .hive_task_routes import sync_task, sync_submission, sync_task_result, sync_task_status
         handler = {"group_task": sync_task, "group_task_submission": sync_submission,
@@ -384,6 +386,15 @@ async def sync_event(body: dict):
     if inspect.isawaitable(handler):
         handler = await handler
     return {**recorded, "dispatched": kind, "result": handler}
+
+
+@router.post("/sync/node-manifest")
+def sync_node_manifest(body: dict):
+    from ..services import node_workspace_service
+    try:
+        return node_workspace_service.apply_manifest(body)
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
 
 
 @router.post("/sync/source-credit")
