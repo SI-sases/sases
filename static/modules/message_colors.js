@@ -95,7 +95,7 @@
     close.style.cssText = 'position:absolute;right:10px;top:8px;z-index:2;border:0;background:#f2f3f5;border-radius:8px;padding:6px 10px;cursor:pointer';
     close.onclick = function(){ wrap.remove(); };
     var frame = document.createElement('iframe');
-    frame.src = '/static/link.html?embed=1&v=20261212capsule';
+    frame.src = '/static/link.html?embed=1&v=20261212remote3';
     frame.style.cssText = 'width:100%;height:100%;border:0';
     panel.appendChild(frame); panel.appendChild(close); wrap.appendChild(panel);
     wrap.onclick = function(e){ if (e.target === wrap) wrap.remove(); };
@@ -166,7 +166,7 @@
       setTimeout(function () {
         function openRemote(id) {
           var src = '/static/link.html?embed=1' + (id ? '&device=' + encodeURIComponent(id) : '');
-          window.openSubpage('设备与远程', '<iframe src="'+src+'" style="width:100%;height:calc(100vh - 120px);border:0;border-radius:12px;background:#fff"></iframe>');
+          window.openSubpage('设备与远程', '<iframe src="'+src+'" style="width:100%;height:720px;border:0;border-radius:12px;background:#fff"></iframe>');
         }
         var entry = document.getElementById('open-devices-remote');
         if (entry) entry.onclick = function () { openRemote(''); };
