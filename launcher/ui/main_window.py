@@ -926,16 +926,49 @@ class MainWindow(QMainWindow):
         import threading
         threading.Thread(target=self._bg_download_update, daemon=True).start()
 
+    def _remote_enabled(self):
+        try:
+            import json
+            path = os.path.join(self.work_dir, "client_config.json")
+            with open(path, encoding="utf-8-sig") as handle:
+                return bool(json.load(handle).get("remote_enabled"))
+        except Exception:
+            return False
+
+    def _ensure_node_identity(self):
+        path = os.path.join(self.work_dir, "node_identity.json")
+        if os.path.isfile(path):
+            return True
+        try:
+            from launcher.node_identity_store import load_or_create
+            from core.master_config import master_url
+            identity = load_or_create(self.work_dir)
+            identity["node_id"] = identity.get("node_id") or "B"
+            identity["profile"] = identity.get("profile") or "remote-ops"
+            with open(path, "w", encoding="utf-8") as handle:
+                import json as _json
+                _json.dump(identity, handle, ensure_ascii=False, indent=2)
+            if master_url():
+                try:
+                    from launcher.node_identity_store import refresh_manifest
+                    refresh_manifest(self.work_dir, master_url())
+                except Exception:
+                    pass
+            return os.path.isfile(path)
+        except Exception as exc:
+            self._log("[启动器] node_identity 生成失败: " + str(exc))
+            return False
+
     def _start_ops_agent(self):
-        if not self.enable_cdk:
-            self._log("[启动器] CDK 已关闭，跳过 Remote Ops")
+        if not self.enable_cdk and not self._remote_enabled():
+            self._log("[启动器] Remote Ops 未启用，跳过")
             return
         script = os.path.join(self.work_dir, "scripts", "client_ops_agent.py")
         if not os.path.isfile(script):
             self._log("[启动器] Remote Ops 未启动：缺少 client_ops_agent.py")
             return
-        if not os.path.isfile(os.path.join(self.work_dir, "node_identity.json")):
-            self._log("[启动器] Remote Ops 未启动：请先激活 CDK（缺少 node_identity.json）")
+        if not self._ensure_node_identity():
+            self._log("[启动器] Remote Ops 未启动：node_identity.json 不可用")
             return
         candidates = [
             os.path.join(self.work_dir, "python-embed", "python.exe"),
@@ -943,9 +976,19 @@ class MainWindow(QMainWindow):
         ]
         python = next((path for path in candidates if os.path.isfile(path)), "python")
         try:
+            env = os.environ.copy()
+            try:
+                from core.master_config import master_url
+                _master = master_url()
+                if _master:
+                    env["SASES_BASE_URL"] = _master
+                    env["SASES_MASTER_URL"] = _master
+            except Exception:
+                pass
             subprocess.Popen(
                 [python, script],
                 cwd=self.work_dir,
+                env=env,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
         except Exception:
