@@ -796,6 +796,11 @@ async function sendMessage() {
     const _q = chatState.pendingQuote || '';
     const _qm = chatState.pendingQuoteMeta || {};
     const _sendText = _q ? ('[[QUOTE|' + (_qm.messageId || '') + '|' + (_qm.sender || '') + ']]' + _q + '[[/QUOTE]]\n' + text) : text;
+    if (_q) {
+      chatState.pendingQuote = null;
+      chatState.pendingQuoteMeta = null;
+      try { hideQuoteBar(); } catch (e) {}
+    }
     const _payload = {
       conversation_id: chatState.conversationId,
       agent_id: chatState.agentId,
@@ -1626,6 +1631,7 @@ export function initChat() {
         var _qm = node && node.closest ? node.closest('[data-message-id]') : null;
         chatState.pendingQuoteMeta = _qm ? {messageId: _qm.dataset.messageId || '', sender: _qm.dataset.senderName || ''} : {};
         try { showQuoteBar(text, chatState); } catch (err) {}
+        try { var _inp = document.getElementById('chat-input'); if (_inp) _inp.focus(); } catch (err) {}
         b.remove();
       };
       document.body.appendChild(b);
