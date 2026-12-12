@@ -339,7 +339,21 @@ function openWisdomAddNode() {
       el.onclick = function () {
         if (el.dataset.add === 'editor') {
           window.closeSubpage();
-          window.openSubpage('节点编辑器', '<iframe class="node-editor-frame" src="/static/node_editor.html?embed=1" title="节点编辑器"></iframe>', { fullscreen: true, showMore: false, returnAction: () => openWisdomMap() });
+          window.openSubpage('节点编辑器', '<div class="embedded-editor"><iframe class="node-editor-frame" id="node-editor-frame" src="/static/node_editor.html?embed=1" title="节点编辑器"></iframe><div class="embedded-editor-bar"><input id="embedded-editor-cmd" placeholder="直接说你要做什么"><button id="embedded-editor-send">发送</button></div></div>', { fullscreen: true, showMore: false, returnAction: () => openWisdomMap() });
+          setTimeout(function () {
+            const send = document.getElementById('embedded-editor-send');
+            const input = document.getElementById('embedded-editor-cmd');
+            if (!send || !input) return;
+            const go = function () {
+              const text = input.value.trim();
+              if (!text) return;
+              const frame = document.getElementById('node-editor-frame');
+              if (frame && frame.contentWindow) frame.contentWindow.postMessage({ type: 'sases-command', text: text }, '*');
+              input.value = '';
+            };
+            send.onclick = go;
+            input.onkeydown = function (e) { if (e.key === 'Enter') go(); };
+          }, 100);
           return;
         }
         window.closeSubpage();
