@@ -45,6 +45,7 @@ class IntentBody(BaseModel):
 class RunBody(BaseModel):
     dry_run: bool = True
     approve: bool = False
+    max_cost: float | None = None
 
 
 @router.get("")
@@ -58,6 +59,14 @@ async def create_graph(body: GraphBody, user_id: int = Depends(_user)):
         return node_graph_service.create_graph(_sid(user_id), body.name, body.description, body.graph)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/{graph_uid}/quote")
+async def quote_graph(graph_uid: str, user_id: int = Depends(_user)):
+    g = node_graph_service.get_graph(_sid(user_id), graph_uid)
+    if not g:
+        raise HTTPException(status_code=404, detail="graph not found")
+    return {"graph_uid": graph_uid, **node_graph_run_service.quote_graph(g.get("graph") or {})}
 
 
 @router.get("/{graph_uid}/runs")
@@ -76,7 +85,7 @@ async def get_run(graph_uid: str, run_id: str, user_id: int = Depends(_user)):
 @router.post("/{graph_uid}/run")
 async def run_graph(graph_uid: str, body: RunBody, user_id: int = Depends(_user)):
     try:
-        return await node_graph_run_service.run(user_id, _sid(user_id), graph_uid, body.dry_run, body.approve)
+        return await node_graph_run_service.run(user_id, _sid(user_id), graph_uid, body.dry_run, body.approve, body.max_cost)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="graph not found") from exc
     except PermissionError as exc:

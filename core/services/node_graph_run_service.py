@@ -49,19 +49,45 @@ def _order(graph: dict) -> list[str]:
     return out
 
 
-async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool = True, approve: bool = False) -> dict:
+NODE_PRICES = {"si.agent": 2.0, "si.subagent": 2.0}
+
+
+def quote_graph(graph: dict) -> dict:
+    items = []
+    total = 0.0
+    for n in graph.get("nodes") or []:
+        ntype = str(n.get("node_type") or "")
+        cost = float(NODE_PRICES.get(ntype, 0.0))
+        items.append({"id": n.get("id"), "node_type": ntype, "cost": cost})
+        total += cost
+    return {"estimated_cost": round(total, 6), "items": items}
+
+
+async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool = True, approve: bool = False, max_cost: float | None = None) -> dict:
     g = node_graph_service.get_graph(owner_sases_id, graph_uid)
     if not g:
         raise KeyError("graph not found")
     order = _order(g.get("graph") or {})
     nodes = {str(n["id"]): n for n in (g.get("graph") or {}).get("nodes", [])}
     plan = [{"id": nid, "node_type": nodes[nid].get("node_type")} for nid in order]
+    price = quote_graph(g.get("graph") or {})
+    if max_cost is not None and price["estimated_cost"] > float(max_cost) + 1e-9:
+        raise ValueError("estimated cost exceeds max_cost")
     if dry_run:
-        return {"graph_uid": graph_uid, "dry_run": True, "plan": plan}
+        return {"graph_uid": graph_uid, "dry_run": True, "plan": plan, "quote": price}
     ensure_schema()
     run_id = "gr_" + secrets.token_hex(8)
     with db_cursor(commit=True) as cur:
         cur.execute("INSERT INTO node_graph_runs(run_id,graph_uid,user_id,status,created_at) VALUES(?,?,?,?,?)", (run_id, graph_uid, user_id, "running", _now()))
+    cost = float(price["estimated_cost"])
+    charged = False
+    if cost > 0:
+        from core.services import credit_ledger_service as _ledger
+        with db_cursor(commit=True) as cur:
+            _ledger.ensure_user_account_cur(cur, user_id)
+            _ledger.hold_cur(cur, "user:" + str(int(user_id)), "graph_run:" + run_id, cost, "graph_run", run_id, "graph_run:" + run_id)
+            _ledger.sync_user_projection_cur(cur, int(user_id))
+        charged = True
     results = []
     status = "completed"
     try:
@@ -97,9 +123,17 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
     except Exception as exc:
         status = "failed"
         results.append({"ok": False, "error": str(exc)[:300]})
+    if charged:
+        from core.services import credit_ledger_service as _ledger
+        with db_cursor(commit=True) as cur:
+            if status == "completed":
+                _ledger.settle_cur(cur, "graph_run:" + run_id, "platform:pool", cost, "graph_run", run_id, "graph_run_settle:" + run_id)
+            else:
+                _ledger.refund_cur(cur, "graph_run:" + run_id, "user:" + str(int(user_id)), cost, "graph_run", run_id, "graph_run_refund:" + run_id)
+            _ledger.sync_user_projection_cur(cur, int(user_id))
     with db_cursor(commit=True) as cur:
         cur.execute("UPDATE node_graph_runs SET status=?,result_json=?,finished_at=? WHERE run_id=?", (status, json.dumps(results, ensure_ascii=False), _now(), run_id))
-    return {"graph_uid": graph_uid, "run_id": run_id, "status": status, "results": results}
+    return {"graph_uid": graph_uid, "run_id": run_id, "status": status, "results": results, "charged": cost if charged else 0}
 
 
 def list_runs(user_id: int, graph_uid: str, limit: int = 20) -> list[dict]:
