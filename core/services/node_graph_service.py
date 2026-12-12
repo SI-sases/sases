@@ -1,0 +1,131 @@
+"""Node graph storage and validation."""
+from __future__ import annotations
+
+import json
+import secrets
+import time
+
+from core.db import db_cursor
+from core.services import node_catalog_service
+
+
+def _now() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def ensure_schema() -> None:
+    with db_cursor(commit=True) as cur:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS node_graphs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                graph_uid TEXT UNIQUE NOT NULL,
+                owner_sases_id TEXT NOT NULL,
+                name TEXT NOT NULL DEFAULT '',
+                description TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'draft',
+                graph_json TEXT NOT NULL DEFAULT '{}',
+                version INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+        """)
+
+
+def _row(r) -> dict:
+    d = dict(r)
+    try:
+        d["graph"] = json.loads(d.pop("graph_json", "{}") or "{}")
+    except Exception:
+        d["graph"] = {}
+    return d
+
+
+def validate_graph(owner_sases_id: str, graph: dict) -> dict:
+    if not isinstance(graph, dict):
+        raise ValueError("graph must be an object")
+    nodes = graph.get("nodes")
+    if not isinstance(nodes, list) or not nodes:
+        raise ValueError("graph.nodes required")
+    if len(nodes) > 100:
+        raise ValueError("too many nodes")
+    seen = set()
+    out_nodes = []
+    for n in nodes:
+        if not isinstance(n, dict):
+            raise ValueError("invalid node")
+        nid = str(n.get("id") or "").strip()
+        ntype = str(n.get("node_type") or "").strip()
+        if not nid or nid in seen:
+            raise ValueError("duplicate or empty node id")
+        seen.add(nid)
+        cat = node_catalog_service.get_node(ntype)
+        if not cat:
+            raise ValueError("unknown node_type: " + ntype)
+        if cat.get("scope") != "official" and cat.get("owner_sases_id") != owner_sases_id:
+            raise ValueError("node not owned: " + ntype)
+        x = float(n.get("x", 0) or 0)
+        y = float(n.get("y", 0) or 0)
+        z = float(n.get("z", 0) or 0)
+        out_nodes.append({"id": nid, "node_type": ntype, "x": x, "y": y, "z": z, "config": n.get("config") or {}})
+    edges = graph.get("edges") or []
+    if not isinstance(edges, list) or len(edges) > 200:
+        raise ValueError("invalid edges")
+    out_edges = []
+    for e in edges:
+        if not isinstance(e, dict):
+            raise ValueError("invalid edge")
+        a = str(e.get("from") or "").strip()
+        b = str(e.get("to") or "").strip()
+        if a not in seen or b not in seen or a == b:
+            raise ValueError("invalid edge endpoint")
+        out_edges.append({"from": a, "to": b, "from_port": str(e.get("from_port") or "out"), "to_port": str(e.get("to_port") or "in")})
+    return {"nodes": out_nodes, "edges": out_edges}
+
+
+def create_graph(owner_sases_id: str, name: str, description: str = "", graph: dict | None = None) -> dict:
+    ensure_schema()
+    clean = validate_graph(owner_sases_id, graph or {})
+    uid = "g_" + secrets.token_hex(8)
+    with db_cursor(commit=True) as cur:
+        cur.execute("INSERT INTO node_graphs(graph_uid,owner_sases_id,name,description,status,graph_json,version,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)",
+                    (uid, owner_sases_id, name or "未命名图", description or "", "draft", json.dumps(clean, ensure_ascii=False), 1, _now(), _now()))
+    return get_graph(owner_sases_id, uid) or {}
+
+
+def list_graphs(owner_sases_id: str) -> list[dict]:
+    ensure_schema()
+    with db_cursor() as cur:
+        cur.execute("SELECT * FROM node_graphs WHERE owner_sases_id=? ORDER BY updated_at DESC", (owner_sases_id,))
+        return [_row(r) for r in cur.fetchall()]
+
+
+def get_graph(owner_sases_id: str, graph_uid: str) -> dict | None:
+    ensure_schema()
+    with db_cursor() as cur:
+        cur.execute("SELECT * FROM node_graphs WHERE graph_uid=? AND owner_sases_id=?", (graph_uid, owner_sases_id))
+        r = cur.fetchone()
+        return _row(r) if r else None
+
+
+def update_graph(owner_sases_id: str, graph_uid: str, fields: dict) -> dict:
+    g = get_graph(owner_sases_id, graph_uid)
+    if not g:
+        raise KeyError("not found")
+    graph = fields.get("graph", g.get("graph") or {})
+    clean = validate_graph(owner_sases_id, graph)
+    name = str(fields.get("name", g.get("name") or ""))
+    description = str(fields.get("description", g.get("description") or ""))
+    status = str(fields.get("status", g.get("status") or "draft"))
+    if status not in ("draft", "published"):
+        raise ValueError("invalid status")
+    with db_cursor(commit=True) as cur:
+        cur.execute("UPDATE node_graphs SET name=?,description=?,status=?,graph_json=?,version=version+1,updated_at=? WHERE graph_uid=? AND owner_sases_id=?",
+                    (name, description, status, json.dumps(clean, ensure_ascii=False), _now(), graph_uid, owner_sases_id))
+    return get_graph(owner_sases_id, graph_uid) or {}
+
+
+def delete_graph(owner_sases_id: str, graph_uid: str) -> None:
+    if not get_graph(owner_sases_id, graph_uid):
+        raise KeyError("not found")
+    with db_cursor(commit=True) as cur:
+        cur.execute("DELETE FROM node_graphs WHERE graph_uid=? AND owner_sases_id=?", (graph_uid, owner_sases_id))

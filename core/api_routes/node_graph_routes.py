@@ -1,0 +1,73 @@
+"""Node graph API, scoped to the authenticated owner."""
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from pydantic import BaseModel
+from jose import jwt, JWTError
+
+from ..auth_service import SECRET_KEY
+from ..db import db_cursor
+from ..services import node_graph_service
+
+router = APIRouter(prefix="/node-graphs", tags=["node-graphs"])
+security = HTTPBearer()
+
+
+def _user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> int:
+    try:
+        return int(jwt.decode(credentials.credentials, SECRET_KEY, algorithms=["HS256"]).get("sub"))
+    except (JWTError, ValueError):
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+
+def _sid(user_id: int) -> str:
+    with db_cursor() as cur:
+        cur.execute("SELECT sases_id FROM users WHERE id=?", (int(user_id),))
+        r = cur.fetchone()
+    return str(r["sases_id"]) if r else ""
+
+
+class GraphBody(BaseModel):
+    name: str = ""
+    description: str = ""
+    graph: dict = {}
+    status: str = "draft"
+
+
+@router.get("")
+async def list_graphs(user_id: int = Depends(_user)):
+    return {"graphs": node_graph_service.list_graphs(_sid(user_id))}
+
+
+@router.post("")
+async def create_graph(body: GraphBody, user_id: int = Depends(_user)):
+    try:
+        return node_graph_service.create_graph(_sid(user_id), body.name, body.description, body.graph)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/{graph_uid}")
+async def get_graph(graph_uid: str, user_id: int = Depends(_user)):
+    g = node_graph_service.get_graph(_sid(user_id), graph_uid)
+    if not g:
+        raise HTTPException(status_code=404, detail="graph not found")
+    return g
+
+
+@router.patch("/{graph_uid}")
+async def update_graph(graph_uid: str, body: GraphBody, user_id: int = Depends(_user)):
+    try:
+        return node_graph_service.update_graph(_sid(user_id), graph_uid, body.model_dump(exclude_unset=True))
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="graph not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.delete("/{graph_uid}")
+async def delete_graph(graph_uid: str, user_id: int = Depends(_user)):
+    try:
+        node_graph_service.delete_graph(_sid(user_id), graph_uid)
+        return {"ok": True}
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="graph not found") from exc
