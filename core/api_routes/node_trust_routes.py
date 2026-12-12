@@ -19,6 +19,14 @@ def _user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> int:
         raise HTTPException(status_code=401, detail="Invalid token")
 
 
+class HeartbeatBody(BaseModel):
+    node_id: str
+
+
+class DemoteBody(BaseModel):
+    status: str = "degraded"
+
+
 class RegisterBody(BaseModel):
     node_id: str
     public_key: str = ""
@@ -38,6 +46,32 @@ async def node(node_id: str, user_id: int = Depends(_user)):
     if not n:
         raise HTTPException(status_code=404, detail="node not found")
     return n
+
+
+@router.post("/heartbeat")
+async def heartbeat(body: HeartbeatBody, user_id: int = Depends(_user)):
+    try:
+        return node_trust_service.heartbeat(body.node_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="node not found") from exc
+
+
+@router.get("/health")
+async def health(user_id: int = Depends(_user)):
+    return node_trust_service.health()
+
+
+@router.post("/{node_id}/demote")
+async def demote(node_id: str, body: DemoteBody, request: Request, user_id: int = Depends(_user)):
+    admin = os.environ.get("SASES_ADMIN_TOKEN", "").strip()
+    if not admin or request.headers.get("X-SASES-Admin-Token", "") != admin:
+        raise HTTPException(status_code=403, detail="admin token required")
+    try:
+        return node_trust_service.demote(node_id, body.status)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="node not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.post("/register")

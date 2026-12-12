@@ -89,3 +89,35 @@ def list_nodes(role: str = "", trust_level: str = "") -> list[dict]:
         sql = "SELECT * FROM node_registry" + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY score DESC, last_seen DESC"
         cur.execute(sql, params)
         return [_row(r) for r in cur.fetchall()]
+
+
+def heartbeat(node_id: str) -> dict:
+    ensure_schema()
+    now = time.strftime("%Y-%m-%dT%H:%M:%S")
+    with db_cursor(commit=True) as cur:
+        cur.execute("UPDATE node_registry SET last_seen=?,status='active' WHERE node_id=?", (now, node_id))
+        if cur.rowcount == 0:
+            raise KeyError("node not found")
+    return get(node_id) or {}
+
+
+def demote(node_id: str, status: str = "degraded") -> dict:
+    ensure_schema()
+    if status not in ("degraded", "read_only", "offline", "active"):
+        raise ValueError("invalid status")
+    with db_cursor(commit=True) as cur:
+        cur.execute("UPDATE node_registry SET status=? WHERE node_id=?", (status, node_id))
+        if cur.rowcount == 0:
+            raise KeyError("node not found")
+    return get(node_id) or {}
+
+
+def health(stale_seconds: int = 120) -> dict:
+    ensure_schema()
+    from datetime import datetime, timedelta
+    cutoff = (datetime.now() - timedelta(seconds=int(stale_seconds))).strftime("%Y-%m-%dT%H:%M:%S")
+    with db_cursor() as cur:
+        cur.execute("SELECT * FROM node_registry")
+        rows = [_row(r) for r in cur.fetchall()]
+    stale = [r for r in rows if str(r.get("last_seen") or "") < cutoff and r.get("status") == "active"]
+    return {"nodes": len(rows), "stale": len(stale), "stale_nodes": [r["node_id"] for r in stale]}
