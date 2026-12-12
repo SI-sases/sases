@@ -1,0 +1,16 @@
+{
+  "id": "input_paste",
+  "name": "粘贴并提交",
+  "description": "写入剪贴板，聚焦目标窗口，Ctrl+V 粘贴，可选 Enter 提交。",
+  "version": "1.0.0",
+  "capabilities": ["input", "clipboard"],
+  "permissions": ["input"],
+  "entrypoint": "main.py",
+  "node_type": "harness",
+  "params": {
+    "text": {"type": "string", "desc": "要粘贴的文本"},
+    "window_title": {"type": "string", "desc": "目标窗口标题"},
+    "submit": {"type": "boolean", "desc": "粘贴后按 Enter"},
+    "confirm": {"type": "boolean", "desc": "true 才执行"}
+  }
+}

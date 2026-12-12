@@ -1,0 +1,14 @@
+{
+  "id": "clipboard_write",
+  "name": "写入剪贴板",
+  "description": "把文本写入 Windows 剪贴板，供 input_paste 或 Ctrl+V 使用。",
+  "version": "1.0.0",
+  "capabilities": ["input", "clipboard"],
+  "permissions": ["input"],
+  "entrypoint": "main.py",
+  "node_type": "harness",
+  "params": {
+    "text": {"type": "string", "desc": "要写入的文本"},
+    "confirm": {"type": "boolean", "desc": "true 才真正写入"}
+  }
+}
