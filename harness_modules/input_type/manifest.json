@@ -1,0 +1,16 @@
+{
+  "id": "input_type",
+  "name": "直接键盘输入",
+  "description": "用 SendInput Unicode 直接输入，不依赖剪贴板；适合远程桌面键盘转发。",
+  "version": "1.0.0",
+  "capabilities": ["input", "keyboard"],
+  "permissions": ["input"],
+  "entrypoint": "main.py",
+  "node_type": "harness",
+  "params": {
+    "text": {"type": "string", "desc": "要输入的文本"},
+    "window_title": {"type": "string", "desc": "目标窗口标题"},
+    "submit": {"type": "boolean", "desc": "输入后按 Enter"},
+    "confirm": {"type": "boolean", "desc": "true 才执行"}
+  }
+}

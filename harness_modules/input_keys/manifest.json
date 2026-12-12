@@ -1,0 +1,16 @@
+{
+  "id": "input_keys",
+  "name": "直接按键输入",
+  "description": "用 VK/键盘事件逐字符输入 ASCII，不经过剪贴板或 Unicode 输入法。",
+  "version": "1.0.0",
+  "capabilities": ["input", "keyboard"],
+  "permissions": ["input"],
+  "entrypoint": "main.py",
+  "node_type": "harness",
+  "params": {
+    "text": {"type": "string", "desc": "ASCII 文本"},
+    "window_title": {"type": "string", "desc": "目标窗口标题"},
+    "submit": {"type": "boolean", "desc": "输入后按 Enter"},
+    "confirm": {"type": "boolean", "desc": "true 才执行"}
+  }
+}

@@ -62,6 +62,8 @@ def run(params):
         return {"ok": True, "dry_run": True, "length": len(text)}
     clipboard = _load_clipboard()
     clipboard.run({"text": text, "confirm": True})
+    # RDP clipboard synchronisation is asynchronous; wait before Ctrl+V.
+    time.sleep(max(0.0, min(float(params.get("clipboard_delay") or 2.0), 5.0)))
     focused = _focus(params.get("window_title"))
     time.sleep(0.2)
     _combo(ctrl=True, vk=0x56)
