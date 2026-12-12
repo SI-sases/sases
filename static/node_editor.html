@@ -75,6 +75,7 @@ function render(){
   camEl.appendChild(g)});
  applyCam();drawMini();
  say('节点 '+nodes.length+' / 连线 '+edges.length);
+ try{if(window.parent&&window.parent!==window)window.parent.postMessage({type:'sases-state',graph_uid:graph.graph_uid,nodes:nodes.length,edges:edges.length},'*');}catch(e){}
 }
 async function persist(){if(!graph)return;try{graph=await api('PATCH','/node-graphs/'+graph.graph_uid,{name:graph.name,description:graph.description,graph:graph.graph,status:graph.status||'draft'});say('已保存 '+graph.graph_uid)}catch(e){say('保存失败：'+e.message)}}
 document.getElementById('saveGraph').onclick=persist;
