@@ -7,7 +7,7 @@ from jose import jwt, JWTError
 
 from ..auth_service import SECRET_KEY
 from ..db import db_cursor
-from ..services import tool_server_service
+from ..services import tool_server_service, tool_result_service
 
 router = APIRouter(prefix="/tool-servers", tags=["tool-servers"])
 security = HTTPBearer()
@@ -40,6 +40,12 @@ class TrustBody(BaseModel):
     stake: float | None = None
 
 
+class ResultBody(BaseModel):
+    task_id: str
+    payload: dict = {}
+    signature: str = ""
+
+
 @router.get("")
 async def list_servers(capability: str = "", user_id: int = Depends(_user)):
     return {"servers": tool_server_service.list_servers(capability)}
@@ -59,6 +65,19 @@ async def register(body: RegisterBody, user_id: int = Depends(_user)):
         return tool_server_service.register(_sid(user_id), body.name, body.public_key, body.endpoint, body.capabilities, body.stake)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/{server_id}/results")
+async def submit_result(server_id: str, body: ResultBody, user_id: int = Depends(_user)):
+    try:
+        return tool_result_service.submit(server_id, body.task_id, body.payload, body.signature)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="server not found") from exc
+
+
+@router.get("/results/{task_id}/quorum")
+async def result_quorum(task_id: str, min_matches: int = 2, user_id: int = Depends(_user)):
+    return tool_result_service.quorum(task_id, min_matches)
 
 
 @router.post("/{server_id}/trust")
