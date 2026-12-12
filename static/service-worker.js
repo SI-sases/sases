@@ -1,5 +1,5 @@
 // static/service-worker.js
-const CACHE_NAME = 'sases-cache-v139';
+const CACHE_NAME = 'sases-cache-v140';
 const STATIC_ASSETS = [
   '/static/index.html',
   '/static/offline.html',
@@ -72,7 +72,8 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/agi') ||
     url.pathname.startsWith('/user') ||
     url.pathname.startsWith('/friends') ||
-    url.pathname.startsWith('/health')
+    url.pathname.startsWith('/health') ||
+    url.pathname.endsWith('/link.html')
   ) {
     return;
   }
