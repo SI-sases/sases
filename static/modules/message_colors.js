@@ -81,6 +81,40 @@
     } catch (e) {}
   }
 
+
+  function openRemotePanel() {
+    var old = document.getElementById('__remote_panel__');
+    if (old) { old.remove(); return; }
+    var wrap = document.createElement('div');
+    wrap.id = '__remote_panel__';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center';
+    var panel = document.createElement('div');
+    panel.style.cssText = 'width:min(760px,94vw);height:min(720px,88vh);background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 24px 80px rgba(0,0,0,.35);position:relative';
+    var close = document.createElement('button');
+    close.textContent = '关闭';
+    close.style.cssText = 'position:absolute;right:10px;top:8px;z-index:2;border:0;background:#f2f3f5;border-radius:8px;padding:6px 10px;cursor:pointer';
+    close.onclick = function(){ wrap.remove(); };
+    var frame = document.createElement('iframe');
+    frame.src = '/static/link.html?embed=1&v=20261212capsule';
+    frame.style.cssText = 'width:100%;height:100%;border:0';
+    panel.appendChild(frame); panel.appendChild(close); wrap.appendChild(panel);
+    wrap.onclick = function(e){ if (e.target === wrap) wrap.remove(); };
+    document.body.appendChild(wrap);
+  }
+  function addRemotePill() {
+    if (document.getElementById('remote-help-pill')) return;
+    var anchor = document.getElementById('personality-pill');
+    if (!anchor || !anchor.parentNode) return;
+    var pill = document.createElement('span');
+    pill.id = 'remote-help-pill';
+    pill.className = 'param-pill';
+    pill.textContent = '🔗 远程协助';
+    pill.title = '设备与远程';
+    pill.style.cssText = 'cursor:pointer;margin-left:6px';
+    pill.onclick = openRemotePanel;
+    anchor.parentNode.insertBefore(pill, anchor.nextSibling);
+  }
+
   function decorate() {
     document.querySelectorAll('.session-item').forEach(function (row) {
       if (row.querySelector('.session-color-btn')) return;
@@ -109,6 +143,7 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', schedule);
   else schedule();
   setInterval(decorate, 1000);
+  setInterval(addRemotePill, 1500);
   setInterval(refreshNames, 3000);
   refreshNames();
 })();
