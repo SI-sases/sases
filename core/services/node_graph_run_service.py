@@ -78,6 +78,33 @@ def quote_graph(graph: dict) -> dict:
     return {"estimated_cost": round(total, 6), "items": items}
 
 
+def _run_3d_job(graph_uid: str, nid: str, ntype: str, cfg: dict, upstream: list, user_id: int) -> dict:
+    from core.services import geometry_service, node_job_service
+    job = node_job_service.create_job(graph_uid, nid, ntype, user_id)
+    node_job_service.update_job(job["job_id"], status="running", progress=5)
+    last_exc = None
+    out = None
+    for attempt in range(1, 4):
+        try:
+            out = geometry_service.run_node(ntype, cfg, upstream)
+            try:
+                artifact = node_job_service.register_file(out.get("output") or "", graph_uid, nid, user_id, "geometry", out.get("format") or "")
+                out["artifact_id"] = artifact["artifact_id"]
+            except Exception:
+                pass
+            out["job_id"] = job["job_id"]
+            node_job_service.update_job(job["job_id"], status="succeeded", progress=100)
+            last_exc = None
+            break
+        except Exception as exc:
+            last_exc = exc
+            node_job_service.update_job(job["job_id"], status="running", progress=min(90, 5 + attempt * 25), error=str(exc))
+    if last_exc is not None:
+        node_job_service.update_job(job["job_id"], status="failed", error=str(last_exc))
+        return {"id": nid, "type": ntype, "ok": False, "error": str(last_exc)[:300], "job_id": job["job_id"], "child_run_id": job["job_id"]}
+    return {"id": nid, "type": ntype, "ok": True, "result": out, "job_id": job["job_id"], "child_run_id": job["job_id"]}
+
+
 def _report_node_failure(graph_uid: str, node_id: str, node_type: str, error: str, attempts: int, user_id: int, job_id: str = "", parent_run_id: str = "", child_run_id: str = "") -> None:
     try:
         import json as _json
@@ -196,6 +223,38 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
             else:
                 status = "partial"
                 _report_node_failure(graph_uid, nid, str(nodes[nid].get("node_type") or ""), str(out.get("error") or ""), 3, user_id, str(out.get("job_id") or ""), parent_run_id, str(out.get("child_run_id") or ""))
+    # 3D dependency layers: each layer runs in parallel when all nodes are 3D.
+    try:
+        from core.services import node_graph_schedule_service as _sched
+        _layers = _sched.layers(g.get("graph") or {})
+        for _layer in _layers:
+            _ids = [x["id"] for x in _layer.get("nodes") or []]
+            _ids = [x for x in _ids if x not in parallel_done]
+            if len(_ids) < 2:
+                continue
+            if not all(str(nodes[x].get("node_type") or "").startswith("si.3d.") for x in _ids):
+                continue
+            _deps_ok = all(any(str(e.get("to")) == str(x) for e in edges) is False or
+                           all(str(e.get("from")) in by_id_results for e in edges if str(e.get("to")) == str(x))
+                           for x in _ids)
+            if not _deps_ok:
+                continue
+            async def _run_layer_3d(x):
+                ntype = str(nodes[x].get("node_type") or "")
+                upstream = [by_id_results[e.get("from")] for e in edges if str(e.get("to")) == str(x) and e.get("from") in by_id_results]
+                return await asyncio.to_thread(_run_3d_job, graph_uid, x, ntype, nodes[x].get("config") or {}, upstream, user_id)
+            _louts = await asyncio.gather(*[_run_layer_3d(x) for x in _ids], return_exceptions=True)
+            for x, out in zip(_ids, _louts):
+                if isinstance(out, Exception):
+                    out = {"id": x, "type": str(nodes[x].get("node_type") or ""), "ok": False, "error": str(out)[:300]}
+                results.append(out); parallel_done.add(x)
+                if out.get("ok"):
+                    by_id_results[x] = out
+                else:
+                    status = "partial"
+                    _report_node_failure(graph_uid, x, str(nodes[x].get("node_type") or ""), str(out.get("error") or ""), 3, user_id, str(out.get("job_id") or ""), parent_run_id, str(out.get("child_run_id") or ""))
+    except ValueError:
+        pass
     # Independent media/tool roots can run in parallel too.
     media_roots = [nid for nid in order
                    if str(nodes[nid].get("node_type") or "").startswith("si.media.")
@@ -274,34 +333,14 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
                 results.append({"id": nid, "type": ntype, "ok": True, "result": out})
                 continue
             if ntype in ("si.3d.box", "si.3d.import", "si.3d.image", "si.3d.transform", "si.3d.export"):
-                from core.services import geometry_service, node_job_service
-                job = node_job_service.create_job(graph_uid, nid, ntype, user_id)
-                node_job_service.update_job(job["job_id"], status="running", progress=5)
-                last_exc = None
-                for _attempt in range(1, 4):
-                    try:
-                        upstream = [by_id_results[e.get("from")] for e in edges if str(e.get("to")) == str(nid) and e.get("from") in by_id_results]
-                        out = geometry_service.run_node(ntype, cfg, upstream)
-                        try:
-                            artifact = node_job_service.register_file(out.get("output") or "", graph_uid, nid, user_id, "geometry", out.get("format") or "")
-                            out["artifact_id"] = artifact["artifact_id"]
-                        except Exception:
-                            pass
-                        out["job_id"] = job["job_id"]
-                        node_job_service.update_job(job["job_id"], status="succeeded", progress=100)
-                        last_exc = None
-                        break
-                    except Exception as exc:
-                        last_exc = exc
-                        node_job_service.update_job(job["job_id"], status="running", progress=min(90, 5 + _attempt * 25), error=str(exc))
-                if last_exc is not None:
-                    node_job_service.update_job(job["job_id"], status="failed", error=str(last_exc))
-                    _report_node_failure(graph_uid, nid, ntype, str(last_exc), 3, user_id, job["job_id"], parent_run_id)
-                    results.append({"id": nid, "type": ntype, "ok": False, "error": str(last_exc)[:300], "job_id": job["job_id"]})
+                upstream = [by_id_results[e.get("from")] for e in edges if str(e.get("to")) == str(nid) and e.get("from") in by_id_results]
+                out = _run_3d_job(graph_uid, nid, ntype, cfg, upstream, user_id)
+                results.append(out)
+                if not out.get("ok"):
+                    _report_node_failure(graph_uid, nid, ntype, str(out.get("error") or ""), 3, user_id, out.get("job_id") or "", parent_run_id, out.get("child_run_id") or "")
                     status = "partial"
-                    continue
-                by_id_results[nid] = {"id": nid, "type": ntype, "ok": True, "result": out}
-                results.append(by_id_results[nid])
+                else:
+                    by_id_results[nid] = out
                 continue
             results.append({"id": nid, "type": ntype, "ok": True, "skipped": True})
     except Exception as exc:
