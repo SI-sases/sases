@@ -222,6 +222,8 @@ def apply_patch(owner_sases_id: str, graph_uid: str, base_version: int, ops: lis
             a, b = str(op.get("from") or ""), str(op.get("to") or "")
             if a not in by_id or b not in by_id or a == b:
                 raise ValueError("invalid edge endpoint")
+            if any(str(e.get("from")) == a and str(e.get("to")) == b for e in edges):
+                raise ValueError("edge already exists")
             edges.append({"from": a, "to": b, "from_port": str(op.get("from_port") or "out"), "to_port": str(op.get("to_port") or "in")})
         elif kind == "disconnect":
             a, b = str(op.get("from") or ""), str(op.get("to") or "")
