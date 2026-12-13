@@ -83,7 +83,7 @@ footer .hint{font-size:11px;color:#8fa3c8}
     <input id="importPackInput" type="file" accept=".sasespack,.zip,application/zip" hidden>
   </div>
 </div></section><aside id="inspector" class="inspector" hidden><div class="insp-head"><b id="insp-title">节点</b><button id="insp-close">×</button></div><div class="insp-row" id="insp-type"></div><div class="insp-row" id="insp-status"></div><div class="insp-row">Z 深度 <input id="insp-z" type="number" step="10" style="width:70px;background:#111a2e;border:1px solid #2a3b5f;color:#fff;border-radius:4px;padding:2px 4px"></div>
-<div class="insp-row"><label><input id="insp-wisdom" type="checkbox"> 在智维空间显示</label></div><label class="insp-label">配置</label><textarea id="insp-config"></textarea><button id="insp-config-save" class="ghost" style="margin-top:6px;font-size:11px">应用配置</button><label class="insp-label">结果</label><pre id="insp-result"></pre></aside></main>
+<div class="insp-row"><label><input id="insp-wisdom" type="checkbox"> 在智维空间显示</label></div><label class="insp-label">配置</label><textarea id="insp-config"></textarea><button id="insp-config-save" class="ghost" style="margin-top:6px;font-size:11px">应用配置</button><label class="insp-label">结果</label><pre id="insp-result"></pre><button id="insp-preview" class="ghost" style="margin-top:6px;font-size:11px" hidden>预览媒体</button></aside></main>
 <script>
 const token=localStorage.getItem('sases_token')||'';
 const params=new URLSearchParams(location.search);
@@ -123,7 +123,7 @@ const FloatingPanels=(()=>{
  function close(id){const d=defs.get(id);if(d)d.el.hidden=true;}
  function toggle(id){const d=defs.get(id);if(!d)return;if(d.el.hidden)open(d);else d.el.hidden=true;}
  function init(){register({id:'chat',el:document.getElementById('chatPanel'),head:document.getElementById('chatHead'),pin:document.getElementById('chatPin'),close:document.getElementById('chatClose'),resize:document.getElementById('chatResize'),storage:'sases_nodeeditor_chat_rect',pinKey:'sases_nodeeditor_chat_pinned'});register({id:'more',el:document.getElementById('moreMenu'),head:document.getElementById('moreHead'),pin:document.getElementById('morePin'),close:document.getElementById('moreClose'),storage:'sases_nodeeditor_more_rect',pinKey:'sases_nodeeditor_more_pinned',defaultRect:function(){const b=document.querySelector('[data-cap="more"]');const el=document.getElementById('moreMenu');if(!b)return null;let top=b.getBoundingClientRect().top-el.offsetHeight-8;if(top<8)top=b.getBoundingClientRect().bottom+8;return {left:b.getBoundingClientRect().left,top:top,width:el.offsetWidth||158,height:el.offsetHeight||220};}});}
- return {init,open:openId,close,toggle};
+ return {init,register,open:openId,close,toggle};
 })();
 
 const svg=document.getElementById('canvas'), statusEl=document.getElementById('status');
@@ -253,8 +253,27 @@ function toWorld(ev){const p=svg.createSVGPoint();p.x=ev.clientX;p.y=ev.clientY;
 function applyCam(){const c=document.getElementById('camera');if(c)c.setAttribute('transform',`translate(${cam.x},${cam.y}) scale(${cam.k})`);drawMini()}
 function drawMini(){const m=document.getElementById('minimap');if(!m||!graph)return;const ctx=m.getContext('2d');ctx.clearRect(0,0,m.width,m.height);const ns=graph.graph.nodes||[];if(!ns.length)return;const xs=ns.map(n=>n.x),ys=ns.map(n=>n.y);const minX=Math.min(...xs)-80,minY=Math.min(...ys)-80,maxX=Math.max(...xs)+240,maxY=Math.max(...ys)+140;const sx=m.width/(maxX-minX),sy=m.height/(maxY-minY),s=Math.min(sx,sy);const tx=x=>(x-minX)*s,ty=y=>(y-minY)*s;ctx.fillStyle='#4da3ff';ns.forEach(n=>{ctx.fillRect(tx(n.x),ty(n.y),Math.max(4,160*s),Math.max(3,60*s))});ctx.strokeStyle='#ffd60a';ctx.lineWidth=1;ctx.strokeRect(tx(-cam.x/cam.k),ty(-cam.y/cam.k),svg.clientWidth/cam.k*s,svg.clientHeight/cam.k*s)}
 function fitAll(){const ns=graph?graph.graph.nodes||[]:[];if(!ns.length){cam.x=0;cam.y=0;cam.k=1;applyCam();return}const xs=ns.map(n=>n.x),ys=ns.map(n=>n.y);const minX=Math.min(...xs)-100,minY=Math.min(...ys)-100,maxX=Math.max(...xs)+260,maxY=Math.max(...ys)+160;const k=Math.max(.4,Math.min(1.6,Math.min(svg.clientWidth/(maxX-minX),svg.clientHeight/(maxY-minY))));cam.k=k;cam.x=-(minX+maxX)/2*k+svg.clientWidth/2;cam.y=-(minY+maxY)/2*k+svg.clientHeight/2;applyCam()}
+function ensureMediaPanel(){
+ if(document.getElementById('mediaPreview'))return;
+ const panel=document.createElement('div');panel.id='mediaPreview';panel.className='chat-panel';panel.hidden=true;
+ panel.innerHTML='<div class="chat-head" id="mediaHead" title="拖动移动"><b>媒体预览</b><button id="mediaPin" title="固定 / 取消固定">📌</button><button id="mediaClose" title="关闭">×</button></div><div class="chat-body" style="padding:10px;display:flex;align-items:center;justify-content:center;background:#080d18"><video id="mediaVideo" controls style="max-width:100%;max-height:100%;display:none"></video><audio id="mediaAudio" controls style="width:100%;display:none"></audio></div>';
+ document.body.appendChild(panel);
+ FloatingPanels.register({id:'mediaPreview',el:panel,head:document.getElementById('mediaHead'),pin:document.getElementById('mediaPin'),close:document.getElementById('mediaClose'),storage:'sases_nodeeditor_media_rect',pinKey:'sases_nodeeditor_media_pinned'});
+}
+async function previewMedia(path){
+ if(!path)return;ensureMediaPanel();
+ const r=await fetch('/node-graphs/media/preview?path='+encodeURIComponent(path),{headers:H});
+ if(!r.ok)throw new Error('媒体读取失败');
+ const blob=await r.blob();const url=URL.createObjectURL(blob);
+ const video=document.getElementById('mediaVideo'),audio=document.getElementById('mediaAudio');
+ const isVideo=/\.(mp4|webm|mov|mkv)$/i.test(path);
+ video.hidden=!isVideo;audio.hidden=isVideo;
+ if(isVideo){video.src=url;video.play().catch(()=>{});}else{audio.src=url;audio.play().catch(()=>{});}
+ FloatingPanels.open('mediaPreview');
+}
 function showInspector(n){const _asset=catalog.find(x=>x.node_uid===n.node_type);const el=document.getElementById('inspector');el.hidden=false;document.getElementById('insp-title').textContent=(catalog.find(x=>x.node_uid===n.node_type)||{}).title||n.node_type;document.getElementById('insp-type').innerHTML='类型：<b>'+String(n.node_type)+'</b>' + (_asset ? ' · ' + (_asset.published ? '已发布' : '草稿') : '');const rr=results[n.id];document.getElementById('insp-status').innerHTML='状态：<b>'+(rr?(rr.status==='ok'?'已完成':'未完成'):'未运行')+'</b>';document.getElementById('insp-config').value=JSON.stringify(n.config||{},null,2);const _so=sceneObjects.find(o=>String(o.node_id)===String(n.id));const _cb=document.getElementById('insp-wisdom');if(_cb){_cb.disabled=!_so;_cb.checked=_so?!!_so.visible_in_wisdom:true;_cb.dataset.objectId=_so?String(_so.id):'';}
-const zi=document.getElementById('insp-z');if(zi)zi.value=String(Number(n.z||0));document.getElementById('insp-result').textContent=rr?String(rr.result_json||rr.result||''):'暂无结果'}
+const zi=document.getElementById('insp-z');if(zi)zi.value=String(Number(n.z||0));document.getElementById('insp-result').textContent=rr?String(rr.result_json||rr.result||''):'暂无结果';const _pv=document.getElementById('insp-preview');if(_pv){let _mp='';try{const _rd=JSON.parse(rr&&rr.result_json||'{}');const _inner=_rd.result||{};_mp=_inner.output||_inner.path||'';}catch(e){}_pv.hidden=!_mp;_pv.dataset.path=_mp;}}
+document.getElementById('insp-preview').onclick=function(){previewMedia(this.dataset.path).catch(e=>say('预览失败：'+e.message))};
 function proj(n){if(!depth3d)return{x:n.x,y:n.y,s:1};const z=Number(n.z||0);return{x:n.x+z*0.18,y:n.y-z*0.28,s:Math.max(.75,Math.min(1.4,1+z/1200))}}
 function render(){
  const camEl=document.getElementById('camera');camEl.innerHTML='';document.getElementById('emptyHint').style.display=((graph.graph.nodes||[]).length?'none':'block');

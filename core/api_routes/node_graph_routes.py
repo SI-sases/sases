@@ -3,8 +3,9 @@ import io
 import json
 import time
 import zipfile
-from fastapi import APIRouter, Depends, HTTPException, File, UploadFile
-from fastapi.responses import StreamingResponse
+from pathlib import Path as FilePath
+from fastapi import APIRouter, Depends, HTTPException, File, UploadFile, Query
+from fastapi.responses import StreamingResponse, FileResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel
 from jose import jwt, JWTError
@@ -78,6 +79,19 @@ async def create_graph(body: GraphBody, user_id: int = Depends(_user)):
         return node_graph_service.create_graph(_sid(user_id), body.name, body.description, body.graph)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/media/preview")
+async def media_preview(path: str = Query(...), user_id: int = Depends(_user)):
+    p = FilePath(path)
+    try:
+        p = p.resolve()
+    except Exception:
+        raise HTTPException(status_code=400, detail="invalid path")
+    allowed = {".mp3", ".wav", ".ogg", ".m4a", ".aac", ".flac", ".mp4", ".webm", ".mov", ".mkv"}
+    if not p.is_file() or p.suffix.lower() not in allowed:
+        raise HTTPException(status_code=404, detail="media not found")
+    return FileResponse(str(p))
 
 
 @router.get("/{graph_uid}/export-pack")
