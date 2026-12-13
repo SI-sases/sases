@@ -56,7 +56,7 @@ def run_node(node_type: str, cfg: dict) -> dict:
     cfg = cfg or {}
     path = _resolve(str(cfg.get("path") or "").strip())
     out = _resolve(str(cfg.get("output") or "").strip())
-    if not path and node_type != "si.media.audio.concat":
+    if not path and node_type not in ("si.media.audio.concat", "si.media.video.concat", "si.media.video.mux_audio"):
         raise ValueError("media node requires config.path")
     if node_type in ("si.media.audio.load", "si.media.video.load"):
         return probe(path)
@@ -107,6 +107,43 @@ def run_node(node_type: str, cfg: dict) -> dict:
         args += [out]
         info = _ffmpeg(args, out)
         return {"input": path, "output": out, "format": "image", **info}
+    if node_type == "si.media.video.concat":
+        inputs = cfg.get("inputs") or []
+        if not isinstance(inputs, list) or len(inputs) < 2:
+            raise ValueError("video.concat requires at least two inputs")
+        out = out or _default_out(".mp4")
+        if cfg.get("reencode", True):
+            args = []
+            for p in inputs:
+                args += ["-i", _resolve(str(p))]
+            filt = "".join("[%d:v]" % i for i in range(len(inputs))) + "concat=n=%d:v=1:a=0[outv]" % len(inputs)
+            args += ["-filter_complex", filt, "-map", "[outv]", "-c:v", "libx264", out]
+            info = _ffmpeg(args, out)
+            return {"inputs": inputs, "output": out, "format": "mp4", **info}
+        import tempfile
+        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as f:
+            for p in inputs:
+                f.write("file '" + str(_resolve(str(p))).replace("'", "'\\''") + "'\n")
+            list_path = f.name
+        try:
+            info = _ffmpeg(["-f", "concat", "-safe", "0", "-i", list_path, "-c", "copy", out], out)
+        finally:
+            try: os.unlink(list_path)
+            except Exception: pass
+        return {"inputs": inputs, "output": out, "format": "mp4", **info}
+    if node_type == "si.media.video.extract_audio":
+        out = out or _default_out(".wav")
+        info = _ffmpeg(["-i", path, "-vn", "-c:a", "pcm_s16le", out], out)
+        return {"input": path, "output": out, "format": "wav", **info}
+    if node_type == "si.media.video.mux_audio":
+        video = _resolve(str(cfg.get("video") or ""))
+        audio = _resolve(str(cfg.get("audio") or ""))
+        if not os.path.isfile(video) or not os.path.isfile(audio):
+            raise ValueError("video.mux_audio requires video/audio files")
+        out = out or _default_out(".mp4")
+        args = ["-i", video, "-i", audio, "-c:v", "copy", "-c:a", "aac", "-shortest", out]
+        info = _ffmpeg(args, out)
+        return {"video": video, "audio": audio, "output": out, "format": "mp4", **info}
     if node_type == "si.media.audio.concat":
         inputs = cfg.get("inputs") or []
         if not isinstance(inputs, list) or len(inputs) < 2:
