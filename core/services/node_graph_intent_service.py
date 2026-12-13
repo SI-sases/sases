@@ -118,4 +118,27 @@ async def propose(user_id: int, owner_sases_id: str, graph_uid: str, request: st
         for key in ("id", "from", "to"):
             if isinstance(op, dict) and str(op.get(key) or "") in mapping:
                 op[key] = mapping[str(op[key])]
+    # A connect to an occupied input replaces the old edge instead of failing 400.
+    edges = (g.get("graph") or {}).get("edges") or []
+    extra = []
+    seen = set()
+    for op in ops:
+        if not isinstance(op, dict) or str(op.get("op")) != "connect":
+            continue
+        to_id = str(op.get("to") or "")
+        from_id = str(op.get("from") or "")
+        for e in edges:
+            if str(e.get("to") or "") != to_id:
+                continue
+            if str(e.get("from") or "") == from_id:
+                continue
+            key = (str(e.get("from") or ""), to_id)
+            if key in seen:
+                continue
+            seen.add(key)
+            extra.append({"op": "disconnect", "from": e.get("from"), "to": e.get("to"),
+                          "from_port": e.get("from_slot") or e.get("from_port"),
+                          "to_port": e.get("to_slot") or e.get("to_port")})
+    if extra:
+        ops = extra + ops
     return {"graph_uid": graph_uid, "base_version": g.get("version"), "ops": ops, "reply": text[:1000], "usage": usage}
