@@ -1,0 +1,16 @@
+{
+  "id": "graph_run",
+  "aliases": ["run_node_graph"],
+  "name": "运行节点图",
+  "description": "运行 SASES 节点图；自动绑定当前会话和主 AGI run。",
+  "version": "1.0.0",
+  "capabilities": ["node_graph_run"],
+  "permissions": ["restricted_file_write"],
+  "entrypoint": "main.py",
+  "node_type": "harness",
+  "params": {
+    "graph_uid": {"type": "string", "required": true, "desc": "图 ID"},
+    "max_cost": {"type": "number", "default": 0, "desc": "最大积分"},
+    "approve": {"type": "boolean", "default": false, "desc": "是否已批准"}
+  }
+}
