@@ -161,8 +161,15 @@ def cluster_state() -> dict:
         large = int(cur.fetchone()[0] or 0)
         cur.execute("SELECT COUNT(*) FROM node_registry WHERE role='small_hub' AND status='active'")
         small = int(cur.fetchone()[0] or 0)
+    try:
+        from core import config as _cfg
+        has_peers = bool(getattr(_cfg, "HIVE_PEERS", None))
+    except Exception:
+        has_peers = False
+    if not large and not small and not has_peers:
+        return {"mode": "normal", "large_hubs": 0, "small_hubs": 0, "standalone": True}
     mode = "normal" if large else ("degraded" if small else "read_only")
-    return {"mode": mode, "large_hubs": large, "small_hubs": small}
+    return {"mode": mode, "large_hubs": large, "small_hubs": small, "standalone": False}
 
 
 def recover_hubs() -> dict:
