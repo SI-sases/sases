@@ -70,6 +70,9 @@ def get_asset(owner_sases_id: str, node_uid: str) -> dict | None:
 def rebuild_all() -> int:
     ensure_schema()
     with db_cursor() as cur:
+        cur.execute("SELECT COUNT(*) FROM node_assets")
+        if int(cur.fetchone()[0]) > 0:
+            return 0
         cur.execute("SELECT sases_id FROM users")
         owners = [str(r["sases_id"]) for r in cur.fetchall() if r["sases_id"]]
     rebuild_assets("")

@@ -134,22 +134,13 @@ def create_user_node(owner_sases_id: str, slug: str, title: str = "", descriptio
     if not owner_sases_id:
         raise ValueError("owner required")
     uid = f"u.{owner_sases_id}.{slug}"
-    with db_cursor(commit=True) as cur:
-        try:
-            cur.execute(
-                "INSERT INTO node_catalog(node_uid,owner_sases_id,node_type,scope,title,description,version,locked,editable,derived_from,config_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                (uid, owner_sases_id, "user", "user", title or slug, description or "", 1, 0, 1, derived_from or "", json.dumps(config or {}, ensure_ascii=False), _now(), _now()),
-            )
-        except Exception as exc:
-            raise ValueError("node already exists") from exc
-    n = get_node(uid) or {}
-    try:
-        from core.services import node_asset_store
-        node_asset_store.upsert({"node_uid": uid, "owner_sases_id": owner_sases_id, "scope": "user", "title": n.get("title", ""), "visibility": "private", "version": n.get("version", 1), "published": False, "node_type": "user", "config_json": json.dumps(n.get("config") or {}, ensure_ascii=False)})
-    except Exception:
-        pass
-    return n
-
+    from core.services import node_asset_store
+    if node_asset_store.get(uid):
+        raise ValueError("node already exists")
+    node_asset_store.upsert({"node_uid": uid, "owner_sases_id": owner_sases_id, "scope": "user", "title": title or slug,
+                             "visibility": "private", "version": 1, "published": False, "node_type": "user",
+                             "config_json": json.dumps(config or {}, ensure_ascii=False), "derived_from": derived_from})
+    return get_node(uid) or {}
 
 def update_user_node(owner_sases_id: str, node_uid: str, fields: dict) -> dict:
     n = get_node(node_uid)
@@ -159,20 +150,16 @@ def update_user_node(owner_sases_id: str, node_uid: str, fields: dict) -> dict:
         raise PermissionError("official node is read-only")
     if n.get("owner_sases_id") != owner_sases_id:
         raise PermissionError("not owner")
-    title = str(fields.get("title", n.get("title") or ""))
-    description = str(fields.get("description", n.get("description") or ""))
-    config = fields.get("config", n.get("config") or {})
-    with db_cursor(commit=True) as cur:
-        cur.execute("UPDATE node_catalog SET title=?,description=?,config_json=?,version=version+1,updated_at=? WHERE node_uid=?",
-                    (title, description, json.dumps(config, ensure_ascii=False), _now(), node_uid))
-    n = get_node(node_uid) or {}
-    try:
-        from core.services import node_asset_store
-        node_asset_store.upsert({"node_uid": node_uid, "owner_sases_id": owner_sases_id, "scope": "user", "title": n.get("title", ""), "visibility": "private", "version": n.get("version", 1), "published": False, "node_type": "user", "config_json": json.dumps(n.get("config") or {}, ensure_ascii=False)})
-    except Exception:
-        pass
-    return n
-
+    from core.services import node_asset_store
+    old = node_asset_store.get(node_uid) or {}
+    merged = dict(old)
+    merged.update({"title": str(fields.get("title", n.get("title") or "")),
+                   "config_json": json.dumps(fields.get("config", n.get("config") or {}), ensure_ascii=False),
+                   "version": int(n.get("version") or old.get("version") or 1) + 1,
+                   "scope": old.get("scope") or "user", "owner_sases_id": owner_sases_id,
+                   "node_type": old.get("node_type") or "user"})
+    node_asset_store.upsert(merged)
+    return get_node(node_uid) or {}
 
 def delete_user_node(owner_sases_id: str, node_uid: str) -> None:
     n = get_node(node_uid)
@@ -182,14 +169,8 @@ def delete_user_node(owner_sases_id: str, node_uid: str) -> None:
         raise PermissionError("official node is read-only")
     if n.get("owner_sases_id") != owner_sases_id:
         raise PermissionError("not owner")
-    with db_cursor(commit=True) as cur:
-        cur.execute("DELETE FROM node_catalog WHERE node_uid=?", (node_uid,))
-    try:
-        from core.services import node_asset_store
-        node_asset_store.delete(node_uid)
-    except Exception:
-        pass
-
+    from core.services import node_asset_store
+    node_asset_store.delete(node_uid)
 
 def fork_official(owner_sases_id: str, source_uid: str, slug: str, title: str = "") -> dict:
     src = get_node(source_uid)
@@ -210,18 +191,13 @@ def create_external_node(owner_sases_id: str, kind: str, slug: str, title: str =
         raise ValueError("invalid slug")
     uid = kind + "." + owner_sases_id + "." + slug
     ensure_schema()
-    with db_cursor(commit=True) as cur:
-        try:
-            cur.execute("INSERT INTO node_catalog(node_uid,owner_sases_id,node_type,scope,title,description,version,locked,editable,config_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
-                        (uid, owner_sases_id, kind, kind, title or slug, "", 1, 0, 1, json.dumps({"endpoint": endpoint}, ensure_ascii=False), _now(), _now()))
-        except Exception as exc:
-            raise ValueError("node already exists") from exc
-    try:
-        from core.services import node_asset_store
-        published = not bool(allowed.get(kind, {}).get("requires_review"))
-        node_asset_store.upsert({"node_uid": uid, "owner_sases_id": owner_sases_id, "scope": kind, "title": title or slug, "visibility": "public", "version": 1, "published": published, "node_type": kind, "config_json": json.dumps({"endpoint": endpoint}, ensure_ascii=False)})
-    except Exception:
-        pass
+    from core.services import node_asset_store
+    if node_asset_store.get(uid):
+        raise ValueError("node already exists")
+    published = not bool(allowed.get(kind, {}).get("requires_review"))
+    node_asset_store.upsert({"node_uid": uid, "owner_sases_id": owner_sases_id, "scope": kind, "title": title or slug,
+                             "visibility": "public", "version": 1, "published": published, "node_type": kind,
+                             "config_json": json.dumps({"endpoint": endpoint}, ensure_ascii=False)})
     if allowed.get(kind, {}).get("requires_stake"):
         try:
             if float(stake or 0) <= 0:
@@ -234,12 +210,7 @@ def create_external_node(owner_sases_id: str, kind: str, slug: str, title: str =
                 raise ValueError("owner not found")
             credit_stake_service.create(int(_u["id"]), float(stake), 30, uid, "external node stake")
         except Exception:
-            with db_cursor(commit=True) as cur:
-                cur.execute("DELETE FROM node_catalog WHERE node_uid=?", (uid,))
-            try:
-                from core.services import node_asset_store
-                node_asset_store.delete(uid)
-            except Exception:
-                pass
+            node_asset_store.delete(uid)
             raise
+
     return get_node(uid) or {}

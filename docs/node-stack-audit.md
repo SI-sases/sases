@@ -297,3 +297,20 @@ catalog/manifests 可从 assets 重建
 ## 8. 下一步
 
 先做 Phase 1 的 NodeStore 收口，不继续加新功能。
+
+
+## 9. Phase 1 进展（2026-12-13）
+
+已完成：
+
+- 用户节点创建、更新、删除改为只写 `node_assets`。
+- 外部节点创建改为只写 `node_assets`。
+- 启动重建在 assets 非空时跳过，避免覆盖主数据。
+- 冒烟与用户节点生命周期验证通过。
+- 删除后 `node_catalog` 与 `node_assets` 均无残留。
+
+仍待：
+
+- `node_workspace` 仍写 `node_manifests`，下一阶段改为投影。
+- 官方节点增量补齐未做。
+- 手动 rebuild 仍可从 catalog 覆盖，需要迁移为只补缺。
