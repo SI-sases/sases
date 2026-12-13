@@ -5,7 +5,7 @@ import json
 import secrets
 import time
 
-from core.db import db_cursor
+from core.db import db_cursor, _ensure_column
 from core.services import node_catalog_service
 
 
@@ -29,6 +29,7 @@ def ensure_schema() -> None:
                 updated_at TEXT NOT NULL
             )
         """)
+        _ensure_column(cur, "node_graphs", "conversation_id", "INTEGER")
 
 
 def _row(r) -> dict:

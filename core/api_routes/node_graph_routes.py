@@ -81,6 +81,12 @@ class ImportGraphBody(BaseModel):
     graph: dict = {}
 
 
+class GraphChatBody(BaseModel):
+    content: str
+    attachments: list | None = None
+    references: list | None = None
+
+
 class ImagePreviewBody(BaseModel):
     config: dict = {}
 
@@ -340,6 +346,55 @@ async def schedule_graph(graph_uid: str, user_id: int = Depends(_user)):
         return {"graph_uid": graph_uid, "layers": node_graph_schedule_service.layers(g.get("graph") or {})}
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/{graph_uid}/chat/main")
+async def graph_chat_main(graph_uid: str, body: GraphChatBody, user_id: int = Depends(_user)):
+    from ..services import message_service
+    g = node_graph_service.get_graph(_sid(user_id), graph_uid)
+    if not g:
+        raise HTTPException(status_code=404, detail="graph not found")
+    cid = g.get("conversation_id")
+    if not cid:
+        cid = message_service.create_conversation(user_id, None, "节点图：" + str(g.get("name") or graph_uid))
+        with db_cursor(commit=True) as cur:
+            cur.execute("UPDATE node_graphs SET conversation_id=? WHERE graph_uid=?", (int(cid), graph_uid))
+    quote = ("【节点编辑器上下文】graph_uid=" + graph_uid +
+             "\n当前图：" + json.dumps(g.get("graph") or {}, ensure_ascii=False)[:6000] +
+             "\n需要执行图时调用 graph_run(graph_uid=\"" + graph_uid + "\")。")
+    try:
+        res = await message_service.send_message(
+            user_id=user_id, conversation_id=int(cid), agent_id="", content=body.content,
+            quote_content=quote, references=body.references,
+            attachments=body.attachments or [])
+        reply = res.get("assistant_reply") or ""
+        status = res.get("status") or "completed"
+        # The agent loop can fail on a transient model connection and leave a
+        # triage fallback. Keep the same conversation but answer with the model.
+        if status in ("partial", "failed") or "任务尚未达到最终失败条件" in reply or not reply:
+            from ..services import chat_service
+            try:
+                text, _usage = await chat_service.call_default_agent_chat(user_id, body.content, return_usage=True)
+                if text:
+                    reply = str(text)
+                    status = "completed"
+                    with db_cursor(commit=True) as cur:
+                        cur.execute("UPDATE messages SET content=? WHERE id=(SELECT id FROM messages WHERE conversation_id=? AND sender='assistant' ORDER BY id DESC LIMIT 1)", (reply, int(cid)))
+            except Exception as exc:
+                print("[graph-chat] direct fallback failed: " + str(exc))
+        ops = []
+        try:
+            proposal = await node_graph_intent_service.propose(user_id, _sid(user_id), graph_uid, body.content,
+                                                              body.attachments, body.references, "")
+            ops = proposal.get("ops") or []
+        except Exception as exc:
+            print("[graph-chat] intent skipped: " + str(exc))
+        return {"conversation_id": int(cid), "reply": reply or "主 AGI 暂无回复",
+                "user_message": res.get("user_message") or body.content,
+                "run_id": res.get("run_id") or "", "status": status, "ops": ops, "base_version": g.get("version")}
+    except Exception as exc:
+        import traceback; print("[graph-chat] " + traceback.format_exc())
+        raise HTTPException(status_code=502, detail="主 AGI 暂时不可用：" + (str(exc) or type(exc).__name__)) from exc
 
 
 @router.post("/image-preview")
