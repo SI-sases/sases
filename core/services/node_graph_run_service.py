@@ -196,6 +196,50 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
             else:
                 status = "partial"
                 _report_node_failure(graph_uid, nid, str(nodes[nid].get("node_type") or ""), str(out.get("error") or ""), 3, user_id, str(out.get("job_id") or ""), parent_run_id, str(out.get("child_run_id") or ""))
+    # Independent media/tool roots can run in parallel too.
+    media_roots = [nid for nid in order
+                   if str(nodes[nid].get("node_type") or "").startswith("si.media.")
+                   and not any(str(e.get("to")) == str(nid) for e in edges)]
+    if len(media_roots) > 1:
+        from core.services import media_service as _media
+        async def _run_media_root(nid):
+            n = nodes[nid]; ntype = str(n.get("node_type") or ""); cfg = n.get("config") or {}
+            try:
+                out = await asyncio.to_thread(_media.run_node, ntype, cfg)
+                return {"id": nid, "type": ntype, "ok": True, "result": out}
+            except Exception as exc:
+                return {"id": nid, "type": ntype, "ok": False, "error": str(exc)[:300]}
+        _mouts = await asyncio.gather(*[_run_media_root(nid) for nid in media_roots], return_exceptions=True)
+        for nid, out in zip(media_roots, _mouts):
+            if isinstance(out, Exception):
+                out = {"id": nid, "type": str(nodes[nid].get("node_type") or ""), "ok": False, "error": str(out)[:300]}
+            results.append(out); parallel_done.add(nid)
+            if out.get("ok"):
+                by_id_results[nid] = out
+            else:
+                status = "partial"
+                _report_node_failure(graph_uid, nid, str(nodes[nid].get("node_type") or ""), str(out.get("error") or ""), 1, user_id, "", parent_run_id)
+    tool_roots = [nid for nid in order
+                  if str(nodes[nid].get("node_type") or "") == "si.tool"
+                  and not any(str(e.get("to")) == str(nid) for e in edges)]
+    if len(tool_roots) > 1:
+        from core.services import tool_executor as _tools
+        async def _run_tool_root(nid):
+            n = nodes[nid]; cfg = n.get("config") or {}; tool = str(cfg.get("tool") or "")
+            if not tool:
+                return {"id": nid, "type": "si.tool", "ok": False, "error": "si.tool requires config.tool"}
+            out = await _tools.run(tool, cfg.get("params") or {}, cfg, approve, run_id + ":" + nid)
+            return {"id": nid, "type": "si.tool", "ok": out.get("ok"), "result": out.get("result"), "servers": out.get("servers"), "error": out.get("error")}
+        _touts = await asyncio.gather(*[_run_tool_root(nid) for nid in tool_roots], return_exceptions=True)
+        for nid, out in zip(tool_roots, _touts):
+            if isinstance(out, Exception):
+                out = {"id": nid, "type": "si.tool", "ok": False, "error": str(out)[:300]}
+            results.append(out); parallel_done.add(nid)
+            if out.get("ok"):
+                by_id_results[nid] = out
+            else:
+                status = "partial"
+                _report_node_failure(graph_uid, nid, "si.tool", str(out.get("error") or ""), 1, user_id, "", parent_run_id)
     try:
         for nid in order:
             if nid in parallel_done:
