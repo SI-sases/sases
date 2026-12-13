@@ -1,6 +1,8 @@
 """Node graph API, scoped to the authenticated owner."""
+import asyncio
 import hashlib
 import hmac
+import secrets
 import io
 import json
 import os
@@ -479,6 +481,27 @@ async def repair_graph(graph_uid: str, body: RepairBody, user_id: int = Depends(
         raise HTTPException(status_code=404, detail="graph not found") from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/{graph_uid}/run-async")
+async def run_graph_async(graph_uid: str, body: RunBody, user_id: int = Depends(_user)):
+    g = node_graph_service.get_graph(_sid(user_id), graph_uid)
+    if not g:
+        raise HTTPException(status_code=404, detail="graph not found")
+    run_id = "gr_" + secrets.token_hex(8)
+    with db_cursor(commit=True) as cur:
+        cur.execute("INSERT INTO node_graph_runs(run_id,graph_uid,user_id,status,created_at,parent_run_id,conversation_id) VALUES(?,?,?,?,?,?,?)",
+                    (run_id, graph_uid, user_id, "queued", time.strftime("%Y-%m-%dT%H:%M:%S"), str(body.parent_run_id or ""), body.conversation_id))
+    async def _task():
+        try:
+            await node_graph_run_service.run(user_id, _sid(user_id), graph_uid, body.dry_run, body.approve, body.max_cost, body.parent_run_id, body.conversation_id, run_id)
+        except Exception as exc:
+            import traceback; print("[run-async] " + traceback.format_exc())
+            with db_cursor(commit=True) as cur:
+                cur.execute("UPDATE node_graph_runs SET status='failed',result_json=?,finished_at=? WHERE run_id=?",
+                            (json.dumps([{"ok": False, "error": str(exc)[:500]}], ensure_ascii=False), time.strftime("%Y-%m-%dT%H:%M:%S"), run_id))
+    asyncio.create_task(_task())
+    return {"graph_uid": graph_uid, "run_id": run_id, "status": "queued"}
 
 
 @router.post("/{graph_uid}/run")

@@ -129,7 +129,7 @@ def _report_node_failure(graph_uid: str, node_id: str, node_type: str, error: st
         pass
 
 
-async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool = True, approve: bool = False, max_cost: float | None = None, parent_run_id: str = "", conversation_id: int | None = None) -> dict:
+async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool = True, approve: bool = False, max_cost: float | None = None, parent_run_id: str = "", conversation_id: int | None = None, run_id: str = "") -> dict:
     g = node_graph_service.get_graph(owner_sases_id, graph_uid)
     if not g:
         raise KeyError("graph not found")
@@ -142,9 +142,10 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
     if dry_run:
         return {"graph_uid": graph_uid, "dry_run": True, "plan": plan, "quote": price}
     ensure_schema()
-    run_id = "gr_" + secrets.token_hex(8)
+    run_id = str(run_id or ("gr_" + secrets.token_hex(8)))
     with db_cursor(commit=True) as cur:
-        cur.execute("INSERT INTO node_graph_runs(run_id,graph_uid,user_id,status,created_at,parent_run_id,conversation_id) VALUES(?,?,?,?,?,?,?)", (run_id, graph_uid, user_id, "running", _now(), str(parent_run_id or ""), conversation_id))
+        cur.execute("INSERT OR IGNORE INTO node_graph_runs(run_id,graph_uid,user_id,status,created_at,parent_run_id,conversation_id) VALUES(?,?,?,?,?,?,?)", (run_id, graph_uid, user_id, "running", _now(), str(parent_run_id or ""), conversation_id))
+        cur.execute("UPDATE node_graph_runs SET status='running' WHERE run_id=?", (run_id,))
     cost = float(price["estimated_cost"])
     charged = False
     if cost > 0:
