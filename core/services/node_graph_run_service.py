@@ -75,6 +75,20 @@ def quote_graph(graph: dict) -> dict:
     return {"estimated_cost": round(total, 6), "items": items}
 
 
+def _report_node_failure(graph_uid: str, node_id: str, node_type: str, error: str, attempts: int, user_id: int) -> None:
+    try:
+        import json as _json
+        from core.services import feedback_inbox_service
+        body = {"graph_uid": graph_uid, "node_id": node_id, "node_type": node_type,
+                "attempts": attempts, "error": str(error)[:2000], "user_id": int(user_id)}
+        feedback_inbox_service.add(source="node_graph", severity="P1",
+                                   title="节点执行失败：" + node_type,
+                                   body=_json.dumps(body, ensure_ascii=False),
+                                   dedupe_key="node_graph:" + graph_uid + ":" + node_id + ":" + node_type)
+    except Exception:
+        pass
+
+
 async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool = True, approve: bool = False, max_cost: float | None = None) -> dict:
     g = node_graph_service.get_graph(owner_sases_id, graph_uid)
     if not g:
@@ -139,19 +153,29 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
                 from core.services import geometry_service, node_job_service
                 job = node_job_service.create_job(graph_uid, nid, ntype, user_id)
                 node_job_service.update_job(job["job_id"], status="running", progress=5)
-                try:
-                    upstream = [by_id_results[e.get("from")] for e in edges if str(e.get("to")) == str(nid) and e.get("from") in by_id_results]
-                    out = geometry_service.run_node(ntype, cfg, upstream)
+                last_exc = None
+                for _attempt in range(1, 4):
                     try:
-                        artifact = node_job_service.register_file(out.get("output") or "", graph_uid, nid, user_id, "geometry", out.get("format") or "")
-                        out["artifact_id"] = artifact["artifact_id"]
-                    except Exception:
-                        pass
-                    out["job_id"] = job["job_id"]
-                    node_job_service.update_job(job["job_id"], status="succeeded", progress=100)
-                except Exception as exc:
-                    node_job_service.update_job(job["job_id"], status="failed", error=str(exc))
-                    raise
+                        upstream = [by_id_results[e.get("from")] for e in edges if str(e.get("to")) == str(nid) and e.get("from") in by_id_results]
+                        out = geometry_service.run_node(ntype, cfg, upstream)
+                        try:
+                            artifact = node_job_service.register_file(out.get("output") or "", graph_uid, nid, user_id, "geometry", out.get("format") or "")
+                            out["artifact_id"] = artifact["artifact_id"]
+                        except Exception:
+                            pass
+                        out["job_id"] = job["job_id"]
+                        node_job_service.update_job(job["job_id"], status="succeeded", progress=100)
+                        last_exc = None
+                        break
+                    except Exception as exc:
+                        last_exc = exc
+                        node_job_service.update_job(job["job_id"], status="running", progress=min(90, 5 + _attempt * 25), error=str(exc))
+                if last_exc is not None:
+                    node_job_service.update_job(job["job_id"], status="failed", error=str(last_exc))
+                    _report_node_failure(graph_uid, nid, ntype, str(last_exc), 3, user_id)
+                    results.append({"id": nid, "type": ntype, "ok": False, "error": str(last_exc)[:300], "job_id": job["job_id"]})
+                    status = "partial"
+                    continue
                 by_id_results[nid] = {"id": nid, "type": ntype, "ok": True, "result": out}
                 results.append(by_id_results[nid])
                 continue
