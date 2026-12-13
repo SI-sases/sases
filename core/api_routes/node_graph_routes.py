@@ -388,7 +388,7 @@ async def graph_intent(graph_uid: str, body: IntentBody, user_id: int = Depends(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=502, detail="主 AGI 暂时不可用：" + str(exc)[:200]) from exc
+        raise HTTPException(status_code=502, detail="主 AGI 暂时不可用：" + (str(exc) or type(exc).__name__)[:200]) from exc
 
 
 @router.post("/{graph_uid}/patch")
