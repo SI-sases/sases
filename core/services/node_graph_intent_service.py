@@ -83,4 +83,24 @@ async def propose(user_id: int, owner_sases_id: str, graph_uid: str, request: st
     ops = data.get("ops")
     if not isinstance(ops, list):
         raise ValueError("missing ops")
+    existing = {str(n.get("id")) for n in (g.get("graph") or {}).get("nodes") or []}
+    used = set(existing)
+    mapping = {}
+    import secrets
+    for op in ops:
+        if not isinstance(op, dict):
+            continue
+        if str(op.get("op")) == "add_node":
+            oid = str(op.get("id") or "")
+            if not oid or oid in used:
+                new_id = (oid or "node") + "_" + secrets.token_hex(2)
+                while new_id in used:
+                    new_id = (oid or "node") + "_" + secrets.token_hex(2)
+                mapping[oid] = new_id
+                op["id"] = new_id
+                used.add(new_id)
+    for op in ops:
+        for key in ("id", "from", "to"):
+            if isinstance(op, dict) and str(op.get(key) or "") in mapping:
+                op[key] = mapping[str(op[key])]
     return {"graph_uid": graph_uid, "base_version": g.get("version"), "ops": ops, "reply": text[:1000], "usage": usage}
