@@ -801,10 +801,13 @@ async function sendMessage() {
       chatState.pendingQuoteMeta = null;
       try { hideQuoteBar(); } catch (e) {}
     }
+    const _env = (window.ChatEnvelope && window.ChatEnvelope.normalize)
+      ? window.ChatEnvelope.normalize({ role: 'user', content: _sendText, agent_id: chatState.agentId })
+      : { content: _sendText, agent_id: chatState.agentId };
     const _payload = {
       conversation_id: chatState.conversationId,
-      agent_id: chatState.agentId,
-      content: _sendText,
+      agent_id: _env.agent_id,
+      content: _env.content,
       sender_agent_id: chatState.senderAgentId,
       mode: chatState.mode,
       max_steps: _maxSteps,
