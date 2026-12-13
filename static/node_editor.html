@@ -54,7 +54,7 @@ footer .hint{font-size:11px;color:#8fa3c8}
 </style>
 </head>
 <body>
-<header><b>节点编辑器</b><span id="status" style="font-size:12px;color:#8fa3c8">加载中…</span><span class="grow"></span><button class="ghost" id="chatToggle">对话 <span id="chatUnread">0</span></button><button id="agiHelp">✨ AGI 帮我</button><button class="ghost" id="depthToggle">3D</button><button class="ghost" id="manualToggle">手动添加</button><button class="ghost" onclick="location.href='/static/index.html#wisdom'">智维空间</button><button class="ghost" id="newGraph">新建图</button><button id="saveGraph">保存</button></header>
+<header><b>节点编辑器</b><span id="status" style="font-size:12px;color:#8fa3c8">加载中…</span><span class="grow"></span><button class="ghost" id="chatToggle">对话 <span id="chatUnread">0</span></button><button id="agiHelp">✨ AGI 帮我</button><button class="ghost" id="depthToggle">3D</button><button class="ghost" id="zoomOut" title="缩小">−</button><button class="ghost" id="zoomIn" title="放大">＋</button><button class="ghost" id="fitView" title="适应画布">适应</button><button class="ghost" id="manualToggle">手动添加</button><button class="ghost" onclick="location.href='/static/index.html#wisdom'">智维空间</button><button class="ghost" id="newGraph">新建图</button><button id="saveGraph">保存</button></header>
 <div id="clusterBanner" hidden></div>
 <div id="chatPanel" class="chat-panel" hidden>
   <div class="chat-head" id="chatHead" title="拖动移动，双击复位"><b>对话过程</b><span id="chatCount" class="chat-count">0</span><span id="chatTokens" class="chat-tokens">0 tokens</span><button id="chatPin" title="固定 / 取消固定">📌</button><button id="chatClose" title="收起">×</button></div>
@@ -253,6 +253,8 @@ async function loadSceneObjects(){sceneObjects=[];if(!graph)return;try{const r=a
 function toWorld(ev){const p=svg.createSVGPoint();p.x=ev.clientX;p.y=ev.clientY;const m=document.getElementById('camera').getScreenCTM();return m?p.matrixTransform(m.inverse()):{x:0,y:0}}
 function applyCam(){const c=document.getElementById('camera');if(c)c.setAttribute('transform',`translate(${cam.x},${cam.y}) scale(${cam.k})`);drawMini()}
 function drawMini(){const m=document.getElementById('minimap');if(!m||!graph)return;const ctx=m.getContext('2d');ctx.clearRect(0,0,m.width,m.height);const ns=graph.graph.nodes||[];if(!ns.length)return;const xs=ns.map(n=>n.x),ys=ns.map(n=>n.y);const minX=Math.min(...xs)-80,minY=Math.min(...ys)-80,maxX=Math.max(...xs)+240,maxY=Math.max(...ys)+140;const sx=m.width/(maxX-minX),sy=m.height/(maxY-minY),s=Math.min(sx,sy);const tx=x=>(x-minX)*s,ty=y=>(y-minY)*s;ctx.fillStyle='#4da3ff';ns.forEach(n=>{ctx.fillRect(tx(n.x),ty(n.y),Math.max(4,160*s),Math.max(3,60*s))});ctx.strokeStyle='#ffd60a';ctx.lineWidth=1;ctx.strokeRect(tx(-cam.x/cam.k),ty(-cam.y/cam.k),svg.clientWidth/cam.k*s,svg.clientHeight/cam.k*s)}
+function zoomAt(mx,my,factor){const wx=(mx-cam.x)/cam.k,wy=(my-cam.y)/cam.k;cam.k=Math.max(.2,Math.min(4,cam.k*factor));cam.x=mx-wx*cam.k;cam.y=my-wy*cam.k;applyCam();}
+function zoomBy(factor){const r=svg.getBoundingClientRect();zoomAt(r.width/2,r.height/2,factor);}
 function fitAll(){const ns=graph?graph.graph.nodes||[]:[];if(!ns.length){cam.x=0;cam.y=0;cam.k=1;applyCam();return}const xs=ns.map(n=>n.x),ys=ns.map(n=>n.y);const minX=Math.min(...xs)-100,minY=Math.min(...ys)-100,maxX=Math.max(...xs)+260,maxY=Math.max(...ys)+160;const k=Math.max(.4,Math.min(1.6,Math.min(svg.clientWidth/(maxX-minX),svg.clientHeight/(maxY-minY))));cam.k=k;cam.x=-(minX+maxX)/2*k+svg.clientWidth/2;cam.y=-(minY+maxY)/2*k+svg.clientHeight/2;applyCam()}
 function ensureMediaPanel(){
  if(document.getElementById('mediaPreview'))return;
@@ -358,7 +360,7 @@ svg.addEventListener('click',function(ev){if(ev.target===svg){selectedId=null;do
 svg.addEventListener('pointermove',movePortDrag);
 svg.addEventListener('pointerup',endPortDrag);
 window.addEventListener('pointerup',function(ev){if(portDrag)endPortDrag(ev);});
-svg.addEventListener('wheel',function(ev){ev.preventDefault();const r=svg.getBoundingClientRect();const mx=ev.clientX-r.left,my=ev.clientY-r.top;const wx=(mx-cam.x)/cam.k,wy=(my-cam.y)/cam.k;cam.k=Math.max(.4,Math.min(2.5,cam.k*(ev.deltaY<0?1.1:.9)));cam.x=mx-wx*cam.k;cam.y=my-wy*cam.k;applyCam();},{passive:false});
+svg.addEventListener('wheel',function(ev){ev.preventDefault();const r=svg.getBoundingClientRect();zoomAt(ev.clientX-r.left,ev.clientY-r.top,ev.deltaY<0?1.1:.9);},{passive:false});
 let panning=null;svg.addEventListener('pointerdown',function(ev){if(ev.target!==svg&&ev.target.id!=='camera')return;panning={x:ev.clientX-cam.x,y:ev.clientY-cam.y};svg.setPointerCapture(ev.pointerId)});svg.addEventListener('pointermove',function(ev){if(!panning)return;cam.x=ev.clientX-panning.x;cam.y=ev.clientY-panning.y;applyCam()});svg.addEventListener('pointerup',function(){panning=null});svg.addEventListener('dblclick',function(ev){if(ev.target===svg)fitAll()});
 document.getElementById('minimap').onclick=function(ev){const r=this.getBoundingClientRect();const x=(ev.clientX-r.left)/r.width,y=(ev.clientY-r.top)/r.height;const ns=graph.graph.nodes||[];if(!ns.length)return;const xs=ns.map(n=>n.x),ys=ns.map(n=>n.y);const minX=Math.min(...xs)-80,minY=Math.min(...ys)-80,maxX=Math.max(...xs)+240,maxY=Math.max(...ys)+140;cam.x=-(minX+x*(maxX-minX))*cam.k+svg.clientWidth/2;cam.y=-(minY+y*(maxY-minY))*cam.k+svg.clientHeight/2;applyCam()};
 document.getElementById('attachBtn').onclick=function(){document.getElementById('attachInput').click();};
@@ -370,6 +372,10 @@ document.getElementById('quoteBtn').onclick=function(){if(!graph||!selectedId){c
 document.getElementById('cmd').addEventListener('input',autoGrow);
 document.getElementById('cmd').addEventListener('keydown',function(ev){if(ev.key==='Enter'&&!ev.shiftKey){ev.preventDefault();document.getElementById('send').click();}});
 document.getElementById('agiHelp').onclick=function(){document.getElementById('cmd').focus();say('直接说你要做什么，我来搭节点');};
+document.getElementById('zoomOut').onclick=function(){zoomBy(.9);};
+document.getElementById('zoomIn').onclick=function(){zoomBy(1.1);};
+document.getElementById('fitView').onclick=function(){fitAll();};
+document.addEventListener('keydown',function(ev){if(ev.target&&/INPUT|TEXTAREA/.test(ev.target.tagName))return;if(ev.key==='+'||ev.key==='='){ev.preventDefault();zoomBy(1.1);}else if(ev.key==='-'){ev.preventDefault();zoomBy(.9);}});
 document.getElementById('depthToggle').onclick=function(){depth3d=!depth3d;this.style.background=depth3d?'#8b5cf6':'#1c2740';say(depth3d?'3D 层：拖动节点时显示 z 深度':'2D 视图');render();};
 document.getElementById('manualToggle').onclick=function(){const a=document.querySelector('aside');a.style.display=(a.style.display==='block'?'none':'block');};
 if(embedded){document.querySelector('header').style.display='none';document.querySelector('main').style.height='100%';document.querySelector('footer').style.display='none';}

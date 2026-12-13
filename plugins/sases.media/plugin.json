@@ -1,0 +1,9 @@
+{
+  "id": "sases.media",
+  "name": "音视频工具",
+  "version": "0.1.0",
+  "type": "adapter",
+  "description": "SASES 音视频节点与预览面板",
+  "node_types": ["si.media.audio.load", "si.media.audio.trim", "si.media.video.load", "si.media.video.export"],
+  "panels": ["media.preview"]
+}
