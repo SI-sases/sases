@@ -5,7 +5,8 @@ from jose import jwt, JWTError
 
 from ..auth_service import SECRET_KEY
 from ..db import db_cursor
-from ..services import node_asset_service
+from pydantic import BaseModel
+from ..services import node_asset_service, feature_flag_service, node_catalog_service
 
 router = APIRouter(prefix="/node-assets", tags=["node-assets"])
 security = HTTPBearer()
@@ -23,6 +24,23 @@ def _sid(user_id: int) -> str:
         cur.execute("SELECT sases_id FROM users WHERE id=?", (int(user_id),))
         r = cur.fetchone()
     return str(r["sases_id"]) if r else ""
+
+
+class ExternalBody(BaseModel):
+    kind: str
+    slug: str
+    title: str = ""
+    endpoint: str = ""
+
+
+@router.post("/external")
+async def create_external(body: ExternalBody, user_id: int = Depends(_user)):
+    if not feature_flag_service.all_flags().get("merchant_nodes"):
+        raise HTTPException(status_code=403, detail="merchant_nodes disabled")
+    try:
+        return node_catalog_service.create_external_node(_sid(user_id), body.kind, body.slug, body.title, body.endpoint)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.get("")

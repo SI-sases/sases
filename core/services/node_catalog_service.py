@@ -154,3 +154,29 @@ def fork_official(owner_sases_id: str, source_uid: str, slug: str, title: str = 
     if not src or src.get("scope") != "official":
         raise ValueError("official node required")
     return create_user_node(owner_sases_id, slug, title or (src.get("title", "") + " 副本"), src.get("description", ""), src.get("config") or {}, source_uid)
+
+
+def create_external_node(owner_sases_id: str, kind: str, slug: str, title: str = "", endpoint: str = "") -> dict:
+    from core.services import node_kind_service
+    allowed = {k["name"]: k for k in node_kind_service.list_kinds()}
+    if kind not in ("merchant", "game", "mini"):
+        raise ValueError("invalid external kind")
+    if not allowed.get(kind, {}).get("enabled"):
+        raise ValueError("node kind disabled")
+    slug = (slug or "").strip().lower()
+    if not SLUG_RE.match(slug):
+        raise ValueError("invalid slug")
+    uid = kind + "." + owner_sases_id + "." + slug
+    ensure_schema()
+    with db_cursor(commit=True) as cur:
+        try:
+            cur.execute("INSERT INTO node_catalog(node_uid,owner_sases_id,node_type,scope,title,description,version,locked,editable,config_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (uid, owner_sases_id, kind, kind, title or slug, "", 1, 0, 1, json.dumps({"endpoint": endpoint}, ensure_ascii=False), _now(), _now()))
+        except Exception as exc:
+            raise ValueError("node already exists") from exc
+    try:
+        from core.services import node_asset_store
+        node_asset_store.upsert({"node_uid": uid, "owner_sases_id": owner_sases_id, "scope": kind, "title": title or slug, "visibility": "public", "version": 1, "published": True})
+    except Exception:
+        pass
+    return get_node(uid) or {}
