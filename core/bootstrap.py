@@ -636,6 +636,13 @@ async def lifespan(app: FastAPI):
 
 
     try:
+        from .services import node_asset_service as _nas
+        _n = _nas.rebuild_all()
+        print(f"[bootstrap] node_assets rebuilt: {_n}")
+    except Exception as _nas_e:
+        print(f"[bootstrap] node_assets rebuild skipped: {_nas_e}")
+
+    try:
         backup_result = backup_service.create_backup()
         if backup_result["success"]:
             from .quiet import boot

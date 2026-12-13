@@ -29,7 +29,11 @@ def ensure_schema() -> None:
 
 def rebuild_assets(owner_sases_id: str) -> int:
     ensure_schema()
-    catalog = node_catalog_service.list_nodes(owner_sases_id)
+    node_catalog_service.FORCE_CATALOG = True
+    try:
+        catalog = node_catalog_service.list_nodes(owner_sases_id)
+    finally:
+        node_catalog_service.FORCE_CATALOG = False
     try:
         manifests = {m.get("node_uid"): m for m in node_workspace_service.list_manifests(owner_sases_id)}
     except Exception:
@@ -61,3 +65,15 @@ def get_asset(owner_sases_id: str, node_uid: str) -> dict | None:
         if a.get("node_uid") == node_uid:
             return a
     return None
+
+
+def rebuild_all() -> int:
+    ensure_schema()
+    with db_cursor() as cur:
+        cur.execute("SELECT sases_id FROM users")
+        owners = [str(r["sases_id"]) for r in cur.fetchall() if r["sases_id"]]
+    rebuild_assets("")
+    total = 0
+    for owner in owners:
+        total += rebuild_assets(owner)
+    return total

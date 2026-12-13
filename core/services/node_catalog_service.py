@@ -64,9 +64,14 @@ def _row(r: Any) -> dict:
     return d
 
 
+FORCE_CATALOG = False
+
+
 def _assets_primary() -> bool:
     import os
-    return os.environ.get("SASES_NODE_ASSETS_PRIMARY", "0").lower() in ("1", "true", "yes")
+    if FORCE_CATALOG:
+        return False
+    return os.environ.get("SASES_NODE_ASSETS_PRIMARY", "1").lower() in ("1", "true", "yes")
 
 
 def _asset_node(row: dict) -> dict:
