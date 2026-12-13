@@ -78,7 +78,7 @@ def quote_graph(graph: dict) -> dict:
     return {"estimated_cost": round(total, 6), "items": items}
 
 
-def _report_node_failure(graph_uid: str, node_id: str, node_type: str, error: str, attempts: int, user_id: int, job_id: str = "", parent_run_id: str = "") -> None:
+def _report_node_failure(graph_uid: str, node_id: str, node_type: str, error: str, attempts: int, user_id: int, job_id: str = "", parent_run_id: str = "", child_run_id: str = "") -> None:
     try:
         import json as _json
         from core.services import feedback_inbox_service
@@ -93,7 +93,7 @@ def _report_node_failure(graph_uid: str, node_id: str, node_type: str, error: st
     try:
         import json as _json
         from core.services import incident_service, agent_feedback_service
-        incident_service.record(parent_run_id=(parent_run_id or graph_uid), child_run_id=job_id, agent_id=node_type,
+        incident_service.record(parent_run_id=(parent_run_id or graph_uid), child_run_id=(child_run_id or job_id), agent_id=node_type,
                                 status="failed", error_code=agent_feedback_service.classify(error),
                                 retryable=True, attempts=int(attempts),
                                 evidence=_json.dumps({"node_id": node_id, "error": str(error)[:1500]}, ensure_ascii=False),
@@ -143,11 +143,12 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
             prompt = str(cfg.get("prompt") or "").strip()
             if not prompt:
                 return {"id": nid, "type": ntype, "ok": False, "error": ntype + " requires config.prompt"}
+            child_run_id = "child_" + secrets.token_hex(6)
             try:
                 text = await chat_service.call_default_agent_chat(user_id, prompt)
-                return {"id": nid, "type": ntype, "ok": True, "result": str(text)[:1000]}
+                return {"id": nid, "type": ntype, "ok": True, "result": str(text)[:1000], "child_run_id": child_run_id}
             except Exception as exc:
-                return {"id": nid, "type": ntype, "ok": False, "error": str(exc)[:300]}
+                return {"id": nid, "type": ntype, "ok": False, "error": str(exc)[:300], "child_run_id": child_run_id}
         _outs = await asyncio.gather(*[_run_agent_root(nid) for nid in agent_roots], return_exceptions=True)
         for nid, out in zip(agent_roots, _outs):
             if isinstance(out, Exception):
@@ -157,7 +158,7 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
                 by_id_results[nid] = out
             else:
                 status = "partial"
-                _report_node_failure(graph_uid, nid, str(nodes[nid].get("node_type") or ""), str(out.get("error") or ""), 1, user_id, "", parent_run_id)
+                _report_node_failure(graph_uid, nid, str(nodes[nid].get("node_type") or ""), str(out.get("error") or ""), 1, user_id, "", parent_run_id, str(out.get("child_run_id") or ""))
     try:
         for nid in order:
             if nid in parallel_done:
