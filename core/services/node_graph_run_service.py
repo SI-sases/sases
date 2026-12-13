@@ -136,15 +136,22 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
                 results.append({"id": nid, "type": ntype, "ok": True, "result": out})
                 continue
             if ntype in ("si.3d.box", "si.3d.export"):
-                from core.services import geometry_service
-                upstream = [by_id_results[e.get("from")] for e in edges if str(e.get("to")) == str(nid) and e.get("from") in by_id_results]
-                out = geometry_service.run_node(ntype, cfg, upstream)
+                from core.services import geometry_service, node_job_service
+                job = node_job_service.create_job(graph_uid, nid, ntype, user_id)
+                node_job_service.update_job(job["job_id"], status="running", progress=5)
                 try:
-                    from core.services import node_job_service
-                    artifact = node_job_service.register_file(out.get("output") or "", graph_uid, nid, user_id, "geometry", out.get("format") or "")
-                    out["artifact_id"] = artifact["artifact_id"]
-                except Exception:
-                    pass
+                    upstream = [by_id_results[e.get("from")] for e in edges if str(e.get("to")) == str(nid) and e.get("from") in by_id_results]
+                    out = geometry_service.run_node(ntype, cfg, upstream)
+                    try:
+                        artifact = node_job_service.register_file(out.get("output") or "", graph_uid, nid, user_id, "geometry", out.get("format") or "")
+                        out["artifact_id"] = artifact["artifact_id"]
+                    except Exception:
+                        pass
+                    out["job_id"] = job["job_id"]
+                    node_job_service.update_job(job["job_id"], status="succeeded", progress=100)
+                except Exception as exc:
+                    node_job_service.update_job(job["job_id"], status="failed", error=str(exc))
+                    raise
                 by_id_results[nid] = {"id": nid, "type": ntype, "ok": True, "result": out}
                 results.append(by_id_results[nid])
                 continue
