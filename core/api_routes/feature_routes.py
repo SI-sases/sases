@@ -38,7 +38,7 @@ class CdkRedeemBody(BaseModel):
 async def flags(user_id: int = Depends(_user)):
     merged = dict(feature_flag_service.all_flags())
     merged.update(cdk_service.user_flags(user_id))
-    return {"flags": merged}
+    return {"flags": merged, "enforce": feature_flag_service.cdk_enforced()}
 
 
 @router.post("/cdk/create")

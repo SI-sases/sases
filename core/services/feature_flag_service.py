@@ -29,3 +29,8 @@ def set_flag(name: str, enabled: bool) -> dict:
         cur.execute("INSERT INTO feature_flags(name,enabled,updated_at) VALUES(?,?,?) ON CONFLICT(name) DO UPDATE SET enabled=excluded.enabled,updated_at=excluded.updated_at",
                     (name, 1 if enabled else 0, time.strftime("%Y-%m-%dT%H:%M:%S")))
     return all_flags()
+
+
+def cdk_enforced() -> bool:
+    import os
+    return os.environ.get("SASES_CDK_ENFORCE", "0").lower() in ("1", "true", "yes")
