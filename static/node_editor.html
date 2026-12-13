@@ -52,7 +52,7 @@ footer .hint{font-size:11px;color:#8fa3c8}
 .msg-quote{margin-top:5px;background:transparent;border:0;color:#8fa3c8;font-size:10px;padding:0;cursor:pointer;opacity:0;transition:opacity .15s}.chat-panel .message:hover .msg-quote{opacity:1}
 #canvas line:hover{stroke:#ff9f0a!important;stroke-width:3!important}
 .node-context{position:fixed;z-index:250;width:150px;background:#111a2e;border:1px solid #2a3b5f;border-radius:9px;padding:5px;box-shadow:0 12px 32px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:3px}.node-context button{background:#1c2740;color:#cfe0ff;border:1px solid #23304d;border-radius:6px;padding:6px 9px;text-align:left;font-size:12px;cursor:pointer}.node-context button:hover{background:#2a3b5f}
-.composer-line .plus{width:36px;height:36px;border-radius:50%;background:#1c2740;color:#cfe0ff;border:1px solid #2a3b5f;font-size:20px;line-height:1;cursor:pointer;flex:0 0 auto}.attach-menu{position:absolute;left:10px;bottom:74px;z-index:220;background:#111a2e;border:1px solid #2a3b5f;border-radius:9px;padding:5px;display:flex;flex-direction:column;gap:3px;box-shadow:0 10px 28px rgba(0,0,0,.45)}.attach-menu button{background:#1c2740;color:#cfe0ff;border:1px solid #23304d;border-radius:6px;padding:6px 10px;font-size:12px;cursor:pointer}.hint{display:none}
+.composer-line{align-items:center}.composer-line .plus{width:36px;min-width:36px;height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#1c2740;color:#cfe0ff;border:1px solid #2a3b5f;font-size:20px;line-height:1;cursor:pointer;flex:0 0 auto;box-sizing:border-box}.plus-wrap{position:relative;display:flex;flex:0 0 auto}.attach-menu{position:absolute;left:0;bottom:44px;z-index:220;background:#111a2e;border:1px solid #2a3b5f;border-radius:9px;padding:5px;display:flex;flex-direction:column;gap:3px;box-shadow:0 10px 28px rgba(0,0,0,.45)}.attach-menu button{background:#1c2740;color:#cfe0ff;border:1px solid #23304d;border-radius:6px;padding:6px 10px;font-size:12px;cursor:pointer}.hint{display:none}
 .composer-line #voiceBtn.recording{color:#ff453a;border-color:#ff453a;box-shadow:0 0 12px rgba(255,69,58,.45)}
 </style>
 </head>
@@ -70,8 +70,7 @@ footer .hint{font-size:11px;color:#8fa3c8}
     <div id="quoteBar" class="quote-bar" hidden></div>
     <div class="composer-line">
       <button id="voiceBtn" class="plus" title="语音输入">🎙</button>
-      <button id="attachBtn" class="plus" title="添加附件">＋</button>
-      <div id="attachMenu" class="attach-menu" hidden><button data-attach="image">图片</button><button data-attach="file">文件</button></div>
+      <div class="plus-wrap" style="position:relative;display:flex"><button id="attachBtn" class="plus" title="添加附件">＋</button><div id="attachMenu" class="attach-menu" style="position:absolute;left:0;bottom:44px" hidden><button data-attach="image">图片</button><button data-attach="file">文件</button></div></div>
       <input id="attachInput" type="file" accept="image/*" multiple hidden>
       <div class="chat-input-wrapper"><textarea id="cmd" rows="1" placeholder="说说你的需求，或让我执行"></textarea></div>
       <button id="send" class="send-btn">发送</button>
