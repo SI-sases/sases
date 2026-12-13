@@ -48,6 +48,8 @@ PORT_TYPES = {
     "si.media.video.trim": {"in": ["video"], "out": ["video"]},
     "si.media.video.transcode": {"in": ["video"], "out": ["video"]},
     "si.media.video.thumbnail": {"in": ["video"], "out": ["image"]},
+    "si.document.read": {"in": [], "out": ["text"]},
+    "si.document.write": {"in": [], "out": ["document"]},
     "si.image.crop": {"in": ["image"], "out": ["image"]},
     "si.image.resize": {"in": ["image"], "out": ["image"]},
     "si.image.export": {"in": ["image"], "out": []},

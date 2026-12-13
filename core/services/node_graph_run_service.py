@@ -379,6 +379,32 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
                 text = await chat_service.call_default_agent_chat(user_id, prompt)
                 results.append({"id": nid, "type": ntype, "ok": True, "result": str(text)[:1000]})
                 continue
+            if ntype.startswith("si.document."):
+                from core.services import document_service, node_job_service
+                job = node_job_service.create_job(graph_uid, nid, ntype, user_id)
+                node_job_service.update_job(job["job_id"], status="running", progress=5)
+                local_cfg = dict(cfg)
+                if not local_cfg.get("path"):
+                    for e in edges:
+                        if str(e.get("to")) == str(nid) and e.get("from") in by_id_results:
+                            r = (by_id_results[e.get("from")] or {}).get("result") or {}
+                            local_cfg["path"] = r.get("output") or r.get("path") or ""
+                            break
+                try:
+                    out = await asyncio.to_thread(document_service.run_node, ntype, local_cfg)
+                    if out.get("output"):
+                        art = node_job_service.register_file(out.get("output") or "", graph_uid, nid, user_id, "document", out.get("format") or "")
+                        out["artifact_id"] = art["artifact_id"]
+                    out["job_id"] = job["job_id"]
+                    node_job_service.update_job(job["job_id"], status="succeeded", progress=100)
+                    by_id_results[nid] = {"id": nid, "type": ntype, "ok": True, "result": out, "job_id": job["job_id"]}
+                    results.append(by_id_results[nid])
+                except Exception as exc:
+                    node_job_service.update_job(job["job_id"], status="failed", error=str(exc))
+                    _report_node_failure(graph_uid, nid, ntype, str(exc), 1, user_id, job["job_id"], parent_run_id)
+                    results.append({"id": nid, "type": ntype, "ok": False, "error": str(exc)[:300], "job_id": job["job_id"]})
+                    status = "partial"
+                continue
             if ntype.startswith("si.image."):
                 from core.services import image_edit_service, node_job_service
                 job = node_job_service.create_job(graph_uid, nid, ntype, user_id)

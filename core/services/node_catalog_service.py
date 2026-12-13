@@ -25,6 +25,8 @@ OFFICIAL = (
     ("si.media.video.trim", "视频裁剪", "媒体节点：裁剪视频"),
     ("si.media.video.transcode", "视频转码", "媒体节点：转码/缩放"),
     ("si.media.video.thumbnail", "视频缩略图", "媒体节点：生成缩略图"),
+    ("si.document.read", "文档读取", "文档节点：docx/xlsx/pptx/pdf"),
+    ("si.document.write", "文档生成", "文档节点：docx/xlsx/pptx"),
     ("si.image.crop", "图片裁剪", "图片节点：裁剪"),
     ("si.image.resize", "图片缩放", "图片节点：缩放"),
     ("si.image.export", "图片导出", "图片节点：导出"),
