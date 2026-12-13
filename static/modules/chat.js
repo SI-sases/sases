@@ -822,7 +822,8 @@ async function sendMessage() {
       background: localStorage.getItem('sases_exec_mode') === 'background',
       multi_agent: localStorage.getItem('sases_exec_mode') === 'multi',
       subagent_agent_id: localStorage.getItem('sases_subagent_agent_id') || null,
-      quote_content: _q || null
+      quote_content: _q || null,
+      references: _q ? [{ id: (_qm && _qm.messageId) || '', type: 'text', title: _q }] : []
     };
     let data = null, _streamed = false;
     try { window._showStopBtn && window._showStopBtn('conv'); } catch (e) {}

@@ -61,6 +61,7 @@ class SendMessageRequest(BaseModel):
     enabled_mcp_ids: list | None = None
     agent_mode: Optional[str] = None
     quote_content: Optional[str] = None
+    references: Optional[list] = None
     msg_type: Optional[str] = "standard"
     attachments: Optional[list] = None
     conversation_id: Optional[int] = None
@@ -91,6 +92,7 @@ class StreamMessageRequest(BaseModel):
     msg_type: Optional[str] = "standard"
     attachments: Optional[list] = None
     quote_content: Optional[str] = None
+    references: Optional[list] = None
     enabled_skill_ids: Optional[list] = None
     permissions: Optional[dict] = None
 
@@ -303,7 +305,7 @@ async def stream_message(body: StreamMessageRequest, user_id: int = Depends(get_
 
             from ..services.chat_stream import stream_chat
             async for ev in stream_chat(user_id, body.conversation_id, body.content, body.quote_content,
-                                        skill_ids=body.enabled_skill_ids):
+                                        skill_ids=body.enabled_skill_ids, references=body.references):
                 if ev.get("type") == "final":
                     try:
                         _ces.append_event(body.conversation_id, _turn_id, "final", {"reply": ev.get("assistant_reply")})
