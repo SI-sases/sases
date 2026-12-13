@@ -216,6 +216,23 @@ function snapshot(){return JSON.stringify(graph&&graph.graph||{})}
 function pushHistory(){if(!graph)return;const s=snapshot();if(historyStack.length===0||historyStack[historyStack.length-1]!==s){historyStack.push(s);if(historyStack.length>50)historyStack.shift();redoStack=[];}}
 async function undo(){if(!graph||!historyStack.length)return;const prev=historyStack.pop();redoStack.push(snapshot());try{graph=await api('PATCH','/node-graphs/'+graph.graph_uid,{name:graph.name,description:graph.description,graph:JSON.parse(prev),status:graph.status||'draft'});selectedId=null;render();say('已撤销');}catch(e){say('撤销失败：'+e.message)}}
 async function redo(){if(!graph||!redoStack.length)return;const nxt=redoStack.pop();historyStack.push(snapshot());try{graph=await api('PATCH','/node-graphs/'+graph.graph_uid,{name:graph.name,description:graph.description,graph:JSON.parse(nxt),status:graph.status||'draft'});selectedId=null;render();say('已重做');}catch(e){say('重做失败：'+e.message)}}
+let nodeClipboard={nodes:[],edges:[]};
+function copySelectedNodes(){
+ if(!graph||!selectedIds.size)return;
+ const ids=new Set(selectedIds);
+ const nodes=((graph.graph.nodes)||[]).filter(n=>ids.has(n.id)).map(n=>({id:n.id,node_type:n.node_type,x:n.x,y:n.y,z:n.z||0,config:n.config||{}}));
+ const edges=((graph.graph.edges)||[]).filter(e=>ids.has(e.from)&&ids.has(e.to)).map(e=>({from:e.from,to:e.to,from_port:e.from_port,to_port:e.to_port}));
+ nodeClipboard={nodes,edges};
+ say('已复制 '+nodes.length+' 个节点');
+}
+async function pasteNodes(offset){
+ if(!graph||!nodeClipboard.nodes.length)return;
+ const stamp=Date.now().toString(36),map={},ops=[];
+ nodeClipboard.nodes.forEach((n,i)=>{const nid='n'+stamp+'_'+i;map[n.id]=nid;ops.push({op:'add_node',id:nid,node_type:n.node_type,x:Number(n.x||0)+(offset||40),y:Number(n.y||0)+(offset||40),z:Number(n.z||0),config:n.config||{}});});
+ nodeClipboard.edges.forEach(e=>{if(map[e.from]&&map[e.to])ops.push({op:'connect',from:map[e.from],to:map[e.to],from_port:e.from_port,to_port:e.to_port});});
+ await apply(ops);selectedIds=new Set(Object.values(map));selectedId=Array.from(selectedIds)[0]||null;render();say('已粘贴 '+nodeClipboard.nodes.length+' 个节点');
+}
+async function duplicateSelection(){copySelectedNodes();await pasteNodes(40);}
 async function apply(ops){
  if(!graph)return;pushHistory();
  graph=await api('POST','/node-graphs/'+graph.graph_uid+'/patch',{base_version:graph.version,ops});
@@ -447,6 +464,9 @@ document.getElementById('zoomSlider').oninput=function(){const r=svg.getBounding
 document.getElementById('agentCapsule').onclick=function(ev){ev.stopPropagation();const r=this.getBoundingClientRect();openAgentMenu(r.left,r.top);};
 document.getElementById('minimapToggle').onclick=function(){const el=document.getElementById('minimapPanel');if(el.hidden)FloatingPanels.open('minimap');else FloatingPanels.close('minimap');};
 document.addEventListener('keydown',function(ev){if(ev.target&&/INPUT|TEXTAREA/.test(ev.target.tagName))return;
+ if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='c'){ev.preventDefault();copySelectedNodes();return;}
+ if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='v'){ev.preventDefault();pasteNodes(40);return;}
+ if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='d'){ev.preventDefault();duplicateSelection();return;}
  if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='a'){ev.preventDefault();selectedIds=new Set(((graph&&graph.graph.nodes)||[]).map(n=>n.id));selectedId=Array.from(selectedIds)[0]||null;document.getElementById('inspector').hidden=true;render();say('已全选 '+selectedIds.size+' 个节点');return;}
  if(ev.key==='Delete'||ev.key==='Backspace'){if(selectedIds.size){ev.preventDefault();const ids=Array.from(selectedIds);if(!confirm('删除选中 '+ids.length+' 个节点？'))return;apply(ids.map(id=>({op:'remove',id}))).then(()=>{selectedIds=new Set();selectedId=null;say('已删除 '+ids.length+' 个节点')}).catch(e=>say('删除失败：'+e.message));}return;}
  if(ev.key==='+'||ev.key==='='){ev.preventDefault();zoomBy(1.1);}else if(ev.key==='-'){ev.preventDefault();zoomBy(.9);}});
