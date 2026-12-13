@@ -99,3 +99,17 @@ def entitlements(buyer: str) -> list[dict]:
     with db_cursor() as cur:
         cur.execute("SELECT * FROM node_entitlements WHERE buyer_sases_id=?", (buyer,))
         return [dict(r) for r in cur.fetchall()]
+
+
+def has_entitlement(buyer: str, node_uid: str) -> bool:
+    ensure_schema()
+    with db_cursor() as cur:
+        cur.execute("SELECT 1 FROM node_entitlements WHERE buyer_sases_id=? AND node_uid=?", (buyer, node_uid))
+        return bool(cur.fetchone())
+
+
+def is_paid_node(node_uid: str) -> bool:
+    ensure_schema()
+    with db_cursor() as cur:
+        cur.execute("SELECT 1 FROM node_listings WHERE node_uid=? AND price>0 AND status IN ('active','reserved','sold') LIMIT 1", (node_uid,))
+        return bool(cur.fetchone())

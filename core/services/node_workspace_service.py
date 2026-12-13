@@ -214,6 +214,14 @@ def read_content(reader_sases_id: str, node_uid: str) -> dict:
         raise KeyError("manifest owner missing")
     if reader_sases_id != owner and str(m.get("visibility") or "public") != "public":
         raise PermissionError("manifest is private")
+    try:
+        from core.services import market_order_service
+        if reader_sases_id != owner and market_order_service.is_paid_node(node_uid) and not market_order_service.has_entitlement(reader_sases_id, node_uid):
+            raise PermissionError("node purchase required")
+    except PermissionError:
+        raise
+    except Exception:
+        pass
     from core.services import node_graph_service
     g = node_graph_service.get_graph(owner, str(m.get("graph_uid") or ""))
     if g:
@@ -242,6 +250,14 @@ def read_public_content(node_uid: str) -> dict:
         raise KeyError("manifest not found")
     if str(m.get("visibility") or "public") != "public":
         raise KeyError("manifest is private")
+    try:
+        from core.services import market_order_service
+        if market_order_service.is_paid_node(node_uid):
+            raise KeyError("paid content requires entitlement")
+    except KeyError:
+        raise
+    except Exception:
+        pass
     from core.services import node_graph_service
     g = node_graph_service.get_graph(str(m.get("owner_sases_id") or ""), str(m.get("graph_uid") or ""))
     if not g:
