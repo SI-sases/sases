@@ -34,18 +34,21 @@ def rebuild_assets(owner_sases_id: str) -> int:
         manifests = {m.get("node_uid"): m for m in node_workspace_service.list_manifests(owner_sases_id)}
     except Exception:
         manifests = {}
-    now = time.strftime("%Y-%m-%dT%H:%M:%S")
     with db_cursor(commit=True) as cur:
         cur.execute("DELETE FROM node_assets WHERE owner_sases_id=? OR (scope='official' AND owner_sases_id='')", (owner_sases_id,))
-        for n in catalog:
-            uid = n.get("node_uid")
-            m = manifests.get(uid) or {}
-            node_asset_store.upsert({"node_uid": uid, "owner_sases_id": n.get("owner_sases_id", ""), "scope": n.get("scope", ""), "title": n.get("title", ""),
-                         "visibility": (m.get("visibility") or "private") if m else "private", "version": int(n.get("version") or 1),
-                         "content_hash": m.get("content_hash", ""), "signature": (m.get("manifest") or {}).get("signature", ""),
-                         "availability": m.get("availability", "local"), "published": bool(m), "node_type": n.get("node_type", ""), "config_json": json.dumps(n.get("config") or {}, ensure_ascii=False), "locked": bool(n.get("locked")), "editable": bool(n.get("editable")), "derived_from": n.get("derived_from", "")})
-    return len(catalog)
-
+    rows = []
+    for n in catalog:
+        uid = n.get("node_uid")
+        m = manifests.get(uid) or {}
+        rows.append({"node_uid": uid, "owner_sases_id": n.get("owner_sases_id", ""), "scope": n.get("scope", ""), "title": n.get("title", ""),
+                     "visibility": (m.get("visibility") or "private") if m else "private", "version": int(n.get("version") or 1),
+                     "content_hash": m.get("content_hash", ""), "signature": (m.get("manifest") or {}).get("signature", ""),
+                     "availability": m.get("availability", "local"), "published": bool(m), "node_type": n.get("node_type", ""),
+                     "config_json": json.dumps(n.get("config") or {}, ensure_ascii=False), "locked": bool(n.get("locked")),
+                     "editable": bool(n.get("editable")), "derived_from": n.get("derived_from", "")})
+    for row in rows:
+        node_asset_store.upsert(row)
+    return len(rows)
 
 def list_assets(owner_sases_id: str) -> list[dict]:
     if node_asset_store.count() == 0:

@@ -54,6 +54,12 @@ async def approve_external(node_uid: str, request: Request, user_id: int = Depen
     return {"ok": True, "node_uid": node_uid}
 
 
+@router.post("/rebuild")
+async def rebuild(user_id: int = Depends(_user)):
+    count = node_asset_service.rebuild_assets(_sid(user_id))
+    return {"ok": True, "count": count}
+
+
 @router.get("")
 async def assets(user_id: int = Depends(_user)):
     return {"assets": node_asset_service.list_assets(_sid(user_id))}
