@@ -326,6 +326,18 @@ async def get_run(graph_uid: str, run_id: str, user_id: int = Depends(_user)):
     return r
 
 
+@router.get("/{graph_uid}/schedule")
+async def schedule_graph(graph_uid: str, user_id: int = Depends(_user)):
+    from ..services import node_graph_schedule_service
+    g = node_graph_service.get_graph(_sid(user_id), graph_uid)
+    if not g:
+        raise HTTPException(status_code=404, detail="graph not found")
+    try:
+        return {"graph_uid": graph_uid, "layers": node_graph_schedule_service.layers(g.get("graph") or {})}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @router.post("/{graph_uid}/repair")
 async def repair_graph(graph_uid: str, body: RepairBody, user_id: int = Depends(_user)):
     from ..services import node_graph_repair_service

@@ -194,6 +194,7 @@ def _verify(zip_path: str) -> None:
                 "core/services/chat_envelope_service.py",
                 "core/services/main_agi_context_service.py",
                 "core/services/node_graph_repair_service.py",
+                "core/services/node_graph_schedule_service.py",
                 "core/services/node_manifest_projection_service.py",
                 "core/services/node_trust_service.py",
                 "core/services/tool_server_service.py",
