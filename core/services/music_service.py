@@ -194,11 +194,95 @@ def project_to_score(project: dict) -> dict:
     return {"version": 1, "tempo": p["tempo"], "tuning": 440,
             "time_signature": p["time_signature"], "tracks": tracks}
 
+
+def _read_vlq(data: bytes, i: int):
+    value = 0
+    while True:
+        b = data[i]; i += 1
+        value = (value << 7) | (b & 0x7F)
+        if not (b & 0x80):
+            return value, i
+
+
+def midi_to_project(data: bytes) -> dict:
+    if data[:4] != b"MThd":
+        raise ValueError("not a MIDI file")
+    hlen = int.from_bytes(data[4:8], "big")
+    fmt = int.from_bytes(data[8:10], "big")
+    ntrks = int.from_bytes(data[10:12], "big")
+    div = int.from_bytes(data[12:14], "big") or 480
+    pos = 8 + hlen
+    tempo = 120.0
+    tracks = []
+    slots = []
+    for ti in range(ntrks):
+        if data[pos:pos + 4] != b"MTrk":
+            break
+        length = int.from_bytes(data[pos + 4:pos + 8], "big")
+        body = data[pos + 8:pos + 8 + length]
+        pos += 8 + length
+        i = 0; tick = 0; status = 0; name = "Track " + str(ti + 1)
+        notes = []; open_notes = {}
+        while i < len(body):
+            delta, i = _read_vlq(body, i); tick += delta
+            if i >= len(body): break
+            b = body[i]
+            if b < 0x80:
+                if not status: raise ValueError("MIDI running status missing")
+                status = status
+            else:
+                status = b; i += 1
+            typ = status & 0xF0
+            if status == 0xFF:
+                meta = body[i]; i += 1
+                ln, i = _read_vlq(body, i); payload = body[i:i + ln]; i += ln
+                if meta == 0x51 and ln == 3:
+                    us = int.from_bytes(payload, "big"); tempo = 60000000.0 / max(1, us)
+                elif meta in (0x03, 0x04):
+                    try: name = payload.decode("utf-8", "ignore") or name
+                    except Exception: pass
+                elif meta == 0x2F:
+                    break
+                continue
+            if typ in (0x80, 0x90):
+                pitch = body[i]; vel = body[i + 1]; i += 2
+                if typ == 0x90 and vel > 0:
+                    open_notes[pitch] = (tick, vel)
+                elif pitch in open_notes:
+                    start, v = open_notes.pop(pitch)
+                    notes.append({"pitch": int(pitch), "start": start / float(div),
+                                  "duration": max(1, tick - start) / float(div),
+                                  "velocity": max(.01, min(1.0, v / 127.0)), "channel": (status & 0x0F) + 1})
+                continue
+            if typ in (0xC0, 0xD0):
+                i += 1; continue
+            if typ in (0xA0, 0xB0, 0xE0):
+                i += 2; continue
+        for pitch, (start, v) in open_notes.items():
+            notes.append({"pitch": int(pitch), "start": start / float(div), "duration": 1.0,
+                          "velocity": max(.01, min(1.0, v / 127.0)), "channel": 1})
+        if notes:
+            tracks.append({"id": "track_" + str(len(tracks) + 1), "name": name,
+                           "instrument_slot": "", "mute": False, "solo": False,
+                           "volume": .8, "pan": 0, "notes": sorted(notes, key=lambda n: n["start"])})
+            slots.append({"id": "slot_" + str(len(slots) + 1), "name": "", "kind": "external", "runtime": "external"})
+    if not tracks:
+        tracks = [{"id": "track_1", "name": "Track 1", "instrument_slot": "", "mute": False, "solo": False, "volume": .8, "pan": 0, "notes": []}]
+    return {"version": 1, "tempo": round(tempo, 3), "time_signature": [4, 4], "tracks": tracks, "instrument_slots": slots}
+
 def run_node(node_type: str, cfg: dict, upstream=None) -> dict:
     cfg = cfg or {}
     score = cfg.get("score")
     if isinstance(score, str):
         score = json.loads(score)
+    if node_type == "si.music.midi.import":
+        path = str(cfg.get("path") or "").strip()
+        if not path:
+            raise ValueError("midi import requires config.path")
+        from core.services.media_service import _resolve as _resolve_media
+        data = Path(_resolve_media(path)).read_bytes()
+        project = midi_to_project(data)
+        return {"project": project, "score": project_to_score(project), "format": "project", "bytes": len(data)}
     if node_type == "si.music.project":
         project = cfg.get("project")
         if isinstance(project, str):

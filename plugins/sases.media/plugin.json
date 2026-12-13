@@ -4,6 +4,6 @@
   "version": "0.1.0",
   "type": "adapter",
   "description": "SASES 音视频节点与预览面板",
-  "node_types": ["si.media.audio.load", "si.media.audio.trim", "si.media.video.load", "si.media.video.export", "si.media.video.trim", "si.media.video.transcode", "si.media.video.thumbnail", "si.media.audio.concat", "si.media.video.concat", "si.media.video.extract_audio", "si.media.video.mux_audio", "si.midi.device.input", "si.midi.device.output", "si.audio.device.input", "si.audio.device.output", "si.music.project", "si.music.score", "si.music.synth", "si.music.render", "si.music.midi.export"],
+  "node_types": ["si.media.audio.load", "si.media.audio.trim", "si.media.video.load", "si.media.video.export", "si.media.video.trim", "si.media.video.transcode", "si.media.video.thumbnail", "si.image.crop", "si.image.resize", "si.image.export", "si.media.audio.concat", "si.media.video.concat", "si.media.video.extract_audio", "si.media.video.mux_audio", "si.midi.device.input", "si.midi.device.output", "si.audio.device.input", "si.audio.device.output", "si.music.project", "si.music.score", "si.music.synth", "si.music.render", "si.music.midi.export"],
   "panels": ["media.preview"]
 }
