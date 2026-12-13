@@ -1,6 +1,7 @@
 """Minimal graph runner: plan, tool nodes, agent nodes."""
 from __future__ import annotations
 
+import asyncio
 import json
 import secrets
 import time
@@ -130,8 +131,37 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
     by_id_results = {}
     edges = (g.get("graph") or {}).get("edges") or []
     status = "completed"
+    parallel_done = set()
+    # Independent agent/subagent roots can run as parallel child AGIs.
+    agent_roots = [nid for nid in order
+                   if str(nodes[nid].get("node_type") or "") in ("si.agent", "si.subagent")
+                   and not any(str(e.get("to")) == str(nid) for e in edges)]
+    if len(agent_roots) > 1:
+        async def _run_agent_root(nid):
+            n = nodes[nid]; ntype = str(n.get("node_type") or "")
+            cfg = n.get("config") or {}
+            prompt = str(cfg.get("prompt") or "").strip()
+            if not prompt:
+                return {"id": nid, "type": ntype, "ok": False, "error": ntype + " requires config.prompt"}
+            try:
+                text = await chat_service.call_default_agent_chat(user_id, prompt)
+                return {"id": nid, "type": ntype, "ok": True, "result": str(text)[:1000]}
+            except Exception as exc:
+                return {"id": nid, "type": ntype, "ok": False, "error": str(exc)[:300]}
+        _outs = await asyncio.gather(*[_run_agent_root(nid) for nid in agent_roots], return_exceptions=True)
+        for nid, out in zip(agent_roots, _outs):
+            if isinstance(out, Exception):
+                out = {"id": nid, "type": str(nodes[nid].get("node_type") or ""), "ok": False, "error": str(out)[:300]}
+            results.append(out); parallel_done.add(nid)
+            if out.get("ok"):
+                by_id_results[nid] = out
+            else:
+                status = "partial"
+                _report_node_failure(graph_uid, nid, str(nodes[nid].get("node_type") or ""), str(out.get("error") or ""), 1, user_id, "", parent_run_id)
     try:
         for nid in order:
+            if nid in parallel_done:
+                continue
             n = nodes[nid]
             ntype = str(n.get("node_type") or "")
             cfg = n.get("config") or {}
