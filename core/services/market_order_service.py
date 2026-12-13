@@ -13,7 +13,11 @@ def ensure_schema() -> None:
             id INTEGER PRIMARY KEY AUTOINCREMENT, order_id TEXT UNIQUE NOT NULL,
             listing_id TEXT NOT NULL, node_uid TEXT NOT NULL, buyer_sases_id TEXT NOT NULL,
             seller_sases_id TEXT NOT NULL, price REAL NOT NULL DEFAULT 0,
-            status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL, finished_at TEXT NOT NULL DEFAULT '')""")
+            status TEXT NOT NULL DEFAULT 'pending', fee REAL NOT NULL DEFAULT 0, created_at TEXT NOT NULL, finished_at TEXT NOT NULL DEFAULT '')""")
+        try:
+            cur.execute("ALTER TABLE node_market_orders ADD COLUMN fee REAL NOT NULL DEFAULT 0")
+        except Exception:
+            pass
         cur.execute("""CREATE TABLE IF NOT EXISTS node_entitlements(
             id INTEGER PRIMARY KEY AUTOINCREMENT, buyer_sases_id TEXT NOT NULL,
             node_uid TEXT NOT NULL, order_id TEXT NOT NULL, created_at TEXT NOT NULL,
@@ -66,10 +70,19 @@ def confirm(buyer: str, order_id: str) -> dict:
     if not order or order["status"] != "pending":
         raise ValueError("order not pending")
     with db_cursor(commit=True) as cur:
-        if float(order["price"]) > 0:
-            ledger.settle_cur(cur, "market:" + order_id, "user:" + str(_uid_cur(cur, order["seller_sases_id"])), float(order["price"]), "market_order", order_id, "market_settle:" + order_id)
+        price = float(order["price"])
+        fee = 0.0
+        if price > 0:
+            import os
+            bps = max(0, min(2000, int(os.environ.get("SASES_MARKET_FEE_BPS", "500") or 500)))
+            fee = round(price * bps / 10000.0, 6)
+            net = round(price - fee, 6)
+            if net > 0:
+                ledger.settle_cur(cur, "market:" + order_id, "user:" + str(_uid_cur(cur, order["seller_sases_id"])), net, "market_order", order_id, "market_settle:" + order_id)
+            if fee > 0:
+                ledger.settle_cur(cur, "market:" + order_id, "platform:pool", fee, "market_fee", order_id, "market_fee:" + order_id)
         cur.execute("INSERT OR IGNORE INTO node_entitlements(buyer_sases_id,node_uid,order_id,created_at) VALUES(?,?,?,?)", (buyer, order["node_uid"], order_id, time.strftime("%Y-%m-%dT%H:%M:%S")))
-        cur.execute("UPDATE node_market_orders SET status='completed',finished_at=? WHERE order_id=?", (time.strftime("%Y-%m-%dT%H:%M:%S"), order_id))
+        cur.execute("UPDATE node_market_orders SET status='completed',fee=?,finished_at=? WHERE order_id=?", (fee, time.strftime("%Y-%m-%dT%H:%M:%S"), order_id))
         cur.execute("UPDATE node_listings SET status='sold' WHERE listing_id=?", (order["listing_id"],))
     return get(buyer, order_id) or {}
 
