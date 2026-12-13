@@ -314,3 +314,19 @@ catalog/manifests 可从 assets 重建
 - `node_workspace` 仍写 `node_manifests`，下一阶段改为投影。
 - 官方节点增量补齐未做。
 - 手动 rebuild 仍可从 catalog 覆盖，需要迁移为只补缺。
+
+
+## 10. Phase 1 完成（增量 rebuild）
+
+已完成：
+
+- `rebuild_assets` 改为只补缺，不删除、不覆盖。
+- `rebuild_all` 不再因 assets 非空跳过，而是增量补齐。
+- 新官方节点重启后自动出现。
+- 已有资产标题/配置不被覆盖。
+
+验证：
+
+- 插入临时官方节点 → rebuild 补齐 1 个。
+- 已有 `si.task` 标题保持不变。
+- 临时节点已清理。

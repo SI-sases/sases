@@ -28,31 +28,26 @@ def ensure_schema() -> None:
 
 
 def rebuild_assets(owner_sases_id: str) -> int:
+    """Add missing catalog entries to node_assets. Never delete or overwrite."""
     ensure_schema()
     node_catalog_service.FORCE_CATALOG = True
     try:
         catalog = node_catalog_service.list_nodes(owner_sases_id)
     finally:
         node_catalog_service.FORCE_CATALOG = False
-    try:
-        manifests = {m.get("node_uid"): m for m in node_workspace_service.list_manifests(owner_sases_id)}
-    except Exception:
-        manifests = {}
-    with db_cursor(commit=True) as cur:
-        cur.execute("DELETE FROM node_assets WHERE owner_sases_id=? OR (scope='official' AND owner_sases_id='')", (owner_sases_id,))
-    rows = []
+    added = 0
     for n in catalog:
         uid = n.get("node_uid")
-        m = manifests.get(uid) or {}
-        rows.append({"node_uid": uid, "owner_sases_id": n.get("owner_sases_id", ""), "scope": n.get("scope", ""), "title": n.get("title", ""),
-                     "visibility": (m.get("visibility") or "private") if m else "private", "version": int(n.get("version") or 1),
-                     "content_hash": m.get("content_hash", ""), "signature": (m.get("manifest") or {}).get("signature", ""),
-                     "availability": m.get("availability", "local"), "published": bool(m), "node_type": n.get("node_type", ""),
-                     "config_json": json.dumps(n.get("config") or {}, ensure_ascii=False), "locked": bool(n.get("locked")),
-                     "editable": bool(n.get("editable")), "derived_from": n.get("derived_from", "")})
-    for row in rows:
-        node_asset_store.upsert(row)
-    return len(rows)
+        if not uid or node_asset_store.get(uid):
+            continue
+        node_asset_store.upsert({"node_uid": uid, "owner_sases_id": n.get("owner_sases_id", ""), "scope": n.get("scope", ""),
+                                 "title": n.get("title", ""), "visibility": "private", "version": int(n.get("version") or 1),
+                                 "published": False, "node_type": n.get("node_type", ""),
+                                 "config_json": json.dumps(n.get("config") or {}, ensure_ascii=False),
+                                 "locked": bool(n.get("locked")), "editable": bool(n.get("editable")),
+                                 "derived_from": n.get("derived_from", "")})
+        added += 1
+    return added
 
 def list_assets(owner_sases_id: str) -> list[dict]:
     if node_asset_store.count() == 0:
@@ -70,13 +65,9 @@ def get_asset(owner_sases_id: str, node_uid: str) -> dict | None:
 def rebuild_all() -> int:
     ensure_schema()
     with db_cursor() as cur:
-        cur.execute("SELECT COUNT(*) FROM node_assets")
-        if int(cur.fetchone()[0]) > 0:
-            return 0
         cur.execute("SELECT sases_id FROM users")
         owners = [str(r["sases_id"]) for r in cur.fetchall() if r["sases_id"]]
-    rebuild_assets("")
-    total = 0
+    total = rebuild_assets("")
     for owner in owners:
         total += rebuild_assets(owner)
     return total
