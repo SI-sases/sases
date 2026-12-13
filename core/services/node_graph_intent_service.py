@@ -32,7 +32,7 @@ def _extract_json(text: str) -> dict:
     return json.loads(m.group(0))
 
 
-async def propose(user_id: int, owner_sases_id: str, graph_uid: str, request: str, attachments: list | None = None, references: list | None = None) -> dict:
+async def propose(user_id: int, owner_sases_id: str, graph_uid: str, request: str, attachments: list | None = None, references: list | None = None, agent_id: str = "") -> dict:
     g = node_graph_service.get_graph(owner_sases_id, graph_uid)
     if not g:
         raise KeyError("graph not found")
@@ -63,11 +63,15 @@ async def propose(user_id: int, owner_sases_id: str, graph_uid: str, request: st
     prompt = (PROMPT.replace("{request}", (request + extra)[:12000])
               .replace("{graph}", json.dumps(g.get("graph") or {}, ensure_ascii=False)[:12000])
               .replace("{catalog}", json.dumps(allowed, ensure_ascii=False)[:8000]))
-    result = await chat_service.call_default_agent_chat(user_id, prompt, return_usage=True)
-    if isinstance(result, tuple):
-        text, usage = result
+    if agent_id:
+        text = await chat_service.call_agent_chat(user_id, str(agent_id), prompt)
+        usage = {}
     else:
-        text, usage = result, {}
+        result = await chat_service.call_default_agent_chat(user_id, prompt, return_usage=True)
+        if isinstance(result, tuple):
+            text, usage = result
+        else:
+            text, usage = result, {}
     data = _extract_json(text)
     ops = data.get("ops")
     if not isinstance(ops, list):
