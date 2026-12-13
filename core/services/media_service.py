@@ -116,10 +116,22 @@ def run_node(node_type: str, cfg: dict) -> dict:
             args = []
             for p in inputs:
                 args += ["-i", _resolve(str(p))]
-            filt = "".join("[%d:v]" % i for i in range(len(inputs))) + "concat=n=%d:v=1:a=0[outv]" % len(inputs)
-            args += ["-filter_complex", filt, "-map", "[outv]", "-c:v", "libx264", out]
+            with_audio = bool(cfg.get("with_audio", False))
+            if with_audio:
+                for p in inputs:
+                    try:
+                        info = probe(str(p))
+                    except Exception:
+                        info = {}
+                    if not any("Audio:" in s for s in info.get("streams") or []):
+                        raise ValueError("video.concat with_audio requires audio in every input")
+                filt = "".join("[%d:v][%d:a]" % (i, i) for i in range(len(inputs))) + "concat=n=%d:v=1:a=1[outv][outa]" % len(inputs)
+                args += ["-filter_complex", filt, "-map", "[outv]", "-map", "[outa]", "-c:v", "libx264", "-c:a", "aac", out]
+            else:
+                filt = "".join("[%d:v]" % i for i in range(len(inputs))) + "concat=n=%d:v=1:a=0[outv]" % len(inputs)
+                args += ["-filter_complex", filt, "-map", "[outv]", "-c:v", "libx264", out]
             info = _ffmpeg(args, out)
-            return {"inputs": inputs, "output": out, "format": "mp4", **info}
+            return {"inputs": inputs, "output": out, "format": "mp4", "with_audio": with_audio, **info}
         import tempfile
         with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as f:
             for p in inputs:
