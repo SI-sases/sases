@@ -64,8 +64,33 @@ def _row(r: Any) -> dict:
     return d
 
 
+def _assets_primary() -> bool:
+    import os
+    return os.environ.get("SASES_NODE_ASSETS_PRIMARY", "0").lower() in ("1", "true", "yes")
+
+
+def _asset_node(row: dict) -> dict:
+    import json as _json
+    try:
+        config = _json.loads(row.get("config_json") or "{}")
+    except Exception:
+        config = {}
+    return {"node_uid": row.get("node_uid"), "owner_sases_id": row.get("owner_sases_id", ""),
+            "scope": row.get("scope", ""), "title": row.get("title", ""), "version": int(row.get("version") or 1),
+            "node_type": row.get("node_type", ""), "config": config, "locked": bool(row.get("locked")),
+            "editable": bool(row.get("editable", True)), "derived_from": row.get("derived_from", "")}
+
+
 def list_nodes(owner_sases_id: str = "", include_official: bool = True) -> list[dict]:
     ensure_schema()
+    if _assets_primary():
+        try:
+            from core.services import node_asset_store
+            rows = node_asset_store.list_for(owner_sases_id)
+            if rows:
+                return [_asset_node(r) for r in rows]
+        except Exception:
+            pass
     with db_cursor() as cur:
         if include_official and owner_sases_id:
             cur.execute("SELECT * FROM node_catalog WHERE scope='official' OR owner_sases_id=? ORDER BY scope DESC, node_uid", (owner_sases_id,))
@@ -78,6 +103,14 @@ def list_nodes(owner_sases_id: str = "", include_official: bool = True) -> list[
 
 def get_node(node_uid: str) -> dict | None:
     ensure_schema()
+    if _assets_primary():
+        try:
+            from core.services import node_asset_store
+            r = node_asset_store.get(node_uid)
+            if r:
+                return _asset_node(r)
+        except Exception:
+            pass
     with db_cursor() as cur:
         cur.execute("SELECT * FROM node_catalog WHERE node_uid=?", (node_uid,))
         r = cur.fetchone()

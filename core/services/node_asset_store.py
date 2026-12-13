@@ -73,3 +73,13 @@ def approve(node_uid: str) -> None:
     ensure_schema()
     with db_cursor(commit=True) as cur:
         cur.execute("UPDATE node_assets SET published=1,updated_at=? WHERE node_uid=?", (time.strftime("%Y-%m-%dT%H:%M:%S"), node_uid))
+
+
+def get(node_uid: str) -> dict | None:
+    ensure_schema()
+    with db_cursor() as cur:
+        cur.execute("SELECT * FROM node_assets WHERE node_uid=?", (node_uid,))
+        r = cur.fetchone()
+        if not r:
+            return None
+        d = dict(r); d["published"] = bool(d.get("published")); return d
