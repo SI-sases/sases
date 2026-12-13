@@ -24,6 +24,24 @@ def run(params):
         if not g:
             return {"success": False, "error": "graph not found"}
         version = int(params.get("base_version") or g.get("version") or 1)
+        for op in ops:
+            if not isinstance(op, dict):
+                continue
+            if str(op.get("op")) == "add_node":
+                if not op.get("id"):
+                    op["id"] = op.get("node_id") or ""
+                if not op.get("node_type"):
+                    op["node_type"] = op.get("type") or op.get("node") or op.get("kind") or ""
+                pos = op.get("position")
+                if isinstance(pos, dict):
+                    for axis in ("x", "y", "z"):
+                        if axis not in op:
+                            op[axis] = pos.get(axis, 0)
+            elif str(op.get("op")) in ("connect", "disconnect"):
+                if not op.get("from"):
+                    op["from"] = op.get("source") or op.get("from_id") or ""
+                if not op.get("to"):
+                    op["to"] = op.get("target") or op.get("to_id") or ""
         existing = {str(n.get("id")) for n in (g.get("graph") or {}).get("nodes") or []}
         used = set(existing)
         mapping = {}
