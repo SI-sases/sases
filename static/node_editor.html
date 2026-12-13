@@ -338,15 +338,22 @@ function render(){
  const nodes=graph.graph.nodes||[]; const edges=graph.graph.edges||[]; const by={};nodes.forEach(n=>by[n.id]=n);
  edges.forEach(e=>{const a=by[e.from],b=by[e.to];if(!a||!b)return;const pa=proj(a),pb=proj(b);const line=el('line',{x1:pa.x+80*pa.s,y1:pa.y+30*pa.s,x2:pb.x,y2:pb.y+30*pb.s,stroke:'#4da3ff','stroke-width':2,style:'cursor:pointer'});line.addEventListener('click',async function(ev){ev.stopPropagation();if(!confirm('删除这条连线？'))return;try{await apply([{op:'disconnect',from:e.from,to:e.to}]);say('已删除连线');}catch(err){say('删除连线失败：'+err.message)}});camEl.appendChild(line)});
  nodes.forEach(n=>{const pj=proj(n);const g=el('g',{transform:`translate(${pj.x},${pj.y}) scale(${pj.s})`,style:'cursor:grab'});
-  const rr=results[n.id];const stroke=rr?(rr.status==='ok'?'#34c759':'#ff453a'):'#4da3ff';const box=el('rect',{width:160,height:60,rx:10,fill:'#1a2a4a',stroke});g.appendChild(box);if(selectedId===n.id)g.classList.add('sel');else if(selectedId)g.classList.add('dim');
+  const rr=results[n.id];const stroke=rr?(rr.status==='ok'?'#34c759':'#ff453a'):'#4da3ff';const box=el('rect',{width:160,height:60,rx:10,fill:'#1a2a4a',stroke});g.appendChild(box);if(selectedIds.has(n.id))g.classList.add('sel');else if(selectedIds.size)g.classList.add('dim');
   const _cat=catalog.find(x=>x.node_uid===n.node_type);const t=el('text',{x:10,y:24,fill:'#fff','font-size':12});t.textContent=(_cat&&_cat.title)||n.node_type;g.appendChild(t);
   const idt=el('text',{x:10,y:44,fill:'#8fa3c8','font-size':10});idt.textContent=rr?(rr.status==='ok'?'已完成':'未完成'):'';g.appendChild(idt);
   const outT=portType(n.node_type,'out'),inT=portType(n.node_type,'in');
   const _portSpec=MEDIA_PORTS[n.node_type];if(!_portSpec||(_portSpec.out&&_portSpec.out.length)>0){const ol=el('text',{x:134,y:20,fill:'#8fa3c8','font-size':8,'text-anchor':'end'});ol.textContent=outT;g.appendChild(ol);const oc=el('circle',{cx:160,cy:30,r:6,fill:portColor(outT),stroke:'#0b1020','stroke-width':2,style:'cursor:crosshair'});oc.dataset.nodeOut=n.id;oc.setAttribute('title','输出：'+outT);oc.onpointerdown=function(ev){ev.stopPropagation();ev.preventDefault();beginPortDrag(n,ev);};g.appendChild(oc);}
   if(!_portSpec||(_portSpec.in&&_portSpec.in.length)>0){const il=el('text',{x:8,y:20,fill:'#8fa3c8','font-size':8});il.textContent=inT;g.appendChild(il);const ic=el('circle',{cx:0,cy:30,r:6,fill:portColor(inT),stroke:'#0b1020','stroke-width':2,style:'cursor:crosshair'});ic.dataset.nodeIn=n.id;ic.setAttribute('title','输入：'+inT);ic.onclick=async function(ev){ev.stopPropagation();if(!pendingFrom){say('先拖拽输出端口');return;}if(pendingFrom===n.id)return;try{await apply([{op:'connect',from:pendingFrom,to:n.id}]);pendingFrom=null;connectMode=false;}catch(e){say('连线失败：'+e.message)}};g.appendChild(ic);}
   let drag=null;g.addEventListener('pointerdown',ev=>{ev.stopPropagation();pushHistory();const p=toWorld(ev);drag={ox:n.x-p.x,oy:n.y-p.y};g.setPointerCapture(ev.pointerId)});g.addEventListener('pointermove',ev=>{if(!drag)return;const p=toWorld(ev);n.x=Math.max(0,p.x+drag.ox);n.y=Math.max(0,p.y+drag.oy);const pj=proj(n);g.setAttribute('transform',`translate(${pj.x},${pj.y}) scale(${pj.s})`)});g.addEventListener('pointerup',()=>{drag=null});
-  g.addEventListener('contextmenu',function(ev){ev.preventDefault();ev.stopPropagation();selectedId=n.id;openNodeMenu(n,ev.clientX,ev.clientY);});
-  g.addEventListener('click',async(ev)=>{ev.stopPropagation();selectedId=n.id;showInspector(n);render();if(!connectMode)return;if(!pendingFrom){pendingFrom=n.id;box.setAttribute('stroke','#ffd60a');return}if(pendingFrom!==n.id){try{await apply([{op:'connect',from:pendingFrom,to:n.id}]);}catch(e){say('连线失败：'+e.message)}}pendingFrom=null});
+  g.addEventListener('contextmenu',function(ev){ev.preventDefault();ev.stopPropagation();selectedIds=new Set([n.id]);selectedId=n.id;openNodeMenu(n,ev.clientX,ev.clientY);});
+  g.addEventListener('click',async(ev)=>{ev.stopPropagation();
+   if(connectMode){if(!pendingFrom){pendingFrom=n.id;box.setAttribute('stroke','#ffd60a');return}if(pendingFrom!==n.id){try{await apply([{op:'connect',from:pendingFrom,to:n.id}]);}catch(e){say('连线失败：'+e.message)}}pendingFrom=null;return;}
+   if(ev.shiftKey||ev.ctrlKey||ev.metaKey){if(selectedIds.has(n.id))selectedIds.delete(n.id);else selectedIds.add(n.id);}
+   else{selectedIds=new Set([n.id]);}
+   selectedId=selectedIds.has(n.id)?n.id:(Array.from(selectedIds)[0]||null);
+   if(selectedIds.size===1)showInspector(n);else{document.getElementById('inspector').hidden=true;say('已选 '+selectedIds.size+' 个节点');}
+   render();
+  });
   camEl.appendChild(g)});
  applyCam();
  say('节点 '+nodes.length+' / 连线 '+edges.length);
@@ -374,9 +381,26 @@ document.getElementById('insp-media-input').onchange=async function(){const f=th
 document.getElementById('insp-config-save').onclick=async function(){if(!graph||!selectedId)return;try{const raw=document.getElementById('insp-config').value;const cfg=raw.trim()?JSON.parse(raw):{};await apply([{op:'update_node',id:selectedId,config:cfg}]);say('配置已应用');}catch(e){say('配置失败：'+e.message)}};
 document.getElementById('insp-wisdom').onchange=async function(){const oid=this.dataset.objectId;if(!oid)return;try{const r=await api('PATCH','/scene/objects/'+oid+'/visibility',{field:'visible_in_wisdom',value:!!this.checked});const o=sceneObjects.find(x=>String(x.id)===String(oid));if(o)o.visible_in_wisdom=!!r.visible_in_wisdom;say(this.checked?'已在智维空间显示':'已在智维空间隐藏');}catch(e){say('可见性修改失败：'+e.message)}};
 document.getElementById('insp-close').onclick=function(){document.getElementById('inspector').hidden=true};
-svg.addEventListener('click',function(ev){if(ev.target===svg){selectedId=null;document.getElementById('inspector').hidden=true;render();}});
+svg.addEventListener('click',function(ev){if(ev.target===svg&&!selecting&&Date.now()-boxSelectedAt>250){selectedId=null;selectedIds=new Set();document.getElementById('inspector').hidden=true;render();}});
 svg.addEventListener('pointermove',movePortDrag);
 svg.addEventListener('pointerup',endPortDrag);
+svg.addEventListener('pointerdown',function(ev){
+ if(ev.button!==0||ev.target!==svg)return;
+ const r=svg.getBoundingClientRect();selecting={x0:ev.clientX-r.left,y0:ev.clientY-r.top,x1:ev.clientX-r.left,y1:ev.clientY-r.top};
+ selRect=el('rect',{x:selecting.x0,y:selecting.y0,width:0,height:0,fill:'rgba(77,163,255,.12)',stroke:'#4da3ff','stroke-dasharray':'4 3',style:'pointer-events:none'});svg.appendChild(selRect);svg.setPointerCapture(ev.pointerId);
+});
+svg.addEventListener('pointermove',function(ev){
+ if(!selecting)return;const r=svg.getBoundingClientRect();selecting.x1=ev.clientX-r.left;selecting.y1=ev.clientY-r.top;
+ const x=Math.min(selecting.x0,selecting.x1),y=Math.min(selecting.y0,selecting.y1),w=Math.abs(selecting.x1-selecting.x0),h=Math.abs(selecting.y1-selecting.y0);
+ if(selRect){selRect.setAttribute('x',x);selRect.setAttribute('y',y);selRect.setAttribute('width',w);selRect.setAttribute('height',h);}
+});
+svg.addEventListener('pointerup',function(ev){
+ if(!selecting)return;const s=selecting;selecting=null;boxSelectedAt=Date.now();if(selRect){selRect.remove();selRect=null;}
+ const x1=Math.min(s.x0,s.x1),y1=Math.min(s.y0,s.y1),x2=Math.max(s.x0,s.x1),y2=Math.max(s.y0,s.y1);
+ if(x2-x1<4&&y2-y1<4){selectedIds=new Set();selectedId=null;document.getElementById('inspector').hidden=true;render();return;}
+ selectedIds=new Set();((graph&&graph.graph.nodes)||[]).forEach(function(n){const pj=proj(n);const nx=pj.x*cam.k+cam.x,ny=pj.y*cam.k+cam.y,nw=160*pj.s*cam.k,nh=60*pj.s*cam.k;if(nx<x2&&nx+nw>x1&&ny<y2&&ny+nh>y1)selectedIds.add(n.id);});
+ selectedId=Array.from(selectedIds)[0]||null;document.getElementById('inspector').hidden=true;render();say('框选 '+selectedIds.size+' 个节点');
+});
 window.addEventListener('pointerup',function(ev){if(portDrag)endPortDrag(ev);});
 const stage=svg.closest('section');
 function stageWheel(ev){const r=svg.getBoundingClientRect();if(ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom)return;const _a=document.querySelector('aside');if(_a&&ev.clientX<_a.getBoundingClientRect().right)return;if(ev.target.closest('aside,header,footer,#inspector,.chat-panel,.mini-panel'))return;ev.preventDefault();zoomAt(ev.clientX-r.left,ev.clientY-r.top,ev.deltaY<0?1.12:.89);}
@@ -417,7 +441,10 @@ document.getElementById('fitView').onclick=function(){fitAll();};
 document.getElementById('zoomSlider').oninput=function(){const r=svg.getBoundingClientRect();const k=Math.max(.15,Math.min(5,Number(this.value)/100));const cx=r.width/2,cy=r.height/2;const wx=(cx-cam.x)/cam.k,wy=(cy-cam.y)/cam.k;cam.k=k;cam.x=cx-wx*k;cam.y=cy-wy*k;applyCam();};document.getElementById('editorMore').onclick=function(ev){ev.stopPropagation();let m=document.getElementById('editorMoreMenu');if(m){m.remove();return;}m=document.createElement('div');m.id='editorMoreMenu';m.className='node-context';const items=[['手动添加','manualToggle'],['智维空间','openWisdom'],['新建图','newGraph'],['3D 视图','depthToggle'],['小地图','minimapToggle'],['适应画布','fitView']];items.forEach(function(it){const b=document.createElement('button');b.textContent=it[0];b.onclick=function(e){e.stopPropagation();m.remove();const t=document.getElementById(it[1]);if(t)t.click();};m.appendChild(b);});const r=this.getBoundingClientRect();m.style.left=Math.min(r.right-150,window.innerWidth-170)+'px';m.style.top=(r.bottom+6)+'px';document.body.appendChild(m);setTimeout(function(){document.addEventListener('pointerdown',function close(e){if(!m.contains(e.target)){m.remove();document.removeEventListener('pointerdown',close);}});},0);};
 document.getElementById('agentCapsule').onclick=function(ev){ev.stopPropagation();const r=this.getBoundingClientRect();openAgentMenu(r.left,r.top);};
 document.getElementById('minimapToggle').onclick=function(){const el=document.getElementById('minimapPanel');if(el.hidden)FloatingPanels.open('minimap');else FloatingPanels.close('minimap');};
-document.addEventListener('keydown',function(ev){if(ev.target&&/INPUT|TEXTAREA/.test(ev.target.tagName))return;if(ev.key==='+'||ev.key==='='){ev.preventDefault();zoomBy(1.1);}else if(ev.key==='-'){ev.preventDefault();zoomBy(.9);}});
+document.addEventListener('keydown',function(ev){if(ev.target&&/INPUT|TEXTAREA/.test(ev.target.tagName))return;
+ if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='a'){ev.preventDefault();selectedIds=new Set(((graph&&graph.graph.nodes)||[]).map(n=>n.id));selectedId=Array.from(selectedIds)[0]||null;document.getElementById('inspector').hidden=true;render();say('已全选 '+selectedIds.size+' 个节点');return;}
+ if(ev.key==='Delete'||ev.key==='Backspace'){if(selectedIds.size){ev.preventDefault();const ids=Array.from(selectedIds);if(!confirm('删除选中 '+ids.length+' 个节点？'))return;apply(ids.map(id=>({op:'remove',id}))).then(()=>{selectedIds=new Set();selectedId=null;say('已删除 '+ids.length+' 个节点')}).catch(e=>say('删除失败：'+e.message));}return;}
+ if(ev.key==='+'||ev.key==='='){ev.preventDefault();zoomBy(1.1);}else if(ev.key==='-'){ev.preventDefault();zoomBy(.9);}});
 document.getElementById('depthToggle').onclick=function(){depth3d=!depth3d;this.style.background=depth3d?'#8b5cf6':'#1c2740';say(depth3d?'3D 层：拖动节点时显示 z 深度':'2D 视图');render();};
 document.getElementById('manualToggle').onclick=function(){const a=document.querySelector('aside');a.style.display=(a.style.display==='block'?'none':'block');};
 if(embedded){document.querySelector('header').style.display='none';document.querySelector('main').style.height='100%';document.querySelector('footer').style.display='none';}
