@@ -210,6 +210,12 @@ def _verify(zip_path: str) -> None:
                 "core/api_routes/capability_routes.py",
                 "web_adapters/sases.json",
                 "web_adapters/github.json")
+    if "client_manifest.json" in names:
+        try:
+            _manifest = json.loads(zf.read("client_manifest.json").decode("utf-8"))
+            required = tuple(required) + tuple(_manifest.get("required") or [])
+        except Exception as _exc:
+            raise SystemExit("invalid client_manifest.json: " + str(_exc))
     missing = [item for item in required if item not in names]
     if missing:
         raise SystemExit(f"missing required files: {missing}")
@@ -223,11 +229,18 @@ def _verify(zip_path: str) -> None:
 
 def check(root: str) -> int:
     required = [
+        "client_manifest.json",
         "core/bootstrap.py", "app_full.py", "launcher/launcher.py",
         "static/index.html", "static/dist/app.v2.min.js",
         "docs/client-ux/README.md", "docs/client-ux/01-小白交互规范.md",
         "docs/client-ux/02-审批与澄清.md", "docs/client-ux/04-发布与热更新.md",
     ]
+    try:
+        with open(os.path.join(root, "client_manifest.json"), "r", encoding="utf-8") as f:
+            required += list(json.load(f).get("required") or [])
+    except Exception as exc:
+        print("[portable-check] client_manifest error: " + str(exc))
+        return 1
     missing = [x for x in required if not os.path.exists(os.path.join(root, x))]
     if missing:
         print("[portable-check] missing: " + ", ".join(missing))

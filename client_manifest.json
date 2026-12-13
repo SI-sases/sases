@@ -1,0 +1,37 @@
+{
+  "version": "0.2.0",
+  "required": [
+    "client_manifest.json",
+    "core/bootstrap.py",
+    "app_full.py",
+    "launcher/launcher.py",
+    "static/index.html",
+    "static/dist/app.v2.min.js",
+    "static/chat_envelope.js",
+    "static/chat_message.js",
+    "static/node_editor.html",
+    "plugins/sases.media/plugin.json",
+    "core/services/chat_envelope_service.py",
+    "core/services/node_job_service.py",
+    "core/services/geometry_service.py",
+    "core/services/node_chat_service.py",
+    "core/services/node_graph_service.py",
+    "core/services/node_graph_run_service.py",
+    "core/api_routes/node_graph_routes.py",
+    "core/api_routes/node_catalog_routes.py",
+    "core/api_routes/message_routes.py",
+    "core/services/chat_stream.py",
+    "docs/client-ux/README.md"
+  ],
+  "migrations": [
+    "messages.references_json",
+    "node_artifacts",
+    "node_jobs",
+    "node_graphs.schema_version=2"
+  ],
+  "defaults": {
+    "SASES_READONLY_ENFORCE": "0",
+    "SASES_CDK_ENFORCE": "0",
+    "SASES_NODE_ASSETS_PRIMARY": "1"
+  }
+}
