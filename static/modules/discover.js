@@ -190,10 +190,10 @@ async function loadMapData() {
 }
 
 const RING_RADIUS = {
-  near: 130,
-  mid: 240,
-  far: 430,
-  remote: 560
+  near: 210,
+  mid: 390,
+  far: 620,
+  remote: 850
 };
 
 function getTaskRing(distance) {
@@ -263,8 +263,8 @@ function renderMapNodes(mapData) {
     const angle = baseAngle + (seed % 360) * 0.6 + ((seed >>> 8) % 30) - 15;
     const rad = angle * Math.PI / 180;
     const spread = 1 + (((seed >>> 16) % 1000) / 1000 - 0.5) * 0.34;
-    const jitterX = (((seed >>> 12) % 160) - 80);
-    const jitterY = (((seed >>> 20) % 140) - 70);
+    const jitterX = (((seed >>> 12) % 260) - 130);
+    const jitterY = (((seed >>> 20) % 220) - 110);
 
     const x = Math.cos(rad) * radius * spread + jitterX;
     const y = Math.sin(rad) * radius * spread + jitterY;
@@ -330,40 +330,24 @@ function applyWisdomCam() {
 
 function fitWisdomAll() {
   const canvas = document.getElementById('map-canvas');
-  if (!canvas) return;
   const w = document.getElementById('wisdom-world');
-  if (!w) return;
+  if (!canvas || !w) return;
   const nodes = Array.from(w.querySelectorAll('.map-node, .wisdom-user-node, .wisdom-facility-node, .wisdom-scene-object, .map-user'));
   if (!nodes.length) { wisdomCam = { x: 0, y: 0, k: 1 }; applyWisdomCam(); return; }
-  const cr = canvas.getBoundingClientRect();
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   nodes.forEach(function (el) {
-    const r = el.getBoundingClientRect();
-    const x1 = (r.left - cr.left - wisdomCam.x) / wisdomCam.k;
-    const y1 = (r.top - cr.top - wisdomCam.y) / wisdomCam.k;
-    const x2 = (r.right - cr.left - wisdomCam.x) / wisdomCam.k;
-    const y2 = (r.bottom - cr.top - wisdomCam.y) / wisdomCam.k;
-    minX = Math.min(minX, x1); minY = Math.min(minY, y1); maxX = Math.max(maxX, x2); maxY = Math.max(maxY, y2);
+    if (el.offsetParent === null) return;
+    const x = el.offsetLeft, y = el.offsetTop;
+    minX = Math.min(minX, x); minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x + el.offsetWidth); maxY = Math.max(maxY, y + el.offsetHeight);
   });
+  if (!isFinite(minX)) { wisdomCam = { x: 0, y: 0, k: 1 }; applyWisdomCam(); return; }
   const pad = 48;
   const bw = Math.max(1, maxX - minX + pad * 2), bh = Math.max(1, maxY - minY + pad * 2);
-  const k = Math.max(0.45, Math.min(1.4, Math.min(cr.width / bw, cr.height / bh)));
+  const k = Math.max(0.45, Math.min(1.4, Math.min(canvas.clientWidth / bw, canvas.clientHeight / bh)));
   wisdomCam.k = k;
-  wisdomCam.x = cr.width / 2 - ((minX + maxX) / 2) * k;
-  wisdomCam.y = cr.height / 2 - ((minY + maxY) / 2) * k;
-  applyWisdomCam();
-}
-
-function focusWisdomNode(el, k) {
-  const canvas = document.getElementById('map-canvas');
-  if (!canvas || !el) return;
-  const c = canvas.getBoundingClientRect();
-  const r = el.getBoundingClientRect();
-  const cx = r.left + r.width / 2 - c.left;
-  const cy = r.top + r.height / 2 - c.top;
-  wisdomCam.k = k || Math.max(1.1, Math.min(1.8, wisdomCam.k));
-  wisdomCam.x += c.width / 2 - cx;
-  wisdomCam.y += c.height / 2 - cy;
+  wisdomCam.x = canvas.clientWidth / 2 - ((minX + maxX) / 2) * k;
+  wisdomCam.y = canvas.clientHeight / 2 - ((minY + maxY) / 2) * k;
   applyWisdomCam();
 }
 
