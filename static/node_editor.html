@@ -386,16 +386,17 @@ svg.addEventListener('pointermove',movePortDrag);
 svg.addEventListener('pointerup',endPortDrag);
 svg.addEventListener('pointerdown',function(ev){
  if(ev.button!==0||ev.target!==svg)return;
- const r=svg.getBoundingClientRect();selecting={x0:ev.clientX-r.left,y0:ev.clientY-r.top,x1:ev.clientX-r.left,y1:ev.clientY-r.top};
- selRect=el('rect',{x:selecting.x0,y:selecting.y0,width:0,height:0,fill:'rgba(77,163,255,.12)',stroke:'#4da3ff','stroke-dasharray':'4 3',style:'pointer-events:none'});svg.appendChild(selRect);svg.setPointerCapture(ev.pointerId);
+ const r=svg.getBoundingClientRect();selecting={x0:ev.clientX-r.left,y0:ev.clientY-r.top,x1:ev.clientX-r.left,y1:ev.clientY-r.top,rect:null};svg.setPointerCapture(ev.pointerId);
 });
 svg.addEventListener('pointermove',function(ev){
  if(!selecting)return;const r=svg.getBoundingClientRect();selecting.x1=ev.clientX-r.left;selecting.y1=ev.clientY-r.top;
  const x=Math.min(selecting.x0,selecting.x1),y=Math.min(selecting.y0,selecting.y1),w=Math.abs(selecting.x1-selecting.x0),h=Math.abs(selecting.y1-selecting.y0);
- if(selRect){selRect.setAttribute('x',x);selRect.setAttribute('y',y);selRect.setAttribute('width',w);selRect.setAttribute('height',h);}
+ if(!selecting.rect&&(w>4||h>4)){selecting.rect=el('rect',{x:x,y:y,width:w,height:h,fill:'rgba(77,163,255,.12)',stroke:'#4da3ff','stroke-dasharray':'4 3',style:'pointer-events:none'});svg.appendChild(selecting.rect);selRect=selecting.rect;}
+ if(selecting.rect){selecting.rect.setAttribute('x',x);selecting.rect.setAttribute('y',y);selecting.rect.setAttribute('width',w);selecting.rect.setAttribute('height',h);}
 });
 svg.addEventListener('pointerup',function(ev){
- if(!selecting)return;const s=selecting;selecting=null;boxSelectedAt=Date.now();if(selRect){selRect.remove();selRect=null;}
+ if(!selecting)return;const s=selecting;const hadRect=!!s.rect;selecting=null;boxSelectedAt=Date.now();if(selRect){selRect.remove();selRect=null;}
+ if(!hadRect)return;
  const x1=Math.min(s.x0,s.x1),y1=Math.min(s.y0,s.y1),x2=Math.max(s.x0,s.x1),y2=Math.max(s.y0,s.y1);
  if(x2-x1<4&&y2-y1<4){selectedIds=new Set();selectedId=null;document.getElementById('inspector').hidden=true;render();return;}
  selectedIds=new Set();((graph&&graph.graph.nodes)||[]).forEach(function(n){const pj=proj(n);const nx=pj.x*cam.k+cam.x,ny=pj.y*cam.k+cam.y,nw=160*pj.s*cam.k,nh=60*pj.s*cam.k;if(nx<x2&&nx+nw>x1&&ny<y2&&ny+nh>y1)selectedIds.add(n.id);});
