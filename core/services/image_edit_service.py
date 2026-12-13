@@ -96,6 +96,8 @@ def run_node(node_type: str, cfg: dict) -> dict:
         w = int(cfg.get("width") or 0); h = int(cfg.get("height") or 0)
         base = Image.new("RGBA", ((w or 1), (h or 1)), (0, 0, 0, 0))
         for layer in layers:
+            if layer.get("visible") is False:
+                continue
             lp = _resolve(str(layer.get("path") or ""))
             if not lp or not Path(lp).is_file():
                 raise ValueError("composite layer file missing")
