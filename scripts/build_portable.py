@@ -16,9 +16,10 @@ DEFAULT_OUT = r"D:\sases_build\sases-portable.zip"
 DEFAULT_STAGE = r"D:\sases_build\portable_stage"
 DEFAULT_EMBED = r"D:\sases\python-embed"
 
-ROOT_DIRS = ("core", "static", "harness_modules", "launcher", "scripts", "wireguard", "agi", "docs/client-ux", "web_adapters")
+ROOT_DIRS = ("core", "static", "harness_modules", "launcher", "scripts", "wireguard", "agi", "docs/client-ux", "web_adapters", "plugins")
 ROOT_FILES = (
     "app_full.py",
+    "client_manifest.json",
     "requirements.txt",
     "client_version.json",
     "client_seed.json",
@@ -212,7 +213,8 @@ def _verify(zip_path: str) -> None:
                 "web_adapters/github.json")
     if "client_manifest.json" in names:
         try:
-            _manifest = json.loads(zf.read("client_manifest.json").decode("utf-8"))
+            with zipfile.ZipFile(zip_path) as _zf:
+                _manifest = json.loads(_zf.read("client_manifest.json").decode("utf-8"))
             required = tuple(required) + tuple(_manifest.get("required") or [])
         except Exception as _exc:
             raise SystemExit("invalid client_manifest.json: " + str(_exc))
