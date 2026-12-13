@@ -364,9 +364,10 @@ async function openNodeMarket() {
   setTimeout(function () {
     document.querySelectorAll('[data-buy]').forEach(function (btn) {
       btn.onclick = async function () {
-        if (!confirm('确认购买？价格 ' + btn.dataset.price + ' 积分')) return;
         btn.disabled = true;
         try {
+          const q = await api.quoteNodeOrder(btn.dataset.buy);
+          if (!confirm('确认购买？价格 ' + q.total + ' 积分（平台费 ' + q.fee + '）')) { btn.disabled = false; return; }
           const order = await api.createNodeOrder(btn.dataset.buy);
           await api.confirmNodeOrder(order.order_id);
           alert('购买成功，已获得节点授权');

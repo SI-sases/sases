@@ -430,5 +430,6 @@ export const api = {
   confirmNodeOrder: (orderId) => request('/market/node-orders/' + encodeURIComponent(orderId) + '/confirm', { method: 'POST' }),
   refundNodeOrder: (orderId) => request('/market/node-orders/' + encodeURIComponent(orderId) + '/refund', { method: 'POST' }),
   listNodeOrders: () => request('/market/node-orders'),
+  quoteNodeOrder: (listingId) => request('/market/node-orders/quote?listing_id=' + encodeURIComponent(listingId)),
   getNodeEntitlements: () => request('/market/node-orders/entitlements'),
 };

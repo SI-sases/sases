@@ -133,3 +133,16 @@ def list_orders(buyer: str, limit: int = 50) -> list[dict]:
     with db_cursor() as cur:
         cur.execute("SELECT * FROM node_market_orders WHERE buyer_sases_id=? ORDER BY id DESC LIMIT ?", (buyer, int(limit)))
         return [dict(r) for r in cur.fetchall()]
+
+
+def quote_listing(listing_id: str) -> dict:
+    ensure_schema()
+    l = _listing(listing_id)
+    if not l or l.get("status") != "active":
+        raise ValueError("listing not active")
+    import os
+    price = float(l.get("price") or 0)
+    bps = max(0, min(2000, int(os.environ.get("SASES_MARKET_FEE_BPS", "500") or 500)))
+    fee = round(price * bps / 10000.0, 6)
+    return {"listing_id": listing_id, "node_uid": l["node_uid"], "seller_sases_id": l["seller_sases_id"],
+            "price": price, "fee_bps": bps, "fee": fee, "total": price, "seller_net": round(price - fee, 6)}
