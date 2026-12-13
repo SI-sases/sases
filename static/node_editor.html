@@ -157,7 +157,13 @@ const FloatingPanels=(()=>{
 })();
 
 const svg=document.getElementById('canvas'), statusEl=document.getElementById('status');
-let chatSending=false;
+let chatSending=false;let lastIntentRequest=null;
+async function retryLastIntent(){
+ if(!lastIntentRequest||chatSending)return;chatSending=true;const btn=document.getElementById('send');if(btn)btn.disabled=true;
+ try{const p=await api('POST','/node-graphs/'+graph.graph_uid+'/intent',lastIntentRequest);if(p.ops&&p.ops.length){const destructive=p.ops.some(function(o){return o.op==='remove'||o.op==='disconnect';});if(destructive&&!confirm('主 AGI 建议删除/断线，是否应用？'))return;await apply(p.ops);chatAdd('assistant','已应用 '+p.ops.length+' 个修改');showRunPrompt('图已更新（'+p.ops.length+' 个修改），点击运行执行');}else{say('主 AGI 未返回可执行修改');}}
+ catch(e){say('重试失败：'+e.message);toast('重试失败：'+e.message,'error');}
+ finally{chatSending=false;if(btn)btn.disabled=false;}
+}
 let graph=null, catalog=[], results={}, selectedId=null, selectedIds=new Set(), selecting=null, selRect=null, boxSelectedAt=0, marqueeMode=false, toolMode='move', panning=null, panMoved=false, spaceHeld=false, depth3d=false, historyStack=[], redoStack=[], sceneObjects=[], agents=[], agentId=localStorage.getItem('sases_node_agent')||'';
 const cam={x:0,y:0,k:1};
 let connectMode=false, pendingFrom=null;
@@ -234,7 +240,7 @@ function toggleMore(){FloatingPanels.toggle('more');}
 FloatingPanels.init();
 document.addEventListener('pointerdown',function(ev){const m=document.getElementById('moreMenu');if(m&&!m.hidden&&!m.contains(ev.target)&&!ev.target.closest('[data-cap="more"]'))closeMore();});
 window.addEventListener('keydown',function(ev){if(ev.key==='Escape'){closeMore();chatClose();}});
-async function api(method,path,body){const r=await fetch(path,{method,headers:H,body:body?JSON.stringify(body):undefined});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||d.detail||('HTTP '+r.status));return d}
+async function api(method,path,body){const r=await fetch(path,{method,headers:H,body:body?JSON.stringify(body):undefined});const d=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(d.error||d.detail||('HTTP '+r.status));e.status=r.status;throw e;}return d}
 function snapshot(){return JSON.stringify(graph&&graph.graph||{})}
 function pushHistory(){if(!graph)return;const s=snapshot();if(historyStack.length===0||historyStack[historyStack.length-1]!==s){historyStack.push(s);if(historyStack.length>50)historyStack.shift();redoStack=[];}}
 async function undo(){if(!graph||!historyStack.length)return;const prev=historyStack.pop();redoStack.push(snapshot());try{graph=await api('PATCH','/node-graphs/'+graph.graph_uid,{name:graph.name,description:graph.description,graph:JSON.parse(prev),status:graph.status||'draft'});selectedId=null;render();say('已撤销');}catch(e){say('撤销失败：'+e.message)}}
@@ -258,7 +264,16 @@ async function pasteNodes(offset){
 async function duplicateSelection(){copySelectedNodes();await pasteNodes(40);}
 async function apply(ops){
  if(!graph)return;pushHistory();
- graph=await api('POST','/node-graphs/'+graph.graph_uid+'/patch',{base_version:graph.version,ops});
+ try{
+  graph=await api('POST','/node-graphs/'+graph.graph_uid+'/patch',{base_version:graph.version,ops});
+ }catch(e){
+  if(e.status===409){
+   toast('图已被其他修改，正在刷新','error');
+   try{graph=await api('GET','/node-graphs/'+graph.graph_uid);}catch(_){}
+   await loadResults();await loadSceneObjects();render();return;
+  }
+  throw e;
+ }
  await loadResults(); await loadSceneObjects(); render();
 }
 async function boot(){
@@ -293,11 +308,11 @@ function openPalettePopover(key,label,items,anchor){
  const list=document.createElement('div');list.className='palette-pop-list';
  items.forEach(function(n){list.appendChild(paletteNodeEl(n));});pop.appendChild(list);
  document.body.appendChild(pop);palettePop=pop;anchor.classList.add('active');
- const r=anchor.getBoundingClientRect();pop.style.left=Math.min(r.right+6,window.innerWidth-250)+'px';pop.style.top=Math.max(8,Math.min(r.top,window.innerHeight-360))+'px';
+ const r=anchor.getBoundingClientRect();let _pp=null;try{_pp=JSON.parse(localStorage.getItem('sases_palette_pos')||'null');}catch(e){}const _pl=_pp&&Number.isFinite(_pp.left)?_pp.left:Math.min(r.right+6,window.innerWidth-250);const _pt=_pp&&Number.isFinite(_pp.top)?_pp.top:Math.max(8,Math.min(r.top,window.innerHeight-360));pop.style.left=Math.max(4,Math.min(window.innerWidth-240,_pl))+'px';pop.style.top=Math.max(4,Math.min(window.innerHeight-80,_pt))+'px';
  head.style.cursor='move';
  let pdrag=null;
  head.addEventListener('pointerdown',function(ev){if(ev.target.closest('button'))return;const b=pop.getBoundingClientRect();pdrag={x:ev.clientX,y:ev.clientY,l:b.left,t:b.top};head.setPointerCapture(ev.pointerId);ev.preventDefault();});
- head.addEventListener('pointermove',function(ev){if(!pdrag)return;pop.style.left=Math.max(4,Math.min(window.innerWidth-240,pdrag.l+ev.clientX-pdrag.x))+'px';pop.style.top=Math.max(4,Math.min(window.innerHeight-80,pdrag.t+ev.clientY-pdrag.y))+'px';});
+ head.addEventListener('pointermove',function(ev){if(!pdrag)return;const l=Math.max(4,Math.min(window.innerWidth-240,pdrag.l+ev.clientX-pdrag.x));const top=Math.max(4,Math.min(window.innerHeight-80,pdrag.t+ev.clientY-pdrag.y));pop.style.left=l+'px';pop.style.top=top+'px';try{localStorage.setItem('sases_palette_pos',JSON.stringify({left:l,top:top}));}catch(e){}});
  head.addEventListener('pointerup',function(){pdrag=null;});
 }
 function renderPalette(){
@@ -483,7 +498,8 @@ document.querySelectorAll('[data-more]').forEach(function(b){b.onclick=function(
 document.getElementById('send').onclick=async()=>{if(chatSending)return;chatSending=true;const _sendBtn=document.getElementById('send');_sendBtn.disabled=true;try{const v=document.getElementById('cmd').value.trim();const atts=chatAttachments.slice();const qs=chatRefs.slice();const qtext=qs.map(function(r){return r.kind==='text'?('\n引用文本：'+r.title):('\n引用节点：'+r.title+'（'+r.id+'）');}).join('');if(!v&&!atts.length)return;chatAdd('user',v,atts,qs);clearCmd();const add=v.match(/添加\s*(.+)/);if(add){const c=catalog.find(x=>x.title.includes(add[1])||x.node_uid.includes(add[1]));if(c){await addNode(c);clearCmd();chatAdd('assistant','已添加节点：'+c.title);return}}
  let m=v.match(/连接\s+(\S+)\s+(\S+)/);if(m){try{await apply([{op:'connect',from:m[1],to:m[2]}]);clearCmd();return}catch(e){say('连线失败：'+e.message);return}}
  m=v.match(/删除\s+(\S+)/);if(m){try{await apply([{op:'remove',id:m[1]}]);clearCmd();return}catch(e){say('删除失败：'+e.message);return}}
- try{const p=await api('POST','/node-graphs/'+graph.graph_uid+'/intent',{request:v+qtext,attachments:atts.map(a=>({file_id:a.file_id,url:a.url,name:a.name})),references:qs.map(r=>({id:r.id||'',type:r.type||'',title:r.title||'',config:r.config||{},result:r.result||''})),agent_id:agentId||''});if(p.usage&&p.usage.total_tokens){document.getElementById('chatTokens').textContent=String(p.usage.total_tokens)+' tokens';}chatRefs=[];renderQuote();if(p.ops&&p.ops.length){const destructive=p.ops.some(function(o){return o.op==='remove'||o.op==='disconnect'});if(!destructive||confirm('主 AGI 建议 '+p.ops.length+' 个修改，是否应用？')){await apply(p.ops);chatAdd('assistant','已应用 '+p.ops.length+' 个修改');showRunPrompt('图已更新（'+p.ops.length+' 个修改），点击运行执行');chatAttachments=[];renderAttachBar();chatRefs=[];renderQuote();clearCmd();return}}}catch(e){say('主 AGI 失败：'+e.message);chatAdd('assistant','主 AGI 暂时不可用：'+(e.message||e));return}
+ lastIntentRequest={request:v+qtext,attachments:atts.map(a=>({file_id:a.file_id,url:a.url,name:a.name})),references:qs.map(r=>({id:r.id||'',type:r.type||'',title:r.title||'',config:r.config||{},result:r.result||''})),agent_id:agentId||''};
+ try{const p=await api('POST','/node-graphs/'+graph.graph_uid+'/intent',lastIntentRequest);if(p.usage&&p.usage.total_tokens){document.getElementById('chatTokens').textContent=String(p.usage.total_tokens)+' tokens';}chatRefs=[];renderQuote();if(p.ops&&p.ops.length){const destructive=p.ops.some(function(o){return o.op==='remove'||o.op==='disconnect'});if(!destructive||confirm('主 AGI 建议 '+p.ops.length+' 个修改，是否应用？')){await apply(p.ops);chatAdd('assistant','已应用 '+p.ops.length+' 个修改');showRunPrompt('图已更新（'+p.ops.length+' 个修改），点击运行执行');chatAttachments=[];renderAttachBar();chatRefs=[];renderQuote();clearCmd();return}}}catch(e){say('主 AGI 失败：'+e.message);toast('主 AGI 失败：'+e.message,'error');const _row=chatAdd('assistant','主 AGI 暂时不可用：'+(e.message||e));try{const _b=_row&&_row.querySelector('.message');if(_b){const _rb=document.createElement('button');_rb.className='msg-quote';_rb.textContent='重试';_rb.onclick=function(){retryLastIntent();};_b.appendChild(_rb);}}catch(_){}return}
  say('已收到；主 AGI 未返回可执行修改')}finally{chatSending=false;_sendBtn.disabled=false;}};
 document.getElementById('insp-z').onchange=async function(){if(!graph||!selectedId)return;const n=(graph.graph.nodes||[]).find(x=>x.id===selectedId);if(!n)return;const z=Number(this.value||0);try{await apply([{op:'move',id:selectedId,z}]);const nn=(graph.graph.nodes||[]).find(x=>x.id===selectedId);if(nn)showInspector(nn)}catch(e){say('Z 修改失败：'+e.message)}};
 document.getElementById('importPackInput').onchange=async function(){const f=this.files&&this.files[0];this.value='';if(!f)return;try{const fd=new FormData();fd.append('file',f, f.name);const r=await fetch('/node-graphs/import-pack',{method:'POST',headers:{'Authorization':'Bearer '+token},body:fd});const d=await r.json();if(!r.ok)throw new Error(d.error||d.detail||('HTTP '+r.status));graph=d;selectedId=null;historyStack=[];redoStack=[];await loadResults();await loadSceneObjects();render();say('已导入包 '+graph.graph_uid);}catch(e){say('导入包失败：'+e.message)}};
