@@ -81,6 +81,11 @@ class ImportGraphBody(BaseModel):
     graph: dict = {}
 
 
+class RepairBody(BaseModel):
+    node_id: str = ""
+    error: str = ""
+
+
 class RunBody(BaseModel):
     dry_run: bool = True
     approve: bool = False
@@ -319,6 +324,17 @@ async def get_run(graph_uid: str, run_id: str, user_id: int = Depends(_user)):
     if not r or r.get("graph_uid") != graph_uid:
         raise HTTPException(status_code=404, detail="run not found")
     return r
+
+
+@router.post("/{graph_uid}/repair")
+async def repair_graph(graph_uid: str, body: RepairBody, user_id: int = Depends(_user)):
+    from ..services import node_graph_repair_service
+    try:
+        return await node_graph_repair_service.propose(user_id, _sid(user_id), graph_uid, body.node_id, body.error)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="graph not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.post("/{graph_uid}/run")
