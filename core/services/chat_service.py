@@ -27,7 +27,7 @@ async def call_agent_chat(user_id: int, agent_id: str, query: str):
         raise PermissionError("智能体不存在或无权访问")
     model_config = dict(row)
 
-    return await call_model_with_config(model_config, query)
+    return await call_model_with_config(model_config, query, user_id=user_id, purpose="agent_chat")
 
 
 async def call_default_agent_chat(user_id: int, query: str):
@@ -44,10 +44,10 @@ async def call_default_agent_chat(user_id: int, query: str):
         raise ValueError("请先在“我的→模型管理”中添加模型")
     model_config = dict(row)
 
-    return await call_model_with_config(model_config, query)
+    return await call_model_with_config(model_config, query, user_id=user_id, purpose="node_editor_intent")
 
 
-async def call_model_with_config(model_config: dict, query: str):
+async def call_model_with_config(model_config: dict, query: str, user_id: int = 0, conversation_id: str | None = None, purpose: str = "chat"):
     """根据模型配置调用云端或本地模型，返回回复文本"""
     try:
         if model_config["model_type"] == "api":
@@ -77,7 +77,19 @@ async def call_model_with_config(model_config: dict, query: str):
                 if resp.status_code != 200:
                     raise Exception(f"上游API错误 ({resp.status_code}): {resp.text}")
                 data = resp.json()
-                return data["choices"][0]["message"]["content"]
+                content = data["choices"][0]["message"]["content"]
+                try:
+                    from . import llm_usage_service
+                    u = data.get("usage") or {}
+                    pt = int(u.get("prompt_tokens") or 0)
+                    ct = int(u.get("completion_tokens") or 0)
+                    tt = int(u.get("total_tokens") or (pt + ct))
+                    if user_id and tt > 0:
+                        llm_usage_service.record(user_id, conversation_id, model_name, purpose, pt, ct, tt,
+                                                 int(u.get("prompt_cache_hit_tokens") or 0))
+                except Exception as _e:
+                    print("[usage] chat record skipped: " + str(_e))
+                return content
 
         elif model_config["model_type"] == "local":
             node_url = model_config["node_url"].rstrip("/")
@@ -90,7 +102,16 @@ async def call_model_with_config(model_config: dict, query: str):
                 if resp.status_code != 200:
                     raise Exception(f"本地模型错误 ({resp.status_code}): {resp.text}")
                 data = resp.json()
-                return data.get("response", "")
+                content = data.get("response", "")
+                try:
+                    from . import llm_usage_service
+                    if user_id:
+                        pt = max(1, len(query) // 4)
+                        ct = max(1, len(content) // 4)
+                        llm_usage_service.record(user_id, conversation_id, model_name, purpose, pt, ct, pt + ct)
+                except Exception as _e:
+                    print("[usage] local record skipped: " + str(_e))
+                return content
 
         else:
             raise Exception("未知模型类型")
