@@ -42,6 +42,17 @@ def _transform_ascii_stl(text: str, sx: float, sy: float, sz: float, dx: float, 
 
 
 def run_node(ntype: str, cfg: dict, inputs: list | None = None) -> dict:
+    if ntype == "si.3d.import":
+        src = str(cfg.get("path") or "").strip()
+        if not src:
+            raise ValueError("si.3d.import requires config.path")
+        p = Path(src)
+        if not p.is_file() or p.suffix.lower() != ".stl":
+            raise ValueError("si.3d.import requires an STL file")
+        ARTIFACTS.mkdir(parents=True, exist_ok=True)
+        out = ARTIFACTS / ("import_" + uuid.uuid4().hex[:16] + ".stl")
+        out.write_bytes(p.read_bytes())
+        return {"output": str(out), "url": "/artifacts/" + out.name, "format": "stl", "source": str(p), "bytes": out.stat().st_size}
     if ntype == "si.3d.transform":
         src = ""
         for item in (inputs or []):

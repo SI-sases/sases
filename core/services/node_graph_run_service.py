@@ -135,7 +135,7 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
                 out = media_service.run_node(ntype, cfg)
                 results.append({"id": nid, "type": ntype, "ok": True, "result": out})
                 continue
-            if ntype in ("si.3d.box", "si.3d.transform", "si.3d.export"):
+            if ntype in ("si.3d.box", "si.3d.import", "si.3d.transform", "si.3d.export"):
                 from core.services import geometry_service, node_job_service
                 job = node_job_service.create_job(graph_uid, nid, ntype, user_id)
                 node_job_service.update_job(job["job_id"], status="running", progress=5)

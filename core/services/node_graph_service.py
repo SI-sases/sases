@@ -46,6 +46,7 @@ PORT_TYPES = {
     "si.media.video.load": {"in": [], "out": ["video"]},
     "si.media.video.export": {"in": ["video"], "out": []},
     "si.3d.box": {"in": [], "out": ["geometry"]},
+    "si.3d.import": {"in": [], "out": ["geometry"]},
     "si.3d.transform": {"in": ["geometry"], "out": ["geometry"]},
     "si.3d.export": {"in": ["geometry"], "out": []},
 }
