@@ -52,6 +52,7 @@ footer .hint{font-size:11px;color:#8fa3c8}
 .msg-quote{margin-top:5px;background:transparent;border:0;color:#8fa3c8;font-size:10px;padding:0;cursor:pointer;opacity:0;transition:opacity .15s}.chat-panel .message:hover .msg-quote{opacity:1}
 #canvas line:hover{stroke:#ff9f0a!important;stroke-width:3!important}
 .node-context{position:fixed;z-index:250;width:150px;background:#111a2e;border:1px solid #2a3b5f;border-radius:9px;padding:5px;box-shadow:0 12px 32px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:3px}.node-context button{background:#1c2740;color:#cfe0ff;border:1px solid #23304d;border-radius:6px;padding:6px 9px;text-align:left;font-size:12px;cursor:pointer}.node-context button:hover{background:#2a3b5f}
+.composer-line .plus{width:36px;height:36px;border-radius:50%;background:#1c2740;color:#cfe0ff;border:1px solid #2a3b5f;font-size:20px;line-height:1;cursor:pointer;flex:0 0 auto}.attach-menu{position:absolute;left:10px;bottom:74px;z-index:220;background:#111a2e;border:1px solid #2a3b5f;border-radius:9px;padding:5px;display:flex;flex-direction:column;gap:3px;box-shadow:0 10px 28px rgba(0,0,0,.45)}.attach-menu button{background:#1c2740;color:#cfe0ff;border:1px solid #23304d;border-radius:6px;padding:6px 10px;font-size:12px;cursor:pointer}.hint{display:none}
 </style>
 </head>
 <body>
@@ -67,10 +68,10 @@ footer .hint{font-size:11px;color:#8fa3c8}
     <div id="attachBar" class="attach-bar"></div>
     <div id="quoteBar" class="quote-bar" hidden></div>
     <div class="composer-line">
-      <button class="ghost" id="attachBtn" title="添加图片">图片</button>
-      <button class="ghost" id="quoteBtn" title="引用当前选中节点">引用</button>
+      <button id="attachBtn" class="plus" title="添加附件">＋</button>
+      <div id="attachMenu" class="attach-menu" hidden><button data-attach="image">图片</button><button data-attach="file">文件</button></div>
       <input id="attachInput" type="file" accept="image/*" multiple hidden>
-      <div class="chat-input-wrapper"><textarea id="cmd" rows="1" placeholder="直接说：把任务节点放到日志节点后面"></textarea></div>
+      <div class="chat-input-wrapper"><textarea id="cmd" rows="1" placeholder="说说你的需求，或让我执行"></textarea></div>
       <button id="send" class="send-btn">发送</button>
     </div>
   </div>
@@ -306,8 +307,8 @@ function render(){
   const _cat=catalog.find(x=>x.node_uid===n.node_type);const t=el('text',{x:10,y:24,fill:'#fff','font-size':12});t.textContent=(_cat&&_cat.title)||n.node_type;g.appendChild(t);
   const idt=el('text',{x:10,y:44,fill:'#8fa3c8','font-size':10});idt.textContent=rr?(rr.status==='ok'?'已完成':'未完成'):'';g.appendChild(idt);
   const outT=portType(n.node_type,'out'),inT=portType(n.node_type,'in');
-  if(outT!=='any'){const oc=el('circle',{cx:160,cy:30,r:6,fill:portColor(outT),stroke:'#0b1020','stroke-width':2,style:'cursor:crosshair'});oc.dataset.nodeOut=n.id;oc.setAttribute('title','输出：'+outT);oc.onpointerdown=function(ev){ev.stopPropagation();ev.preventDefault();beginPortDrag(n,ev);};g.appendChild(oc);}
-  if(inT!=='any'){const ic=el('circle',{cx:0,cy:30,r:6,fill:portColor(inT),stroke:'#0b1020','stroke-width':2,style:'cursor:crosshair'});ic.dataset.nodeIn=n.id;ic.setAttribute('title','输入：'+inT);ic.onclick=async function(ev){ev.stopPropagation();if(!pendingFrom){say('先拖拽输出端口');return;}if(pendingFrom===n.id)return;try{await apply([{op:'connect',from:pendingFrom,to:n.id}]);pendingFrom=null;connectMode=false;}catch(e){say('连线失败：'+e.message)}};g.appendChild(ic);}
+  const _portSpec=MEDIA_PORTS[n.node_type];if(!_portSpec||(_portSpec.out&&_portSpec.out.length)>0){const oc=el('circle',{cx:160,cy:30,r:6,fill:portColor(outT),stroke:'#0b1020','stroke-width':2,style:'cursor:crosshair'});oc.dataset.nodeOut=n.id;oc.setAttribute('title','输出：'+outT);oc.onpointerdown=function(ev){ev.stopPropagation();ev.preventDefault();beginPortDrag(n,ev);};g.appendChild(oc);}
+  if(!_portSpec||(_portSpec.in&&_portSpec.in.length)>0){const ic=el('circle',{cx:0,cy:30,r:6,fill:portColor(inT),stroke:'#0b1020','stroke-width':2,style:'cursor:crosshair'});ic.dataset.nodeIn=n.id;ic.setAttribute('title','输入：'+inT);ic.onclick=async function(ev){ev.stopPropagation();if(!pendingFrom){say('先拖拽输出端口');return;}if(pendingFrom===n.id)return;try{await apply([{op:'connect',from:pendingFrom,to:n.id}]);pendingFrom=null;connectMode=false;}catch(e){say('连线失败：'+e.message)}};g.appendChild(ic);}
   let drag=null;g.addEventListener('pointerdown',ev=>{ev.stopPropagation();pushHistory();const p=toWorld(ev);drag={ox:n.x-p.x,oy:n.y-p.y};g.setPointerCapture(ev.pointerId)});g.addEventListener('pointermove',ev=>{if(!drag)return;const p=toWorld(ev);n.x=Math.max(0,p.x+drag.ox);n.y=Math.max(0,p.y+drag.oy);const pj=proj(n);g.setAttribute('transform',`translate(${pj.x},${pj.y}) scale(${pj.s})`)});g.addEventListener('pointerup',()=>{drag=null});
   g.addEventListener('contextmenu',function(ev){ev.preventDefault();ev.stopPropagation();selectedId=n.id;openNodeMenu(n,ev.clientX,ev.clientY);});
   g.addEventListener('click',async(ev)=>{ev.stopPropagation();selectedId=n.id;showInspector(n);render();if(!connectMode)return;if(!pendingFrom){pendingFrom=n.id;box.setAttribute('stroke','#ffd60a');return}if(pendingFrom!==n.id){try{await apply([{op:'connect',from:pendingFrom,to:n.id}]);}catch(e){say('连线失败：'+e.message)}}pendingFrom=null});
@@ -345,12 +346,13 @@ window.addEventListener('pointerup',function(ev){if(portDrag)endPortDrag(ev);});
 svg.addEventListener('wheel',function(ev){ev.preventDefault();const r=svg.getBoundingClientRect();zoomAt(ev.clientX-r.left,ev.clientY-r.top,ev.deltaY<0?1.1:.9);},{passive:false});
 let panning=null;svg.addEventListener('pointerdown',function(ev){if(ev.target!==svg&&ev.target.id!=='camera')return;panning={x:ev.clientX-cam.x,y:ev.clientY-cam.y};svg.setPointerCapture(ev.pointerId)});svg.addEventListener('pointermove',function(ev){if(!panning)return;cam.x=ev.clientX-panning.x;cam.y=ev.clientY-panning.y;applyCam()});svg.addEventListener('pointerup',function(){panning=null});svg.addEventListener('dblclick',function(ev){if(ev.target===svg)fitAll()});
 document.getElementById('minimap').onclick=function(ev){const r=this.getBoundingClientRect();const x=(ev.clientX-r.left)/r.width,y=(ev.clientY-r.top)/r.height;const ns=graph.graph.nodes||[];if(!ns.length)return;const xs=ns.map(n=>n.x),ys=ns.map(n=>n.y);const minX=Math.min(...xs)-80,minY=Math.min(...ys)-80,maxX=Math.max(...xs)+240,maxY=Math.max(...ys)+140;cam.x=-(minX+x*(maxX-minX))*cam.k+svg.clientWidth/2;cam.y=-(minY+y*(maxY-minY))*cam.k+svg.clientHeight/2;applyCam()};
-document.getElementById('attachBtn').onclick=function(){document.getElementById('attachInput').click();};
+document.getElementById('attachBtn').onclick=function(ev){ev.stopPropagation();const m=document.getElementById('attachMenu');m.hidden=!m.hidden;};
+document.querySelectorAll('[data-attach]').forEach(function(b){b.onclick=function(ev){ev.stopPropagation();const i=document.getElementById('attachInput');i.accept=b.dataset.attach==='image'?'image/*':'image/*,audio/*,video/*,.pdf,.txt';i.click();document.getElementById('attachMenu').hidden=true;};});
+document.addEventListener('pointerdown',function(ev){const m=document.getElementById('attachMenu');if(m&&!m.hidden&&!m.contains(ev.target)&&!ev.target.closest('#attachBtn'))m.hidden=true;});
 document.getElementById('attachInput').onchange=function(){attachFiles(this.files).finally(()=>{this.value='';});};
 document.getElementById('cmd').addEventListener('paste',function(ev){if(ev.clipboardData&&ev.clipboardData.files&&ev.clipboardData.files.length){ev.preventDefault();attachFiles(ev.clipboardData.files);}});
 document.getElementById('chatToggle').onclick=function(){const p=document.getElementById('chatPanel');if(p.hidden)chatOpen();else chatClose();};
 document.getElementById('chatClose').onclick=chatClose;
-document.getElementById('quoteBtn').onclick=function(){if(!graph||!selectedId){chatAdd('assistant','先在画布选中一个节点，再点引用');return;}const n=(graph.graph.nodes||[]).find(x=>x.id===selectedId);quoteNode(n);};
 document.getElementById('cmd').addEventListener('input',autoGrow);
 document.getElementById('cmd').addEventListener('keydown',function(ev){if(ev.key==='Enter'&&!ev.shiftKey){ev.preventDefault();document.getElementById('send').click();}});
 document.getElementById('agiHelp').onclick=function(){document.getElementById('cmd').focus();say('直接说你要做什么，我来搭节点');};
