@@ -85,7 +85,7 @@ async function openWisdomMap() {
   }
 
   window.openSubpage(t('wisdom_space'), `<div class="subpage-placeholder">${t('loading')}</div>`, { showMore: false, fullscreen: true, route: 'wisdom' });
-  const mapData = await loadMapData();
+  const mapData = await Promise.race([loadMapData(), new Promise(function(resolve){ setTimeout(function(){ resolve({credits:0, tasks:[], next_refresh_seconds:900}); }, 3000); })]);
   if (seq !== wisdomLoadSeq) return;
   let sceneObjects = [];
   try { sceneObjects = (await api.getSceneObjects()).objects || []; } catch (e) {}
