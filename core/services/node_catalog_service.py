@@ -223,7 +223,12 @@ def create_external_node(owner_sases_id: str, kind: str, slug: str, title: str =
             if float(stake or 0) <= 0:
                 raise ValueError("stake required")
             from core.services import credit_stake_service
-            credit_stake_service.create(owner_sases_id, float(stake), 30, uid, "external node stake")
+            with db_cursor() as _cur:
+                _cur.execute("SELECT id FROM users WHERE sases_id=?", (owner_sases_id,))
+                _u = _cur.fetchone()
+            if not _u:
+                raise ValueError("owner not found")
+            credit_stake_service.create(int(_u["id"]), float(stake), 30, uid, "external node stake")
         except Exception:
             with db_cursor(commit=True) as cur:
                 cur.execute("DELETE FROM node_catalog WHERE node_uid=?", (uid,))
