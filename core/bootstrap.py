@@ -643,6 +643,15 @@ async def lifespan(app: FastAPI):
         print(f"[bootstrap] node_assets rebuild skipped: {_nas_e}")
 
     try:
+        from .services import node_job_service as _njs, node_chat_service as _ncs, node_graph_service as _ngs
+        _njs.ensure_schema()
+        _ncs.ensure_schema()
+        _ngs.ensure_schema()
+        print("[bootstrap] node job/artifact/chat schema ready")
+    except Exception as _njs_e:
+        print(f"[bootstrap] node job schema skipped: {_njs_e}")
+
+    try:
         backup_result = backup_service.create_backup()
         if backup_result["success"]:
             from .quiet import boot
