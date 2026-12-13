@@ -37,6 +37,17 @@ footer{flex-wrap:wrap}footer .capsules{width:100%;display:flex;gap:6px;margin-bo
 .chat-panel .capsules button{font-size:11px;padding:4px 8px;background:#1c2740;color:#cfe0ff;border:1px solid #2a3b5f;border-radius:12px;cursor:pointer}
 .chat-panel .more-menu{bottom:76px;right:10px}
 .chat-panel .chat-tip{border-top:0;padding:0}
+
+footer{flex-direction:column;align-items:stretch;gap:6px}
+footer .editor-composer{display:flex;flex-direction:column;gap:6px;width:100%}
+footer .composer-line{display:flex;align-items:flex-end;gap:6px;width:100%}
+footer .chat-input-wrapper{flex:1;min-height:38px;background:#111a2e;border:1px solid #2a3b5f;border-radius:19px;padding:1px 2px;display:flex;align-items:flex-end}
+footer .chat-input-wrapper:focus-within{border-color:#4da3ff}
+footer textarea#cmd{flex:1;min-height:36px;max-height:132px;padding:8px 14px;border:0;border-radius:18px;background:transparent;line-height:1.45}
+footer .send-btn{padding:9px 16px;border-radius:12px;background:#2f6fed;color:#fff;border:0;font-size:13px;cursor:pointer}
+footer .capsules{width:100%;display:flex;gap:6px;margin-bottom:0}
+footer .hint{font-size:11px;color:#8fa3c8}
+.chat-panel{height:min(46vh,380px)}
 </style>
 </head>
 <body>
@@ -45,23 +56,24 @@ footer{flex-wrap:wrap}footer .capsules{width:100%;display:flex;gap:6px;margin-bo
 <div id="chatPanel" class="chat-panel" hidden>
   <div class="chat-head" id="chatHead" title="拖动移动，双击复位"><b>对话过程</b><span id="chatCount" class="chat-count">0</span><button id="chatPin" title="固定到初始位置">固定</button><button id="chatClose" title="收起">×</button></div>
   <div id="chatBody" class="chat-body chat-messages"></div>
-  <div class="chat-composer">
+  <div id="chatResize" class="chat-resize" title="拖动缩放"></div>
+</div>
+<main><aside><h3>官方节点</h3><div id="official"></div><h3>我的节点</h3><div id="mine"></div></aside><section><div id="emptyHint" style="position:absolute;left:50%;top:32%;transform:translate(-50%,-50%);text-align:center;color:#8fa3c8;pointer-events:none;z-index:2"><div style="font-size:22px;color:#fff;margin-bottom:8px">直接说你要做什么</div><div>例如：帮我做一个读取日志并总结的节点</div></div><svg id="canvas"><g id="camera"></g></svg><canvas id="minimap" width="180" height="120"></canvas><footer>
+  <div class="editor-composer">
     <div id="attachBar" class="attach-bar"></div>
     <div id="quoteBar" class="quote-bar" hidden></div>
-    <div class="chat-input-area">
+    <div class="composer-line">
       <button class="ghost" id="attachBtn" title="添加图片">图片</button>
       <button class="ghost" id="quoteBtn" title="引用当前选中节点">引用</button>
+      <input id="attachInput" type="file" accept="image/*" multiple hidden>
       <div class="chat-input-wrapper"><textarea id="cmd" rows="1" placeholder="直接说：把任务节点放到日志节点后面"></textarea></div>
       <button id="send" class="send-btn">发送</button>
     </div>
-    <input id="attachInput" type="file" accept="image/*" multiple hidden>
-    <div class="capsules"><button data-cap="agi">✨ AGI 修改</button><button data-cap="add">＋ 节点</button><button data-cap="run">▶ 运行</button><button data-cap="more">⋯ 更多</button></div>
-    <div id="moreMenu" class="more-menu" hidden><button data-more="undo">↶ 撤销</button><button data-more="redo">↷ 重做</button><button data-more="connect">🔗 连线</button><button data-more="quote">💰 报价</button><button data-more="history">🕘 记录</button><button data-more="save">💾 保存</button><button data-more="publish">📦 发布</button></div>
-    <div class="chat-tip">拖动标题移动；双击复位；输入框随文字自动增高。</div>
   </div>
-  <div id="chatResize" class="chat-resize" title="拖动缩放"></div>
-</div>
-<main><aside><h3>官方节点</h3><div id="official"></div><h3>我的节点</h3><div id="mine"></div></aside><section><div id="emptyHint" style="position:absolute;left:50%;top:32%;transform:translate(-50%,-50%);text-align:center;color:#8fa3c8;pointer-events:none;z-index:2"><div style="font-size:22px;color:#fff;margin-bottom:8px">直接说你要做什么</div><div>例如：帮我做一个读取日志并总结的节点</div></div><svg id="canvas"><g id="camera"></g></svg><canvas id="minimap" width="180" height="120"></canvas><footer></footer></section><aside id="inspector" class="inspector" hidden><div class="insp-head"><b id="insp-title">节点</b><button id="insp-close">×</button></div><div class="insp-row" id="insp-type"></div><div class="insp-row" id="insp-status"></div><div class="insp-row">Z 深度 <input id="insp-z" type="number" step="10" style="width:70px;background:#111a2e;border:1px solid #2a3b5f;color:#fff;border-radius:4px;padding:2px 4px"></div><label class="insp-label">配置</label><textarea id="insp-config" readonly></textarea><label class="insp-label">结果</label><pre id="insp-result"></pre></aside></main>
+  <div class="capsules"><button data-cap="agi">✨ AGI 修改</button><button data-cap="add">＋ 节点</button><button data-cap="run">▶ 运行</button><button data-cap="more">⋯ 更多</button></div>
+  <div id="moreMenu" class="more-menu" hidden><button data-more="undo">↶ 撤销</button><button data-more="redo">↷ 重做</button><button data-more="connect">🔗 连线</button><button data-more="quote">💰 报价</button><button data-more="history">🕘 记录</button><button data-more="save">💾 保存</button><button data-more="publish">📦 发布</button></div>
+  <span class="hint">拖动标题移动；双击复位；输入框随文字自动增高。</span>
+</footer></section><aside id="inspector" class="inspector" hidden><div class="insp-head"><b id="insp-title">节点</b><button id="insp-close">×</button></div><div class="insp-row" id="insp-type"></div><div class="insp-row" id="insp-status"></div><div class="insp-row">Z 深度 <input id="insp-z" type="number" step="10" style="width:70px;background:#111a2e;border:1px solid #2a3b5f;color:#fff;border-radius:4px;padding:2px 4px"></div><label class="insp-label">配置</label><textarea id="insp-config" readonly></textarea><label class="insp-label">结果</label><pre id="insp-result"></pre></aside></main>
 <script>
 const token=localStorage.getItem('sases_token')||'';
 const params=new URLSearchParams(location.search);
