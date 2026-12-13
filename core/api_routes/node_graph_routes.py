@@ -111,7 +111,7 @@ async def media_preview(path: str = Query(...), user_id: int = Depends(_user)):
         p = p.resolve()
     except Exception:
         raise HTTPException(status_code=400, detail="invalid path")
-    allowed = {".mp3", ".wav", ".ogg", ".m4a", ".aac", ".flac", ".mp4", ".webm", ".mov", ".mkv"}
+    allowed = {".mp3", ".wav", ".ogg", ".m4a", ".aac", ".flac", ".mp4", ".webm", ".mov", ".mkv", ".stl"}
     if not p.is_file() or p.suffix.lower() not in allowed:
         raise HTTPException(status_code=404, detail="media not found")
     return FileResponse(str(p))

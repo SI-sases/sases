@@ -233,7 +233,7 @@ function fitAll(){const ns=graph?graph.graph.nodes||[]:[];if(!ns.length){cam.x=0
 function ensureMediaPanel(){
  if(document.getElementById('mediaPreview'))return;
  const panel=document.createElement('div');panel.id='mediaPreview';panel.className='chat-panel';panel.hidden=true;
- panel.innerHTML='<div class="chat-head" id="mediaHead" title="拖动移动"><b>媒体预览</b><button id="mediaPin" title="固定 / 取消固定">📌</button><button id="mediaClose" title="关闭">×</button></div><div class="chat-body" style="padding:10px;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;background:#080d18"><video id="mediaVideo" controls style="max-width:100%;max-height:100%;display:none"></video><audio id="mediaAudio" controls style="width:100%;display:none"></audio><canvas id="mediaWave" width="360" height="80" style="width:100%;height:80px;background:#0b1020;border:1px solid #1c2740;border-radius:8px;display:none"></canvas><div id="mediaTimeline" style="width:100%;display:none;align-items:center;gap:8px;color:#8fa3c8;font-size:11px"><input id="mediaSeek" type="range" min="0" max="100" step="0.1" value="0" style="flex:1"><span id="mediaTime">0:00 / 0:00</span></div></div>';
+ panel.innerHTML='<div class="chat-head" id="mediaHead" title="拖动移动"><b>媒体预览</b><button id="mediaPin" title="固定 / 取消固定">📌</button><button id="mediaClose" title="关闭">×</button></div><div class="chat-body" style="padding:10px;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;background:#080d18"><video id="mediaVideo" controls style="max-width:100%;max-height:100%;display:none"></video><audio id="mediaAudio" controls style="width:100%;display:none"></audio><canvas id="mediaWave" width="360" height="80" style="width:100%;height:80px;background:#0b1020;border:1px solid #1c2740;border-radius:8px;display:none"></canvas><canvas id="modelCanvas" width="420" height="300" style="width:100%;max-height:300px;background:#080d18;border:1px solid #1c2740;border-radius:8px;display:none;touch-action:none"></canvas><div id="mediaTimeline" style="width:100%;display:none;align-items:center;gap:8px;color:#8fa3c8;font-size:11px"><input id="mediaSeek" type="range" min="0" max="100" step="0.1" value="0" style="flex:1"><span id="mediaTime">0:00 / 0:00</span></div></div>';
  document.body.appendChild(panel);
  FloatingPanels.register({id:'mediaPreview',el:panel,head:document.getElementById('mediaHead'),pin:document.getElementById('mediaPin'),close:document.getElementById('mediaClose'),storage:'sases_nodeeditor_media_rect',pinKey:'sases_nodeeditor_media_pinned'});
  const v=document.getElementById('mediaVideo'),seek=document.getElementById('mediaSeek'),time=document.getElementById('mediaTime');
@@ -241,6 +241,8 @@ function ensureMediaPanel(){
  v.addEventListener('loadedmetadata',function(){seek.max=String(v.duration||0);});
  v.addEventListener('timeupdate',function(){if(!seek.matches(':active'))seek.value=String(v.currentTime||0);time.textContent=fmt(v.currentTime)+' / '+fmt(v.duration);});
  seek.addEventListener('input',function(){v.currentTime=Number(seek.value||0);});
+ const mc=document.getElementById('modelCanvas');let md=null;
+ if(mc){mc.addEventListener('pointerdown',function(ev){ev.stopPropagation();md={x:ev.clientX,y:ev.clientY,yaw:modelState.yaw,pitch:modelState.pitch};mc.setPointerCapture(ev.pointerId);});mc.addEventListener('pointermove',function(ev){if(!md)return;modelState.yaw=md.yaw+(ev.clientX-md.x)*0.01;modelState.pitch=Math.max(-1.4,Math.min(1.4,md.pitch+(ev.clientY-md.y)*0.01));renderModel();});mc.addEventListener('pointerup',function(){md=null;});mc.addEventListener('wheel',function(ev){ev.preventDefault();modelState.zoom=Math.max(.3,Math.min(5,modelState.zoom*(ev.deltaY<0?1.1:.9)));renderModel();},{passive:false});}
 }
 async function drawWaveform(blob){
  const canvas=document.getElementById('mediaWave');if(!canvas)return;
@@ -255,17 +257,26 @@ async function drawWaveform(blob){
   ctx.stroke();ac.close();
  }catch(e){ctx.fillStyle='#8fa3c8';ctx.font='11px sans-serif';ctx.fillText('波形不可用',10,24);}
 }
+let modelState={yaw:-0.6,pitch:0.45,zoom:1,verts:[],tris:[]};
+function parseStl(buf){
+ const text=new TextDecoder().decode(buf.slice(0,200));
+ if(text.trim().startsWith('solid')){const s=new TextDecoder().decode(buf);const nums=[];const re=/vertex\s+([-0-9.eE]+)\s+([-0-9.eE]+)\s+([-0-9.eE]+)/g;let m;while((m=re.exec(s)))nums.push([+m[1],+m[2],+m[3]]);const verts=[],tris=[];nums.forEach(v=>verts.push(v));for(let i=0;i<verts.length;i+=3)tris.push([i,i+1,i+2]);return{verts,tris};}
+ const dv=new DataView(buf);const n=dv.getUint32(80,true);const verts=[],tris=[];let off=84;for(let i=0;i<n;i++){off+=12;const base=verts.length;for(let k=0;k<3;k++){verts.push([dv.getFloat32(off,true),dv.getFloat32(off+4,true),dv.getFloat32(off+8,true)]);off+=12;}tris.push([base,base+1,base+2]);off+=2;}return{verts,tris};
+}
+function renderModel(){const c=document.getElementById('modelCanvas');if(!c)return;const ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);const vs=modelState.verts;if(!vs.length)return;const cx=vs.reduce((a,v)=>a+v[0],0)/vs.length,cy=vs.reduce((a,v)=>a+v[1],0)/vs.length,cz=vs.reduce((a,v)=>a+v[2],0)/vs.length;const cosY=Math.cos(modelState.yaw),sinY=Math.sin(modelState.yaw),cosP=Math.cos(modelState.pitch),sinP=Math.sin(modelState.pitch);const pts=vs.map(v=>{let x=v[0]-cx,y=v[1]-cy,z=v[2]-cz;let x1=x*cosY-z*sinY,z1=x*sinY+z*cosY;let y1=y*cosP-z1*sinP,z2=y*sinP+z1*cosP;return[x1,y1,z2];});const max=Math.max(...pts.map(p=>Math.max(Math.abs(p[0]),Math.abs(p[1]))),1);const s=Math.min(c.width,c.height)/(max*2.5)*modelState.zoom;ctx.strokeStyle='#ff9f0a';ctx.lineWidth=1;modelState.tris.forEach(tr=>{const a=pts[tr[0]],b=pts[tr[1]],d=pts[tr[2]];if(!a||!b||!d)return;ctx.beginPath();ctx.moveTo(c.width/2+a[0]*s,c.height/2-a[1]*s);ctx.lineTo(c.width/2+b[0]*s,c.height/2-b[1]*s);ctx.lineTo(c.width/2+d[0]*s,c.height/2-d[1]*s);ctx.closePath();ctx.stroke();});}
 async function previewMedia(path){
  if(!path)return;ensureMediaPanel();
  const r=await fetch('/node-graphs/media/preview?path='+encodeURIComponent(path),{headers:H});
  if(!r.ok)throw new Error('媒体读取失败');
  const blob=await r.blob();const url=URL.createObjectURL(blob);
  const video=document.getElementById('mediaVideo'),audio=document.getElementById('mediaAudio');
- const isVideo=/\.(mp4|webm|mov|mkv)$/i.test(path);
- video.hidden=!isVideo;audio.hidden=isVideo;
- const wave=document.getElementById('mediaWave');if(wave)wave.style.display=isVideo?'none':'block';
+ const isModel=/\.stl$/i.test(path),isVideo=!isModel&&/\.(mp4|webm|mov|mkv)$/i.test(path);
+ video.hidden=!isVideo;audio.hidden=isVideo||isModel;
+ const wave=document.getElementById('mediaWave');if(wave)wave.style.display=(isVideo||isModel)?'none':'block';
  const tl=document.getElementById('mediaTimeline');if(tl)tl.style.display=isVideo?'flex':'none';
- if(isVideo){video.src=url;video.play().catch(()=>{});}else{audio.src=url;audio.play().catch(()=>{});drawWaveform(blob);}
+ const mc=document.getElementById('modelCanvas');if(mc)mc.style.display=isModel?'block':'none';
+ if(isModel){const parsed=parseStl(await blob.arrayBuffer());modelState.verts=parsed.verts;modelState.tris=parsed.tris;renderModel();}
+ else if(isVideo){video.src=url;video.play().catch(()=>{});}else{audio.src=url;audio.play().catch(()=>{});drawWaveform(blob);}
  FloatingPanels.open('mediaPreview');
 }
 function quoteNode(n){if(!n)return;const c=catalog.find(x=>x.node_uid===n.node_type)||{};const rr=results[n.id];const _res=rr?(rr.result_json||rr.result||''):'';const ref={id:n.id,title:c.title||n.node_type,type:n.node_type,config:n.config||{},result:_res};if(!chatRefs.some(r=>r.kind!=='text'&&String(r.id)===String(n.id)))chatRefs.push(ref);renderQuote();document.getElementById('cmd').focus();}
