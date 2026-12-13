@@ -268,7 +268,9 @@ function renderMapNodes(mapData) {
     const rarityColor = getRarityColor(task.pet_level);
 
     node.innerHTML = `
-      <div class="map-node-icon" style="border-color:${rarityColor};"></div>
+      <div class="map-node-icon" style="border-color:${rarityColor};">
+        <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="${rarityColor}"/><text x="20" y="27" text-anchor="middle" font-size="22" font-weight="900" fill="#fff" font-family="Arial, sans-serif">!</text></svg>
+      </div>
     `;
 
     node.onclick = (e) => {

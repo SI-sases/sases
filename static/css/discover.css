@@ -478,3 +478,7 @@
 .map-canvas.wisdom-high-zoom .map-node-icon{width:36px;height:36px;font-size:18px}
 .map-canvas.wisdom-high-zoom .wisdom-scene-object{font-size:13px;padding:7px 13px}
 .map-canvas.wisdom-high-zoom .map-node{transition:none}
+
+.map-node-icon{background:transparent!important;overflow:visible}
+.map-node-icon:after{content:none!important}
+.map-node-icon svg{width:100%;height:100%;display:block;overflow:visible}
