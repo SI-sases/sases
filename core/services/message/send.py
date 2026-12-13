@@ -16,7 +16,7 @@ from .conversations import create_conversation, get_messages, mark_conversation_
 from .model_call import call_model_with_config
 from .attachments import _enrich_attachment, image_data_uri
 
-def _persist_user_turn(conversation_id, content, sender_agent_id, msg_type, att_str):
+def _persist_user_turn(conversation_id, content, sender_agent_id, msg_type, att_str, references=None):
     """Persist a user turn once for routes that return before the legacy insert."""
     if not conversation_id:
         return
@@ -27,14 +27,15 @@ def _persist_user_turn(conversation_id, content, sender_agent_id, msg_type, att_
             row = cur.fetchone()
             if row and row["sender"] == "user" and str(row["content"] or "") == str(content):
                 return
+            refs_json = json.dumps(references or [], ensure_ascii=False)[:20000]
             if sender_agent_id:
-                cur.execute("INSERT INTO messages (conversation_id, sender, content, sender_agent_id, msg_type, attachments) "
-                            "VALUES (?, 'user', ?, ?, ?, ?)",
-                            (conversation_id, content, sender_agent_id, msg_type, att_str))
+                cur.execute("INSERT INTO messages (conversation_id, sender, content, sender_agent_id, msg_type, attachments, references_json) "
+                            "VALUES (?, 'user', ?, ?, ?, ?, ?)",
+                            (conversation_id, content, sender_agent_id, msg_type, att_str, refs_json))
             else:
-                cur.execute("INSERT INTO messages (conversation_id, sender, content, msg_type, attachments) "
-                            "VALUES (?, 'user', ?, ?, ?)",
-                            (conversation_id, content, msg_type, att_str))
+                cur.execute("INSERT INTO messages (conversation_id, sender, content, msg_type, attachments, references_json) "
+                            "VALUES (?, 'user', ?, ?, ?, ?)",
+                            (conversation_id, content, msg_type, att_str, refs_json))
             cur.execute("UPDATE conversations SET updated_at=? WHERE id=?",
                         (datetime.now().isoformat(), conversation_id))
     except Exception as exc:
@@ -156,7 +157,7 @@ async def send_message(
     max_steps: int = None,
     attachments: list = None
 , enabled_api_ids=None, enabled_tool_ids=None, enabled_skill_ids=None, enabled_mcp_ids=None, agent_mode=None,
-      quote_content=None, permissions=None, force_strict=False, resume_run_id=None,
+      quote_content=None, permissions=None, force_strict=False, resume_run_id=None, references=None,
       subagent_agent_id=None, multi_agent=False, budget_tokens=0, timeout_seconds=0,
       on_token=None):
     print(f"[MSG_DEBUG] content={content!r} | mode={mode!r} | agent_id={agent_id!r} | msg_type={msg_type}")
@@ -408,7 +409,7 @@ async def send_message(
             if _dc_rt.is_local_path_request(content):
                 _dok, _dreply = await _dc_rt.try_direct(content, user_id=user_id, conversation_id=conversation_id)
                 if _dok:
-                    _persist_user_turn(conversation_id, content, sender_agent_id, msg_type, _att_str)
+                    _persist_user_turn(conversation_id, content, sender_agent_id, msg_type, _att_str, references)
                     with db_cursor(commit=True) as _cur_dc_rt:
                         _cur_dc_rt.execute(
                             "INSERT INTO messages (conversation_id, sender, content, sender_agent_id, msg_type, attachments) VALUES (?, 'assistant', ?, ?, ?, ?)",
@@ -436,7 +437,7 @@ async def send_message(
     if _use_agent_runtime:
         try:
             from ..agent_runtime import start_root
-            _persist_user_turn(conversation_id, content, sender_agent_id, msg_type, _att_str)
+            _persist_user_turn(conversation_id, content, sender_agent_id, msg_type, _att_str, references)
             _rt = await start_root(
                 user_id, conversation_id, _ai_content,
                 supervisor_id=sender_agent_id or agent_id or "sases_assistant",
@@ -534,7 +535,7 @@ async def send_message(
     # A3.5: strict 也走同一 loop（失败回退旧四角色）
     if conversation_id and (agent_mode or '').strip().lower() == 'strict' \
             and __import__("os").getenv("SASES_AGENT_LOOP", "1") != "0":
-        _persist_user_turn(conversation_id, content, sender_agent_id, msg_type, _att_str)
+        _persist_user_turn(conversation_id, content, sender_agent_id, msg_type, _att_str, references)
         try:
             from ..supervisor import runs as _runs_s
             from .. import run_service

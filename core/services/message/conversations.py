@@ -79,7 +79,7 @@ def get_messages(user_id: int, conversation_id: int, limit: int = 50, offset: in
 
         query = """
             SELECT m.id, m.sender, m.content, m.sender_agent_id, m.created_at, m.attachments,
-                   m.hlc_ts, m.origin_node,
+                   m.hlc_ts, m.origin_node, m.references_json,
                    CASE WHEN m.sender_agent_id IS NOT NULL THEN mc.name
                         WHEN m.sender = 'user' THEN '我'
                         ELSE 'AI' END as sender_name
@@ -100,7 +100,12 @@ def get_messages(user_id: int, conversation_id: int, limit: int = 50, offset: in
         rows = cur.fetchall()
 
     messages = [dict(row) for row in rows]
+    import json as _json
     for m in messages:
+        try:
+            m["references"] = _json.loads(m.pop("references_json", "") or "[]")
+        except Exception:
+            m["references"] = []
         if m.get("sender") == "friend":
             m["sender_avatar_url"] = friend_avatar
     messages.reverse()

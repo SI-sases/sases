@@ -278,6 +278,7 @@ async def stream_message(body: StreamMessageRequest, user_id: int = Depends(get_
                     agent_id=_agent_id,
                     content=_text, sender_agent_id=body.sender_agent_id,
                     quote_content=body.quote_content,
+                    references=body.references,
                     enabled_skill_ids=body.enabled_skill_ids,
                     max_steps=16, agent_mode="strict", permissions=body.permissions,
                     on_token=_on_token))
@@ -549,6 +550,7 @@ async def send_message(body: SendMessageRequest, user_id: int = Depends(get_curr
         enabled_mcp_ids=body.enabled_mcp_ids,
         agent_mode=body.agent_mode,
         quote_content=body.quote_content,
+        references=body.references,
         max_steps=body.max_steps,
         msg_type=body.msg_type,
         attachments=body.attachments,
