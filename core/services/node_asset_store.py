@@ -56,3 +56,9 @@ def count() -> int:
     with db_cursor() as cur:
         cur.execute("SELECT COUNT(*) FROM node_assets")
         return int(cur.fetchone()[0] or 0)
+
+
+def approve(node_uid: str) -> None:
+    ensure_schema()
+    with db_cursor(commit=True) as cur:
+        cur.execute("UPDATE node_assets SET published=1,updated_at=? WHERE node_uid=?", (time.strftime("%Y-%m-%dT%H:%M:%S"), node_uid))

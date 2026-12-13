@@ -1,12 +1,12 @@
 """Unified node asset read API."""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import jwt, JWTError
 
 from ..auth_service import SECRET_KEY
 from ..db import db_cursor
 from pydantic import BaseModel
-from ..services import node_asset_service, feature_flag_service, node_catalog_service
+from ..services import node_asset_service, feature_flag_service, node_catalog_service, node_asset_store
 
 router = APIRouter(prefix="/node-assets", tags=["node-assets"])
 security = HTTPBearer()
@@ -41,6 +41,16 @@ async def create_external(body: ExternalBody, user_id: int = Depends(_user)):
         return node_catalog_service.create_external_node(_sid(user_id), body.kind, body.slug, body.title, body.endpoint)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/external/{node_uid}/approve")
+async def approve_external(node_uid: str, request: Request, user_id: int = Depends(_user)):
+    import os
+    admin = os.environ.get("SASES_ADMIN_TOKEN", "").strip()
+    if not admin or request.headers.get("X-SASES-Admin-Token", "") != admin:
+        raise HTTPException(status_code=403, detail="admin token required")
+    node_asset_store.approve(node_uid)
+    return {"ok": True, "node_uid": node_uid}
 
 
 @router.get("")

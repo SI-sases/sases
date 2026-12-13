@@ -176,7 +176,8 @@ def create_external_node(owner_sases_id: str, kind: str, slug: str, title: str =
             raise ValueError("node already exists") from exc
     try:
         from core.services import node_asset_store
-        node_asset_store.upsert({"node_uid": uid, "owner_sases_id": owner_sases_id, "scope": kind, "title": title or slug, "visibility": "public", "version": 1, "published": True})
+        published = not bool(allowed.get(kind, {}).get("requires_review"))
+        node_asset_store.upsert({"node_uid": uid, "owner_sases_id": owner_sases_id, "scope": kind, "title": title or slug, "visibility": "public", "version": 1, "published": published})
     except Exception:
         pass
     return get_node(uid) or {}
