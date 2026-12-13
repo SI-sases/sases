@@ -87,6 +87,12 @@ class GraphChatBody(BaseModel):
     references: list | None = None
 
 
+class GraphChatAppendBody(BaseModel):
+    role: str = "assistant"
+    content: str
+    attachments: list | None = None
+
+
 class ImagePreviewBody(BaseModel):
     config: dict = {}
 
@@ -346,6 +352,21 @@ async def schedule_graph(graph_uid: str, user_id: int = Depends(_user)):
         return {"graph_uid": graph_uid, "layers": node_graph_schedule_service.layers(g.get("graph") or {})}
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/{graph_uid}/chat/append")
+async def graph_chat_append(graph_uid: str, body: GraphChatAppendBody, user_id: int = Depends(_user)):
+    g = node_graph_service.get_graph(_sid(user_id), graph_uid)
+    if not g:
+        raise HTTPException(status_code=404, detail="graph not found")
+    cid = g.get("conversation_id")
+    if not cid:
+        raise HTTPException(status_code=400, detail="graph has no conversation")
+    with db_cursor(commit=True) as cur:
+        cur.execute("INSERT INTO messages(conversation_id,sender,content,attachments) VALUES(?,?,?,?)",
+                    (int(cid), str(body.role or "assistant"), str(body.content or ""),
+                     json.dumps(body.attachments or [], ensure_ascii=False)))
+    return {"ok": True, "conversation_id": int(cid)}
 
 
 @router.post("/{graph_uid}/chat/main")
