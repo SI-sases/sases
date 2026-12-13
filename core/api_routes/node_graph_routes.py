@@ -424,6 +424,20 @@ async def graph_chat_main(graph_uid: str, body: GraphChatBody, user_id: int = De
                 print("[graph-chat] direct fallback failed: " + str(exc))
         g2 = node_graph_service.get_graph(_sid(user_id), graph_uid) or g
         changed = int(g2.get("version") or 0) != int(before_version or 0)
+        if not changed and (not reply or "达到步数上限" in reply or "任务尚未达到" in reply):
+            # Compatibility fallback: the local model can exhaust its tool loop
+            # before patching. Use the deterministic graph intent as a last resort.
+            try:
+                proposal = await node_graph_intent_service.propose(user_id, _sid(user_id), graph_uid, body.content,
+                                                                  body.attachments, body.references, "")
+                ops = proposal.get("ops") or []
+                if ops:
+                    node_graph_service.apply_patch(_sid(user_id), graph_uid, int(g2.get("version") or 1), ops)
+                    changed = True
+                    reply = "已更新图，点击运行执行。"
+                    status = "completed"
+            except Exception as exc:
+                print("[graph-chat] intent fallback skipped: " + str(exc))
         if changed and (not reply or "达到步数上限" in reply or "任务尚未达到" in reply):
             reply = "已更新图，点击运行执行。"
             status = "completed"
