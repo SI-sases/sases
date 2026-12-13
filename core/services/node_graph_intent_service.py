@@ -70,16 +70,31 @@ async def propose(user_id: int, owner_sases_id: str, graph_uid: str, request: st
     prompt = (PROMPT.replace("{request}", (request + extra)[:12000])
               .replace("{graph}", json.dumps(g.get("graph") or {}, ensure_ascii=False)[:12000])
               .replace("{catalog}", json.dumps(allowed, ensure_ascii=False)[:8000]))
-    if agent_id:
-        text = await chat_service.call_agent_chat(user_id, str(agent_id), prompt)
-        usage = {}
-    else:
-        result = await chat_service.call_default_agent_chat(user_id, prompt, return_usage=True)
-        if isinstance(result, tuple):
-            text, usage = result
-        else:
-            text, usage = result, {}
-    data = _extract_json(text)
+    last_exc = None
+    data = None
+    usage = {}
+    text = ""
+    for _attempt in range(2):
+        try:
+            if agent_id:
+                text = await chat_service.call_agent_chat(user_id, str(agent_id), prompt)
+                usage = {}
+            else:
+                result = await chat_service.call_default_agent_chat(user_id, prompt, return_usage=True)
+                if isinstance(result, tuple):
+                    text, usage = result
+                else:
+                    text, usage = result, {}
+            data = _extract_json(text)
+            if isinstance(data.get("ops"), list):
+                break
+            raise ValueError("missing ops")
+        except Exception as exc:
+            last_exc = exc
+            if _attempt == 0:
+                await asyncio.sleep(0.6)
+    if data is None or not isinstance(data.get("ops"), list):
+        raise last_exc or ValueError("model did not return ops")
     ops = data.get("ops")
     if not isinstance(ops, list):
         raise ValueError("missing ops")
