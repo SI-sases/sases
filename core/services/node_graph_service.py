@@ -40,6 +40,21 @@ def _row(r) -> dict:
     return d
 
 
+PORT_TYPES = {
+    "si.media.audio.load": {"in": [], "out": ["audio"]},
+    "si.media.audio.trim": {"in": ["audio"], "out": ["audio"]},
+    "si.media.video.load": {"in": [], "out": ["video"]},
+    "si.media.video.export": {"in": ["video"], "out": []},
+}
+
+
+def _port_types(ntype: str, direction: str) -> list[str] | None:
+    spec = PORT_TYPES.get(ntype)
+    if not spec:
+        return None
+    return spec.get(direction)
+
+
 def validate_graph(owner_sases_id: str, graph: dict) -> dict:
     if not isinstance(graph, dict):
         raise ValueError("graph must be an object")
@@ -67,6 +82,7 @@ def validate_graph(owner_sases_id: str, graph: dict) -> dict:
         y = float(n.get("y", 0) or 0)
         z = float(n.get("z", 0) or 0)
         out_nodes.append({"id": nid, "node_type": ntype, "x": x, "y": y, "z": z, "config": n.get("config") or {}})
+    type_by_id = {str(n["id"]): str(n["node_type"]) for n in out_nodes}
     edges = graph.get("edges") or []
     if not isinstance(edges, list) or len(edges) > 200:
         raise ValueError("invalid edges")
@@ -78,6 +94,10 @@ def validate_graph(owner_sases_id: str, graph: dict) -> dict:
         b = str(e.get("to") or "").strip()
         if a not in seen or b not in seen or a == b:
             raise ValueError("invalid edge endpoint")
+        out_ports = _port_types(type_by_id[a], "out")
+        in_ports = _port_types(type_by_id[b], "in")
+        if out_ports is not None and in_ports is not None and not (set(out_ports) & set(in_ports)):
+            raise ValueError("port type mismatch: " + type_by_id[a] + " -> " + type_by_id[b])
         out_edges.append({"from": a, "to": b, "from_port": str(e.get("from_port") or "out"), "to_port": str(e.get("to_port") or "in")})
     return {"nodes": out_nodes, "edges": out_edges}
 
