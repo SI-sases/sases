@@ -515,3 +515,15 @@ html,body,#app{background:#0b1020!important}
 .yc-filter{border:1px solid var(--border-light);background:transparent;color:var(--text-secondary);border-radius:14px;padding:5px 10px;font-size:11px;white-space:nowrap;cursor:pointer}
 .yc-filter.active{background:#667eea;border-color:#667eea;color:#fff}
 .yc-hero-refresh{margin-left:8px;border:1px solid rgba(255,255,255,.55);background:rgba(255,255,255,.14);color:#fff;border-radius:12px;padding:3px 9px;font-size:11px;cursor:pointer}.yc-hero-refresh:disabled{opacity:.5}
+
+.yc-sheet-overlay{position:fixed;inset:0;background:rgba(8,13,24,.58);z-index:300;display:flex;align-items:flex-end;justify-content:center;padding:16px}
+.yc-sheet{width:100%;max-width:520px;background:var(--bg-card);border-radius:18px 18px 12px 12px;padding:16px;box-shadow:0 -8px 32px rgba(0,0,0,.28);animation:ycSheetIn .16s ease-out}
+@keyframes ycSheetIn{from{transform:translateY(20px);opacity:.5}to{transform:none;opacity:1}}
+.yc-sheet-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.yc-sheet-head b{font-size:16px;color:var(--text-primary);line-height:1.35}
+.yc-sheet-head button{background:transparent;border:0;color:var(--text-secondary);font-size:18px;cursor:pointer}
+.yc-sheet-meta{font-size:11px;color:var(--text-secondary);margin-top:6px}
+.yc-sheet-detail{font-size:13px;color:var(--text-primary);line-height:1.55;margin:12px 0 16px;max-height:150px;overflow:auto}
+.yc-sheet-actions{display:flex;gap:10px}
+.yc-sheet-actions button{flex:1;border-radius:11px;padding:10px;font-size:13px;cursor:pointer}
+.yc-sheet-actions #yc-sheet-start{background:#667eea;border:1px solid #667eea;color:#fff}

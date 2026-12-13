@@ -775,6 +775,42 @@ function openTaskPreview(task) {
 }
 
 // ==================== 抓宠页面 ====================
+function openYcTaskSheet(task) {
+  const old = document.getElementById('ycTaskSheet');
+  if (old) old.remove();
+  const diff = { low: '低', medium: '中', high: '高' }[task.difficulty] || task.difficulty || '';
+  const overlay = document.createElement('div');
+  overlay.id = 'ycTaskSheet';
+  overlay.className = 'yc-sheet-overlay';
+  overlay.innerHTML = `
+    <div class="yc-sheet">
+      <div class="yc-sheet-head"><b>${task.title}</b><button id="yc-sheet-close">×</button></div>
+      <div class="yc-sheet-meta">${task.pet_level} · ${task.distance_meters}m · 难度 ${diff} · 能量 ${task.energy_cost || 0}</div>
+      <div class="yc-sheet-detail">${task.detail || '暂无详情'}</div>
+      <div class="yc-sheet-actions"><button id="yc-sheet-cancel" class="ghost">取消</button><button id="yc-sheet-start">开始救援</button></div>
+    </div>`;
+  document.body.appendChild(overlay);
+  const close = function () { overlay.remove(); };
+  overlay.onclick = function (ev) { if (ev.target === overlay) close(); };
+  document.getElementById('yc-sheet-close').onclick = close;
+  document.getElementById('yc-sheet-cancel').onclick = close;
+  document.getElementById('yc-sheet-start').onclick = async function () {
+    const btn = this;
+    btn.disabled = true;
+    btn.textContent = '接取中…';
+    try {
+      const result = await api.acceptYunchongTask(task.id);
+      if (!result.success) { btn.disabled = false; btn.textContent = '开始救援'; alert(result.message || '无法接取'); return; }
+      close();
+      openYunchongRescue(task.id);
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = '开始救援';
+      alert('接取失败：' + e.message);
+    }
+  };
+}
+
 async function openYunchongRescue(taskId) {
   let task = null;
   let agents = [];
@@ -1102,7 +1138,7 @@ async function openYunchongCamp() {
   document.querySelectorAll('.yc-task-card').forEach(function (card) {
     card.onclick = function () {
       const task = tasks.find(function (x) { return String(x.id) === String(card.dataset.taskId); });
-      if (task) openTaskPreview(task);
+      if (task) openYcTaskSheet(task);
     };
   });
   const refreshBtn = document.getElementById('yc-refresh-btn');
