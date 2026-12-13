@@ -156,7 +156,7 @@ def fork_official(owner_sases_id: str, source_uid: str, slug: str, title: str = 
     return create_user_node(owner_sases_id, slug, title or (src.get("title", "") + " 副本"), src.get("description", ""), src.get("config") or {}, source_uid)
 
 
-def create_external_node(owner_sases_id: str, kind: str, slug: str, title: str = "", endpoint: str = "") -> dict:
+def create_external_node(owner_sases_id: str, kind: str, slug: str, title: str = "", endpoint: str = "", stake: float = 0) -> dict:
     from core.services import node_kind_service
     allowed = {k["name"]: k for k in node_kind_service.list_kinds()}
     if kind not in ("merchant", "game", "mini"):
@@ -180,4 +180,19 @@ def create_external_node(owner_sases_id: str, kind: str, slug: str, title: str =
         node_asset_store.upsert({"node_uid": uid, "owner_sases_id": owner_sases_id, "scope": kind, "title": title or slug, "visibility": "public", "version": 1, "published": published})
     except Exception:
         pass
+    if allowed.get(kind, {}).get("requires_stake"):
+        try:
+            if float(stake or 0) <= 0:
+                raise ValueError("stake required")
+            from core.services import credit_stake_service
+            credit_stake_service.create(owner_sases_id, float(stake), 30, uid, "external node stake")
+        except Exception:
+            with db_cursor(commit=True) as cur:
+                cur.execute("DELETE FROM node_catalog WHERE node_uid=?", (uid,))
+            try:
+                from core.services import node_asset_store
+                node_asset_store.delete(uid)
+            except Exception:
+                pass
+            raise
     return get_node(uid) or {}

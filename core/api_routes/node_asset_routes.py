@@ -31,6 +31,7 @@ class ExternalBody(BaseModel):
     slug: str
     title: str = ""
     endpoint: str = ""
+    stake: float = 0
 
 
 @router.post("/external")
@@ -38,7 +39,7 @@ async def create_external(body: ExternalBody, user_id: int = Depends(_user)):
     if not feature_flag_service.all_flags().get("merchant_nodes"):
         raise HTTPException(status_code=403, detail="merchant_nodes disabled")
     try:
-        return node_catalog_service.create_external_node(_sid(user_id), body.kind, body.slug, body.title, body.endpoint)
+        return node_catalog_service.create_external_node(_sid(user_id), body.kind, body.slug, body.title, body.endpoint, body.stake)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
