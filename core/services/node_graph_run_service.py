@@ -75,7 +75,7 @@ def quote_graph(graph: dict) -> dict:
     return {"estimated_cost": round(total, 6), "items": items}
 
 
-def _report_node_failure(graph_uid: str, node_id: str, node_type: str, error: str, attempts: int, user_id: int) -> None:
+def _report_node_failure(graph_uid: str, node_id: str, node_type: str, error: str, attempts: int, user_id: int, job_id: str = "") -> None:
     try:
         import json as _json
         from core.services import feedback_inbox_service
@@ -85,6 +85,16 @@ def _report_node_failure(graph_uid: str, node_id: str, node_type: str, error: st
                                    title="节点执行失败：" + node_type,
                                    body=_json.dumps(body, ensure_ascii=False),
                                    dedupe_key="node_graph:" + graph_uid + ":" + node_id + ":" + node_type)
+    except Exception:
+        pass
+    try:
+        import json as _json
+        from core.services import incident_service, agent_feedback_service
+        incident_service.record(parent_run_id=graph_uid, child_run_id=job_id, agent_id=node_type,
+                                status="failed", error_code=agent_feedback_service.classify(error),
+                                retryable=True, attempts=int(attempts),
+                                evidence=_json.dumps({"node_id": node_id, "error": str(error)[:1500]}, ensure_ascii=False),
+                                suggested_action="主 AGI 检查节点配置或替换节点后重试")
     except Exception:
         pass
 
@@ -172,7 +182,7 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
                         node_job_service.update_job(job["job_id"], status="running", progress=min(90, 5 + _attempt * 25), error=str(exc))
                 if last_exc is not None:
                     node_job_service.update_job(job["job_id"], status="failed", error=str(last_exc))
-                    _report_node_failure(graph_uid, nid, ntype, str(last_exc), 3, user_id)
+                    _report_node_failure(graph_uid, nid, ntype, str(last_exc), 3, user_id, job["job_id"])
                     results.append({"id": nid, "type": ntype, "ok": False, "error": str(last_exc)[:300], "job_id": job["job_id"]})
                     status = "partial"
                     continue
