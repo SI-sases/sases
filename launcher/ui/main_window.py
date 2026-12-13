@@ -127,20 +127,30 @@ class MainWindow(QMainWindow):
         self.sidebar.currentRowChanged.connect(self._on_sidebar_changed)
         sidebar_layout.addWidget(self.sidebar)
         
-        self.btn_node_editor = QPushButton("节点编辑器")
-        self.btn_node_editor.setToolTip("节点编辑器（需 CDK，暂未开放）")
-        _bottom_pix = self._logo_pixmap(36)
-        if _bottom_pix is not None:
-            self.btn_node_editor.setIcon(QIcon(_bottom_pix))
-            self.btn_node_editor.setIconSize(QSize(36, 36))
-        self.btn_node_editor.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        self.btn_node_editor = QPushButton()
+        self.btn_node_editor.setToolTip("节点编辑器")
         self.btn_node_editor.setFixedHeight(50)
         self.btn_node_editor.setStyleSheet(
             "QPushButton { background: #2b2b2b; color: #aaaaaa; border: none; "
-            "border-bottom: 1px solid #3c3c3c; padding-left: 20px; text-align: left; "
-            "font-family: \"Microsoft YaHei UI\", \"Segoe UI\", sans-serif; font-size: 14px; } "
-            "QPushButton:hover { background: #333333; color: #ffffff; }"
+            "border-bottom: 1px solid #3c3c3c; text-align: left; } "
+            "QPushButton:hover { background: #333333; }"
         )
+        _row = QHBoxLayout(self.btn_node_editor)
+        _row.setContentsMargins(20, 0, 16, 0)
+        _row.setSpacing(8)
+        _lbl = QLabel("节点编辑器")
+        _lbl.setStyleSheet('color: #aaaaaa; font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif; font-size: 14px;')
+        _lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        _row.addSpacing(22)
+        _row.addWidget(_lbl)
+        _row.addStretch(1)
+        _bottom_pix = self._logo_pixmap(36)
+        if _bottom_pix is not None:
+            _icon = QLabel()
+            _icon.setPixmap(_bottom_pix)
+            _icon.setFixedSize(36, 36)
+            _icon.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+            _row.addWidget(_icon)
         self.btn_node_editor.clicked.connect(self._open_node_editor)
         sidebar_layout.addWidget(self.btn_node_editor)
 
