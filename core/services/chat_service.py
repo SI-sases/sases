@@ -30,7 +30,7 @@ async def call_agent_chat(user_id: int, agent_id: str, query: str):
     return await call_model_with_config(model_config, query, user_id=user_id, purpose="agent_chat")
 
 
-async def call_default_agent_chat(user_id: int, query: str):
+async def call_default_agent_chat(user_id: int, query: str, return_usage: bool = False):
     """未指定智能体时，使用用户第一个 API 配置"""
     with db_cursor() as cur:
         cur.execute("""
@@ -44,10 +44,10 @@ async def call_default_agent_chat(user_id: int, query: str):
         raise ValueError("请先在“我的→模型管理”中添加模型")
     model_config = dict(row)
 
-    return await call_model_with_config(model_config, query, user_id=user_id, purpose="node_editor_intent")
+    return await call_model_with_config(model_config, query, user_id=user_id, purpose="node_editor_intent", return_usage=return_usage)
 
 
-async def call_model_with_config(model_config: dict, query: str, user_id: int = 0, conversation_id: str | None = None, purpose: str = "chat"):
+async def call_model_with_config(model_config: dict, query: str, user_id: int = 0, conversation_id: str | None = None, purpose: str = "chat", return_usage: bool = False):
     """根据模型配置调用云端或本地模型，返回回复文本"""
     try:
         if model_config["model_type"] == "api":
@@ -78,9 +78,11 @@ async def call_model_with_config(model_config: dict, query: str, user_id: int = 
                     raise Exception(f"上游API错误 ({resp.status_code}): {resp.text}")
                 data = resp.json()
                 content = data["choices"][0]["message"]["content"]
+                usage_out = {}
                 try:
                     from . import llm_usage_service
                     u = data.get("usage") or {}
+                    usage_out = {"prompt_tokens": int(u.get("prompt_tokens") or 0), "completion_tokens": int(u.get("completion_tokens") or 0), "total_tokens": int(u.get("total_tokens") or 0)}
                     pt = int(u.get("prompt_tokens") or 0)
                     ct = int(u.get("completion_tokens") or 0)
                     tt = int(u.get("total_tokens") or (pt + ct))
@@ -89,6 +91,8 @@ async def call_model_with_config(model_config: dict, query: str, user_id: int = 
                                                  int(u.get("prompt_cache_hit_tokens") or 0))
                 except Exception as _e:
                     print("[usage] chat record skipped: " + str(_e))
+                if return_usage:
+                    return content, usage_out
                 return content
 
         elif model_config["model_type"] == "local":
@@ -103,14 +107,18 @@ async def call_model_with_config(model_config: dict, query: str, user_id: int = 
                     raise Exception(f"本地模型错误 ({resp.status_code}): {resp.text}")
                 data = resp.json()
                 content = data.get("response", "")
+                usage_out = {}
                 try:
                     from . import llm_usage_service
                     if user_id:
                         pt = max(1, len(query) // 4)
                         ct = max(1, len(content) // 4)
+                        usage_out = {"prompt_tokens": pt, "completion_tokens": ct, "total_tokens": pt + ct}
                         llm_usage_service.record(user_id, conversation_id, model_name, purpose, pt, ct, pt + ct)
                 except Exception as _e:
                     print("[usage] local record skipped: " + str(_e))
+                if return_usage:
+                    return content, usage_out
                 return content
 
         else:

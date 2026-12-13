@@ -58,9 +58,13 @@ async def propose(user_id: int, owner_sases_id: str, graph_uid: str, request: st
     prompt = (PROMPT.replace("{request}", (request + extra)[:6000])
               .replace("{graph}", json.dumps(g.get("graph") or {}, ensure_ascii=False)[:12000])
               .replace("{catalog}", json.dumps(allowed, ensure_ascii=False)[:8000]))
-    text = await chat_service.call_default_agent_chat(user_id, prompt)
+    result = await chat_service.call_default_agent_chat(user_id, prompt, return_usage=True)
+    if isinstance(result, tuple):
+        text, usage = result
+    else:
+        text, usage = result, {}
     data = _extract_json(text)
     ops = data.get("ops")
     if not isinstance(ops, list):
         raise ValueError("missing ops")
-    return {"graph_uid": graph_uid, "base_version": g.get("version"), "ops": ops, "reply": text[:1000]}
+    return {"graph_uid": graph_uid, "base_version": g.get("version"), "ops": ops, "reply": text[:1000], "usage": usage}
