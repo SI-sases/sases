@@ -100,6 +100,22 @@ async def create_graph(body: GraphBody, user_id: int = Depends(_user)):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@router.get("/artifacts/{artifact_id}/content")
+async def artifact_content(artifact_id: str, user_id: int = Depends(_user)):
+    from ..services import node_job_service
+    art = node_job_service.get_artifact(artifact_id)
+    if not art:
+        raise HTTPException(status_code=404, detail="artifact not found")
+    if int(art.get("user_id") or 0) != int(user_id):
+        raise HTTPException(status_code=403, detail="forbidden")
+    p = FilePath(str(art.get("path") or ""))
+    if not p.is_file():
+        raise HTTPException(status_code=404, detail="artifact file missing")
+    types = {".stl": "model/stl", ".mp3": "audio/mpeg", ".wav": "audio/wav",
+             ".mp4": "video/mp4", ".webm": "video/webm", ".png": "image/png", ".jpg": "image/jpeg"}
+    return FileResponse(str(p), media_type=types.get(p.suffix.lower(), "application/octet-stream"))
+
+
 @router.get("/media/preview")
 async def media_preview(path: str = Query(...), user_id: int = Depends(_user)):
     if path.startswith("/uploads/"):
