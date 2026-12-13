@@ -963,8 +963,9 @@ def create_app() -> FastAPI:
         return _log_result(response)
 
     app.include_router(auth_routes.router)
-    from .api_routes import node_catalog_routes, capability_routes, node_graph_routes, node_workspace_routes, node_trust_routes, tool_server_routes, node_asset_routes, feature_routes, market_listing_routes, market_order_routes
+    from .api_routes import node_catalog_routes, capability_routes, node_graph_routes, node_workspace_routes, node_trust_routes, tool_server_routes, node_asset_routes, feature_routes, market_listing_routes, market_order_routes, node_kind_routes
     app.include_router(feature_routes.router)
+    app.include_router(node_kind_routes.router)
     app.include_router(market_listing_routes.router)
     app.include_router(market_order_routes.router)
     app.include_router(node_catalog_routes.router)
