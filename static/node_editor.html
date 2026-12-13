@@ -351,7 +351,7 @@ svg.addEventListener('pointerup',endPortDrag);
 window.addEventListener('pointerup',function(ev){if(portDrag)endPortDrag(ev);});
 const stage=svg.closest('section');
 function stageWheel(ev){if(ev.target.closest('#inspector,.chat-panel,.mini-panel'))return;ev.preventDefault();const r=stage.getBoundingClientRect();zoomAt(ev.clientX-r.left,ev.clientY-r.top,ev.deltaY<0?1.12:.89);}
-stage.addEventListener('wheel',stageWheel,{passive:false});
+window.addEventListener('wheel',stageWheel,{passive:false,capture:true});
 let pinch=null;
 stage.addEventListener('touchstart',function(ev){if(ev.touches.length!==2)return;const a=ev.touches[0],b=ev.touches[1];pinch={d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2};ev.preventDefault();},{passive:false});
 stage.addEventListener('touchmove',function(ev){if(!pinch||ev.touches.length!==2)return;const a=ev.touches[0],b=ev.touches[1];const d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(d>0&&pinch.d>0){const r=stage.getBoundingClientRect();zoomAt((a.clientX+b.clientX)/2-r.left,(a.clientY+b.clientY)/2-r.top,d/pinch.d);pinch.d=d;}ev.preventDefault();},{passive:false});

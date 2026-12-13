@@ -510,3 +510,7 @@ html,body,#app{background:#0b1020!important}
 .yc-empty{text-align:center;color:var(--text-secondary);font-size:13px;padding:26px 10px;background:var(--bg-card);border:1px dashed var(--border-light);border-radius:13px}
 .yc-empty button{margin-top:10px}
 @media(max-width:600px){.yc-camp{padding:10px 10px 20px}.yc-hero{padding:16px}.yc-hero-title{font-size:21px}.yc-task-card{padding:11px 12px}}
+
+.yc-filters{display:flex;gap:6px;margin:0 2px 9px;overflow-x:auto}
+.yc-filter{border:1px solid var(--border-light);background:transparent;color:var(--text-secondary);border-radius:14px;padding:5px 10px;font-size:11px;white-space:nowrap;cursor:pointer}
+.yc-filter.active{background:#667eea;border-color:#667eea;color:#fff}

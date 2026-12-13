@@ -1062,7 +1062,7 @@ async function openYunchongCamp() {
     return { low: '低', medium: '中', high: '高' }[d] || d || '';
   };
   const cards = tasks.length ? tasks.map(function (task) {
-    return `<button class="yc-task-card" data-task-id="${task.id}">
+    return `<button class="yc-task-card" data-task-id="${task.id}" data-diff="${task.difficulty || ''}">
       <div class="yc-task-main">
         <div class="yc-task-title">${task.title}</div>
         <div class="yc-task-meta">${task.pet_level} · ${task.distance_meters}m · 难度 ${diffText(task.difficulty)}</div>
@@ -1079,6 +1079,7 @@ async function openYunchongCamp() {
         <div class="yc-hero-sub">剩余刷新 <span id="map-refresh-timer">--:--</span></div>
       </div>
       <div class="yc-section-head"><b>战役任务</b><span>点击任务查看并接取</span></div>
+      <div class="yc-filters"><button class="yc-filter active" data-diff="all">全部</button><button class="yc-filter" data-diff="low">低难度</button><button class="yc-filter" data-diff="medium">中难度</button><button class="yc-filter" data-diff="high">高难度</button></div>
       <div class="yc-task-list">${cards}</div>
       <div class="yc-secondary">
         <button data-yc="pets">🐾 我的宠物</button>
@@ -1089,6 +1090,15 @@ async function openYunchongCamp() {
   window.openSubpage('云宠战役', html, { showMore: false, returnAction: () => openWisdomMap() });
   if (refresh && Number(refresh.next_refresh_seconds) > 0) startRefreshCountdown(Number(refresh.next_refresh_seconds), () => openYunchongCamp());
 
+  document.querySelectorAll('.yc-filter').forEach(function (btn) {
+    btn.onclick = function () {
+      document.querySelectorAll('.yc-filter').forEach(function (b) { b.classList.toggle('active', b === btn); });
+      const diff = btn.dataset.diff;
+      document.querySelectorAll('.yc-task-card').forEach(function (card) {
+        card.hidden = diff !== 'all' && card.dataset.diff !== diff;
+      });
+    };
+  });
   document.querySelectorAll('.yc-task-card').forEach(function (card) {
     card.onclick = function () {
       const task = tasks.find(function (x) { return String(x.id) === String(card.dataset.taskId); });
