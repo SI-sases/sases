@@ -137,7 +137,7 @@ const FloatingPanels=(()=>{
 })();
 
 const svg=document.getElementById('canvas'), statusEl=document.getElementById('status');
-let graph=null, catalog=[], results={}, selectedId=null, depth3d=false, historyStack=[], redoStack=[], sceneObjects=[], agents=[], agentId=localStorage.getItem('sases_node_agent')||'';
+let graph=null, catalog=[], results={}, selectedId=null, selectedIds=new Set(), selecting=null, selRect=null, boxSelectedAt=0, depth3d=false, historyStack=[], redoStack=[], sceneObjects=[], agents=[], agentId=localStorage.getItem('sases_node_agent')||'';
 const cam={x:0,y:0,k:1};
 let connectMode=false, pendingFrom=null;
 const NS='http://www.w3.org/2000/svg';
