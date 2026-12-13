@@ -230,12 +230,22 @@ function renderSceneObjects(objects) {
   const box = document.getElementById('map-scene-container');
   if (!box) return;
   box.innerHTML = '';
+  let officialIndex = 0;
   (objects || []).filter(o => o.visible_in_wisdom).slice(0, 24).forEach(function (o) {
     if (!o || !o.node_id) return;
     const el = document.createElement('button');
     el.className = 'wisdom-scene-object';
-    el.style.left = 'calc(50% + ' + ((Number(o.x) || 0) - 250) * 0.55 + 'px)';
-    el.style.top = 'calc(50% + ' + ((Number(o.y) || 0) - 200) * 0.55 + 'px)';
+    const isOfficial = String(o.node_uid || '').startsWith('si.');
+    if (isOfficial) {
+      const ang = -Math.PI / 2 + officialIndex * (Math.PI * 2 / 6);
+      officialIndex++;
+      const radius = 190 + (officialIndex % 2) * 40;
+      el.style.left = 'calc(50% + ' + Math.cos(ang) * radius + 'px)';
+      el.style.top = 'calc(50% + ' + Math.sin(ang) * radius + 'px)';
+    } else {
+      el.style.left = 'calc(50% + ' + ((Number(o.x) || 0) - 250) * 0.55 + 'px)';
+      el.style.top = 'calc(50% + ' + ((Number(o.y) || 0) - 200) * 0.55 + 'px)';
+    }
     el.textContent = String(o.node_uid || '节点').replace(/^[^.]+\./, '');
     el.title = '打开节点编辑器';
     el.onclick = function (ev) {
@@ -602,8 +612,10 @@ async function renderDemoNodes(mapData) {
     facilities.slice(0, 4).forEach(function (f, i) {
       const el = document.createElement('div');
       el.className = 'wisdom-facility-node';
-      el.style.left = (20 + i * 18) + '%';
-      el.style.top = (72 + (i % 2) * 10) + '%';
+      const ang = -Math.PI / 2 + i * (Math.PI * 2 / 4) + 0.18;
+      const radius = 190 + (i % 2) * 32;
+      el.style.left = 'calc(50% + ' + Math.cos(ang) * radius + 'px)';
+      el.style.top = 'calc(50% + ' + Math.sin(ang) * radius + 'px)';
       el.innerHTML = '<b>🏪</b><span>' + String(f.facility_type || '基础设施') + '</span>';
       el.onclick = function () { alert('基础设施 Demo：暂未开放实际产出'); };
       demo.appendChild(el);
