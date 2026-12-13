@@ -571,7 +571,7 @@ function openWisdomAddNode() {
     document.querySelectorAll('[data-add]').forEach(function (el) {
       el.onclick = function () {
         if (el.dataset.add === 'editor') {
-          window.closeSubpage();
+          
           window.openSubpage('节点编辑器', '<div class="embedded-editor"><iframe class="node-editor-frame" id="node-editor-frame" src="/static/node_editor.html?embed=1" title="节点编辑器"></iframe><div class="embedded-editor-bar"><div class="embedded-editor-capsules"><button data-embed="agi">✨ AGI</button><button data-embed="nodes">＋ 节点</button><button data-embed="run">▶ 运行</button></div><input id="embedded-editor-cmd" placeholder="直接说你要做什么"><button id="embedded-editor-send">发送</button></div></div>', { fullscreen: true, showMore: false, returnAction: () => openWisdomMap() });
           setTimeout(function () {
             const send = document.getElementById('embedded-editor-send');
