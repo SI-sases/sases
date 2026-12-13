@@ -15,11 +15,17 @@
   function renderAttachments(atts) {
     var box = el("div", "chat-imgs");
     (atts || []).forEach(function (a) {
-      if (String(a.type || "").indexOf("image/") === 0 || a.dataUrl) {
-        var im = document.createElement("img"); im.src = a.dataUrl || a.url; im.alt = a.name || "附件"; box.appendChild(im);
+      var type = String(a.type || "").toLowerCase();
+      var src = a.dataUrl || a.url || "";
+      if (type.indexOf("image/") === 0) {
+        var im = document.createElement("img"); im.src = src; im.alt = a.name || "附件"; box.appendChild(im);
+      } else if (type.indexOf("audio/") === 0) {
+        var au = document.createElement("audio"); au.controls = true; au.src = src; au.className = "chat-audio"; box.appendChild(au);
+      } else if (type.indexOf("video/") === 0) {
+        var vd = document.createElement("video"); vd.controls = true; vd.src = src; vd.className = "chat-video"; box.appendChild(vd);
       } else {
-        var f = document.createElement("a"); f.className = "chat-file"; f.href = a.url || "#"; f.target = "_blank";
-        f.textContent = "📄 " + String(a.name || "附件"); box.appendChild(f);
+        var f = document.createElement("a"); f.className = "chat-file"; f.href = src || "#"; f.target = "_blank";
+        f.textContent = (type === "application/pdf" ? "📄 预览 PDF：" : "📄 ") + String(a.name || "附件"); box.appendChild(f);
       }
     });
     return box;
