@@ -527,3 +527,4 @@ html,body,#app{background:#0b1020!important}
 .yc-sheet-actions{display:flex;gap:10px}
 .yc-sheet-actions button{flex:1;border-radius:11px;padding:10px;font-size:13px;cursor:pointer}
 .yc-sheet-actions #yc-sheet-start{background:#667eea;border:1px solid #667eea;color:#fff}
+.yc-sort{margin-left:auto;border:1px solid var(--border-light);background:transparent;color:var(--text-secondary);border-radius:10px;padding:4px 6px;font-size:11px}

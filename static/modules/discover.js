@@ -1098,7 +1098,7 @@ async function openYunchongCamp() {
     return { low: '低', medium: '中', high: '高' }[d] || d || '';
   };
   const cards = tasks.length ? tasks.map(function (task) {
-    return `<button class="yc-task-card" data-task-id="${task.id}" data-diff="${task.difficulty || ''}">
+    return `<button class="yc-task-card" data-task-id="${task.id}" data-diff="${task.difficulty || ''}" data-distance="${Number(task.distance_meters)||0}" data-rank="${{low:1,medium:2,high:3}[task.difficulty]||9}">
       <div class="yc-task-main">
         <div class="yc-task-title">${task.title}</div>
         <div class="yc-task-meta">${task.pet_level} · ${task.distance_meters}m · 难度 ${diffText(task.difficulty)}</div>
@@ -1115,7 +1115,7 @@ async function openYunchongCamp() {
         <div class="yc-hero-sub">剩余刷新 <span id="map-refresh-timer">--:--</span> <button id="yc-refresh-btn" class="yc-hero-refresh">刷新</button></div>
       </div>
       <div class="yc-section-head"><b>战役任务</b><span>点击任务查看并接取</span></div>
-      <div class="yc-filters"><button class="yc-filter active" data-diff="all">全部</button><button class="yc-filter" data-diff="low">低难度</button><button class="yc-filter" data-diff="medium">中难度</button><button class="yc-filter" data-diff="high">高难度</button></div>
+      <div class="yc-filters"><button class="yc-filter active" data-diff="all">全部</button><button class="yc-filter" data-diff="low">低难度</button><button class="yc-filter" data-diff="medium">中难度</button><button class="yc-filter" data-diff="high">高难度</button><select id="yc-sort" class="yc-sort"><option value="distance">距离优先</option><option value="rank">难度优先</option></select></div>
       <div class="yc-task-list">${cards}</div>
       <div class="yc-secondary">
         <button data-yc="pets">🐾 我的宠物</button>
@@ -1135,6 +1135,17 @@ async function openYunchongCamp() {
       });
     };
   });
+  const sort = document.getElementById('yc-sort');
+  if (sort) sort.onchange = function () {
+    const list = document.querySelector('.yc-task-list');
+    if (!list) return;
+    const cards = Array.from(list.querySelectorAll('.yc-task-card'));
+    cards.sort(function (a, b) {
+      if (sort.value === 'rank') return Number(a.dataset.rank) - Number(b.dataset.rank) || Number(a.dataset.distance) - Number(b.dataset.distance);
+      return Number(a.dataset.distance) - Number(b.dataset.distance);
+    });
+    cards.forEach(function (c) { list.appendChild(c); });
+  };
   document.querySelectorAll('.yc-task-card').forEach(function (card) {
     card.onclick = function () {
       const task = tasks.find(function (x) { return String(x.id) === String(card.dataset.taskId); });
