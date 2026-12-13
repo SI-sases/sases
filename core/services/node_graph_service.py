@@ -126,7 +126,8 @@ def validate_graph(owner_sases_id: str, graph: dict) -> dict:
         in_type = _slot_type(in_ports, to_slot)
         if out_type and in_type and out_type != "any" and in_type != "any" and out_type != in_type:
             raise ValueError("port type mismatch: " + out_type + " -> " + in_type)
-        out_edges.append({"from": a, "to": b, "from_port": from_slot, "to_port": to_slot})
+        out_edges.append({"from": a, "to": b, "from_slot": from_slot, "to_slot": to_slot,
+                          "from_port": from_slot, "to_port": to_slot})
     return {"nodes": out_nodes, "edges": out_edges}
 
 
