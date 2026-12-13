@@ -159,6 +159,43 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
             else:
                 status = "partial"
                 _report_node_failure(graph_uid, nid, str(nodes[nid].get("node_type") or ""), str(out.get("error") or ""), 1, user_id, "", parent_run_id, str(out.get("child_run_id") or ""))
+    # Independent 3D roots can also run as parallel branches.
+    geom_roots = [nid for nid in order
+                  if str(nodes[nid].get("node_type") or "").startswith("si.3d.")
+                  and not any(str(e.get("to")) == str(nid) for e in edges)]
+    if len(geom_roots) > 1:
+        from core.services import geometry_service as _geom, node_job_service as _jobs
+        async def _run_geom_root(nid):
+            n = nodes[nid]; ntype = str(n.get("node_type") or ""); cfg = n.get("config") or {}
+            job = _jobs.create_job(graph_uid, nid, ntype, user_id)
+            _jobs.update_job(job["job_id"], status="running", progress=5)
+            last = None
+            for attempt in range(1, 4):
+                try:
+                    out = await asyncio.to_thread(_geom.run_node, ntype, cfg, [])
+                    try:
+                        art = _jobs.register_file(out.get("output") or "", graph_uid, nid, user_id, "geometry", out.get("format") or "")
+                        out["artifact_id"] = art["artifact_id"]
+                    except Exception:
+                        pass
+                    out["job_id"] = job["job_id"]
+                    _jobs.update_job(job["job_id"], status="succeeded", progress=100)
+                    return {"id": nid, "type": ntype, "ok": True, "result": out, "child_run_id": job["job_id"]}
+                except Exception as exc:
+                    last = exc
+                    _jobs.update_job(job["job_id"], status="running", progress=min(90, 5 + attempt * 25), error=str(exc))
+            _jobs.update_job(job["job_id"], status="failed", error=str(last))
+            return {"id": nid, "type": ntype, "ok": False, "error": str(last)[:300], "job_id": job["job_id"], "child_run_id": job["job_id"]}
+        _gouts = await asyncio.gather(*[_run_geom_root(nid) for nid in geom_roots], return_exceptions=True)
+        for nid, out in zip(geom_roots, _gouts):
+            if isinstance(out, Exception):
+                out = {"id": nid, "type": str(nodes[nid].get("node_type") or ""), "ok": False, "error": str(out)[:300]}
+            results.append(out); parallel_done.add(nid)
+            if out.get("ok"):
+                by_id_results[nid] = out
+            else:
+                status = "partial"
+                _report_node_failure(graph_uid, nid, str(nodes[nid].get("node_type") or ""), str(out.get("error") or ""), 3, user_id, str(out.get("job_id") or ""), parent_run_id, str(out.get("child_run_id") or ""))
     try:
         for nid in order:
             if nid in parallel_done:
