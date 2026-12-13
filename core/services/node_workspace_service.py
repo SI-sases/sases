@@ -118,15 +118,14 @@ def publish_graph(sases_id: str, graph_uid: str, graph: dict, name: str = "", ve
     manifest = _sign_manifest(manifest)
     (manifest_path / (graph_uid + ".json")).write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     from core.db import db_cursor
-    now = __import__("time").strftime("%Y-%m-%dT%H:%M:%S")
-    with db_cursor(commit=True) as cur:
-        cur.execute("INSERT INTO node_manifests(node_uid,owner_sases_id,graph_uid,title,node_type,version,content_hash,availability,visibility,manifest_json,published_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(node_uid) DO UPDATE SET title=excluded.title,version=excluded.version,content_hash=excluded.content_hash,visibility=excluded.visibility,manifest_json=excluded.manifest_json,updated_at=excluded.updated_at",
-                    (node_uid, sases_id, graph_uid, manifest["title"], "user", int(version), content_hash, "local", visibility, json.dumps(manifest, ensure_ascii=False), now, now))
     try:
         from core.services import node_asset_store
         node_asset_store.upsert({"node_uid": node_uid, "owner_sases_id": sases_id, "scope": "user", "title": manifest["title"],
                                  "visibility": visibility, "version": int(version), "content_hash": content_hash,
                                  "signature": manifest.get("signature", ""), "availability": "local", "published": True})
+        asset = node_asset_store.get(node_uid) or {}
+        from core.services import node_manifest_projection_service
+        node_manifest_projection_service.project_asset(asset)
     except Exception:
         pass
     try:
