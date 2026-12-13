@@ -436,11 +436,11 @@ function bindWisdomMapEvents() {
 
 function openWisdomAddNode() {
   const html = '<div class="me-menu">' +
+    '<div class="me-menu-item" data-add="editor">🧩 打开节点编辑器</div>' +
     '<div class="me-menu-item" data-add="task">📌 发布任务节点</div>' +
     '<div class="me-menu-item" data-add="facility">🏪 添加基础设施</div>' +
     '<div class="me-menu-item" data-add="pet">🐾 添加宠物</div>' +
     '<div class="me-menu-item" data-add="user">👤 添加用户节点</div>' +
-    '<div class="me-menu-item" data-add="editor">🧩 打开节点编辑器</div>' +
     '</div>';
   window.openSubpage('添加节点', html, { showMore: false, returnAction: () => openWisdomMap() });
   setTimeout(function () {

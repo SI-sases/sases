@@ -88,11 +88,16 @@ def create_graph(owner_sases_id: str, name: str, description: str = "", graph: d
     if not graph.get("nodes"):
         clean = {"nodes": [], "edges": []}
     else:
-        clean = validate_graph(owner_sases_id, graph)
+        clean = validate_graph(owner_sases_id, graph) if graph.get("nodes") else {"nodes": [], "edges": []}
     uid = "g_" + secrets.token_hex(8)
     with db_cursor(commit=True) as cur:
         cur.execute("INSERT INTO node_graphs(graph_uid,owner_sases_id,name,description,status,graph_json,version,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)",
                     (uid, owner_sases_id, name or "未命名图", description or "", "draft", json.dumps(clean, ensure_ascii=False), 1, _now(), _now()))
+    try:
+        from core.services import scene_object_service
+        scene_object_service.sync_graph(owner_sases_id, uid, clean)
+    except Exception:
+        pass
     return get_graph(owner_sases_id, uid) or {}
 
 
@@ -116,7 +121,7 @@ def update_graph(owner_sases_id: str, graph_uid: str, fields: dict) -> dict:
     if not g:
         raise KeyError("not found")
     graph = fields.get("graph", g.get("graph") or {})
-    clean = validate_graph(owner_sases_id, graph)
+    clean = validate_graph(owner_sases_id, graph) if graph.get("nodes") else {"nodes": [], "edges": []}
     name = str(fields.get("name", g.get("name") or ""))
     description = str(fields.get("description", g.get("description") or ""))
     status = str(fields.get("status", g.get("status") or "draft"))
@@ -125,6 +130,11 @@ def update_graph(owner_sases_id: str, graph_uid: str, fields: dict) -> dict:
     with db_cursor(commit=True) as cur:
         cur.execute("UPDATE node_graphs SET name=?,description=?,status=?,graph_json=?,version=version+1,updated_at=? WHERE graph_uid=? AND owner_sases_id=?",
                     (name, description, status, json.dumps(clean, ensure_ascii=False), _now(), graph_uid, owner_sases_id))
+    try:
+        from core.services import scene_object_service
+        scene_object_service.sync_graph(owner_sases_id, graph_uid, clean)
+    except Exception:
+        pass
     return get_graph(owner_sases_id, graph_uid) or {}
 
 
@@ -133,6 +143,11 @@ def delete_graph(owner_sases_id: str, graph_uid: str) -> None:
         raise KeyError("not found")
     with db_cursor(commit=True) as cur:
         cur.execute("DELETE FROM node_graphs WHERE graph_uid=? AND owner_sases_id=?", (graph_uid, owner_sases_id))
+    try:
+        from core.services import scene_object_service
+        scene_object_service.delete_for_graph(owner_sases_id, graph_uid)
+    except Exception:
+        pass
 
 
 class VersionConflict(Exception):
@@ -197,4 +212,9 @@ def apply_patch(owner_sases_id: str, graph_uid: str, base_version: int, ops: lis
     with db_cursor(commit=True) as cur:
         cur.execute("UPDATE node_graphs SET graph_json=?,version=version+1,updated_at=? WHERE graph_uid=? AND owner_sases_id=?",
                     (json.dumps(clean, ensure_ascii=False), _now(), graph_uid, owner_sases_id))
+    try:
+        from core.services import scene_object_service
+        scene_object_service.sync_graph(owner_sases_id, graph_uid, clean)
+    except Exception:
+        pass
     return get_graph(owner_sases_id, graph_uid) or {}
