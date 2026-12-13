@@ -7,7 +7,7 @@ from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication, QMessageBox, QDialog, QVBoxLayout, QLabel, QLineEdit, QHBoxLayout, QPushButton
 
 # 单实例锁：绑定一个不对外开放的本地端口
-_LOCK_PORT = 54821
+_LOCK_PORT = int(os.environ.get("SASES_LAUNCHER_LOCK_PORT", "54821"))
 _lock_sock = None
 
 def _acquire_single_instance():

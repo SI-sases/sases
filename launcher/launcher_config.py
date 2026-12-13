@@ -11,7 +11,10 @@ DEFAULT_CONFIG = {
 }
 
 def _config_path():
-    base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if getattr(sys, "frozen", False):
+        base = os.path.dirname(sys.executable)
+    else:
+        base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     return os.path.join(base, "launcher_config.json")
 
 def load_config():
