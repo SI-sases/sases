@@ -23,6 +23,7 @@ OFFICIAL = (
     ("si.media.video.load", "视频加载", "插件节点：视频加载"),
     ("si.media.video.export", "视频导出", "插件节点：视频导出"),
     ("si.3d.box", "3D 立方体", "3D 节点：生成立方体 STL"),
+    ("si.3d.transform", "3D 变换", "3D 节点：缩放/移动上游几何"),
     ("si.3d.export", "3D 导出", "3D 节点：导出上游几何"),
 )
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,40}$")

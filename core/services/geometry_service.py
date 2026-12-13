@@ -28,7 +28,37 @@ def box_stl(width: float = 20, depth: float = 20, height: float = 20) -> bytes:
     return "".join(out).encode("utf-8")
 
 
+def _transform_ascii_stl(text: str, sx: float, sy: float, sz: float, dx: float, dy: float, dz: float) -> bytes:
+    import re as _re
+    out = []
+    for line in text.splitlines():
+        m = _re.match(r"(\s*vertex\s+)([-0-9.eE]+)(\s+)([-0-9.eE]+)(\s+)([-0-9.eE]+)(.*)", line)
+        if m:
+            x, y, z = float(m.group(2)) * sx + dx, float(m.group(4)) * sy + dy, float(m.group(6)) * sz + dz
+            out.append(m.group(1) + ("%.6f" % x) + m.group(3) + ("%.6f" % y) + m.group(5) + ("%.6f" % z) + m.group(7))
+        else:
+            out.append(line)
+    return ("\n".join(out) + "\n").encode("utf-8")
+
+
 def run_node(ntype: str, cfg: dict, inputs: list | None = None) -> dict:
+    if ntype == "si.3d.transform":
+        src = ""
+        for item in (inputs or []):
+            res = item.get("result") if isinstance(item, dict) else None
+            if isinstance(res, dict) and res.get("output"):
+                src = str(res["output"]); break
+        if not src or not Path(src).is_file():
+            raise ValueError("si.3d.transform requires upstream geometry")
+        text = Path(src).read_text(encoding="utf-8", errors="ignore")
+        if not text.lstrip().startswith("solid"):
+            raise ValueError("transform supports ASCII STL only")
+        data = _transform_ascii_stl(text, float(cfg.get("sx") or 1), float(cfg.get("sy") or 1), float(cfg.get("sz") or 1),
+                                     float(cfg.get("dx") or 0), float(cfg.get("dy") or 0), float(cfg.get("dz") or 0))
+        ARTIFACTS.mkdir(parents=True, exist_ok=True)
+        path = ARTIFACTS / ("xform_" + uuid.uuid4().hex[:16] + ".stl")
+        path.write_bytes(data)
+        return {"output": str(path), "url": "/artifacts/" + path.name, "format": "stl", "source": src, "bytes": path.stat().st_size}
     if ntype == "si.3d.export":
         src = ""
         for item in (inputs or []):
