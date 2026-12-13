@@ -18,6 +18,30 @@ def _out(suffix: str = ".png") -> str:
     return str(Path("data/artifacts") / ("img_" + uuid.uuid4().hex[:16] + suffix))
 
 
+def _blend(base, top, mode: str):
+    if (mode or "normal").lower() == "normal":
+        out = base.copy(); out.alpha_composite(top); return out
+    import numpy as np
+    b = np.asarray(base.convert("RGBA")).astype(np.float32) / 255.0
+    t = np.asarray(top.convert("RGBA")).astype(np.float32) / 255.0
+    br, tr = b[..., :3], t[..., :3]
+    mode = (mode or "normal").lower()
+    if mode == "multiply":
+        rgb = br * tr
+    elif mode == "screen":
+        rgb = 1.0 - (1.0 - br) * (1.0 - tr)
+    elif mode == "overlay":
+        rgb = np.where(br < 0.5, 2 * br * tr, 1 - 2 * (1 - br) * (1 - tr))
+    else:
+        rgb = tr
+    a = np.clip(t[..., 3:4], 0, 1)
+    out_rgb = br * (1 - a) + rgb * a
+    out_a = np.clip(b[..., 3:4] + a * (1 - b[..., 3:4]), 0, 1)
+    arr = np.concatenate([np.clip(out_rgb, 0, 1), out_a], axis=-1)
+    from PIL import Image
+    return Image.fromarray((arr * 255).astype("uint8"), "RGBA")
+
+
 def run_node(node_type: str, cfg: dict) -> dict:
     from PIL import Image
     cfg = cfg or {}
@@ -42,6 +66,13 @@ def run_node(node_type: str, cfg: dict) -> dict:
             h = max(1, round(image.height * w / image.width))
         out = str(cfg.get("output") or _out(".png"))
         image.resize((w, h), Image.LANCZOS).save(out)
+    elif node_type == "si.image.adjust":
+        from PIL import ImageEnhance
+        image = ImageEnhance.Brightness(image).enhance(float(cfg.get("brightness", 1)))
+        image = ImageEnhance.Contrast(image).enhance(float(cfg.get("contrast", 1)))
+        image = ImageEnhance.Color(image).enhance(float(cfg.get("saturation", 1)))
+        out = str(cfg.get("output") or _out(".png"))
+        image.save(out)
     elif node_type == "si.image.mask":
         mask_path = _resolve(str(cfg.get("mask") or cfg.get("mask_path") or "").strip())
         if not mask_path or not Path(mask_path).is_file():
@@ -85,7 +116,8 @@ def run_node(node_type: str, cfg: dict) -> dict:
                 a = im.getchannel("A").point(lambda x: int(x * op))
                 im.putalpha(a)
             bx = int(layer.get("x") or 0); by = int(layer.get("y") or 0)
-            base.alpha_composite(im, (bx, by))
+            canvas = Image.new("RGBA", base.size, (0, 0, 0, 0)); canvas.alpha_composite(im, (bx, by))
+            base = _blend(base, canvas, str(layer.get("blend") or "normal"))
         out = str(cfg.get("output") or _out(".png"))
         base.save(out)
     elif node_type == "si.image.export":
