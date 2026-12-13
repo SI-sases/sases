@@ -63,6 +63,7 @@ footer textarea#cmd,.chat-panel textarea#cmd{color:#eaf2ff!important;-webkit-tex
 .music-editor{position:fixed;inset:40px 5% 40px 5%;z-index:180;background:#0b1222;border:1px solid #2a3b5f;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.6);display:flex;flex-direction:column;overflow:hidden}.music-editor[hidden]{display:none!important}.music-head{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid #1c2740;color:#cfe0ff}.music-head .grow{flex:1}.music-head button{background:#2f6fed;color:#fff;border:0;border-radius:6px;padding:5px 10px;cursor:pointer}.music-head #musicClose{background:#1c2740;color:#cfe0ff}#musicGrid{flex:1;background:#080d18;cursor:crosshair}.music-foot{padding:5px 10px;color:#8fa3c8;font-size:11px;border-top:1px solid #1c2740}
 .inst-list{flex:1;overflow:auto;padding:6px;display:flex;flex-direction:column;gap:4px}.inst-list button{text-align:left;background:#111a2e;border:1px solid #23304d;color:#cfe0ff;border-radius:7px;padding:7px 9px;cursor:pointer;font-size:12px}.inst-list button:hover{border-color:#4da3ff}.inst-list small{display:block;color:#6f85a8;font-size:10px;overflow:hidden;text-overflow:ellipsis}
 .palette-group{margin-bottom:6px}.palette-head{width:100%;text-align:left;background:#16223a;color:#cfe0ff;border:1px solid #23304d;border-radius:6px;padding:5px 7px;font-size:11px;cursor:pointer}.palette-body{padding:2px 0 0 4px}.palette-body .item{margin:2px 0}
+.palette-head.active{border-color:#4da3ff;color:#fff}.palette-pop{position:fixed;z-index:175;width:230px;max-height:340px;background:#111a2e;border:1px solid #2a3b5f;border-radius:10px;box-shadow:0 14px 38px rgba(0,0,0,.5);overflow:hidden;display:flex;flex-direction:column}.palette-pop-head{display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid #1c2740;color:#cfe0ff;font-size:11px}.palette-pop-head button{margin-left:auto;background:transparent;border:0;color:#8fa3c8;font-size:16px;cursor:pointer}.palette-pop-list{overflow:auto;padding:4px}.palette-pop-list .item{margin:2px 0}
 </style>
 </head>
 <body>
@@ -269,6 +270,20 @@ function paletteGroup(uid){
 function paletteNodeEl(n){
  const d=document.createElement('div');d.className='item';d.textContent=(n.title||n.node_uid)+(n.published?' · 已发布':'');d.title=n.node_uid;d.onclick=()=>addNode(n);return d;
 }
+let palettePop=null,palettePopKey='';
+function closePalettePopover(){if(palettePop){palettePop.remove();palettePop=null;palettePopKey='';document.querySelectorAll('.palette-head.active').forEach(b=>b.classList.remove('active'));}}
+function openPalettePopover(key,label,items,anchor){
+ if(palettePopKey===key){closePalettePopover();return;}
+ closePalettePopover();palettePopKey=key;
+ const pop=document.createElement('div');pop.className='palette-pop';
+ const head=document.createElement('div');head.className='palette-pop-head';head.textContent=label+' ('+items.length+')';
+ const x=document.createElement('button');x.textContent='×';x.onclick=closePalettePopover;head.appendChild(x);pop.appendChild(head);
+ const list=document.createElement('div');list.className='palette-pop-list';
+ items.forEach(function(n){list.appendChild(paletteNodeEl(n));});pop.appendChild(list);
+ document.body.appendChild(pop);palettePop=pop;anchor.classList.add('active');
+ const r=anchor.getBoundingClientRect();pop.style.left=Math.min(r.right+6,window.innerWidth-250)+'px';pop.style.top=Math.max(8,Math.min(r.top,window.innerHeight-360))+'px';
+ setTimeout(function(){document.addEventListener('pointerdown',function close(ev){if(!pop.contains(ev.target)){closePalettePopover();document.removeEventListener('pointerdown',close);}});},0);
+}
 function renderPalette(){
  const off=document.getElementById('official'),mine=document.getElementById('mine');
  off.innerHTML='';mine.innerHTML='';
@@ -282,17 +297,14 @@ function renderPalette(){
  });
  const draw=function(box,gs,scope){
   Object.keys(gs).sort().forEach(function(g){
-   const wrap=document.createElement('div');wrap.className='palette-group';
    const head=document.createElement('button');head.className='palette-head';head.textContent=g+' ('+gs[g].length+')';
-   const body=document.createElement('div');body.className='palette-body';
-   if(!q&&paletteCollapsed.has(scope+':'+g))body.style.display='none';
-   gs[g].forEach(n=>body.appendChild(paletteNodeEl(n)));
-   head.onclick=function(){const hidden=body.style.display==='none';body.style.display=hidden?'block':'none';if(hidden)paletteCollapsed.delete(scope+':'+g);else paletteCollapsed.add(scope+':'+g);};
-   wrap.appendChild(head);wrap.appendChild(body);box.appendChild(wrap);
+   head.onclick=function(){openPalettePopover(scope+':'+g,g,gs[g],head);};
+   box.appendChild(head);
   });
  };
  draw(off,groups,'official');draw(mine,mineGroups,'mine');
 }
+
 async function addNode(cat){
  if(!graph)return;
  const id='n'+(Date.now()%100000);
@@ -610,7 +622,7 @@ document.getElementById('instPick').onclick=function(ev){ev.stopPropagation();op
 document.getElementById('instClose').onclick=function(){document.getElementById('instrumentPicker').hidden=true;};
 document.getElementById('instScan').onclick=function(){openInstrumentPicker();};
 document.getElementById('instSearch').oninput=renderInstrumentList;
-document.getElementById('paletteSearch').oninput=function(){paletteQuery=this.value.trim();renderPalette();};
+document.getElementById('paletteSearch').oninput=function(){paletteQuery=this.value.trim();closePalettePopover();renderPalette();};
 boot();
 </script>
 </body></html>

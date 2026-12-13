@@ -22,9 +22,9 @@ def run_node(node_type: str, cfg: dict) -> dict:
     from PIL import Image
     cfg = cfg or {}
     path = _resolve(str(cfg.get("path") or "").strip())
-    if not path or not Path(path).is_file():
+    if node_type not in ("si.image.composite", "si.image.layer") and (not path or not Path(path).is_file()):
         raise ValueError("image node requires a valid config.path")
-    image = Image.open(path).convert("RGBA")
+    image = None if node_type == "si.image.composite" else Image.open(path).convert("RGBA")
     if node_type == "si.image.crop":
         x = int(cfg.get("x") or 0); y = int(cfg.get("y") or 0)
         w = int(cfg.get("width") or image.width); h = int(cfg.get("height") or image.height)
@@ -42,6 +42,52 @@ def run_node(node_type: str, cfg: dict) -> dict:
             h = max(1, round(image.height * w / image.width))
         out = str(cfg.get("output") or _out(".png"))
         image.resize((w, h), Image.LANCZOS).save(out)
+    elif node_type == "si.image.mask":
+        mask_path = _resolve(str(cfg.get("mask") or cfg.get("mask_path") or "").strip())
+        if not mask_path or not Path(mask_path).is_file():
+            raise ValueError("image.mask requires a mask file")
+        mask = Image.open(mask_path).convert("L").resize(image.size)
+        if cfg.get("invert"):
+            from PIL import ImageOps
+            mask = ImageOps.invert(mask)
+        alpha = image.getchannel("A")
+        from PIL import ImageChops
+        image.putalpha(ImageChops.multiply(alpha, mask))
+        out = str(cfg.get("output") or _out(".png"))
+        image.save(out)
+    elif node_type == "si.image.layer":
+        out = str(cfg.get("output") or _out(".png"))
+        image.save(out)
+    elif node_type == "si.image.composite":
+        layers = cfg.get("layers") or []
+        if not isinstance(layers, list) or not layers:
+            raise ValueError("image.composite requires config.layers")
+        w = int(cfg.get("width") or 0); h = int(cfg.get("height") or 0)
+        base = Image.new("RGBA", ((w or 1), (h or 1)), (0, 0, 0, 0))
+        for layer in layers:
+            lp = _resolve(str(layer.get("path") or ""))
+            if not lp or not Path(lp).is_file():
+                raise ValueError("composite layer file missing")
+            im = Image.open(lp).convert("RGBA")
+            if w and h and (im.width != w or im.height != h):
+                im = im.resize((w, h), Image.LANCZOS)
+            if layer.get("mask"):
+                mp = _resolve(str(layer["mask"]))
+                if Path(mp).is_file():
+                    m = Image.open(mp).convert("L").resize(im.size)
+                    if layer.get("invert"):
+                        from PIL import ImageOps
+                        m = ImageOps.invert(m)
+                    from PIL import ImageChops as _IC
+                    im.putalpha(_IC.multiply(im.getchannel("A"), m))
+            op = max(0.0, min(1.0, float(layer.get("opacity", 1))))
+            if op < 1:
+                a = im.getchannel("A").point(lambda x: int(x * op))
+                im.putalpha(a)
+            bx = int(layer.get("x") or 0); by = int(layer.get("y") or 0)
+            base.alpha_composite(im, (bx, by))
+        out = str(cfg.get("output") or _out(".png"))
+        base.save(out)
     elif node_type == "si.image.export":
         fmt = str(cfg.get("format") or "png").lower()
         suffix = "." + ("jpg" if fmt in ("jpg", "jpeg") else fmt)
