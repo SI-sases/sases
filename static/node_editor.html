@@ -53,6 +53,7 @@ footer .hint{font-size:11px;color:#8fa3c8}
 #canvas line:hover{stroke:#ff9f0a!important;stroke-width:3!important}
 .node-context{position:fixed;z-index:250;width:150px;background:#111a2e;border:1px solid #2a3b5f;border-radius:9px;padding:5px;box-shadow:0 12px 32px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:3px}.node-context button{background:#1c2740;color:#cfe0ff;border:1px solid #23304d;border-radius:6px;padding:6px 9px;text-align:left;font-size:12px;cursor:pointer}.node-context button:hover{background:#2a3b5f}
 .composer-line .plus{width:36px;height:36px;border-radius:50%;background:#1c2740;color:#cfe0ff;border:1px solid #2a3b5f;font-size:20px;line-height:1;cursor:pointer;flex:0 0 auto}.attach-menu{position:absolute;left:10px;bottom:74px;z-index:220;background:#111a2e;border:1px solid #2a3b5f;border-radius:9px;padding:5px;display:flex;flex-direction:column;gap:3px;box-shadow:0 10px 28px rgba(0,0,0,.45)}.attach-menu button{background:#1c2740;color:#cfe0ff;border:1px solid #23304d;border-radius:6px;padding:6px 10px;font-size:12px;cursor:pointer}.hint{display:none}
+.composer-line #voiceBtn.recording{color:#ff453a;border-color:#ff453a;box-shadow:0 0 12px rgba(255,69,58,.45)}
 </style>
 </head>
 <body>
@@ -68,6 +69,7 @@ footer .hint{font-size:11px;color:#8fa3c8}
     <div id="attachBar" class="attach-bar"></div>
     <div id="quoteBar" class="quote-bar" hidden></div>
     <div class="composer-line">
+      <button id="voiceBtn" class="plus" title="语音输入">🎙</button>
       <button id="attachBtn" class="plus" title="添加附件">＋</button>
       <div id="attachMenu" class="attach-menu" hidden><button data-attach="image">图片</button><button data-attach="file">文件</button></div>
       <input id="attachInput" type="file" accept="image/*" multiple hidden>
@@ -347,6 +349,19 @@ window.addEventListener('pointerup',function(ev){if(portDrag)endPortDrag(ev);});
 svg.addEventListener('wheel',function(ev){ev.preventDefault();const r=svg.getBoundingClientRect();zoomAt(ev.clientX-r.left,ev.clientY-r.top,ev.deltaY<0?1.1:.9);},{passive:false});
 let panning=null;svg.addEventListener('pointerdown',function(ev){if(ev.target!==svg&&ev.target.id!=='camera')return;panning={x:ev.clientX-cam.x,y:ev.clientY-cam.y};svg.setPointerCapture(ev.pointerId)});svg.addEventListener('pointermove',function(ev){if(!panning)return;cam.x=ev.clientX-panning.x;cam.y=ev.clientY-panning.y;applyCam()});svg.addEventListener('pointerup',function(){panning=null});svg.addEventListener('dblclick',function(ev){if(ev.target===svg)fitAll()});
 document.getElementById('minimap').onclick=function(ev){const r=this.getBoundingClientRect();const x=(ev.clientX-r.left)/r.width,y=(ev.clientY-r.top)/r.height;const ns=graph.graph.nodes||[];if(!ns.length)return;const xs=ns.map(n=>n.x),ys=ns.map(n=>n.y);const minX=Math.min(...xs)-80,minY=Math.min(...ys)-80,maxX=Math.max(...xs)+240,maxY=Math.max(...ys)+140;cam.x=-(minX+x*(maxX-minX))*cam.k+svg.clientWidth/2;cam.y=-(minY+y*(maxY-minY))*cam.k+svg.clientHeight/2;applyCam()};
+let voiceRec=null;
+function toggleVoice(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){say('当前浏览器不支持语音输入');return;}
+ const btn=document.getElementById('voiceBtn');
+ if(voiceRec){try{voiceRec.stop();}catch(e){}voiceRec=null;btn.classList.remove('recording');return;}
+ voiceRec=new SR();voiceRec.lang='zh-CN';voiceRec.interimResults=true;voiceRec.continuous=false;
+ voiceRec.onresult=function(ev){let text='';for(let i=ev.resultIndex;i<ev.results.length;i++)text+=ev.results[i][0].transcript;const c=document.getElementById('cmd');c.value=(c.value?c.value+' ':'')+text;autoGrow();};
+ voiceRec.onerror=function(ev){say('语音失败：'+(ev.error||'unknown'));btn.classList.remove('recording');voiceRec=null;};
+ voiceRec.onend=function(){btn.classList.remove('recording');voiceRec=null;};
+ btn.classList.add('recording');voiceRec.start();say('正在听，再点一次停止');
+}
+document.getElementById('voiceBtn').onclick=function(ev){ev.stopPropagation();toggleVoice();};
 document.getElementById('attachBtn').onclick=function(ev){ev.stopPropagation();const m=document.getElementById('attachMenu');m.hidden=!m.hidden;};
 document.querySelectorAll('[data-attach]').forEach(function(b){b.onclick=function(ev){ev.stopPropagation();const i=document.getElementById('attachInput');i.accept=b.dataset.attach==='image'?'image/*':'image/*,audio/*,video/*,.pdf,.txt';i.click();document.getElementById('attachMenu').hidden=true;};});
 document.addEventListener('pointerdown',function(ev){const m=document.getElementById('attachMenu');if(m&&!m.hidden&&!m.contains(ev.target)&&!ev.target.closest('#attachBtn'))m.hidden=true;});
