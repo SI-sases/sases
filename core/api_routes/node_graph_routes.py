@@ -262,6 +262,26 @@ async def add_chat(graph_uid: str, body: ChatMessageBody, user_id: int = Depends
         raise HTTPException(status_code=404, detail="graph not found") from exc
 
 
+@router.get("/{graph_uid}/jobs")
+async def jobs(graph_uid: str, user_id: int = Depends(_user)):
+    if not node_graph_service.get_graph(_sid(user_id), graph_uid):
+        raise HTTPException(status_code=404, detail="graph not found")
+    from ..services import node_job_service
+    return {"jobs": node_job_service.list_jobs(graph_uid)}
+
+
+@router.post("/jobs/{job_id}/cancel")
+async def cancel_job(job_id: str, user_id: int = Depends(_user)):
+    from ..services import node_job_service
+    job = node_job_service.get_job(job_id)
+    if not job or int(job.get("user_id") or 0) != int(user_id):
+        raise HTTPException(status_code=404, detail="job not found")
+    try:
+        return {"job": node_job_service.cancel_job(job_id)}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @router.get("/{graph_uid}/artifacts")
 async def artifacts(graph_uid: str, user_id: int = Depends(_user)):
     if not node_graph_service.get_graph(_sid(user_id), graph_uid):

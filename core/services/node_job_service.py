@@ -95,3 +95,27 @@ def update_job(job_id: str, status: str = '', progress: int | None = None, exter
         cur.execute('SELECT * FROM node_jobs WHERE job_id=?', (job_id,))
         r = cur.fetchone()
         return dict(r) if r else {}
+
+
+def get_job(job_id: str) -> dict | None:
+    ensure_schema()
+    with db_cursor() as cur:
+        cur.execute("SELECT * FROM node_jobs WHERE job_id=?", (job_id,))
+        r = cur.fetchone()
+        return dict(r) if r else None
+
+
+def list_jobs(graph_uid: str) -> list[dict]:
+    ensure_schema()
+    with db_cursor() as cur:
+        cur.execute("SELECT * FROM node_jobs WHERE graph_uid=? ORDER BY created_at DESC", (graph_uid,))
+        return [dict(r) for r in cur.fetchall()]
+
+
+def cancel_job(job_id: str) -> dict:
+    job = get_job(job_id)
+    if not job:
+        raise KeyError("job not found")
+    if job.get("status") not in ("queued", "running", "waiting_external"):
+        raise ValueError("job cannot be cancelled")
+    return update_job(job_id, status="cancelled")
