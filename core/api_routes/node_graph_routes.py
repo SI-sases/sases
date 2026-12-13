@@ -170,6 +170,9 @@ async def import_pack(file: UploadFile = File(...), user_id: int = Depends(_user
             if "manifest.json" in zf.namelist():
                 manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
                 name = str(manifest.get("name") or name)
+                pack_version = int(manifest.get("version") or 1)
+                if pack_version > 1:
+                    raise ValueError("unsupported sasespack version: " + str(pack_version))
                 required_plugins = list(manifest.get("plugins") or [])
                 checksums = manifest.get("checksums") or {}
                 if checksums:
@@ -186,8 +189,10 @@ async def import_pack(file: UploadFile = File(...), user_id: int = Depends(_user
                 from ..services import plugin_registry_service
                 installed = {p["plugin_id"]: p for p in plugin_registry_service.list_plugins()}
                 for plugin_id in required_plugins:
-                    if not installed.get(plugin_id, {}).get("enabled"):
+                    if plugin_id not in installed:
                         raise ValueError("required plugin missing: " + str(plugin_id))
+                    if not installed[plugin_id].get("enabled"):
+                        plugin_registry_service.set_enabled(str(plugin_id), True)
             from ..services import upload_service
             for member in zf.namelist():
                 if not member.startswith("assets/"):

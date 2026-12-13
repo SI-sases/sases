@@ -39,3 +39,15 @@ def list_plugins() -> list[dict]:
             d["enabled"] = bool(d["enabled"])
             out.append(d)
         return out
+
+
+def set_enabled(plugin_id: str, enabled: bool) -> dict:
+    ensure_schema()
+    with db_cursor(commit=True) as cur:
+        cur.execute("UPDATE plugin_registry SET enabled=?,updated_at=? WHERE plugin_id=?", (1 if enabled else 0, time.strftime("%Y-%m-%dT%H:%M:%S"), plugin_id))
+        if cur.rowcount == 0:
+            raise KeyError("plugin not found")
+    for p in list_plugins():
+        if p["plugin_id"] == plugin_id:
+            return p
+    raise KeyError("plugin not found")
