@@ -514,3 +514,4 @@ html,body,#app{background:#0b1020!important}
 .yc-filters{display:flex;gap:6px;margin:0 2px 9px;overflow-x:auto}
 .yc-filter{border:1px solid var(--border-light);background:transparent;color:var(--text-secondary);border-radius:14px;padding:5px 10px;font-size:11px;white-space:nowrap;cursor:pointer}
 .yc-filter.active{background:#667eea;border-color:#667eea;color:#fff}
+.yc-hero-refresh{margin-left:8px;border:1px solid rgba(255,255,255,.55);background:rgba(255,255,255,.14);color:#fff;border-radius:12px;padding:3px 9px;font-size:11px;cursor:pointer}.yc-hero-refresh:disabled{opacity:.5}

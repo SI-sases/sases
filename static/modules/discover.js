@@ -1069,14 +1069,14 @@ async function openYunchongCamp() {
       </div>
       <div class="yc-task-side"><span class="yc-task-status">${statusText(task)}</span><span class="yc-task-arrow">›</span></div>
     </button>`;
-  }).join('') : `<div class="yc-empty">今日暂无战役<br><button id="yc-refresh-btn" class="ghost">刷新</button></div>`;
+  }).join('') : `<div class="yc-empty">今日暂无战役<br><span>点上方刷新获取新批次</span></div>`;
 
   const html = `
     <div class="yc-camp">
       <div class="yc-hero">
         <div class="yc-hero-kicker">云宠战役</div>
         <div class="yc-hero-title">今日战役 <span>${tasks.length}</span></div>
-        <div class="yc-hero-sub">剩余刷新 <span id="map-refresh-timer">--:--</span></div>
+        <div class="yc-hero-sub">剩余刷新 <span id="map-refresh-timer">--:--</span> <button id="yc-refresh-btn" class="yc-hero-refresh">刷新</button></div>
       </div>
       <div class="yc-section-head"><b>战役任务</b><span>点击任务查看并接取</span></div>
       <div class="yc-filters"><button class="yc-filter active" data-diff="all">全部</button><button class="yc-filter" data-diff="low">低难度</button><button class="yc-filter" data-diff="medium">中难度</button><button class="yc-filter" data-diff="high">高难度</button></div>
