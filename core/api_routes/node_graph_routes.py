@@ -49,6 +49,13 @@ class ChatMessageBody(BaseModel):
     attachments: list = []
 
 
+class ImportGraphBody(BaseModel):
+    version: int = 1
+    name: str = ""
+    description: str = ""
+    graph: dict = {}
+
+
 class RunBody(BaseModel):
     dry_run: bool = True
     approve: bool = False
@@ -64,6 +71,24 @@ async def list_graphs(user_id: int = Depends(_user)):
 async def create_graph(body: GraphBody, user_id: int = Depends(_user)):
     try:
         return node_graph_service.create_graph(_sid(user_id), body.name, body.description, body.graph)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/{graph_uid}/export")
+async def export_graph(graph_uid: str, user_id: int = Depends(_user)):
+    g = node_graph_service.get_graph(_sid(user_id), graph_uid)
+    if not g:
+        raise HTTPException(status_code=404, detail="graph not found")
+    return {"format": "sasesgraph", "version": 1, "name": g.get("name") or "",
+            "description": g.get("description") or "", "graph": g.get("graph") or {},
+            "source_graph_uid": graph_uid}
+
+
+@router.post("/import")
+async def import_graph(body: ImportGraphBody, user_id: int = Depends(_user)):
+    try:
+        return node_graph_service.create_graph(_sid(user_id), body.name or "导入图", body.description, body.graph)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
