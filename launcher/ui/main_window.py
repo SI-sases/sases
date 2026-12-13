@@ -111,7 +111,7 @@ class MainWindow(QMainWindow):
 
         self.sidebar = QListWidget()
         self.sidebar.setStyleSheet("""
-            QListWidget { border: none; outline: none; font-size: 14px; }
+            QListWidget { border: none; outline: none; font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif; font-size: 14px; }
             QListWidget::item { height: 50px; padding-left: 20px; border-bottom: 1px solid #3c3c3c; }
             QListWidget::item:selected { background-color: #3c3f41; color: #ffffff; border-left: 4px solid #4a90e2; }
             QListWidget::item:hover:!selected { background-color: #333333; }
@@ -129,14 +129,16 @@ class MainWindow(QMainWindow):
         
         self.btn_node_editor = QPushButton("节点编辑器")
         self.btn_node_editor.setToolTip("节点编辑器（需 CDK，暂未开放）")
-        _bottom_pix = self._logo_pixmap(28)
+        _bottom_pix = self._logo_pixmap(36)
         if _bottom_pix is not None:
             self.btn_node_editor.setIcon(QIcon(_bottom_pix))
-            self.btn_node_editor.setIconSize(QSize(24, 24))
+            self.btn_node_editor.setIconSize(QSize(36, 36))
+        self.btn_node_editor.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self.btn_node_editor.setFixedHeight(50)
         self.btn_node_editor.setStyleSheet(
             "QPushButton { background: #2b2b2b; color: #aaaaaa; border: none; "
-            "border-bottom: 1px solid #3c3c3c; padding-left: 20px; text-align: left; font-size: 14px; } "
+            "border-bottom: 1px solid #3c3c3c; padding-left: 20px; text-align: left; "
+            "font-family: \"Microsoft YaHei UI\", \"Segoe UI\", sans-serif; font-size: 14px; } "
             "QPushButton:hover { background: #333333; color: #ffffff; }"
         )
         self.btn_node_editor.clicked.connect(self._open_node_editor)
@@ -802,12 +804,8 @@ class MainWindow(QMainWindow):
         webbrowser.open(url)
 
     def _open_node_editor(self):
-        QMessageBox.information(
-            self,
-            "节点编辑器",
-            "节点编辑器需要 CDK 授权，当前未开放。\n\n"
-            "入口已预留，后续通过 CDK 开关启用。"
-        )
+        url = f"http://127.0.0.1:{self._chosen_port}/static/node_editor.html"
+        webbrowser.open(url)
 
     def _toggle_service(self):
         if self.proc is None:
