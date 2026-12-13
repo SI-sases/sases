@@ -7,12 +7,21 @@ import subprocess
 from pathlib import Path
 
 
+def _resolve(path: str) -> str:
+    path = str(path or "")
+    if path.startswith("/uploads/"):
+        from core.services import upload_service
+        return os.path.join(upload_service.UPLOAD_DIR, os.path.basename(path))
+    return path
+
+
 def ffmpeg() -> str:
     import imageio_ffmpeg
     return imageio_ffmpeg.get_ffmpeg_exe()
 
 
 def probe(path: str) -> dict:
+    path = _resolve(path)
     exe = ffmpeg()
     p = subprocess.run([exe, "-hide_banner", "-i", path], capture_output=True, text=True, timeout=30)
     text = (p.stderr or "") + "\n" + (p.stdout or "")
@@ -31,8 +40,8 @@ def probe(path: str) -> dict:
 
 def run_node(node_type: str, cfg: dict) -> dict:
     cfg = cfg or {}
-    path = str(cfg.get("path") or "").strip()
-    out = str(cfg.get("output") or "").strip()
+    path = _resolve(str(cfg.get("path") or "").strip())
+    out = _resolve(str(cfg.get("output") or "").strip())
     if not path:
         raise ValueError("media node requires config.path")
     if node_type in ("si.media.audio.load", "si.media.video.load"):

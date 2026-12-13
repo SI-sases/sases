@@ -83,6 +83,10 @@ async def create_graph(body: GraphBody, user_id: int = Depends(_user)):
 
 @router.get("/media/preview")
 async def media_preview(path: str = Query(...), user_id: int = Depends(_user)):
+    if path.startswith("/uploads/"):
+        from ..services import upload_service
+        import os as _os
+        path = _os.path.join(upload_service.UPLOAD_DIR, _os.path.basename(path))
     p = FilePath(path)
     try:
         p = p.resolve()
