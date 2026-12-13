@@ -1,5 +1,10 @@
 """Node graph API, scoped to the authenticated owner."""
-from fastapi import APIRouter, Depends, HTTPException
+import io
+import json
+import time
+import zipfile
+from fastapi import APIRouter, Depends, HTTPException, File, UploadFile
+from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel
 from jose import jwt, JWTError
@@ -72,6 +77,41 @@ async def create_graph(body: GraphBody, user_id: int = Depends(_user)):
     try:
         return node_graph_service.create_graph(_sid(user_id), body.name, body.description, body.graph)
     except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/{graph_uid}/export-pack")
+async def export_pack(graph_uid: str, user_id: int = Depends(_user)):
+    g = node_graph_service.get_graph(_sid(user_id), graph_uid)
+    if not g:
+        raise HTTPException(status_code=404, detail="graph not found")
+    manifest = {"format": "sasespack", "version": 1, "name": g.get("name") or "",
+                "graph_uid": graph_uid, "exported_at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
+        zf.writestr("graph.json", json.dumps(g.get("graph") or {}, ensure_ascii=False, indent=2))
+    buf.seek(0)
+    return StreamingResponse(buf, media_type="application/zip",
+                             headers={"Content-Disposition": f'attachment; filename="{graph_uid}.sasespack"'})
+
+
+@router.post("/import-pack")
+async def import_pack(file: UploadFile = File(...), user_id: int = Depends(_user)):
+    try:
+        raw = await file.read(5 * 1024 * 1024)
+        if not raw:
+            raise ValueError("empty package")
+        with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+            if "graph.json" not in zf.namelist():
+                raise ValueError("graph.json missing")
+            graph = json.loads(zf.read("graph.json").decode("utf-8"))
+            name = "导入包"
+            if "manifest.json" in zf.namelist():
+                manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
+                name = str(manifest.get("name") or name)
+        return node_graph_service.create_graph(_sid(user_id), name, "", graph)
+    except (ValueError, KeyError, zipfile.BadZipFile, json.JSONDecodeError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
