@@ -128,16 +128,16 @@ def validate_graph(owner_sases_id: str, graph: dict) -> dict:
             raise ValueError("port type mismatch: " + out_type + " -> " + in_type)
         out_edges.append({"from": a, "to": b, "from_slot": from_slot, "to_slot": to_slot,
                           "from_port": from_slot, "to_port": to_slot})
-    return {"nodes": out_nodes, "edges": out_edges}
+    return {"schema_version": 2, "nodes": out_nodes, "edges": out_edges}
 
 
 def create_graph(owner_sases_id: str, name: str, description: str = "", graph: dict | None = None) -> dict:
     ensure_schema()
     graph = graph or {}
     if not graph.get("nodes"):
-        clean = {"nodes": [], "edges": []}
+        clean = {"schema_version": 2, "nodes": [], "edges": []}
     else:
-        clean = validate_graph(owner_sases_id, graph) if graph.get("nodes") else {"nodes": [], "edges": []}
+        clean = validate_graph(owner_sases_id, graph) if graph.get("nodes") else {"schema_version": 2, "nodes": [], "edges": []}
     uid = "g_" + secrets.token_hex(8)
     with db_cursor(commit=True) as cur:
         cur.execute("INSERT INTO node_graphs(graph_uid,owner_sases_id,name,description,status,graph_json,version,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)",
@@ -259,7 +259,7 @@ def apply_patch(owner_sases_id: str, graph_uid: str, base_version: int, ops: lis
             edges = [e for e in edges if not (str(e.get("from")) == a and str(e.get("to")) == b)]
         else:
             raise ValueError("unknown op: " + kind)
-    clean = validate_graph(owner_sases_id, {"nodes": nodes, "edges": edges}) if nodes else {"nodes": [], "edges": []}
+    clean = validate_graph(owner_sases_id, {"nodes": nodes, "edges": edges}) if nodes else {"schema_version": 2, "nodes": [], "edges": []}
     with db_cursor(commit=True) as cur:
         cur.execute("UPDATE node_graphs SET graph_json=?,version=version+1,updated_at=? WHERE graph_uid=? AND owner_sases_id=?",
                     (json.dumps(clean, ensure_ascii=False), _now(), graph_uid, owner_sases_id))
