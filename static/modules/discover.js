@@ -192,8 +192,8 @@ async function loadMapData() {
 const RING_RADIUS = {
   near: 130,
   mid: 240,
-  far: 350,
-  remote: 400
+  far: 430,
+  remote: 560
 };
 
 function getTaskRing(distance) {
@@ -201,6 +201,13 @@ function getTaskRing(distance) {
   if (distance <= 500) return 'mid';
   if (distance <= 1000) return 'far';
   return 'remote';
+}
+
+function hashTaskId(value) {
+  const s = String(value || '');
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0);
 }
 
 function renderSceneObjects(objects) {
@@ -251,13 +258,16 @@ function renderMapNodes(mapData) {
     const index = ringCounters[ring]++;
     const total = ringTotals[ring];
 
+    const seed = hashTaskId(task.id);
     const baseAngle = (index / Math.max(total, 1)) * 360;
-    const angleOffset = (task.id * 17) % 40 - 20;
-    const angle = baseAngle + angleOffset;
+    const angle = baseAngle + (seed % 360) * 0.6 + ((seed >>> 8) % 30) - 15;
     const rad = angle * Math.PI / 180;
+    const spread = 1 + (((seed >>> 16) % 1000) / 1000 - 0.5) * 0.34;
+    const jitterX = (((seed >>> 12) % 160) - 80);
+    const jitterY = (((seed >>> 20) % 140) - 70);
 
-    const x = Math.cos(rad) * radius;
-    const y = Math.sin(rad) * radius;
+    const x = Math.cos(rad) * radius * spread + jitterX;
+    const y = Math.sin(rad) * radius * spread + jitterY;
 
     const node = document.createElement('div');
     node.className = `map-node map-node-${ring}`;
@@ -359,7 +369,8 @@ function focusWisdomNode(el, k) {
 
 function initWisdomCamera() {
   const canvas = document.getElementById('map-canvas');
-  if (!canvas || canvas.dataset.camBound) { applyWisdomCam(); return; }
+  if (!canvas) return;
+  if (canvas.dataset.camBound) { applyWisdomCam(); return; }
   canvas.dataset.camBound = '1';
   canvas.addEventListener('wheel', function (ev) {
     if (ev.target.closest('button')) return;
@@ -395,7 +406,16 @@ function initWisdomCamera() {
     if (user) focusWisdomNode(user, 1);
     else { wisdomCam = { x: 0, y: 0, k: 1 }; applyWisdomCam(); }
   };
-  if (document.querySelector('.map-node, .wisdom-scene-object, .map-user')) fitWisdomAll(); else applyWisdomCam();
+  requestAnimationFrame(function () {
+    if (!canvas.dataset.initialFit) {
+      canvas.dataset.initialFit = '1';
+      wisdomCam = { x: 0, y: 0, k: 1 };
+      applyWisdomCam();
+      if (document.querySelector('.map-node, .wisdom-scene-object, .map-user')) fitWisdomAll();
+    } else {
+      applyWisdomCam();
+    }
+  });
 }
 
 async function openNodeMarket() {
