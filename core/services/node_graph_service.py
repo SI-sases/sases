@@ -162,7 +162,18 @@ def get_graph(owner_sases_id: str, graph_uid: str) -> dict | None:
     with db_cursor() as cur:
         cur.execute("SELECT * FROM node_graphs WHERE graph_uid=? AND owner_sases_id=?", (graph_uid, owner_sases_id))
         r = cur.fetchone()
-        return _row(r) if r else None
+        if not r:
+            return None
+        g = _row(r)
+        graph = g.get("graph") or {}
+        if graph.get("nodes"):
+            try:
+                g["graph"] = validate_graph(owner_sases_id, graph)
+            except Exception:
+                pass
+        elif not graph.get("schema_version"):
+            g["graph"] = {"schema_version": 2, "nodes": [], "edges": []}
+        return g
 
 
 def update_graph(owner_sases_id: str, graph_uid: str, fields: dict) -> dict:
@@ -170,7 +181,7 @@ def update_graph(owner_sases_id: str, graph_uid: str, fields: dict) -> dict:
     if not g:
         raise KeyError("not found")
     graph = fields.get("graph", g.get("graph") or {})
-    clean = validate_graph(owner_sases_id, graph) if graph.get("nodes") else {"nodes": [], "edges": []}
+    clean = validate_graph(owner_sases_id, graph) if graph.get("nodes") else {"schema_version": 2, "nodes": [], "edges": []}
     name = str(fields.get("name", g.get("name") or ""))
     description = str(fields.get("description", g.get("description") or ""))
     status = str(fields.get("status", g.get("status") or "draft"))
