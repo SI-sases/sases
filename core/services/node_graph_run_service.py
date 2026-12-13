@@ -384,6 +384,24 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
                 out = media_service.run_node(ntype, cfg)
                 results.append({"id": nid, "type": ntype, "ok": True, "result": out})
                 continue
+            if ntype.startswith("si.midi.device."):
+                from core.services import midi_device_service, node_job_service
+                job = node_job_service.create_job(graph_uid, nid, ntype, user_id)
+                info = midi_device_service.resolve(cfg)
+                node_job_service.update_job(job["job_id"], status="failed", error=info.get("error") or "midi device unbound")
+                _report_node_failure(graph_uid, nid, ntype, info.get("error") or "midi device unbound", 1, user_id, job["job_id"], parent_run_id)
+                results.append({"id": nid, "type": ntype, "ok": False, "error": info.get("error") or "midi device unbound", "result": info, "job_id": job["job_id"]})
+                status = "partial"
+                continue
+            if ntype.startswith("si.audio.device."):
+                from core.services import audio_device_service, node_job_service
+                job = node_job_service.create_job(graph_uid, nid, ntype, user_id)
+                info = audio_device_service.resolve(cfg)
+                node_job_service.update_job(job["job_id"], status="failed", error=info.get("error") or "device unbound")
+                _report_node_failure(graph_uid, nid, ntype, info.get("error") or "device unbound", 1, user_id, job["job_id"], parent_run_id)
+                results.append({"id": nid, "type": ntype, "ok": False, "error": info.get("error") or "device unbound", "result": info, "job_id": job["job_id"]})
+                status = "partial"
+                continue
             if ntype == "si.music.instrument":
                 from core.services import music_instrument_service
                 from core.services import node_job_service
