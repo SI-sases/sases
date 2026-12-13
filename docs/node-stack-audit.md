@@ -330,3 +330,11 @@ catalog/manifests 可从 assets 重建
 - 插入临时官方节点 → rebuild 补齐 1 个。
 - 已有 `si.task` 标题保持不变。
 - 临时节点已清理。
+
+
+## 11. Phase 2 前端清理
+
+- 删除 node_editor 内旧的 chat 拖动/固定函数。
+- 删除旧的 more 拖动/固定函数。
+- 聊天、工具、小地图、媒体预览统一由 FloatingPanels 管理。
+- 编辑器新增缩放按钮和适应按钮。

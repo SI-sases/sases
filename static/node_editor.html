@@ -185,40 +185,9 @@ async function attachFiles(files){
  }
  renderAttachBar();
 }
-const CHAT_RECT_KEY='sases_nodeeditor_chat_rect_v2';
-const CHAT_PIN_KEY='sases_nodeeditor_chat_pinned';
-let chatPinned=false;
-function chatRectFromStorage(){try{const r=JSON.parse(localStorage.getItem(CHAT_RECT_KEY)||'null');if(r&&isFinite(r.left)&&isFinite(r.top))return r}catch(e){}return null;}
-function clampChatRect(r){const w=Math.max(280,Math.min(window.innerWidth-16,r.width||380));const h=Math.max(220,Math.min(window.innerHeight-16,r.height||360));const left=Math.max(8,Math.min(window.innerWidth-w-8,r.left));const top=Math.max(8,Math.min(window.innerHeight-h-8,r.top));return{left,top,width:w,height:h}}
-function applyChatRect(r){const p=document.getElementById('chatPanel');if(!p)return;const c=clampChatRect(r);p.style.left=c.left+'px';p.style.top=c.top+'px';p.style.right='auto';p.style.bottom='auto';p.style.width=c.width+'px';p.style.height=c.height+'px';}
-function saveChatRect(){const p=document.getElementById('chatPanel');if(!p)return;const b=p.getBoundingClientRect();try{localStorage.setItem(CHAT_RECT_KEY,JSON.stringify({left:b.left,top:b.top,width:b.width,height:b.height}))}catch(e){}}
-function restoreChatRect(){const r=chatRectFromStorage();if(r)applyChatRect(r);}
-function bindChatDrag(){
- const p=document.getElementById('chatPanel'),head=document.getElementById('chatHead'),handle=document.getElementById('chatResize');if(!p||!head)return;
- let drag=null,resize=null;
- head.addEventListener('pointerdown',function(ev){if(chatPinned||ev.target.closest('button'))return;const b=p.getBoundingClientRect();p.style.left=b.left+'px';p.style.top=b.top+'px';p.style.right='auto';p.style.bottom='auto';drag={dx:ev.clientX-b.left,dy:ev.clientY-b.top};head.setPointerCapture(ev.pointerId);});
- head.addEventListener('pointermove',function(ev){if(!drag)return;applyChatRect({left:ev.clientX-drag.dx,top:ev.clientY-drag.dy,width:p.offsetWidth,height:p.offsetHeight});});
- head.addEventListener('pointerup',function(){if(drag){drag=null;saveChatRect();}});
- head.addEventListener('dblclick',function(){p.style.left='';p.style.top='';p.style.right='';p.style.bottom='';p.style.width='';p.style.height='';try{localStorage.removeItem(CHAT_RECT_KEY)}catch(e){}});
- if(handle)handle.addEventListener('pointerdown',function(ev){if(chatPinned)return;ev.stopPropagation();resize={x:ev.clientX,y:ev.clientY,w:p.offsetWidth,h:p.offsetHeight};handle.setPointerCapture(ev.pointerId);});
- if(handle)handle.addEventListener('pointermove',function(ev){if(!resize)return;applyChatRect({left:p.offsetLeft,top:p.offsetTop,width:resize.w+(ev.clientX-resize.x),height:resize.h+(ev.clientY-resize.y)});});
- if(handle)handle.addEventListener('pointerup',function(){if(resize){resize=null;saveChatRect();}});
- window.addEventListener('resize',function(){if(!p.hidden)applyChatRect({left:p.offsetLeft,top:p.offsetTop,width:p.offsetWidth,height:p.offsetHeight});});
-}
-function applyPinState(pinned){chatPinned=!!pinned;const b=document.getElementById('chatPin');if(b){b.textContent=chatPinned?'📍':'📌';b.classList.toggle('pinned',chatPinned);b.title=chatPinned?'已固定，点击取消':'固定到当前位置';}try{if(chatPinned)localStorage.setItem(CHAT_PIN_KEY,'1');else localStorage.removeItem(CHAT_PIN_KEY);}catch(e){}}
-function restorePinState(){try{applyPinState(localStorage.getItem(CHAT_PIN_KEY)==='1');}catch(e){applyPinState(false);}}
-const MORE_RECT_KEY='sases_nodeeditor_more_rect';
-const MORE_PIN_KEY='sases_nodeeditor_more_pinned';
-let morePinned=false;
-function moreClamp(m){const w=m.offsetWidth||158,h=m.offsetHeight||220;const left=Math.max(8,Math.min(window.innerWidth-w-8,m.offsetLeft));const top=Math.max(8,Math.min(window.innerHeight-h-8,m.offsetTop));m.style.left=left+'px';m.style.top=top+'px';}
-function moreSave(){const m=document.getElementById('moreMenu');if(!m)return;try{localStorage.setItem(MORE_RECT_KEY,JSON.stringify({left:m.offsetLeft,top:m.offsetTop}))}catch(e){}}
-function moreApplyPin(pinned){morePinned=!!pinned;const b=document.getElementById('morePin');if(b){b.classList.toggle('pinned',morePinned);b.title=morePinned?'已固定，点击取消':'固定当前位置';}try{if(morePinned)localStorage.setItem(MORE_PIN_KEY,'1');else localStorage.removeItem(MORE_PIN_KEY);}catch(e){}}
 function openMore(){FloatingPanels.open('more');}
 function closeMore(){FloatingPanels.close('more');}
 function toggleMore(){FloatingPanels.toggle('more');}
-function bindMore(){const m=document.getElementById('moreMenu'),head=document.getElementById('moreHead'),pin=document.getElementById('morePin'),close=document.getElementById('moreClose');if(!m||!head)return;let drag=null;head.addEventListener('pointerdown',function(ev){if(morePinned||ev.target.closest('button'))return;drag={x:ev.clientX-m.offsetLeft,y:ev.clientY-m.offsetTop};head.setPointerCapture(ev.pointerId);});head.addEventListener('pointermove',function(ev){if(!drag)return;m.style.left=(ev.clientX-drag.x)+'px';m.style.top=(ev.clientY-drag.y)+'px';moreClamp(m);});head.addEventListener('pointerup',function(){if(drag){drag=null;moreSave();}});if(pin)pin.onclick=function(ev){ev.stopPropagation();if(morePinned){moreApplyPin(false);resetMore();}else{moreApplyPin(true);moreSave();}};if(close)close.onclick=function(ev){ev.stopPropagation();closeMore();};}
-function resetMore(){const m=document.getElementById('moreMenu');if(!m)return;m.style.left='';m.style.top='';try{localStorage.removeItem(MORE_RECT_KEY)}catch(e){}if(!m.hidden)openMore();}
-function restoreMore(){try{moreApplyPin(localStorage.getItem(MORE_PIN_KEY)==='1');}catch(e){moreApplyPin(false);}bindMore();}
 FloatingPanels.init();
 document.addEventListener('pointerdown',function(ev){const m=document.getElementById('moreMenu');if(m&&!m.hidden&&!m.contains(ev.target)&&!ev.target.closest('[data-cap="more"]'))closeMore();});
 window.addEventListener('keydown',function(ev){if(ev.key==='Escape'){closeMore();chatClose();}});
