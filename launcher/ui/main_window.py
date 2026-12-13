@@ -133,10 +133,11 @@ class MainWindow(QMainWindow):
         if _bottom_pix is not None:
             self.btn_node_editor.setIcon(QIcon(_bottom_pix))
             self.btn_node_editor.setIconSize(QSize(24, 24))
+        self.btn_node_editor.setFixedHeight(50)
         self.btn_node_editor.setStyleSheet(
-            "QPushButton { background: #2b2b2b; color: #bbbbbb; border: none; "
-            "padding: 10px 8px; text-align: left; font-size: 12px; } "
-            "QPushButton:hover { background: #3c3f41; color: #ffffff; }"
+            "QPushButton { background: #2b2b2b; color: #aaaaaa; border: none; "
+            "border-bottom: 1px solid #3c3c3c; padding-left: 20px; text-align: left; font-size: 14px; } "
+            "QPushButton:hover { background: #333333; color: #ffffff; }"
         )
         self.btn_node_editor.clicked.connect(self._open_node_editor)
         sidebar_layout.addWidget(self.btn_node_editor)

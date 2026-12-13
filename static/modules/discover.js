@@ -92,6 +92,7 @@ async function openWisdomMap() {
       
       <div class="map-canvas" id="map-canvas">
         <button id="wisdom-center-btn" class="wisdom-center-btn" title="回到中心">◎</button>
+        <div id="wisdom-world">
         <div class="map-ring map-ring-near"></div>
         <div class="map-ring map-ring-mid"></div>
         <div class="map-ring map-ring-far"></div>
@@ -109,6 +110,7 @@ async function openWisdomMap() {
         <div id="map-demo-container"></div>
         
         <div id="map-nodes-container"></div>
+        </div>
       </div>
       <div class="wisdom-right-rail">
         <button data-wmap-rail="friends">👥<span>好友</span></button>
@@ -278,6 +280,68 @@ function openTaskList(tasks) {
 }
 
 
+let wisdomCam = { x: 0, y: 0, k: 1 };
+
+function applyWisdomCam() {
+  const w = document.getElementById('wisdom-world');
+  if (w) w.style.transform = 'translate(' + wisdomCam.x + 'px,' + wisdomCam.y + 'px) scale(' + wisdomCam.k + ')';
+}
+
+function focusWisdomNode(el, k) {
+  const canvas = document.getElementById('map-canvas');
+  if (!canvas || !el) return;
+  const c = canvas.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  const cx = r.left + r.width / 2 - c.left;
+  const cy = r.top + r.height / 2 - c.top;
+  wisdomCam.k = k || Math.max(1.1, Math.min(1.8, wisdomCam.k));
+  wisdomCam.x += c.width / 2 - cx;
+  wisdomCam.y += c.height / 2 - cy;
+  applyWisdomCam();
+}
+
+function initWisdomCamera() {
+  const canvas = document.getElementById('map-canvas');
+  if (!canvas || canvas.dataset.camBound) { applyWisdomCam(); return; }
+  canvas.dataset.camBound = '1';
+  canvas.addEventListener('wheel', function (ev) {
+    if (ev.target.closest('button')) return;
+    ev.preventDefault();
+    const r = canvas.getBoundingClientRect();
+    const mx = ev.clientX - r.left, my = ev.clientY - r.top;
+    const wx = (mx - wisdomCam.x) / wisdomCam.k, wy = (my - wisdomCam.y) / wisdomCam.k;
+    wisdomCam.k = Math.max(0.5, Math.min(2.4, wisdomCam.k * (ev.deltaY < 0 ? 1.1 : 0.9)));
+    wisdomCam.x = mx - wx * wisdomCam.k;
+    wisdomCam.y = my - wy * wisdomCam.k;
+    applyWisdomCam();
+  }, { passive: false });
+  let pan = null;
+  canvas.addEventListener('pointerdown', function (ev) {
+    if (ev.target !== canvas && ev.target.id !== 'wisdom-world') return;
+    pan = { x: ev.clientX - wisdomCam.x, y: ev.clientY - wisdomCam.y };
+    canvas.setPointerCapture(ev.pointerId);
+  });
+  canvas.addEventListener('pointermove', function (ev) {
+    if (!pan) return;
+    wisdomCam.x = ev.clientX - pan.x;
+    wisdomCam.y = ev.clientY - pan.y;
+    applyWisdomCam();
+  });
+  canvas.addEventListener('pointerup', function () { pan = null; });
+  canvas.addEventListener('click', function (ev) {
+    const node = ev.target.closest('.map-node, .wisdom-user-node, .wisdom-facility-node, .wisdom-manifest-node');
+    if (node) focusWisdomNode(node);
+  }, true);
+  const center = document.getElementById('wisdom-center-btn');
+  if (center) center.onclick = function () {
+    const user = document.querySelector('.map-user');
+    if (user) focusWisdomNode(user, 1);
+    else { wisdomCam = { x: 0, y: 0, k: 1 }; applyWisdomCam(); }
+  };
+  const first = document.querySelector('.map-node');
+  if (first) focusWisdomNode(first, 1.12); else applyWisdomCam();
+}
+
 function bindWisdomMapEvents() {
   document.querySelectorAll('[data-wmap-tab]').forEach(function (b) {
     b.onclick = function () {
@@ -323,6 +387,7 @@ function bindWisdomMapEvents() {
       if (window.activateMainView) window.activateMainView(k === 'me' ? 'me' : (k === 'agents' ? 'contacts' : k));
     };
   });
+  initWisdomCamera();
 }
 
 function openWisdomAddNode() {
