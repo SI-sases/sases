@@ -617,7 +617,7 @@ function openWisdomAddNode() {
           demo.title = 'Demo 节点';
           demo.onclick = function () { alert('Demo 节点：暂未开放实际内容'); };
           (document.getElementById('map-demo-container') || document.getElementById('map-canvas')).appendChild(demo);
-        }, 150);
+        }, 1000);
       };
     });
   }, 100);
