@@ -1,7 +1,7 @@
 # SASES 客户端 0.2.16-test
 
 日期：2026-12-13
-状态：测试包，未上传、未正式发布
+状态：测试 release，已上传 GitHub（prerelease）
 
 ## 包
 
@@ -31,11 +31,18 @@ MIDI 导入表单
 图片图层显示/复制
 ```
 
+## 发布地址
+
+```text
+https://github.com/SI-sases/sases/releases/tag/v0.2.16-client-test
+```
+
 ## 已知限制
 
 ```text
-[ ] 未上传
-[ ] 未正式发布
+[✓] 已上传
+[✓] GitHub prerelease
+[!] 正式稳定版仍需确认
 [!] 真实桌面完整流程需人工复验
 [!] 录音未通过
 [!] ASIO 未实现
