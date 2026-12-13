@@ -404,12 +404,13 @@ async def graph_chat_main(graph_uid: str, body: GraphChatBody, user_id: int = De
     quote = ("【节点编辑器上下文】graph_uid=" + graph_uid +
              "\n当前图：" + json.dumps(g.get("graph") or {}, ensure_ascii=False)[:6000] +
              "\n可用工具：graph_get(graph_uid)、graph_patch(graph_uid, ops)、graph_run(graph_uid)。"
-             "修改图优先用 graph_patch，需要执行时用 graph_run。")
+             "修改图优先用 graph_patch，需要执行时用 graph_run。"
+             "简单改图直接 graph_get → graph_patch → 回复，不要建 todo，不要读源码。")
     try:
         res = await message_service.send_message(
             user_id=user_id, conversation_id=int(cid), agent_id="", content=body.content,
             quote_content=quote, references=body.references,
-            attachments=body.attachments or [])
+            attachments=body.attachments or [], max_steps=16)
         reply = res.get("assistant_reply") or ""
         status = res.get("status") or "completed"
         if status not in ("completed",) or "任务尚未达到最终失败条件" in reply or "等待审批" in reply or not reply:
