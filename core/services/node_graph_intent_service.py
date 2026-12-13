@@ -31,13 +31,21 @@ def _extract_json(text: str) -> dict:
     return json.loads(m.group(0))
 
 
-async def propose(user_id: int, owner_sases_id: str, graph_uid: str, request: str) -> dict:
+async def propose(user_id: int, owner_sases_id: str, graph_uid: str, request: str, attachments: list | None = None) -> dict:
     g = node_graph_service.get_graph(owner_sases_id, graph_uid)
     if not g:
         raise KeyError("graph not found")
     catalog = node_catalog_service.list_nodes(owner_sases_id)
     allowed = [{"node_type": n["node_uid"], "title": n.get("title", ""), "scope": n.get("scope", "")} for n in catalog]
-    prompt = (PROMPT.replace("{request}", request[:2000])
+    extra = ""
+    if attachments:
+        names = []
+        for a in attachments[:6]:
+            if isinstance(a, dict):
+                names.append(str(a.get("name") or a.get("file_id") or ""))
+        if names:
+            extra = "\n用户附带图片：" + "、".join(names)
+    prompt = (PROMPT.replace("{request}", (request + extra)[:2000])
               .replace("{graph}", json.dumps(g.get("graph") or {}, ensure_ascii=False)[:12000])
               .replace("{catalog}", json.dumps(allowed, ensure_ascii=False)[:8000]))
     text = await chat_service.call_default_agent_chat(user_id, prompt)
