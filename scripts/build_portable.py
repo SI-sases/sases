@@ -160,6 +160,7 @@ def _verify(zip_path: str) -> None:
                 "static/dist/app.v2.min.js",
                 "static/assets/wisdom/users/manifest.json",
                 "static/node_editor.html",
+                "static/assets/sases-logo-transparent.svg",
                 "core/services/node_catalog_service.py",
                 "core/services/node_graph_service.py",
                 "core/services/node_graph_intent_service.py",

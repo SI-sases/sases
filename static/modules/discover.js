@@ -66,7 +66,7 @@ function applyMapUserAvatar() {
   const logo = document.getElementById('map-user-logo');
   if (!logo) return;
   const avatar = localStorage.getItem('sases_user_avatar') || '';
-  logo.src = avatar || '/static/favicon.svg';
+  logo.src = avatar || '/static/assets/sases-logo-transparent.svg';
   logo.classList.toggle('custom-avatar', !!avatar);
   logo.title = avatar ? '点击修改头像' : '点击设置头像';
   logo.onclick = function (ev) {
@@ -122,7 +122,7 @@ async function openWisdomMap() {
         </div>
         
         <div class="map-user">
-          <img class="map-user-logo" id="map-user-logo" src="/static/favicon.svg" alt="SASES" title="点击设置头像">
+          <img class="map-user-logo" id="map-user-logo" src="/static/assets/sases-logo-transparent.svg" alt="SASES" title="点击设置头像">
         </div>
         <div id="map-users-container"></div>
         <div id="map-demo-container"></div>
@@ -206,10 +206,10 @@ async function loadMapData() {
 }
 
 const RING_RADIUS = {
-  near: 210,
-  mid: 390,
-  far: 620,
-  remote: 850
+  near: 300,
+  mid: 560,
+  far: 880,
+  remote: 1200
 };
 
 function getTaskRing(distance) {
@@ -279,8 +279,8 @@ function renderMapNodes(mapData) {
     const angle = baseAngle + (seed % 360) * 0.6 + ((seed >>> 8) % 30) - 15;
     const rad = angle * Math.PI / 180;
     const spread = 1 + (((seed >>> 16) % 1000) / 1000 - 0.5) * 0.34;
-    const jitterX = (((seed >>> 12) % 260) - 130);
-    const jitterY = (((seed >>> 20) % 220) - 110);
+    const jitterX = (((seed >>> 12) % 360) - 180);
+    const jitterY = (((seed >>> 20) % 300) - 150);
 
     const x = Math.cos(rad) * radius * spread + jitterX;
     const y = Math.sin(rad) * radius * spread + jitterY;
@@ -360,7 +360,7 @@ function fitWisdomAll() {
   if (!isFinite(minX)) { wisdomCam = { x: 0, y: 0, k: 1 }; applyWisdomCam(); return; }
   const pad = 48;
   const bw = Math.max(1, maxX - minX + pad * 2), bh = Math.max(1, maxY - minY + pad * 2);
-  const k = Math.max(0.45, Math.min(1.4, Math.min(canvas.clientWidth / bw, canvas.clientHeight / bh)));
+  const k = Math.max(0.32, Math.min(1.4, Math.min(canvas.clientWidth / bw, canvas.clientHeight / bh)));
   wisdomCam.k = k;
   wisdomCam.x = canvas.clientWidth / 2 - ((minX + maxX) / 2) * k;
   wisdomCam.y = canvas.clientHeight / 2 - ((minY + maxY) / 2) * k;
@@ -587,15 +587,18 @@ async function renderDemoNodes(mapData) {
     }
   }
   const icons = (manifest && manifest.icons) || [];
-  const rings = [180,180,180, 280,280,280,280, 380,380,380, 400,400,400,400];
+  const rings = [300,300,300, 560,560,560,560, 880,880,880, 1150,1150,1150,1150];
   icons.forEach(function (item, i) {
     const el = document.createElement('div');
     el.className = 'wisdom-user-node';
-    const ringStart = [0,0,0,3,3,3,3,7,7,7,10,10,10,10][i] || 0;
-    const ringLen = [3,3,3,4,4,4,4,3,3,3,4,4,4,4][i] || 1;
-    const ang = ((i - ringStart) / ringLen) * Math.PI * 2 + (i % 2 ? 0.18 : -0.18);
-    el.style.left = 'calc(50% + ' + (Math.cos(ang) * rings[i]) + 'px)';
-    el.style.top = 'calc(50% + ' + (Math.sin(ang) * rings[i]) + 'px)';
+    const seed = hashTaskId('user-' + item.label + '-' + i);
+    const ang = (i * 2.399963) + ((seed % 100) / 100 - 0.5) * 0.5;
+    const base = rings[i] || 560;
+    const radius = base * (0.9 + ((seed >>> 8) % 100) / 500);
+    const jx = ((seed >>> 12) % 180) - 90;
+    const jy = ((seed >>> 20) % 160) - 80;
+    el.style.left = 'calc(50% + ' + (Math.cos(ang) * radius + jx) + 'px)';
+    el.style.top = 'calc(50% + ' + (Math.sin(ang) * radius + jy) + 'px)';
     el.innerHTML = '<img src="' + item.icon + '" alt=""><span>' + item.label + '</span>';
     el.onclick = function (e) { e.stopPropagation(); alert(item.label + ' · Demo 用户节点'); };
     users.appendChild(el);
