@@ -140,3 +140,10 @@ def replay_publish() -> dict:
                 cur.execute("UPDATE readonly_writes SET status='failed',error=?,replayed_at=? WHERE id=?", (str(exc)[:300], time.strftime("%Y-%m-%dT%H:%M:%S"), int(row["id"])))
             failed += 1
     return {"done": done, "failed": failed}
+
+
+def pending_for(user_id: int, limit: int = 50) -> list[dict]:
+    ensure_schema()
+    with db_cursor() as cur:
+        cur.execute("SELECT id,method,path,status,error,created_at FROM readonly_writes WHERE user_id=? AND status='pending' ORDER BY id LIMIT ?", (int(user_id), int(limit)))
+        return [dict(r) for r in cur.fetchall()]

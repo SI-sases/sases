@@ -113,3 +113,9 @@ async def register(body: RegisterBody, request: Request, user_id: int = Depends(
                                          "trusted" if is_admin else "probation", 0, body.capabilities)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/readonly-writes")
+async def readonly_writes(user_id: int = Depends(_user)):
+    from ..services import readonly_queue_service
+    return {"writes": readonly_queue_service.pending_for(user_id)}
