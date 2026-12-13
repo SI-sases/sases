@@ -1,6 +1,7 @@
 """Node graph API, scoped to the authenticated owner."""
 import io
 import json
+import os
 import time
 import zipfile
 from pathlib import Path as FilePath
@@ -103,12 +104,26 @@ async def export_pack(graph_uid: str, user_id: int = Depends(_user)):
     g = node_graph_service.get_graph(_sid(user_id), graph_uid)
     if not g:
         raise HTTPException(status_code=404, detail="graph not found")
+    graph = g.get("graph") or {}
+    from ..services import upload_service
+    assets = []
+    for n in (graph.get("nodes") or []):
+        cfg = n.get("config") or {}
+        for key in ("path", "output"):
+            value = str(cfg.get(key) or "")
+            if value.startswith("/uploads/"):
+                name = os.path.basename(value)
+                src = os.path.join(upload_service.UPLOAD_DIR, name)
+                if os.path.isfile(src) and name not in [a["name"] for a in assets]:
+                    assets.append({"name": name, "path": value})
     manifest = {"format": "sasespack", "version": 1, "name": g.get("name") or "",
-                "graph_uid": graph_uid, "exported_at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+                "graph_uid": graph_uid, "exported_at": time.strftime("%Y-%m-%dT%H:%M:%S"), "assets": assets}
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
-        zf.writestr("graph.json", json.dumps(g.get("graph") or {}, ensure_ascii=False, indent=2))
+        zf.writestr("graph.json", json.dumps(graph, ensure_ascii=False, indent=2))
+        for a in assets:
+            zf.write(os.path.join(upload_service.UPLOAD_DIR, a["name"]), "assets/" + a["name"])
     buf.seek(0)
     return StreamingResponse(buf, media_type="application/zip",
                              headers={"Content-Disposition": f'attachment; filename="{graph_uid}.sasespack"'})
@@ -128,6 +143,17 @@ async def import_pack(file: UploadFile = File(...), user_id: int = Depends(_user
             if "manifest.json" in zf.namelist():
                 manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
                 name = str(manifest.get("name") or name)
+            from ..services import upload_service
+            for member in zf.namelist():
+                if not member.startswith("assets/"):
+                    continue
+                safe_name = os.path.basename(member)
+                if not safe_name or safe_name in ("", ".", ".."):
+                    continue
+                dest = os.path.join(upload_service.UPLOAD_DIR, safe_name)
+                if not os.path.isfile(dest):
+                    with open(dest, "wb") as fh:
+                        fh.write(zf.read(member))
         return node_graph_service.create_graph(_sid(user_id), name, "", graph)
     except (ValueError, KeyError, zipfile.BadZipFile, json.JSONDecodeError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
