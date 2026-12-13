@@ -54,6 +54,7 @@ PORT_TYPES = {
     "si.music.score": {"in": [], "out": ["score"]},
     "si.music.synth": {"in": ["score"], "out": ["audio"]},
     "si.music.render": {"in": ["score"], "out": ["audio"]},
+    "si.music.instrument": {"in": ["midi"], "out": ["audio"]},
     "si.music.midi.export": {"in": ["score"], "out": ["midi"]},
 }
 
@@ -132,7 +133,8 @@ def validate_graph(owner_sases_id: str, graph: dict) -> dict:
         used_inputs.add((b, to_slot))
         out_type = _slot_type(out_ports, from_slot)
         in_type = _slot_type(in_ports, to_slot)
-        if out_type and in_type and out_type != "any" and in_type != "any" and out_type != in_type:
+        _compat = out_type == in_type or out_type == "any" or in_type == "any" or {out_type, in_type} <= {"score", "midi", "project"}
+        if out_type and in_type and not _compat:
             raise ValueError("port type mismatch: " + out_type + " -> " + in_type)
         out_edges.append({"from": a, "to": b, "from_slot": from_slot, "to_slot": to_slot,
                           "from_port": from_slot, "to_port": to_slot})

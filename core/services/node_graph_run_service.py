@@ -384,6 +384,21 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
                 out = media_service.run_node(ntype, cfg)
                 results.append({"id": nid, "type": ntype, "ok": True, "result": out})
                 continue
+            if ntype == "si.music.instrument":
+                from core.services import music_instrument_service
+                from core.services import node_job_service
+                job = node_job_service.create_job(graph_uid, nid, ntype, user_id)
+                info = music_instrument_service.resolve(cfg)
+                if info.get("status") == "unbound":
+                    node_job_service.update_job(job["job_id"], status="failed", error=info.get("error") or "instrument unbound")
+                    _report_node_failure(graph_uid, nid, ntype, info.get("error") or "instrument unbound", 1, user_id, job["job_id"], parent_run_id)
+                    results.append({"id": nid, "type": ntype, "ok": False, "error": info.get("error") or "instrument unbound", "result": info, "job_id": job["job_id"]})
+                    status = "partial"
+                else:
+                    node_job_service.update_job(job["job_id"], status="succeeded", progress=100)
+                    by_id_results[nid] = {"id": nid, "type": ntype, "ok": True, "result": info, "job_id": job["job_id"]}
+                    results.append(by_id_results[nid])
+                continue
             if ntype.startswith("si.music."):
                 from core.services import music_service, node_job_service
                 job = node_job_service.create_job(graph_uid, nid, ntype, user_id)
