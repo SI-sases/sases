@@ -81,6 +81,10 @@ class ImportGraphBody(BaseModel):
     graph: dict = {}
 
 
+class ImagePreviewBody(BaseModel):
+    config: dict = {}
+
+
 class RepairBody(BaseModel):
     node_id: str = ""
     error: str = ""
@@ -335,6 +339,18 @@ async def schedule_graph(graph_uid: str, user_id: int = Depends(_user)):
     try:
         return {"graph_uid": graph_uid, "layers": node_graph_schedule_service.layers(g.get("graph") or {})}
     except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/image-preview")
+async def image_preview(body: ImagePreviewBody, user_id: int = Depends(_user)):
+    from ..services import image_edit_service
+    from fastapi.responses import Response
+    try:
+        out = image_edit_service.run_node("si.image.composite", body.config or {})
+        data = FilePath(out["output"]).read_bytes()
+        return Response(content=data, media_type="image/png")
+    except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
