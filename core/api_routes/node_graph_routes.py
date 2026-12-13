@@ -396,7 +396,9 @@ async def graph_chat_main(graph_uid: str, body: GraphChatBody, user_id: int = De
         return {"conversation_id": int(cid), "reply": reply, "user_message": body.content,
                 "run_id": "", "status": "completed", "ops": ops, "base_version": g.get("version")}
     quote = ("【节点编辑器上下文】graph_uid=" + graph_uid +
-             "\n当前图：" + json.dumps(g.get("graph") or {}, ensure_ascii=False)[:6000])
+             "\n当前图：" + json.dumps(g.get("graph") or {}, ensure_ascii=False)[:6000] +
+             "\n可用工具：graph_get(graph_uid)、graph_patch(graph_uid, ops)、graph_run(graph_uid)。"
+             "修改图优先用 graph_patch，需要执行时用 graph_run。")
     try:
         res = await message_service.send_message(
             user_id=user_id, conversation_id=int(cid), agent_id="", content=body.content,
