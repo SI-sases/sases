@@ -664,7 +664,9 @@ document.getElementById('instScan').onclick=function(){openInstrumentPicker();};
 document.getElementById('instSearch').oninput=renderInstrumentList;
 document.getElementById('paletteSearch').oninput=function(){paletteQuery=this.value.trim();closePalettePopover();renderPalette();};
 let layerNodeId=null,layerDraft=[],layerHistory=[];
-function pushLayerHistory(){try{layerHistory.push(JSON.parse(JSON.stringify(layerDraft)));if(layerHistory.length>30)layerHistory.shift();}catch(e){}}
+function layerHistKey(){return 'sases_layer_hist:'+((graph&&graph.graph_uid)||'')+':'+String(layerNodeId||'');}
+function saveLayerHistory(){try{localStorage.setItem(layerHistKey(),JSON.stringify(layerHistory.slice(-10)));}catch(e){}}
+function pushLayerHistory(){try{layerHistory.push(JSON.parse(JSON.stringify(layerDraft)));if(layerHistory.length>10)layerHistory.shift();saveLayerHistory();}catch(e){}}
 function renderLayerList(){
  const box=document.getElementById('layerList');if(!box)return;box.innerHTML='';document.getElementById('layerCount').textContent=layerDraft.length+' 层';
  layerDraft.forEach(function(l,idx){
@@ -688,13 +690,13 @@ function renderLayerList(){
   row.appendChild(acts);box.appendChild(row);
  });
 }
-function openLayersEditor(){const n=(graph.graph.nodes||[]).find(x=>x.id===selectedId);if(!n||n.node_type!=='si.image.composite')return;layerNodeId=n.id;layerDraft=JSON.parse(JSON.stringify((n.config||{}).layers||[]));layerHistory=[];document.getElementById('layersEditor').hidden=false;renderLayerList();}
+function openLayersEditor(){const n=(graph.graph.nodes||[]).find(x=>x.id===selectedId);if(!n||n.node_type!=='si.image.composite')return;layerNodeId=n.id;layerDraft=JSON.parse(JSON.stringify((n.config||{}).layers||[]));layerHistory=[];try{const _h=JSON.parse(localStorage.getItem(layerHistKey())||'[]');if(Array.isArray(_h))layerHistory=_h;}catch(e){}document.getElementById('layersEditor').hidden=false;renderLayerList();}
 async function saveLayers(){if(!layerNodeId)return;const n=(graph.graph.nodes||[]).find(x=>x.id===layerNodeId);if(!n)return;const cfg=Object.assign({},n.config||{},{layers:layerDraft});await apply([{op:'update_node',id:layerNodeId,config:cfg}]);say('图层已保存');document.getElementById('layersEditor').hidden=true;}
 document.getElementById('imageLayers').onclick=function(ev){ev.stopPropagation();openLayersEditor();};
 document.getElementById('layerClose').onclick=function(){document.getElementById('layersEditor').hidden=true;};
 document.getElementById('layerSave').onclick=function(){saveLayers().catch(e=>say('保存图层失败：'+e.message));};
 document.getElementById('layerAddFile').onclick=function(){document.getElementById('layerFile').click();};
-document.getElementById('layerUndo').onclick=function(){if(!layerHistory.length)return;layerDraft=layerHistory.pop();renderLayerList();};
+document.getElementById('layerUndo').onclick=function(){if(!layerHistory.length)return;layerDraft=layerHistory.pop();saveLayerHistory();renderLayerList();};
 document.getElementById('layerPreviewBtn').onclick=async function(){try{const n=(graph.graph.nodes||[]).find(x=>x.id===layerNodeId);const cfg=Object.assign({},n&&n.config||{},{layers:layerDraft});const r=await fetch('/node-graphs/image-preview',{method:'POST',headers:Object.assign({},H,{'Content-Type':'application/json'}),body:JSON.stringify({config:cfg})});if(!r.ok)throw new Error('预览失败 HTTP '+r.status);const b=await r.blob();const img=document.getElementById('layerPreviewImg');if(img.src)URL.revokeObjectURL(img.src);img.src=URL.createObjectURL(b);}catch(e){say('预览失败：'+e.message);}};
 document.getElementById('layerFile').onchange=async function(){const f=this.files&&this.files[0];this.value='';if(!f)return;try{const dataUrl=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)});const u=await api('POST','/upload/image',{original_name:f.name,base64_data:String(dataUrl).split(',')[1]});pushLayerHistory();layerDraft.push({path:u.url,name:f.name,x:0,y:0,opacity:1,blend:'normal'});renderLayerList();}catch(e){say('添加图层失败：'+e.message);}};
 let mediaPickTarget=null;
