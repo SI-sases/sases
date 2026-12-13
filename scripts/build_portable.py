@@ -10,6 +10,7 @@ import shutil
 import stat
 import sys
 import zipfile
+import subprocess
 
 ROOT_DEFAULT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_OUT = r"D:\sases_build\sases-portable.zip"
@@ -254,6 +255,12 @@ def build(root: str, out: str, stage: str, embed: str, launcher_exe: str = "",
           version: str = "", build_id: str = "") -> None:
     if not os.path.isdir(embed):
         raise SystemExit(f"python-embed not found: {embed}")
+    _embed_py = os.path.join(embed, "python.exe")
+    if not os.path.isfile(_embed_py):
+        raise SystemExit("python-embed/python.exe missing")
+    _probe = subprocess.run([_embed_py, "-c", "import uvicorn, fastapi"], capture_output=True, text=True)
+    if _probe.returncode != 0:
+        raise SystemExit("python-embed missing runtime deps: " + (_probe.stderr or _probe.stdout)[-300:])
     launcher_exe = launcher_exe or os.path.join(root, "launcher", "dist", "SASES启动器.exe")
     if not os.path.isfile(launcher_exe):
         raise SystemExit("SASES启动器.exe missing; run build_launcher_exe.py first")
