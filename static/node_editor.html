@@ -90,6 +90,7 @@ footer .hint{font-size:11px;color:#8fa3c8}
   </div>
 </div></section><aside id="inspector" class="inspector" hidden><div class="insp-head"><b id="insp-title">节点</b><button id="insp-close">×</button></div><div class="insp-row" id="insp-type"></div><div class="insp-row" id="insp-status"></div><div class="insp-row">Z 深度 <input id="insp-z" type="number" step="10" style="width:70px;background:#111a2e;border:1px solid #2a3b5f;color:#fff;border-radius:4px;padding:2px 4px"></div>
 <div class="insp-row"><label><input id="insp-wisdom" type="checkbox"> 在智维空间显示</label></div><label class="insp-label">配置</label><textarea id="insp-config"></textarea><button id="insp-config-save" class="ghost" style="margin-top:6px;font-size:11px">应用配置</button><button id="insp-media-pick" class="ghost" style="margin-top:6px;font-size:11px">选择媒体</button><input id="insp-media-input" type="file" accept="audio/*,video/*" hidden><label class="insp-label">结果</label><pre id="insp-result"></pre><button id="insp-preview" class="ghost" style="margin-top:6px;font-size:11px" hidden>预览媒体</button></aside></main>
+<script src="/static/chat_envelope.js"></script>
 <script>
 const token=localStorage.getItem('sases_token')||'';
 const params=new URLSearchParams(location.search);
@@ -152,8 +153,13 @@ function autoGrow(){
 function clearCmd(){const t=document.getElementById('cmd');if(!t)return;t.value='';autoGrow();}
 async function persistChat(role,text,attachments,quote){
  if(!graph)return;
- try{await api('POST','/node-graphs/'+graph.graph_uid+'/chat',{role:role,content:String(text||''),attachments:(attachments||[]).map(a=>({file_id:a.file_id,url:a.url,name:a.name})),references:(Array.isArray(quote)?quote:(quote?[quote]:[])).map(r=>({id:r.id||'',type:r.kind==='text'?'text':(r.type||''),title:r.title||'',config:r.config||{},result:r.result||''}))});}catch(e){}
+ try{
+  const refs=Array.isArray(quote)?quote:(quote?[quote]:[]);
+  const env=window.ChatEnvelope.normalize({role:role,content:text,attachments:attachments||[],references:refs.map(r=>({id:r.id||'',type:r.kind==='text'?'text':(r.type||''),title:r.title||'',config:r.config||{},result:r.result||''})),agent_id:agentId||''});
+  await api('POST','/node-graphs/'+graph.graph_uid+'/chat',{role:env.role,content:env.content,attachments:env.attachments,references:env.references});
+ }catch(e){}
 }
+
 async function loadChat(){
  if(!graph)return;
  try{const r=await api('GET','/node-graphs/'+graph.graph_uid+'/chat');const body=document.getElementById('chatBody');body.innerHTML='';chatUnread=0;(r.messages||[]).forEach(m=>{const refs=(m.references||[]).map(q=>({id:q.id,title:q.title,kind:q.type==='text'?'text':'',type:q.type,config:q.config,result:q.result}));chatAdd(m.role,m.content,m.attachments||[],refs,false);});const c=document.getElementById('chatCount');if(c)c.textContent=String(body.children.length);const u=document.getElementById('chatUnread');if(u)u.textContent='0';document.getElementById('chatToggle').classList.remove('has-unread');}catch(e){}
