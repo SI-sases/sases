@@ -23,14 +23,15 @@ def add(owner_sases_id: str, graph_uid: str, role: str, content: str, attachment
     ensure_schema()
     if not node_graph_service.get_graph(owner_sases_id, graph_uid):
         raise KeyError("graph not found")
-    role = role if role in ("user", "assistant", "system") else "user"
+    from core.services import chat_envelope_service
+    env = chat_envelope_service.normalize(role, content, attachments, references)
     with db_cursor(commit=True) as cur:
         cur.execute("INSERT INTO node_chat_messages(owner_sases_id,graph_uid,role,content,attachments_json,references_json,created_at) VALUES(?,?,?,?,?,?,?)",
-                    (owner_sases_id, graph_uid, role, str(content or "")[:20000],
-                     json.dumps(attachments or [], ensure_ascii=False)[:20000],
-                     json.dumps(references or [], ensure_ascii=False)[:20000], time.strftime("%Y-%m-%dT%H:%M:%S")))
+                    (owner_sases_id, graph_uid, env["role"], env["content"],
+                     json.dumps(env["attachments"], ensure_ascii=False)[:20000],
+                     json.dumps(env["references"], ensure_ascii=False)[:20000], time.strftime("%Y-%m-%dT%H:%M:%S")))
         mid = cur.lastrowid
-    return {"id": mid, "role": role, "content": content, "attachments": attachments or [], "references": references or []}
+    return {"id": mid, "role": env["role"], "content": env["content"], "attachments": env["attachments"], "references": env["references"]}
 
 
 def list_messages(owner_sases_id: str, graph_uid: str, limit: int = 100) -> list[dict]:
