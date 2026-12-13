@@ -54,10 +54,11 @@ footer .hint{font-size:11px;color:#8fa3c8}
 .node-context{position:fixed;z-index:250;width:150px;background:#111a2e;border:1px solid #2a3b5f;border-radius:9px;padding:5px;box-shadow:0 12px 32px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:3px}.node-context button{background:#1c2740;color:#cfe0ff;border:1px solid #23304d;border-radius:6px;padding:6px 9px;text-align:left;font-size:12px;cursor:pointer}.node-context button:hover{background:#2a3b5f}
 .composer-line{align-items:center}.composer-line .plus{width:36px;min-width:36px;height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#1c2740;color:#cfe0ff;border:1px solid #2a3b5f;font-size:20px;line-height:1;cursor:pointer;flex:0 0 auto;box-sizing:border-box}.plus-wrap{position:relative;display:flex;flex:0 0 auto}.attach-menu[hidden]{display:none!important}.attach-menu{position:absolute;left:0;bottom:44px;z-index:220;background:#111a2e;border:1px solid #2a3b5f;border-radius:9px;padding:5px;display:flex;flex-direction:column;gap:3px;box-shadow:0 10px 28px rgba(0,0,0,.45)}.attach-menu button{background:#1c2740;color:#cfe0ff;border:1px solid #23304d;border-radius:6px;padding:6px 10px;font-size:12px;cursor:pointer}.hint{display:none}
 .composer-line #voiceBtn.recording{color:#ff453a;border-color:#ff453a;box-shadow:0 0 12px rgba(255,69,58,.45)}
+.quote-chip{display:inline-flex;align-items:center;gap:3px;max-width:190px;background:#18243c;border:1px solid #2a3b5f;border-radius:10px;padding:2px 6px;color:#cfe0ff;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 0 auto}.quote-chip button{background:transparent;border:0;color:#8fa3c8;cursor:pointer;font-size:12px;padding:0 1px}
 </style>
 </head>
 <body>
-<header><b>节点编辑器</b><span id="status" style="font-size:12px;color:#8fa3c8">加载中…</span><span class="grow"></span><button class="ghost" id="chatToggle">对话 <span id="chatUnread">0</span></button><button id="agiHelp">✨ AGI 帮我</button><button class="ghost" id="depthToggle">3D</button><button class="ghost" id="zoomOut" title="缩小">−</button><button class="ghost" id="zoomIn" title="放大">＋</button><button class="ghost" id="fitView" title="适应画布">适应</button><button class="ghost" id="minimapToggle" title="显示小地图">小地图</button><button class="ghost" id="manualToggle">手动添加</button><button class="ghost" onclick="location.href='/static/index.html#wisdom'">智维空间</button><button class="ghost" id="newGraph">新建图</button><button id="saveGraph">保存</button></header>
+<header><b>节点编辑器</b><span id="status" style="font-size:12px;color:#8fa3c8">加载中…</span><span class="grow"></span><button class="ghost" id="chatToggle">对话 <span id="chatUnread">0</span></button><button id="agiHelp">✨ AGI 帮我</button><button class="ghost" id="depthToggle">3D</button><button class="ghost" id="zoomOut" title="缩小">−</button><button class="ghost" id="zoomIn" title="放大">＋</button><button class="ghost" id="fitView" title="适应画布">适应</button><span id="zoomLevel" title="缩放比例" style="font-size:11px;color:#8fa3c8;min-width:38px;text-align:center">100%</span><button class="ghost" id="minimapToggle" title="显示小地图">小地图</button><button class="ghost" id="manualToggle">手动添加</button><button class="ghost" onclick="location.href='/static/index.html#wisdom'">智维空间</button><button class="ghost" id="newGraph">新建图</button><button id="saveGraph">保存</button></header>
 <div id="clusterBanner" hidden></div>
 <div id="chatPanel" class="chat-panel" hidden>
   <div class="chat-head" id="chatHead" title="拖动移动，双击复位"><b>对话过程</b><span id="chatCount" class="chat-count">0</span><span id="chatTokens" class="chat-tokens">0 tokens</span><button id="chatPin" title="固定 / 取消固定">📌</button><button id="chatClose" title="收起">×</button></div>
@@ -142,7 +143,7 @@ let chatRefs=[];
 function renderQuote(){
  const bar=document.getElementById('quoteBar');if(!bar)return;
  if(!chatRefs.length){bar.hidden=true;bar.textContent='';return;}
- bar.hidden=false;bar.textContent='';const label=document.createElement('span');label.style.flex='1';label.style.overflow='hidden';label.style.textOverflow='ellipsis';label.textContent='引用 '+chatRefs.length+' 项：'+chatRefs.map(function(r){return r.kind==='text'?'文本':String(r.title||r.id||'');}).join('、');bar.appendChild(label);const x=document.createElement('button');x.textContent='×';x.title='清空引用';x.style.cssText='background:transparent;border:0;color:#8fa3c8;cursor:pointer;font-size:14px';x.onclick=function(ev){ev.stopPropagation();chatRefs=[];renderQuote();};bar.appendChild(x);bar.title=label.textContent;
+ bar.hidden=false;bar.textContent='';chatRefs.forEach(function(r,idx){const chip=document.createElement('span');chip.className='quote-chip';chip.textContent=(r.kind==='text'?'文本：':'引用：')+String(r.title||r.id||'')+(r.kind==='text'?'':'（'+r.id+'）');const x=document.createElement('button');x.textContent='×';x.title='移除';x.onclick=function(ev){ev.stopPropagation();chatRefs.splice(idx,1);renderQuote();};chip.appendChild(x);bar.appendChild(chip);});const clear=document.createElement('button');clear.textContent='清空';clear.title='清空全部引用';clear.style.cssText='background:transparent;border:0;color:#8fa3c8;cursor:pointer;font-size:11px;flex:0 0 auto';clear.onclick=function(ev){ev.stopPropagation();chatRefs=[];renderQuote();};bar.appendChild(clear);
 }
 function autoGrow(){
  const t=document.getElementById('cmd');if(!t)return;t.style.height='auto';t.style.height=Math.min(132,Math.max(42,t.scrollHeight))+'px';
@@ -223,9 +224,9 @@ async function loadResults(){if(!graph)return;try{const r=await api('GET','/node
 async function loadSceneObjects(){sceneObjects=[];if(!graph)return;try{const r=await api('GET','/scene/objects?graph_uid='+encodeURIComponent(graph.graph_uid));sceneObjects=r.objects||[];}catch(e){}}
 
 function toWorld(ev){const p=svg.createSVGPoint();p.x=ev.clientX;p.y=ev.clientY;const m=document.getElementById('camera').getScreenCTM();return m?p.matrixTransform(m.inverse()):{x:0,y:0}}
-function applyCam(){const c=document.getElementById('camera');if(c)c.setAttribute('transform',`translate(${cam.x},${cam.y}) scale(${cam.k})`);drawMini()}
+function applyCam(){const c=document.getElementById('camera');if(c)c.setAttribute('transform',`translate(${cam.x},${cam.y}) scale(${cam.k})`);const z=document.getElementById('zoomLevel');if(z)z.textContent=Math.round(cam.k*100)+'%';drawMini()}
 function drawMini(){const m=document.getElementById('minimap');if(!m||!graph)return;const ctx=m.getContext('2d');ctx.clearRect(0,0,m.width,m.height);const ns=graph.graph.nodes||[];if(!ns.length)return;const xs=ns.map(n=>n.x),ys=ns.map(n=>n.y);const minX=Math.min(...xs)-80,minY=Math.min(...ys)-80,maxX=Math.max(...xs)+240,maxY=Math.max(...ys)+140;const sx=m.width/(maxX-minX),sy=m.height/(maxY-minY),s=Math.min(sx,sy);const tx=x=>(x-minX)*s,ty=y=>(y-minY)*s;ctx.fillStyle='#4da3ff';ns.forEach(n=>{ctx.fillRect(tx(n.x),ty(n.y),Math.max(4,160*s),Math.max(3,60*s))});ctx.strokeStyle='#ffd60a';ctx.lineWidth=1;ctx.strokeRect(tx(-cam.x/cam.k),ty(-cam.y/cam.k),svg.clientWidth/cam.k*s,svg.clientHeight/cam.k*s)}
-function zoomAt(mx,my,factor){const wx=(mx-cam.x)/cam.k,wy=(my-cam.y)/cam.k;cam.k=Math.max(.2,Math.min(4,cam.k*factor));cam.x=mx-wx*cam.k;cam.y=my-wy*cam.k;applyCam();}
+function zoomAt(mx,my,factor){const wx=(mx-cam.x)/cam.k,wy=(my-cam.y)/cam.k;cam.k=Math.max(.15,Math.min(5,cam.k*factor));cam.x=mx-wx*cam.k;cam.y=my-wy*cam.k;applyCam();}
 function zoomBy(factor){const r=svg.getBoundingClientRect();zoomAt(r.width/2,r.height/2,factor);}
 function fitAll(){const ns=graph?graph.graph.nodes||[]:[];if(!ns.length){cam.x=0;cam.y=0;cam.k=1;applyCam();return}const xs=ns.map(n=>n.x),ys=ns.map(n=>n.y);const minX=Math.min(...xs)-100,minY=Math.min(...ys)-100,maxX=Math.max(...xs)+260,maxY=Math.max(...ys)+160;const k=Math.max(.4,Math.min(1.6,Math.min(svg.clientWidth/(maxX-minX),svg.clientHeight/(maxY-minY))));cam.k=k;cam.x=-(minX+maxX)/2*k+svg.clientWidth/2;cam.y=-(minY+maxY)/2*k+svg.clientHeight/2;applyCam()}
 function ensureMediaPanel(){
@@ -317,7 +318,7 @@ function render(){
   g.addEventListener('contextmenu',function(ev){ev.preventDefault();ev.stopPropagation();selectedId=n.id;openNodeMenu(n,ev.clientX,ev.clientY);});
   g.addEventListener('click',async(ev)=>{ev.stopPropagation();selectedId=n.id;showInspector(n);render();if(!connectMode)return;if(!pendingFrom){pendingFrom=n.id;box.setAttribute('stroke','#ffd60a');return}if(pendingFrom!==n.id){try{await apply([{op:'connect',from:pendingFrom,to:n.id}]);}catch(e){say('连线失败：'+e.message)}}pendingFrom=null});
   camEl.appendChild(g)});
- applyCam();drawMini();
+ applyCam();
  say('节点 '+nodes.length+' / 连线 '+edges.length);
  try{if(window.parent&&window.parent!==window)window.parent.postMessage({type:'sases-state',graph_uid:graph.graph_uid,nodes:nodes.length,edges:edges.length},'*');}catch(e){}
 }
@@ -347,7 +348,13 @@ svg.addEventListener('click',function(ev){if(ev.target===svg){selectedId=null;do
 svg.addEventListener('pointermove',movePortDrag);
 svg.addEventListener('pointerup',endPortDrag);
 window.addEventListener('pointerup',function(ev){if(portDrag)endPortDrag(ev);});
-svg.addEventListener('wheel',function(ev){ev.preventDefault();const r=svg.getBoundingClientRect();zoomAt(ev.clientX-r.left,ev.clientY-r.top,ev.deltaY<0?1.1:.9);},{passive:false});
+const stage=svg.closest('section');
+function stageWheel(ev){if(ev.target.closest('#inspector,.chat-panel,.mini-panel'))return;ev.preventDefault();const r=stage.getBoundingClientRect();zoomAt(ev.clientX-r.left,ev.clientY-r.top,ev.deltaY<0?1.12:.89);}
+stage.addEventListener('wheel',stageWheel,{passive:false});
+let pinch=null;
+stage.addEventListener('touchstart',function(ev){if(ev.touches.length!==2)return;const a=ev.touches[0],b=ev.touches[1];pinch={d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2};ev.preventDefault();},{passive:false});
+stage.addEventListener('touchmove',function(ev){if(!pinch||ev.touches.length!==2)return;const a=ev.touches[0],b=ev.touches[1];const d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(d>0&&pinch.d>0){const r=stage.getBoundingClientRect();zoomAt((a.clientX+b.clientX)/2-r.left,(a.clientY+b.clientY)/2-r.top,d/pinch.d);pinch.d=d;}ev.preventDefault();},{passive:false});
+stage.addEventListener('touchend',function(){pinch=null;});
 let panning=null;svg.addEventListener('pointerdown',function(ev){if(ev.target!==svg&&ev.target.id!=='camera')return;panning={x:ev.clientX-cam.x,y:ev.clientY-cam.y};svg.setPointerCapture(ev.pointerId)});svg.addEventListener('pointermove',function(ev){if(!panning)return;cam.x=ev.clientX-panning.x;cam.y=ev.clientY-panning.y;applyCam()});svg.addEventListener('pointerup',function(){panning=null});svg.addEventListener('dblclick',function(ev){if(ev.target===svg)fitAll()});
 document.getElementById('minimap').onclick=function(ev){const r=this.getBoundingClientRect();const x=(ev.clientX-r.left)/r.width,y=(ev.clientY-r.top)/r.height;const ns=graph.graph.nodes||[];if(!ns.length)return;const xs=ns.map(n=>n.x),ys=ns.map(n=>n.y);const minX=Math.min(...xs)-80,minY=Math.min(...ys)-80,maxX=Math.max(...xs)+240,maxY=Math.max(...ys)+140;cam.x=-(minX+x*(maxX-minX))*cam.k+svg.clientWidth/2;cam.y=-(minY+y*(maxY-minY))*cam.k+svg.clientHeight/2;applyCam()};
 let voiceRec=null;

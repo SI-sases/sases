@@ -1038,54 +1038,73 @@ function updateProcessStep(container, key, status, message) {
 }
 
 // ==================== 云宠战役主页 ====================
-function openYunchongCamp() {
+async function openYunchongCamp() {
+  let tasks = [];
+  let refresh = null;
+  try {
+    const [taskResp, refreshResp] = await Promise.all([
+      api.listYunchongTasks(),
+      api.getYunchongRefreshInfo()
+    ]);
+    tasks = taskResp.tasks || [];
+    refresh = refreshResp || null;
+  } catch (e) {
+    console.warn('load yunchong tasks failed', e);
+  }
+
+  const statusText = function (task) {
+    if (task.status === 'available') return '可接取';
+    if (task.status === 'accepted') return '进行中';
+    if (task.status === 'completed') return '已完成';
+    return task.status || '';
+  };
+  const diffText = function (d) {
+    return { low: '低', medium: '中', high: '高' }[d] || d || '';
+  };
+  const cards = tasks.length ? tasks.map(function (task) {
+    return `<button class="yc-task-card" data-task-id="${task.id}">
+      <div class="yc-task-main">
+        <div class="yc-task-title">${task.title}</div>
+        <div class="yc-task-meta">${task.pet_level} · ${task.distance_meters}m · 难度 ${diffText(task.difficulty)}</div>
+      </div>
+      <div class="yc-task-side"><span class="yc-task-status">${statusText(task)}</span><span class="yc-task-arrow">›</span></div>
+    </button>`;
+  }).join('') : `<div class="yc-empty">今日暂无战役<br><button id="yc-refresh-btn" class="ghost">刷新</button></div>`;
+
   const html = `
-    <div class="yunchong-hub">
-      <div class="yunchong-banner">
-        <div class="yunchong-title">${t('discover_yunchong_title')}</div>
-        <div class="yunchong-subtitle">${t('yc_subtitle')}</div>
+    <div class="yc-camp">
+      <div class="yc-hero">
+        <div class="yc-hero-kicker">云宠战役</div>
+        <div class="yc-hero-title">今日战役 <span>${tasks.length}</span></div>
+        <div class="yc-hero-sub">剩余刷新 <span id="map-refresh-timer">--:--</span></div>
       </div>
-      
-      <div class="yunchong-nodes">
-        <div class="yunchong-node" data-action="pets">
-          <div class="yunchong-node-icon">🐾</div>
-          <div class="yunchong-node-name">${t('yc_pets')}</div>
-        </div>
-        <div class="yunchong-node" data-action="base">
-          <div class="yunchong-node-icon">🏠</div>
-          <div class="yunchong-node-name">${t('yc_base')}</div>
-        </div>
-        <div class="yunchong-node" data-action="bag">
-          <div class="yunchong-node-icon">🎒</div>
-          <div class="yunchong-node-name">${t('yc_bag')}</div>
-        </div>
-        <div class="yunchong-node" data-action="battle">
-          <div class="yunchong-node-icon">⚔️</div>
-          <div class="yunchong-node-name">${t('yc_battle')}</div>
-        </div>
+      <div class="yc-section-head"><b>战役任务</b><span>点击任务查看并接取</span></div>
+      <div class="yc-task-list">${cards}</div>
+      <div class="yc-secondary">
+        <button data-yc="pets">🐾 我的宠物</button>
+        <button data-yc="base">🏠 基地</button>
       </div>
-    </div>
-  `;
+    </div>`;
 
-  window.openSubpage(t('discover_yunchong_title'), html, {
-    showMore: false,
-    returnAction: () => openWisdomMap()
+  window.openSubpage('云宠战役', html, { showMore: false, returnAction: () => openWisdomMap() });
+  if (refresh && Number(refresh.next_refresh_seconds) > 0) startRefreshCountdown(Number(refresh.next_refresh_seconds), () => openYunchongCamp());
+
+  document.querySelectorAll('.yc-task-card').forEach(function (card) {
+    card.onclick = function () {
+      const task = tasks.find(function (x) { return String(x.id) === String(card.dataset.taskId); });
+      if (task) openTaskPreview(task);
+    };
   });
-
-  document.querySelectorAll('.yunchong-node').forEach(node => {
-    node.onclick = () => {
-      const action = node.dataset.action;
-      const returnToYunchong = () => openYunchongCamp();
-
-      if (action === 'pets') {
-        if (typeof window.openPetList === 'function') window.openPetList(returnToYunchong);
-      } else if (action === 'base') {
-        if (typeof window.openBaseOverview === 'function') window.openBaseOverview(returnToYunchong);
-      } else if (action === 'bag') {
-        window.openSubpage(t('discover_bag'), `<div class="subpage-placeholder">${t('discover_bag_wip')}</div>`, { returnAction: returnToYunchong });
-      } else if (action === 'battle') {
-        window.openSubpage(t('discover_battle'), `<div class="subpage-placeholder">${t('discover_battle_wip')}</div>`, { returnAction: returnToYunchong });
-      }
+  const refreshBtn = document.getElementById('yc-refresh-btn');
+  if (refreshBtn) refreshBtn.onclick = async function () {
+    refreshBtn.disabled = true; refreshBtn.textContent = '刷新中…';
+    try { await api.refreshYunchongTasks(); await openYunchongCamp(); }
+    catch (e) { refreshBtn.disabled = false; refreshBtn.textContent = '刷新'; alert('刷新失败：' + e.message); }
+  };
+  document.querySelectorAll('[data-yc]').forEach(function (b) {
+    b.onclick = function () {
+      if (b.dataset.yc === 'pets' && typeof window.openPetList === 'function') window.openPetList(() => openYunchongCamp());
+      if (b.dataset.yc === 'base' && typeof window.openBaseOverview === 'function') window.openBaseOverview(() => openYunchongCamp());
     };
   });
 }
@@ -1093,7 +1112,7 @@ function openYunchongCamp() {
 // ==================== 刷新倒计时 ====================
 let refreshTimerInterval = null;
 
-function startRefreshCountdown(seconds) {
+function startRefreshCountdown(seconds, onDone) {
   if (refreshTimerInterval) clearInterval(refreshTimerInterval);
 
   let remaining = seconds;
@@ -1104,7 +1123,7 @@ function startRefreshCountdown(seconds) {
     if (remaining <= 0) {
       clearInterval(refreshTimerInterval);
       refreshTimerInterval = null;
-      openWisdomMap();
+      if (typeof onDone === 'function') onDone(); else openWisdomMap();
       return;
     }
     updateRefreshTimer(remaining);
