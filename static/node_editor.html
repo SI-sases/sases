@@ -406,7 +406,7 @@ svg.addEventListener('click',function(ev){if(ev.target===svg&&!selecting&&Date.n
 svg.addEventListener('pointermove',movePortDrag);
 svg.addEventListener('pointerup',endPortDrag);
 svg.addEventListener('pointerdown',function(ev){
- if(ev.button!==0||(ev.target!==svg&&!marqueeMode))return;
+ if(ev.button!==0||!marqueeMode)return;
  const r=svg.getBoundingClientRect();selecting={x0:ev.clientX-r.left,y0:ev.clientY-r.top,x1:ev.clientX-r.left,y1:ev.clientY-r.top,rect:null,mode:(ev.altKey?'sub':(ev.shiftKey||ev.ctrlKey||ev.metaKey)?'add':'replace')};svg.setPointerCapture(ev.pointerId);
 });
 svg.addEventListener('pointermove',function(ev){
