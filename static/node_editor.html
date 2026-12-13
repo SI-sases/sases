@@ -492,6 +492,7 @@ function autoScrollTick(){if(!selecting){stopAutoScroll();return;}const r=svg.ge
 svg.addEventListener('pointerdown',function(ev){
  if(ev.button!==0)return;
  if(toolMode==='hand'||spaceHeld){panning={x:ev.clientX,y:ev.clientY,cx:cam.x,cy:cam.y};panMoved=false;svg.setPointerCapture(ev.pointerId);return;}
+ if(toolMode==='move'&&!(ev.target.closest&&ev.target.closest('g[data-node-id]'))){panning={x:ev.clientX,y:ev.clientY,cx:cam.x,cy:cam.y};panMoved=false;svg.setPointerCapture(ev.pointerId);return;}
  if(!marqueeMode)return;
  const r=svg.getBoundingClientRect();selecting={x0:ev.clientX-r.left,y0:ev.clientY-r.top,x1:ev.clientX-r.left,y1:ev.clientY-r.top,clientX:ev.clientX,clientY:ev.clientY,rect:null,mode:(ev.altKey?'sub':(ev.shiftKey||ev.ctrlKey||ev.metaKey)?'add':'replace')};svg.setPointerCapture(ev.pointerId);stopAutoScroll();autoScrollTimer=setInterval(autoScrollTick,16);
 });
