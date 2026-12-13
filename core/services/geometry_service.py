@@ -28,6 +28,68 @@ def box_stl(width: float = 20, depth: float = 20, height: float = 20) -> bytes:
     return "".join(out).encode("utf-8")
 
 
+def _resolve_input(path: str) -> Path:
+    p = str(path or "").strip()
+    if p.startswith("/uploads/"):
+        from core.services import upload_service
+        return Path(upload_service.UPLOAD_DIR) / Path(p).name
+    return Path(p)
+
+
+def _image_stl(path: str, width: float = 50, depth: float = 50, relief: float = 5, res: int = 48) -> tuple[bytes, int]:
+    from PIL import Image, ImageOps
+    p = _resolve_input(path)
+    if not p.is_file():
+        raise ValueError("image not found")
+    img = Image.open(p).convert("RGBA")
+    res = max(8, min(96, int(res or 48)))
+    img.thumbnail((res, res))
+    w, h = img.size
+    alpha = img.getchannel("A")
+    use_alpha = alpha.getextrema()[0] < 250
+    if use_alpha:
+        mask = alpha
+    else:
+        mask = ImageOps.invert(img.convert("L"))
+    px = mask.load()
+    half_w, half_d = float(width) / 2, float(depth) / 2
+    verts = []
+    for y in range(h + 1):
+        row = []
+        for x in range(w + 1):
+            vx = -half_w + width * x / w
+            vy = -half_d + depth * y / h
+            if x == w or y == h:
+                z = 0.0
+            else:
+                z = relief * (px[min(x, w - 1), min(y, h - 1)] / 255.0)
+            row.append((vx, vy, z))
+        verts.append(row)
+    out = ["solid sases_image\n"]
+    for y in range(h):
+        for x in range(w):
+            a, b, c, d = verts[y][x], verts[y][x + 1], verts[y + 1][x + 1], verts[y + 1][x]
+            out.append(_tri((0, 0, 1), a, b, c)); out.append(_tri((0, 0, 1), a, c, d))
+    # bottom
+    for y in range(h):
+        for x in range(w):
+            a, b, c, d = (verts[y][x][0], verts[y][x][1], 0), (verts[y][x + 1][0], verts[y][x + 1][1], 0), (verts[y + 1][x + 1][0], verts[y + 1][x + 1][1], 0), (verts[y + 1][x][0], verts[y + 1][x][1], 0)
+            out.append(_tri((0, 0, -1), a, c, b)); out.append(_tri((0, 0, -1), a, d, c))
+    # sides
+    for x in range(w):
+        a, b = verts[0][x], verts[0][x + 1]
+        out.append(_tri((0, -1, 0), (a[0], a[1], 0), (b[0], b[1], 0), b)); out.append(_tri((0, -1, 0), (a[0], a[1], 0), b, a))
+        a, b = verts[h][x], verts[h][x + 1]
+        out.append(_tri((0, 1, 0), (a[0], a[1], 0), a, b)); out.append(_tri((0, 1, 0), (a[0], a[1], 0), b, (b[0], b[1], 0)))
+    for y in range(h):
+        a, b = verts[y][0], verts[y + 1][0]
+        out.append(_tri((-1, 0, 0), (a[0], a[1], 0), a, b)); out.append(_tri((-1, 0, 0), (a[0], a[1], 0), b, (b[0], b[1], 0)))
+        a, b = verts[y][w], verts[y + 1][w]
+        out.append(_tri((1, 0, 0), (a[0], a[1], 0), (b[0], b[1], 0), b)); out.append(_tri((1, 0, 0), (a[0], a[1], 0), b, a))
+    out.append("endsolid sases_image\n")
+    return ("".join(out).encode("utf-8"), (w * h * 2 + w * h * 2 + w * 4 + h * 4))
+
+
 def _transform_ascii_stl(text: str, sx: float, sy: float, sz: float, dx: float, dy: float, dz: float) -> bytes:
     import re as _re
     out = []
@@ -42,6 +104,12 @@ def _transform_ascii_stl(text: str, sx: float, sy: float, sz: float, dx: float, 
 
 
 def run_node(ntype: str, cfg: dict, inputs: list | None = None) -> dict:
+    if ntype == "si.3d.image":
+        data, tris = _image_stl(str(cfg.get("path") or ""), float(cfg.get("width") or 50), float(cfg.get("depth") or 50), float(cfg.get("relief") or 5), int(cfg.get("resolution") or 48))
+        ARTIFACTS.mkdir(parents=True, exist_ok=True)
+        out = ARTIFACTS / ("image_" + uuid.uuid4().hex[:16] + ".stl")
+        out.write_bytes(data)
+        return {"output": str(out), "url": "/artifacts/" + out.name, "format": "stl", "triangles": tris, "bytes": out.stat().st_size}
     if ntype == "si.3d.import":
         src = str(cfg.get("path") or "").strip()
         if not src:

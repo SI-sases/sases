@@ -21,7 +21,8 @@ connect 必须有 from, to。
 3D/STL/logo 3D 规则：
 - 只用 si.3d.box / si.3d.import / si.3d.transform / si.3d.export。
 - 不要用 si.user / si.agent / si.task 冒充 3D 流程。
-- 如果输入是图片/logo 但没有可用的图片转 3D 节点，返回 {"ops":[]}，不要生成空壳图。
+- 如果输入是图片/logo，使用 si.3d.image，config.path 填附件的 url 或 file_id。
+- 如果没有附件路径，不要生成空壳图，返回 {"ops":[]}。
 """
 
 
@@ -49,6 +50,7 @@ async def propose(user_id: int, owner_sases_id: str, graph_uid: str, request: st
         for a in attachments[:3]:
             if not isinstance(a, dict):
                 continue
+            details.append("附件：" + str(a.get("name") or "") + " url=" + str(a.get("url") or "") + " file_id=" + str(a.get("file_id") or ""))
             desc = await asyncio.to_thread(image_ocr_service.describe_attachment, user_id, a)
             name = desc.get("name") or a.get("name") or ""
             text = (desc.get("text") or "").strip()
