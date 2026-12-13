@@ -80,7 +80,8 @@ footer .hint{font-size:11px;color:#8fa3c8}
   <div class="more-body">
     <button data-more="undo">↶ 撤销</button><button data-more="redo">↷ 重做</button><button data-more="connect">🔗 连线</button><button data-more="quote">💰 报价</button><button data-more="history">🕘 记录</button><button data-more="save">💾 保存</button><button data-more="publish">📦 发布</button>
   </div>
-</div></section><aside id="inspector" class="inspector" hidden><div class="insp-head"><b id="insp-title">节点</b><button id="insp-close">×</button></div><div class="insp-row" id="insp-type"></div><div class="insp-row" id="insp-status"></div><div class="insp-row">Z 深度 <input id="insp-z" type="number" step="10" style="width:70px;background:#111a2e;border:1px solid #2a3b5f;color:#fff;border-radius:4px;padding:2px 4px"></div><label class="insp-label">配置</label><textarea id="insp-config" readonly></textarea><label class="insp-label">结果</label><pre id="insp-result"></pre></aside></main>
+</div></section><aside id="inspector" class="inspector" hidden><div class="insp-head"><b id="insp-title">节点</b><button id="insp-close">×</button></div><div class="insp-row" id="insp-type"></div><div class="insp-row" id="insp-status"></div><div class="insp-row">Z 深度 <input id="insp-z" type="number" step="10" style="width:70px;background:#111a2e;border:1px solid #2a3b5f;color:#fff;border-radius:4px;padding:2px 4px"></div>
+<div class="insp-row"><label><input id="insp-wisdom" type="checkbox"> 在智维空间显示</label></div><label class="insp-label">配置</label><textarea id="insp-config" readonly></textarea><label class="insp-label">结果</label><pre id="insp-result"></pre></aside></main>
 <script>
 const token=localStorage.getItem('sases_token')||'';
 const params=new URLSearchParams(location.search);
@@ -89,7 +90,7 @@ const readOnly=params.get('readonly')==='1';
 const embedded=params.get('embed')==='1';
 const H={'Authorization':'Bearer '+token,'Content-Type':'application/json'};
 const svg=document.getElementById('canvas'), statusEl=document.getElementById('status');
-let graph=null, catalog=[], results={}, selectedId=null, depth3d=false, historyStack=[], redoStack=[];
+let graph=null, catalog=[], results={}, selectedId=null, depth3d=false, historyStack=[], redoStack=[], sceneObjects=[];
 const cam={x:0,y:0,k:1};
 let connectMode=false, pendingFrom=null;
 const NS='http://www.w3.org/2000/svg';
@@ -190,13 +191,13 @@ async function redo(){if(!graph||!redoStack.length)return;const nxt=redoStack.po
 async function apply(ops){
  if(!graph)return;pushHistory();
  graph=await api('POST','/node-graphs/'+graph.graph_uid+'/patch',{base_version:graph.version,ops});
- await loadResults(); render();
+ await loadResults(); await loadSceneObjects(); render();
 }
 async function boot(){
  if(!token){say('请先登录');return}
  try{const cs=await api('GET','/node-trust/cluster-state');if(cs&&cs.mode&&cs.mode!=='normal'){const b=document.getElementById('clusterBanner');b.hidden=false;b.textContent='集群状态：'+cs.mode+'（写操作可能被拒绝）';}}catch(e){}
  try{const f=await api('GET','/features');if(f&&f.enforce&&f.flags&&f.flags.node_editor===false){const m=document.querySelector('main');if(m)m.style.display='none';const ov=document.createElement('div');ov.className='cdk-lock';ov.innerHTML='<div><h2>节点编辑器未激活</h2><p>请输入 CDK 激活后继续</p><input id="cdkCode" placeholder="SASES-XXXX"><button id="cdkGo">激活</button><div id="cdkMsg"></div></div>';document.body.appendChild(ov);document.getElementById('cdkGo').onclick=async function(){try{await api('POST','/features/cdk/redeem',{code:document.getElementById('cdkCode').value.trim()});location.reload();}catch(e){document.getElementById('cdkMsg').textContent=e.message||'激活失败';}};return;}if(f&&f.flags&&f.flags.node_editor===false){const b=document.getElementById('clusterBanner');b.hidden=false;b.textContent='节点编辑器未激活（开发预览）';}}catch(e){}
- try{catalog=(await api('GET','/node-assets')).assets||[];renderPalette();const gs=(await api('GET','/node-graphs')).graphs||[];if(targetGraph){graph=await api('GET','/node-graphs/'+encodeURIComponent(targetGraph));}else if(gs.length){graph=gs[0]}else{graph=await api('POST','/node-graphs',{name:'未命名图',graph:{nodes:[],edges:[]}})};say((readOnly?'只读：':'已加载 ')+graph.graph_uid);if(readOnly){document.querySelector('aside').style.display='none';document.getElementById('newGraph').style.display='none';document.getElementById('saveGraph').style.display='none';document.getElementById('cmd').disabled=true;document.getElementById('send').disabled=true;}await loadResults();render();await loadChat()}catch(e){say(e.message)}
+ try{catalog=(await api('GET','/node-assets')).assets||[];renderPalette();const gs=(await api('GET','/node-graphs')).graphs||[];if(targetGraph){graph=await api('GET','/node-graphs/'+encodeURIComponent(targetGraph));}else if(gs.length){graph=gs[0]}else{graph=await api('POST','/node-graphs',{name:'未命名图',graph:{nodes:[],edges:[]}})};say((readOnly?'只读：':'已加载 ')+graph.graph_uid);if(readOnly){document.querySelector('aside').style.display='none';document.getElementById('newGraph').style.display='none';document.getElementById('saveGraph').style.display='none';document.getElementById('cmd').disabled=true;document.getElementById('send').disabled=true;}await loadResults();await loadSceneObjects();render();await loadChat()}catch(e){say(e.message)}
 }
 function renderPalette(){
  document.getElementById('official').innerHTML='';document.getElementById('mine').innerHTML='';
@@ -209,11 +210,14 @@ async function addNode(cat){
  catch(e){say('添加失败：'+e.message)}
 }
 async function loadResults(){if(!graph)return;try{const r=await api('GET','/node-graphs/'+graph.graph_uid+'/results');results={};(r.results||[]).forEach(x=>results[x.node_id]=x)}catch(e){results={}}}
+async function loadSceneObjects(){sceneObjects=[];if(!graph)return;try{const r=await api('GET','/scene/objects?graph_uid='+encodeURIComponent(graph.graph_uid));sceneObjects=r.objects||[];}catch(e){}}
+
 function toWorld(ev){const p=svg.createSVGPoint();p.x=ev.clientX;p.y=ev.clientY;const m=document.getElementById('camera').getScreenCTM();return m?p.matrixTransform(m.inverse()):{x:0,y:0}}
 function applyCam(){const c=document.getElementById('camera');if(c)c.setAttribute('transform',`translate(${cam.x},${cam.y}) scale(${cam.k})`);drawMini()}
 function drawMini(){const m=document.getElementById('minimap');if(!m||!graph)return;const ctx=m.getContext('2d');ctx.clearRect(0,0,m.width,m.height);const ns=graph.graph.nodes||[];if(!ns.length)return;const xs=ns.map(n=>n.x),ys=ns.map(n=>n.y);const minX=Math.min(...xs)-80,minY=Math.min(...ys)-80,maxX=Math.max(...xs)+240,maxY=Math.max(...ys)+140;const sx=m.width/(maxX-minX),sy=m.height/(maxY-minY),s=Math.min(sx,sy);const tx=x=>(x-minX)*s,ty=y=>(y-minY)*s;ctx.fillStyle='#4da3ff';ns.forEach(n=>{ctx.fillRect(tx(n.x),ty(n.y),Math.max(4,160*s),Math.max(3,60*s))});ctx.strokeStyle='#ffd60a';ctx.lineWidth=1;ctx.strokeRect(tx(-cam.x/cam.k),ty(-cam.y/cam.k),svg.clientWidth/cam.k*s,svg.clientHeight/cam.k*s)}
 function fitAll(){const ns=graph?graph.graph.nodes||[]:[];if(!ns.length){cam.x=0;cam.y=0;cam.k=1;applyCam();return}const xs=ns.map(n=>n.x),ys=ns.map(n=>n.y);const minX=Math.min(...xs)-100,minY=Math.min(...ys)-100,maxX=Math.max(...xs)+260,maxY=Math.max(...ys)+160;const k=Math.max(.4,Math.min(1.6,Math.min(svg.clientWidth/(maxX-minX),svg.clientHeight/(maxY-minY))));cam.k=k;cam.x=-(minX+maxX)/2*k+svg.clientWidth/2;cam.y=-(minY+maxY)/2*k+svg.clientHeight/2;applyCam()}
-function showInspector(n){const _asset=catalog.find(x=>x.node_uid===n.node_type);const el=document.getElementById('inspector');el.hidden=false;document.getElementById('insp-title').textContent=(catalog.find(x=>x.node_uid===n.node_type)||{}).title||n.node_type;document.getElementById('insp-type').innerHTML='类型：<b>'+String(n.node_type)+'</b>' + (_asset ? ' · ' + (_asset.published ? '已发布' : '草稿') : '');const rr=results[n.id];document.getElementById('insp-status').innerHTML='状态：<b>'+(rr?(rr.status==='ok'?'已完成':'未完成'):'未运行')+'</b>';document.getElementById('insp-config').value=JSON.stringify(n.config||{},null,2);const zi=document.getElementById('insp-z');if(zi)zi.value=String(Number(n.z||0));document.getElementById('insp-result').textContent=rr?String(rr.result_json||rr.result||''):'暂无结果'}
+function showInspector(n){const _asset=catalog.find(x=>x.node_uid===n.node_type);const el=document.getElementById('inspector');el.hidden=false;document.getElementById('insp-title').textContent=(catalog.find(x=>x.node_uid===n.node_type)||{}).title||n.node_type;document.getElementById('insp-type').innerHTML='类型：<b>'+String(n.node_type)+'</b>' + (_asset ? ' · ' + (_asset.published ? '已发布' : '草稿') : '');const rr=results[n.id];document.getElementById('insp-status').innerHTML='状态：<b>'+(rr?(rr.status==='ok'?'已完成':'未完成'):'未运行')+'</b>';document.getElementById('insp-config').value=JSON.stringify(n.config||{},null,2);const _so=sceneObjects.find(o=>String(o.node_id)===String(n.id));const _cb=document.getElementById('insp-wisdom');if(_cb){_cb.disabled=!_so;_cb.checked=_so?!!_so.visible_in_wisdom:true;_cb.dataset.objectId=_so?String(_so.id):'';}
+const zi=document.getElementById('insp-z');if(zi)zi.value=String(Number(n.z||0));document.getElementById('insp-result').textContent=rr?String(rr.result_json||rr.result||''):'暂无结果'}
 function proj(n){if(!depth3d)return{x:n.x,y:n.y,s:1};const z=Number(n.z||0);return{x:n.x+z*0.18,y:n.y-z*0.28,s:Math.max(.75,Math.min(1.4,1+z/1200))}}
 function render(){
  const camEl=document.getElementById('camera');camEl.innerHTML='';document.getElementById('emptyHint').style.display=((graph.graph.nodes||[]).length?'none':'block');
@@ -245,6 +249,7 @@ document.getElementById('send').onclick=async()=>{const v=document.getElementByI
  try{const p=await api('POST','/node-graphs/'+graph.graph_uid+'/intent',{request:v+qtext,attachments:atts.map(a=>({file_id:a.file_id,url:a.url,name:a.name}))});if(p.usage&&p.usage.total_tokens){document.getElementById('chatTokens').textContent=String(p.usage.total_tokens)+' tokens';}if(p.ops&&p.ops.length){const destructive=p.ops.some(function(o){return o.op==='remove'||o.op==='disconnect'});if(!destructive||confirm('主 AGI 建议 '+p.ops.length+' 个修改，是否应用？')){await apply(p.ops);chatAdd('assistant','已应用 '+p.ops.length+' 个修改');chatAttachments=[];renderAttachBar();chatQuote=null;renderQuote();clearCmd();return}}}catch(e){say('主 AGI 失败：'+e.message);return}
  say('已收到；主 AGI 未返回可执行修改')};
 document.getElementById('insp-z').onchange=async function(){if(!graph||!selectedId)return;const n=(graph.graph.nodes||[]).find(x=>x.id===selectedId);if(!n)return;const z=Number(this.value||0);try{await apply([{op:'move',id:selectedId,z}]);const nn=(graph.graph.nodes||[]).find(x=>x.id===selectedId);if(nn)showInspector(nn)}catch(e){say('Z 修改失败：'+e.message)}};
+document.getElementById('insp-wisdom').onchange=async function(){const oid=this.dataset.objectId;if(!oid)return;try{const r=await api('PATCH','/scene/objects/'+oid+'/visibility',{field:'visible_in_wisdom',value:!!this.checked});const o=sceneObjects.find(x=>String(x.id)===String(oid));if(o)o.visible_in_wisdom=!!r.visible_in_wisdom;say(this.checked?'已在智维空间显示':'已在智维空间隐藏');}catch(e){say('可见性修改失败：'+e.message)}};
 document.getElementById('insp-close').onclick=function(){document.getElementById('inspector').hidden=true};
 svg.addEventListener('click',function(ev){if(ev.target===svg){selectedId=null;document.getElementById('inspector').hidden=true;render();}});
 svg.addEventListener('wheel',function(ev){ev.preventDefault();const r=svg.getBoundingClientRect();const mx=ev.clientX-r.left,my=ev.clientY-r.top;const wx=(mx-cam.x)/cam.k,wy=(my-cam.y)/cam.k;cam.k=Math.max(.4,Math.min(2.5,cam.k*(ev.deltaY<0?1.1:.9)));cam.x=mx-wx*cam.k;cam.y=my-wy*cam.k;applyCam();},{passive:false});
