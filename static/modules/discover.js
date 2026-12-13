@@ -159,6 +159,7 @@ async function openWisdomMap() {
   applyMapUserAvatar();
 
   window.__wisdomData = mapData;
+  window.__wisdomTasks = mapData.tasks || [];
   window.__wisdomSceneObjects = sceneObjects;
   window.__wisdomAfterRestore = function () {
     if (!window.__wisdomData) return;
@@ -505,13 +506,14 @@ function bindWisdomMapEvents() {
       if (b.dataset.wmapTab === 'market') { openNodeMarket(); return; }
       const box = document.getElementById('map-users-container');
       if (box) box.style.opacity = b.dataset.wmapTab === 'recommend' ? '0.85' : '1';
-      const tasks = (window.__wisdomTasks || []).slice();
+      const tasks = ((window.__wisdomData && window.__wisdomData.tasks) || window.__wisdomTasks || []).slice();
       if (b.dataset.wmapTab === 'recommend') {
         tasks.sort((a, c) => String(c.pet_level || '').localeCompare(String(a.pet_level || '')) || Number(a.distance_meters || 0) - Number(c.distance_meters || 0));
       } else {
         tasks.sort((a, c) => Number(a.distance_meters || 0) - Number(c.distance_meters || 0));
       }
       renderMapNodes({ tasks: tasks });
+      resolveWisdomCollisions();
     };
   });
   const add = document.getElementById('wisdom-add-node');
