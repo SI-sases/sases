@@ -95,7 +95,7 @@ export function appendWorkMessage(role, content, senderName = null) {
 }
 
 // ========== 普通消息元素创建 ==========
-export function createMessageElement(role, content, senderName, messageId, timeIso, isPending = false, skipTimeTag = false, chatState = null, msg_type = 'standard', attachments = null) {
+export function createMessageElement(role, content, senderName, messageId, timeIso, isPending = false, skipTimeTag = false, chatState = null, msg_type = 'standard', attachments = null, references = null) {
   if (isProtocolMessage(content)) {
     const empty = document.createElement('div');
     empty.style.display = 'none';
@@ -113,6 +113,11 @@ export function createMessageElement(role, content, senderName, messageId, timeI
       quoteText = content.slice(qEnd + 2, qClose);
       content = content.slice(qClose + 10).replace(/^\n/, '');
     }
+  }
+  if (Array.isArray(references) && references.length) {
+    const _r = references[0] || {};
+    quoteText = String(_r.title || _r.id || '');
+    quoteId = String(_r.id || '');
   }
   if (typeof content === 'string' && (content.startsWith('\x89PNG') || content.includes('\x00'))) {
     content = '[二进制内容，未以文本显示]';
@@ -240,7 +245,7 @@ export function createMessageElement(role, content, senderName, messageId, timeI
 }
 
 // ========== 消息插入与时间标签 ==========
-export function appendMessage(role, content, senderName = null, messageId = null, timeIso = null, isPending = false, chatState = null, msg_type = 'standard', attachments = null) {
+export function appendMessage(role, content, senderName = null, messageId = null, timeIso = null, isPending = false, chatState = null, msg_type = 'standard', attachments = null, references = null) {
   if (typeof role !== 'string' || !role) return null;
   if (typeof content !== 'string' || !content) return null;
   if (isProtocolMessage(content)) return null;
@@ -253,7 +258,7 @@ export function appendMessage(role, content, senderName = null, messageId = null
     insertTimeTag(timeIso, chatState);
   }
 
-  const wrapper = createMessageElement(role, content, senderName, messageId, timeIso, isPending, false, chatState, msg_type, attachments);
+  const wrapper = createMessageElement(role, content, senderName, messageId, timeIso, isPending, false, chatState, msg_type, attachments, references);
   messages.appendChild(wrapper);
   if (!chatState || !chatState._bulkLoading) messages.scrollTop = messages.scrollHeight;
 
