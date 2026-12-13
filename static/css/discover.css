@@ -472,3 +472,9 @@
 .node-market-orders{grid-column:1/-1;background:#0f1628;border:1px solid #23304d;border-radius:12px;padding:12px;margin-top:4px}.node-market-orders-title{color:#fff;font-weight:600;margin-bottom:8px}.node-market-order{display:flex;gap:12px;align-items:center;color:#cfe0ff;font-size:12px;padding:7px 0;border-top:1px solid #1c2740}.node-market-order button{margin-left:auto}
 
 #map-scene-container{position:absolute;inset:0;pointer-events:none}.wisdom-scene-object{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;background:#14213c;color:#cfe0ff;border:1px solid #3f6fa8;border-radius:16px;padding:5px 10px;font-size:11px;cursor:pointer;box-shadow:0 0 18px rgba(77,163,255,.25);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.map-canvas.wisdom-low-zoom .map-node-level{display:none}
+.map-canvas.wisdom-low-zoom .wisdom-scene-object{font-size:9px;padding:3px 7px;opacity:.85}
+.map-canvas.wisdom-high-zoom .map-node-icon{width:36px;height:36px;font-size:18px}
+.map-canvas.wisdom-high-zoom .wisdom-scene-object{font-size:13px;padding:7px 13px}
+.map-canvas.wisdom-high-zoom .map-node{transition:none}

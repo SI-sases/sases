@@ -312,6 +312,34 @@ let wisdomCam = { x: 0, y: 0, k: 1 };
 function applyWisdomCam() {
   const w = document.getElementById('wisdom-world');
   if (w) w.style.transform = 'translate(' + wisdomCam.x + 'px,' + wisdomCam.y + 'px) scale(' + wisdomCam.k + ')';
+  const c = document.getElementById('map-canvas');
+  if (c) { c.classList.toggle('wisdom-low-zoom', wisdomCam.k < 0.75); c.classList.toggle('wisdom-high-zoom', wisdomCam.k > 1.45); }
+}
+
+function fitWisdomAll() {
+  const canvas = document.getElementById('map-canvas');
+  if (!canvas) return;
+  const w = document.getElementById('wisdom-world');
+  if (!w) return;
+  const nodes = Array.from(w.querySelectorAll('.map-node, .wisdom-user-node, .wisdom-facility-node, .wisdom-scene-object, .map-user'));
+  if (!nodes.length) { wisdomCam = { x: 0, y: 0, k: 1 }; applyWisdomCam(); return; }
+  const cr = canvas.getBoundingClientRect();
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  nodes.forEach(function (el) {
+    const r = el.getBoundingClientRect();
+    const x1 = (r.left - cr.left - wisdomCam.x) / wisdomCam.k;
+    const y1 = (r.top - cr.top - wisdomCam.y) / wisdomCam.k;
+    const x2 = (r.right - cr.left - wisdomCam.x) / wisdomCam.k;
+    const y2 = (r.bottom - cr.top - wisdomCam.y) / wisdomCam.k;
+    minX = Math.min(minX, x1); minY = Math.min(minY, y1); maxX = Math.max(maxX, x2); maxY = Math.max(maxY, y2);
+  });
+  const pad = 48;
+  const bw = Math.max(1, maxX - minX + pad * 2), bh = Math.max(1, maxY - minY + pad * 2);
+  const k = Math.max(0.45, Math.min(1.4, Math.min(cr.width / bw, cr.height / bh)));
+  wisdomCam.k = k;
+  wisdomCam.x = cr.width / 2 - ((minX + maxX) / 2) * k;
+  wisdomCam.y = cr.height / 2 - ((minY + maxY) / 2) * k;
+  applyWisdomCam();
 }
 
 function focusWisdomNode(el, k) {
@@ -365,8 +393,7 @@ function initWisdomCamera() {
     if (user) focusWisdomNode(user, 1);
     else { wisdomCam = { x: 0, y: 0, k: 1 }; applyWisdomCam(); }
   };
-  const first = document.querySelector('.map-node');
-  if (first) focusWisdomNode(first, 1.12); else applyWisdomCam();
+  if (document.querySelector('.map-node, .wisdom-scene-object, .map-user')) fitWisdomAll(); else applyWisdomCam();
 }
 
 async function openNodeMarket() {
