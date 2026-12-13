@@ -177,6 +177,7 @@ def _verify(zip_path: str) -> None:
                 "core/services/market_listing_service.py",
                 "core/services/market_order_service.py",
                 "core/services/node_kind_service.py",
+                "core/services/image_ocr_service.py",
                 "core/services/node_trust_service.py",
                 "core/services/tool_server_service.py",
                 "core/services/tool_executor.py",

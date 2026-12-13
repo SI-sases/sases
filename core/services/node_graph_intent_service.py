@@ -1,10 +1,11 @@
 """Turn a natural-language edit request into a graph patch proposal."""
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 
-from core.services import chat_service, node_catalog_service, node_graph_service
+from core.services import chat_service, node_catalog_service, node_graph_service, image_ocr_service
 
 PROMPT = """你是 SASES 节点编辑器的图编辑助手。
 只输出 JSON，不要解释。
@@ -39,13 +40,22 @@ async def propose(user_id: int, owner_sases_id: str, graph_uid: str, request: st
     allowed = [{"node_type": n["node_uid"], "title": n.get("title", ""), "scope": n.get("scope", "")} for n in catalog]
     extra = ""
     if attachments:
-        names = []
-        for a in attachments[:6]:
-            if isinstance(a, dict):
-                names.append(str(a.get("name") or a.get("file_id") or ""))
-        if names:
-            extra = "\n用户附带图片：" + "、".join(names)
-    prompt = (PROMPT.replace("{request}", (request + extra)[:2000])
+        details = []
+        for a in attachments[:3]:
+            if not isinstance(a, dict):
+                continue
+            desc = await asyncio.to_thread(image_ocr_service.describe_attachment, user_id, a)
+            name = desc.get("name") or a.get("name") or ""
+            text = (desc.get("text") or "").strip()
+            if text.startswith("[OCR unavailable"):
+                text = ""
+            if text:
+                details.append(f"图片 {name} 的文字：\n{text}")
+            else:
+                details.append(f"图片 {name}（{desc.get('width',0)}x{desc.get('height',0)}，未识别到文字）")
+        if details:
+            extra = "\n用户附带图片，已做本地 OCR：\n" + "\n".join(details)
+    prompt = (PROMPT.replace("{request}", (request + extra)[:6000])
               .replace("{graph}", json.dumps(g.get("graph") or {}, ensure_ascii=False)[:12000])
               .replace("{catalog}", json.dumps(allowed, ensure_ascii=False)[:8000]))
     text = await chat_service.call_default_agent_chat(user_id, prompt)
