@@ -126,3 +126,10 @@ def is_paid_node(node_uid: str) -> bool:
     with db_cursor() as cur:
         cur.execute("SELECT 1 FROM node_listings WHERE node_uid=? AND price>0 AND status IN ('active','reserved','sold') LIMIT 1", (node_uid,))
         return bool(cur.fetchone())
+
+
+def list_orders(buyer: str, limit: int = 50) -> list[dict]:
+    ensure_schema()
+    with db_cursor() as cur:
+        cur.execute("SELECT * FROM node_market_orders WHERE buyer_sases_id=? ORDER BY id DESC LIMIT ?", (buyer, int(limit)))
+        return [dict(r) for r in cur.fetchall()]

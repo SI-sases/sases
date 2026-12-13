@@ -38,6 +38,11 @@ async def create(body: CreateBody, user_id: int = Depends(_user)):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@router.get("")
+async def list_orders(user_id: int = Depends(_user)):
+    return {"orders": market_order_service.list_orders(_sid(user_id))}
+
+
 @router.get("/entitlements")
 async def entitlements(user_id: int = Depends(_user)):
     return {"entitlements": market_order_service.entitlements(_sid(user_id))}
