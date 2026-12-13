@@ -257,9 +257,14 @@ function fitAll(){const ns=graph?graph.graph.nodes||[]:[];if(!ns.length){cam.x=0
 function ensureMediaPanel(){
  if(document.getElementById('mediaPreview'))return;
  const panel=document.createElement('div');panel.id='mediaPreview';panel.className='chat-panel';panel.hidden=true;
- panel.innerHTML='<div class="chat-head" id="mediaHead" title="拖动移动"><b>媒体预览</b><button id="mediaPin" title="固定 / 取消固定">📌</button><button id="mediaClose" title="关闭">×</button></div><div class="chat-body" style="padding:10px;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;background:#080d18"><video id="mediaVideo" controls style="max-width:100%;max-height:100%;display:none"></video><audio id="mediaAudio" controls style="width:100%;display:none"></audio><canvas id="mediaWave" width="360" height="80" style="width:100%;height:80px;background:#0b1020;border:1px solid #1c2740;border-radius:8px;display:none"></canvas></div>';
+ panel.innerHTML='<div class="chat-head" id="mediaHead" title="拖动移动"><b>媒体预览</b><button id="mediaPin" title="固定 / 取消固定">📌</button><button id="mediaClose" title="关闭">×</button></div><div class="chat-body" style="padding:10px;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;background:#080d18"><video id="mediaVideo" controls style="max-width:100%;max-height:100%;display:none"></video><audio id="mediaAudio" controls style="width:100%;display:none"></audio><canvas id="mediaWave" width="360" height="80" style="width:100%;height:80px;background:#0b1020;border:1px solid #1c2740;border-radius:8px;display:none"></canvas><div id="mediaTimeline" style="width:100%;display:none;align-items:center;gap:8px;color:#8fa3c8;font-size:11px"><input id="mediaSeek" type="range" min="0" max="100" step="0.1" value="0" style="flex:1"><span id="mediaTime">0:00 / 0:00</span></div></div>';
  document.body.appendChild(panel);
  FloatingPanels.register({id:'mediaPreview',el:panel,head:document.getElementById('mediaHead'),pin:document.getElementById('mediaPin'),close:document.getElementById('mediaClose'),storage:'sases_nodeeditor_media_rect',pinKey:'sases_nodeeditor_media_pinned'});
+ const v=document.getElementById('mediaVideo'),seek=document.getElementById('mediaSeek'),time=document.getElementById('mediaTime');
+ function fmt(n){n=Number(n||0);return Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0');}
+ v.addEventListener('loadedmetadata',function(){seek.max=String(v.duration||0);});
+ v.addEventListener('timeupdate',function(){if(!seek.matches(':active'))seek.value=String(v.currentTime||0);time.textContent=fmt(v.currentTime)+' / '+fmt(v.duration);});
+ seek.addEventListener('input',function(){v.currentTime=Number(seek.value||0);});
 }
 async function drawWaveform(blob){
  const canvas=document.getElementById('mediaWave');if(!canvas)return;
@@ -283,6 +288,7 @@ async function previewMedia(path){
  const isVideo=/\.(mp4|webm|mov|mkv)$/i.test(path);
  video.hidden=!isVideo;audio.hidden=isVideo;
  const wave=document.getElementById('mediaWave');if(wave)wave.style.display=isVideo?'none':'block';
+ const tl=document.getElementById('mediaTimeline');if(tl)tl.style.display=isVideo?'flex':'none';
  if(isVideo){video.src=url;video.play().catch(()=>{});}else{audio.src=url;audio.play().catch(()=>{});drawWaveform(blob);}
  FloatingPanels.open('mediaPreview');
 }
