@@ -78,6 +78,7 @@ async function openWisdomMap() {
       <div class="wisdom-top-tabs">
         <button class="wisdom-tab active" data-wmap-tab="near">附近</button>
         <button class="wisdom-tab" data-wmap-tab="recommend">推荐</button>
+        <button class="wisdom-tab" data-wmap-tab="market">市场</button>
       </div>
       <div class="map-header">
         <div class="map-stat">
@@ -342,11 +343,38 @@ function initWisdomCamera() {
   if (first) focusWisdomNode(first, 1.12); else applyWisdomCam();
 }
 
+async function openNodeMarket() {
+  let listings = [], assets = [];
+  try { listings = (await api.listNodeListings()).listings || []; } catch (e) {}
+  try { assets = (await api.getNodeAssets()).assets || []; } catch (e) {}
+  const by = {}; assets.forEach(a => by[a.node_uid] = a);
+  const html = '<div class="node-market">' + (listings.length ? listings.map(function (l) {
+    const a = by[l.node_uid] || {};
+    return '<div class="node-market-card"><div class="node-market-title">' + String(a.title || l.node_uid) + '</div><div class="node-market-meta">' + String(l.seller_sases_id || '') + ' · ' + String(l.price || 0) + ' 积分</div><button data-buy="' + l.listing_id + '" data-price="' + l.price + '">购买</button></div>';
+  }).join('') : '<div class="node-market-empty">暂无挂单</div>') + '</div>';
+  window.openSubpage('节点市场', html, { showMore: false, returnAction: () => openWisdomMap() });
+  setTimeout(function () {
+    document.querySelectorAll('[data-buy]').forEach(function (btn) {
+      btn.onclick = async function () {
+        if (!confirm('确认购买？价格 ' + btn.dataset.price + ' 积分')) return;
+        btn.disabled = true;
+        try {
+          const order = await api.createNodeOrder(btn.dataset.buy);
+          await api.confirmNodeOrder(order.order_id);
+          alert('购买成功，已获得节点授权');
+          window.closeSubpage();
+        } catch (e) { alert('购买失败：' + (e.message || e)); btn.disabled = false; }
+      };
+    });
+  }, 100);
+}
+
 function bindWisdomMapEvents() {
   document.querySelectorAll('[data-wmap-tab]').forEach(function (b) {
     b.onclick = function () {
       document.querySelectorAll('[data-wmap-tab]').forEach(x => x.classList.remove('active'));
       b.classList.add('active');
+      if (b.dataset.wmapTab === 'market') { openNodeMarket(); return; }
       const box = document.getElementById('map-users-container');
       if (box) box.style.opacity = b.dataset.wmapTab === 'recommend' ? '0.85' : '1';
       const tasks = (window.__wisdomTasks || []).slice();

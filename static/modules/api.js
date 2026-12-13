@@ -421,7 +421,12 @@ export const api = {
   getFeatures: () => request('/features'),
   redeemCdk: (code) => request('/features/cdk/redeem', { method: 'POST', body: JSON.stringify({ code }) }),
   getNodeRecommendations: () => request('/node-workspace/recommend'),
+  getNodeAssets: () => request('/node-assets'),
   getNodeManifest: (uid) => request('/node-workspace/manifests/' + encodeURIComponent(uid)),
   getNodeContent: (uid) => request('/node-workspace/content/' + encodeURIComponent(uid)),
   getNodeAvailability: (uid) => request('/node-workspace/availability/' + encodeURIComponent(uid)),
+  listNodeListings: () => request('/market/listings'),
+  createNodeOrder: (listingId) => request('/market/node-orders', { method: 'POST', body: JSON.stringify({ listing_id: listingId }) }),
+  confirmNodeOrder: (orderId) => request('/market/node-orders/' + encodeURIComponent(orderId) + '/confirm', { method: 'POST' }),
+  getNodeEntitlements: () => request('/market/node-orders/entitlements'),
 };
