@@ -270,25 +270,17 @@ function renderMapNodes(mapData) {
 
   visibleTasks.forEach(task => {
     const ring = getTaskRing(task.distance_meters);
-    const radius = RING_RADIUS[ring];
-    const index = ringCounters[ring]++;
-    const total = ringTotals[ring];
-
     const seed = hashTaskId(task.id);
-    const baseAngle = (index / Math.max(total, 1)) * 360;
-    const angle = baseAngle + (seed % 360) * 0.6 + ((seed >>> 8) % 30) - 15;
-    const rad = angle * Math.PI / 180;
-    const spread = 1 + (((seed >>> 16) % 1000) / 1000 - 0.5) * 0.34;
-    const jitterX = (((seed >>> 12) % 360) - 180);
-    const jitterY = (((seed >>> 20) % 300) - 150);
-
-    const x = Math.cos(rad) * radius * spread + jitterX;
-    const y = Math.sin(rad) * radius * spread + jitterY;
+    const cols = 4, rows = 3;
+    const cell = seed % (cols * rows);
+    const col = cell % cols, row = Math.floor(cell / cols);
+    const left = 7 + (col + 0.12 + ((seed >>> 4) % 760) / 1000) / cols * 86;
+    const top = 7 + (row + 0.12 + ((seed >>> 12) % 760) / 1000) / rows * 86;
 
     const node = document.createElement('div');
     node.className = `map-node map-node-${ring}`;
-    node.style.left = `calc(50% + ${x}px)`;
-    node.style.top = `calc(50% + ${y}px)`;
+    node.style.left = left + '%';
+    node.style.top = top + '%';
     node.dataset.taskId = task.id;
 
     const rarityColor = getRarityColor(task.pet_level);
@@ -360,7 +352,7 @@ function fitWisdomAll() {
   if (!isFinite(minX)) { wisdomCam = { x: 0, y: 0, k: 1 }; applyWisdomCam(); return; }
   const pad = 48;
   const bw = Math.max(1, maxX - minX + pad * 2), bh = Math.max(1, maxY - minY + pad * 2);
-  const k = Math.max(0.32, Math.min(1.4, Math.min(canvas.clientWidth / bw, canvas.clientHeight / bh)));
+  const k = Math.max(0.45, Math.min(1.0, Math.min(canvas.clientWidth / bw, canvas.clientHeight / bh)));
   wisdomCam.k = k;
   wisdomCam.x = canvas.clientWidth / 2 - ((minX + maxX) / 2) * k;
   wisdomCam.y = canvas.clientHeight / 2 - ((minY + maxY) / 2) * k;
@@ -592,13 +584,11 @@ async function renderDemoNodes(mapData) {
     const el = document.createElement('div');
     el.className = 'wisdom-user-node';
     const seed = hashTaskId('user-' + item.label + '-' + i);
-    const ang = (i * 2.399963) + ((seed % 100) / 100 - 0.5) * 0.5;
-    const base = rings[i] || 560;
-    const radius = base * (0.9 + ((seed >>> 8) % 100) / 500);
-    const jx = ((seed >>> 12) % 180) - 90;
-    const jy = ((seed >>> 20) % 160) - 80;
-    el.style.left = 'calc(50% + ' + (Math.cos(ang) * radius + jx) + 'px)';
-    el.style.top = 'calc(50% + ' + (Math.sin(ang) * radius + jy) + 'px)';
+    const cols = 5, rows = 3;
+    const cell = seed % (cols * rows);
+    const col = cell % cols, row = Math.floor(cell / cols);
+    el.style.left = (4 + (col + 0.1 + ((seed >>> 4) % 780) / 1000) / cols * 92) + '%';
+    el.style.top = (6 + (row + 0.1 + ((seed >>> 12) % 780) / 1000) / rows * 88) + '%';
     el.innerHTML = '<img src="' + item.icon + '" alt=""><span>' + item.label + '</span>';
     el.onclick = function (e) { e.stopPropagation(); alert(item.label + ' · Demo 用户节点'); };
     users.appendChild(el);
