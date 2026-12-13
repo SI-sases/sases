@@ -71,6 +71,7 @@ class ChatMessageBody(BaseModel):
     role: str = "user"
     content: str = ""
     attachments: list = []
+    references: list = []
 
 
 class ImportGraphBody(BaseModel):
@@ -240,7 +241,7 @@ async def list_chat(graph_uid: str, user_id: int = Depends(_user)):
 @router.post("/{graph_uid}/chat")
 async def add_chat(graph_uid: str, body: ChatMessageBody, user_id: int = Depends(_user)):
     try:
-        return node_chat_service.add(_sid(user_id), graph_uid, body.role, body.content, body.attachments)
+        return node_chat_service.add(_sid(user_id), graph_uid, body.role, body.content, body.attachments, body.references)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="graph not found") from exc
 

@@ -151,11 +151,11 @@ function autoGrow(){
 function clearCmd(){const t=document.getElementById('cmd');if(!t)return;t.value='';autoGrow();}
 async function persistChat(role,text,attachments,quote){
  if(!graph)return;
- try{await api('POST','/node-graphs/'+graph.graph_uid+'/chat',{role:role,content:String(text||''),attachments:(attachments||[]).map(a=>({file_id:a.file_id,url:a.url,name:a.name}))});}catch(e){}
+ try{await api('POST','/node-graphs/'+graph.graph_uid+'/chat',{role:role,content:String(text||''),attachments:(attachments||[]).map(a=>({file_id:a.file_id,url:a.url,name:a.name})),references:quote?[{id:quote.id,type:quote.kind==='text'?'text':(quote.type||''),title:quote.title||'',config:quote.config||{},result:quote.result||''}]:[]});}catch(e){}
 }
 async function loadChat(){
  if(!graph)return;
- try{const r=await api('GET','/node-graphs/'+graph.graph_uid+'/chat');const body=document.getElementById('chatBody');body.innerHTML='';chatUnread=0;(r.messages||[]).forEach(m=>chatAdd(m.role,m.content,m.attachments||[],null,false));const c=document.getElementById('chatCount');if(c)c.textContent=String(body.children.length);const u=document.getElementById('chatUnread');if(u)u.textContent='0';document.getElementById('chatToggle').classList.remove('has-unread');}catch(e){}
+ try{const r=await api('GET','/node-graphs/'+graph.graph_uid+'/chat');const body=document.getElementById('chatBody');body.innerHTML='';chatUnread=0;(r.messages||[]).forEach(m=>{const q=(m.references||[])[0];chatAdd(m.role,m.content,m.attachments||[],q?{id:q.id,title:q.title,kind:q.type==='text'?'text':'',type:q.type,config:q.config,result:q.result}:null,false);});const c=document.getElementById('chatCount');if(c)c.textContent=String(body.children.length);const u=document.getElementById('chatUnread');if(u)u.textContent='0';document.getElementById('chatToggle').classList.remove('has-unread');}catch(e){}
 }
 function chatAdd(role,text,attachments,quote,persist){
  const body=document.getElementById('chatBody');if(!body)return;
