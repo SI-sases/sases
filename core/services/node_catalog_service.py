@@ -103,7 +103,7 @@ def create_user_node(owner_sases_id: str, slug: str, title: str = "", descriptio
     n = get_node(uid) or {}
     try:
         from core.services import node_asset_store
-        node_asset_store.upsert({"node_uid": uid, "owner_sases_id": owner_sases_id, "scope": "user", "title": n.get("title", ""), "visibility": "private", "version": n.get("version", 1), "published": False})
+        node_asset_store.upsert({"node_uid": uid, "owner_sases_id": owner_sases_id, "scope": "user", "title": n.get("title", ""), "visibility": "private", "version": n.get("version", 1), "published": False, "node_type": "user", "config_json": json.dumps(n.get("config") or {}, ensure_ascii=False)})
     except Exception:
         pass
     return n
@@ -126,7 +126,7 @@ def update_user_node(owner_sases_id: str, node_uid: str, fields: dict) -> dict:
     n = get_node(node_uid) or {}
     try:
         from core.services import node_asset_store
-        node_asset_store.upsert({"node_uid": node_uid, "owner_sases_id": owner_sases_id, "scope": "user", "title": n.get("title", ""), "visibility": "private", "version": n.get("version", 1), "published": False})
+        node_asset_store.upsert({"node_uid": node_uid, "owner_sases_id": owner_sases_id, "scope": "user", "title": n.get("title", ""), "visibility": "private", "version": n.get("version", 1), "published": False, "node_type": "user", "config_json": json.dumps(n.get("config") or {}, ensure_ascii=False)})
     except Exception:
         pass
     return n
@@ -177,7 +177,7 @@ def create_external_node(owner_sases_id: str, kind: str, slug: str, title: str =
     try:
         from core.services import node_asset_store
         published = not bool(allowed.get(kind, {}).get("requires_review"))
-        node_asset_store.upsert({"node_uid": uid, "owner_sases_id": owner_sases_id, "scope": kind, "title": title or slug, "visibility": "public", "version": 1, "published": published})
+        node_asset_store.upsert({"node_uid": uid, "owner_sases_id": owner_sases_id, "scope": kind, "title": title or slug, "visibility": "public", "version": 1, "published": published, "node_type": kind, "config_json": json.dumps({"endpoint": endpoint}, ensure_ascii=False)})
     except Exception:
         pass
     if allowed.get(kind, {}).get("requires_stake"):

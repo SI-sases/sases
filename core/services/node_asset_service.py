@@ -1,6 +1,7 @@
 """Unified NodeAsset table built from catalog and manifests."""
 from __future__ import annotations
 
+import json
 import time
 
 from core.db import db_cursor
@@ -42,7 +43,7 @@ def rebuild_assets(owner_sases_id: str) -> int:
             node_asset_store.upsert({"node_uid": uid, "owner_sases_id": n.get("owner_sases_id", ""), "scope": n.get("scope", ""), "title": n.get("title", ""),
                          "visibility": (m.get("visibility") or "private") if m else "private", "version": int(n.get("version") or 1),
                          "content_hash": m.get("content_hash", ""), "signature": (m.get("manifest") or {}).get("signature", ""),
-                         "availability": m.get("availability", "local"), "published": bool(m)})
+                         "availability": m.get("availability", "local"), "published": bool(m), "node_type": n.get("node_type", ""), "config_json": json.dumps(n.get("config") or {}, ensure_ascii=False), "locked": bool(n.get("locked")), "editable": bool(n.get("editable")), "derived_from": n.get("derived_from", "")})
     return len(catalog)
 
 
