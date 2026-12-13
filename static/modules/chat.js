@@ -822,7 +822,7 @@ async function sendMessage() {
       background: localStorage.getItem('sases_exec_mode') === 'background',
       multi_agent: localStorage.getItem('sases_exec_mode') === 'multi',
       subagent_agent_id: localStorage.getItem('sases_subagent_agent_id') || null,
-      quote_content: null
+      quote_content: _q || null
     };
     let data = null, _streamed = false;
     try { window._showStopBtn && window._showStopBtn('conv'); } catch (e) {}
