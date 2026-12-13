@@ -380,9 +380,32 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
                 results.append({"id": nid, "type": ntype, "ok": True, "result": str(text)[:1000]})
                 continue
             if ntype.startswith("si.media."):
-                from core.services import media_service
-                out = media_service.run_node(ntype, cfg)
-                results.append({"id": nid, "type": ntype, "ok": True, "result": out})
+                from core.services import media_service, node_job_service
+                job = node_job_service.create_job(graph_uid, nid, ntype, user_id)
+                node_job_service.update_job(job["job_id"], status="running", progress=5)
+                last = None
+                out = None
+                for attempt in range(1, 4):
+                    try:
+                        out = await asyncio.to_thread(media_service.run_node, ntype, cfg)
+                        if out.get("output"):
+                            art = node_job_service.register_file(out.get("output") or "", graph_uid, nid, user_id, "video" if ntype.startswith("si.media.video.") else "audio", out.get("format") or "")
+                            out["artifact_id"] = art["artifact_id"]
+                        out["job_id"] = job["job_id"]
+                        node_job_service.update_job(job["job_id"], status="succeeded", progress=100)
+                        last = None
+                        break
+                    except Exception as exc:
+                        last = exc
+                        node_job_service.update_job(job["job_id"], status="running", progress=min(90, 5 + attempt * 25), error=str(exc))
+                if last is not None:
+                    node_job_service.update_job(job["job_id"], status="failed", error=str(last))
+                    _report_node_failure(graph_uid, nid, ntype, str(last), 3, user_id, job["job_id"], parent_run_id)
+                    results.append({"id": nid, "type": ntype, "ok": False, "error": str(last)[:300], "job_id": job["job_id"]})
+                    status = "partial"
+                else:
+                    by_id_results[nid] = {"id": nid, "type": ntype, "ok": True, "result": out, "job_id": job["job_id"]}
+                    results.append(by_id_results[nid])
                 continue
             if ntype.startswith("si.midi.device."):
                 from core.services import midi_device_service, node_job_service
@@ -396,11 +419,24 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
             if ntype.startswith("si.audio.device."):
                 from core.services import audio_device_service, node_job_service
                 job = node_job_service.create_job(graph_uid, nid, ntype, user_id)
-                info = audio_device_service.resolve(cfg)
-                node_job_service.update_job(job["job_id"], status="failed", error=info.get("error") or "device unbound")
-                _report_node_failure(graph_uid, nid, ntype, info.get("error") or "device unbound", 1, user_id, job["job_id"], parent_run_id)
-                results.append({"id": nid, "type": ntype, "ok": False, "error": info.get("error") or "device unbound", "result": info, "job_id": job["job_id"]})
-                status = "partial"
+                node_job_service.update_job(job["job_id"], status="running", progress=5)
+                try:
+                    if ntype == "si.audio.device.input":
+                        import uuid
+                        out_path = str(__import__("pathlib").Path("data/artifacts") / ("rec_" + uuid.uuid4().hex[:16] + ".wav"))
+                        info = await asyncio.to_thread(audio_device_service.record, cfg, out_path, float(cfg.get("duration") or 2.0))
+                        art = node_job_service.register_file(info["output"], graph_uid, nid, user_id, "audio", "wav")
+                        info["artifact_id"] = art["artifact_id"]; info["url"] = "/artifacts/" + __import__("pathlib").Path(info["output"]).name
+                    else:
+                        info = await asyncio.to_thread(audio_device_service.play, cfg)
+                    node_job_service.update_job(job["job_id"], status="succeeded", progress=100)
+                    by_id_results[nid] = {"id": nid, "type": ntype, "ok": True, "result": info, "job_id": job["job_id"]}
+                    results.append(by_id_results[nid])
+                except Exception as exc:
+                    node_job_service.update_job(job["job_id"], status="failed", error=str(exc))
+                    _report_node_failure(graph_uid, nid, ntype, str(exc), 1, user_id, job["job_id"], parent_run_id)
+                    results.append({"id": nid, "type": ntype, "ok": False, "error": str(exc)[:300], "job_id": job["job_id"]})
+                    status = "partial"
                 continue
             if ntype == "si.music.instrument":
                 from core.services import music_instrument_service
