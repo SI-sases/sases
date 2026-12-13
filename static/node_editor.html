@@ -61,7 +61,7 @@ footer textarea#cmd,.chat-panel textarea#cmd{color:#eaf2ff!important;-webkit-tex
 </style>
 </head>
 <body>
-<header><b>节点编辑器</b><span id="status" style="font-size:12px;color:#8fa3c8">加载中…</span><span class="grow"></span><button class="ghost" id="chatToggle">对话 <span id="chatUnread">0</span></button><button id="agiHelp">✨ AGI 帮我</button><button class="ghost secondary-action" id="depthToggle">3D</button><button class="ghost" id="zoomOut" title="缩小">−</button><button class="ghost" id="zoomIn" title="放大">＋</button><button class="ghost" id="fitView" title="适应画布">适应</button><span id="zoomLevel" title="缩放比例" style="font-size:11px;color:#8fa3c8;min-width:38px;text-align:center">100%</span><input id="zoomSlider" type="range" min="15" max="500" value="100" title="拖动缩放" style="width:86px;accent-color:#4da3ff"><button class="ghost secondary-action" id="minimapToggle" title="显示小地图">小地图</button><button class="ghost secondary-action" id="manualToggle">手动添加</button><button class="ghost secondary-action" id="openWisdom" onclick="location.href='/static/index.html#wisdom'">智维空间</button><button class="ghost secondary-action" id="newGraph">新建图</button><button class="ghost" id="editorMore" title="更多">⋯</button><button id="saveGraph">保存</button></header>
+<header><b>节点编辑器</b><span id="status" style="font-size:12px;color:#8fa3c8">加载中…</span><span class="grow"></span><button class="ghost" id="chatToggle">对话 <span id="chatUnread">0</span></button><button id="agiHelp">✨ AGI 帮我</button><button class="ghost secondary-action" id="depthToggle">3D</button><button class="ghost" id="zoomOut" title="缩小">−</button><button class="ghost" id="zoomIn" title="放大">＋</button><button class="ghost" id="fitView" title="适应画布">适应</button><span id="zoomLevel" title="缩放比例" style="font-size:11px;color:#8fa3c8;min-width:38px;text-align:center">100%</span><input id="zoomSlider" type="range" min="15" max="500" value="100" title="拖动缩放" style="width:86px;accent-color:#4da3ff"><button class="ghost secondary-action" id="minimapToggle" title="显示小地图">小地图</button><button class="ghost secondary-action" id="manualToggle">手动添加</button><button class="ghost secondary-action" id="openWisdom" onclick="location.href='/static/index.html#wisdom'">智维空间</button><button class="ghost secondary-action" id="newGraph">新建图</button><button class="ghost" id="marqueeToggle" title="框选工具 (M)">框选</button><button class="ghost" id="editorMore" title="更多">⋯</button><button id="saveGraph">保存</button></header>
 <div id="clusterBanner" hidden></div>
 <div id="chatPanel" class="chat-panel" hidden>
   <div class="chat-head" id="chatHead" title="拖动移动，双击复位"><b>对话过程</b><span id="chatCount" class="chat-count">0</span><span id="chatTokens" class="chat-tokens">0 tokens</span><button id="chatPin" title="固定 / 取消固定">📌</button><button id="chatClose" title="收起">×</button></div>
@@ -137,7 +137,7 @@ const FloatingPanels=(()=>{
 })();
 
 const svg=document.getElementById('canvas'), statusEl=document.getElementById('status');
-let graph=null, catalog=[], results={}, selectedId=null, selectedIds=new Set(), selecting=null, selRect=null, boxSelectedAt=0, depth3d=false, historyStack=[], redoStack=[], sceneObjects=[], agents=[], agentId=localStorage.getItem('sases_node_agent')||'';
+let graph=null, catalog=[], results={}, selectedId=null, selectedIds=new Set(), selecting=null, selRect=null, boxSelectedAt=0, marqueeMode=false, depth3d=false, historyStack=[], redoStack=[], sceneObjects=[], agents=[], agentId=localStorage.getItem('sases_node_agent')||'';
 const cam={x:0,y:0,k:1};
 let connectMode=false, pendingFrom=null;
 const NS='http://www.w3.org/2000/svg';
@@ -362,7 +362,7 @@ function render(){
   const _portSpec=MEDIA_PORTS[n.node_type];if(!_portSpec||(_portSpec.out&&_portSpec.out.length)>0){const ol=el('text',{x:134,y:20,fill:'#8fa3c8','font-size':8,'text-anchor':'end'});ol.textContent=outT;g.appendChild(ol);const oc=el('circle',{cx:160,cy:30,r:6,fill:portColor(outT),stroke:'#0b1020','stroke-width':2,style:'cursor:crosshair'});oc.dataset.nodeOut=n.id;oc.setAttribute('title','输出：'+outT);oc.onpointerdown=function(ev){ev.stopPropagation();ev.preventDefault();beginPortDrag(n,ev);};g.appendChild(oc);}
   if(!_portSpec||(_portSpec.in&&_portSpec.in.length)>0){const il=el('text',{x:8,y:20,fill:'#8fa3c8','font-size':8});il.textContent=inT;g.appendChild(il);const ic=el('circle',{cx:0,cy:30,r:6,fill:portColor(inT),stroke:'#0b1020','stroke-width':2,style:'cursor:crosshair'});ic.dataset.nodeIn=n.id;ic.setAttribute('title','输入：'+inT);ic.onclick=async function(ev){ev.stopPropagation();if(!pendingFrom){say('先拖拽输出端口');return;}if(pendingFrom===n.id)return;try{await apply([{op:'connect',from:pendingFrom,to:n.id}]);pendingFrom=null;connectMode=false;}catch(e){say('连线失败：'+e.message)}};g.appendChild(ic);}
   let drag=null,nodeMoved=false;
-  g.addEventListener('pointerdown',ev=>{ev.stopPropagation();if(!selectedIds.has(n.id)){selectedIds=new Set([n.id]);selectedId=n.id;document.querySelectorAll('#camera g[data-node-id]').forEach(x=>{x.classList.toggle('sel',selectedIds.has(x.dataset.nodeId));x.classList.toggle('dim',selectedIds.size&&!selectedIds.has(x.dataset.nodeId));});}pushHistory();const p=toWorld(ev);drag={sx:p.x,sy:p.y,starts:Array.from(selectedIds).map(id=>{const nd=(graph.graph.nodes||[]).find(x=>x.id===id);return nd?[id,nd.x,nd.y]:null}).filter(Boolean)};nodeMoved=false;g.setPointerCapture(ev.pointerId)});
+  g.addEventListener('pointerdown',ev=>{if(marqueeMode)return;ev.stopPropagation();if(!selectedIds.has(n.id)){selectedIds=new Set([n.id]);selectedId=n.id;document.querySelectorAll('#camera g[data-node-id]').forEach(x=>{x.classList.toggle('sel',selectedIds.has(x.dataset.nodeId));x.classList.toggle('dim',selectedIds.size&&!selectedIds.has(x.dataset.nodeId));});}pushHistory();const p=toWorld(ev);drag={sx:p.x,sy:p.y,starts:Array.from(selectedIds).map(id=>{const nd=(graph.graph.nodes||[]).find(x=>x.id===id);return nd?[id,nd.x,nd.y]:null}).filter(Boolean)};nodeMoved=false;g.setPointerCapture(ev.pointerId)});
   g.addEventListener('pointermove',ev=>{if(!drag)return;const p=toWorld(ev);const dx=p.x-drag.sx,dy=p.y-drag.sy;if(Math.abs(dx)>1||Math.abs(dy)>1)nodeMoved=true;drag.starts.forEach(function(it){const nd=(graph.graph.nodes||[]).find(x=>x.id===it[0]);if(!nd)return;nd.x=Math.max(0,it[1]+dx);nd.y=Math.max(0,it[2]+dy);const ge=camEl.querySelector('g[data-node-id="'+it[0]+'"]');if(ge){const pp=proj(nd);ge.setAttribute('transform',`translate(${pp.x},${pp.y}) scale(${pp.s})`);}});});
   g.addEventListener('pointerup',()=>{drag=null});
   g.addEventListener('contextmenu',function(ev){ev.preventDefault();ev.stopPropagation();selectedIds=new Set([n.id]);selectedId=n.id;openNodeMenu(n,ev.clientX,ev.clientY);});
@@ -406,8 +406,8 @@ svg.addEventListener('click',function(ev){if(ev.target===svg&&!selecting&&Date.n
 svg.addEventListener('pointermove',movePortDrag);
 svg.addEventListener('pointerup',endPortDrag);
 svg.addEventListener('pointerdown',function(ev){
- if(ev.button!==0||ev.target!==svg)return;
- const r=svg.getBoundingClientRect();selecting={x0:ev.clientX-r.left,y0:ev.clientY-r.top,x1:ev.clientX-r.left,y1:ev.clientY-r.top,rect:null};svg.setPointerCapture(ev.pointerId);
+ if(ev.button!==0||(ev.target!==svg&&!marqueeMode))return;
+ const r=svg.getBoundingClientRect();selecting={x0:ev.clientX-r.left,y0:ev.clientY-r.top,x1:ev.clientX-r.left,y1:ev.clientY-r.top,rect:null,mode:(ev.altKey?'sub':(ev.shiftKey||ev.ctrlKey||ev.metaKey)?'add':'replace')};svg.setPointerCapture(ev.pointerId);
 });
 svg.addEventListener('pointermove',function(ev){
  if(!selecting)return;const r=svg.getBoundingClientRect();selecting.x1=ev.clientX-r.left;selecting.y1=ev.clientY-r.top;
@@ -420,8 +420,9 @@ svg.addEventListener('pointerup',function(ev){
  if(!hadRect)return;
  const x1=Math.min(s.x0,s.x1),y1=Math.min(s.y0,s.y1),x2=Math.max(s.x0,s.x1),y2=Math.max(s.y0,s.y1);
  if(x2-x1<4&&y2-y1<4){selectedIds=new Set();selectedId=null;document.getElementById('inspector').hidden=true;render();return;}
- selectedIds=new Set();((graph&&graph.graph.nodes)||[]).forEach(function(n){const pj=proj(n);const nx=pj.x*cam.k+cam.x,ny=pj.y*cam.k+cam.y,nw=160*pj.s*cam.k,nh=60*pj.s*cam.k;if(nx<x2&&nx+nw>x1&&ny<y2&&ny+nh>y1)selectedIds.add(n.id);});
- selectedId=Array.from(selectedIds)[0]||null;document.getElementById('inspector').hidden=true;render();say('框选 '+selectedIds.size+' 个节点');
+ const hit=new Set();((graph&&graph.graph.nodes)||[]).forEach(function(n){const pj=proj(n);const nx=pj.x*cam.k+cam.x,ny=pj.y*cam.k+cam.y,nw=160*pj.s*cam.k,nh=60*pj.s*cam.k;if(nx<x2&&nx+nw>x1&&ny<y2&&ny+nh>y1)hit.add(n.id);});
+ if(s.mode==='add')hit.forEach(id=>selectedIds.add(id));else if(s.mode==='sub')hit.forEach(id=>selectedIds.delete(id));else selectedIds=hit;
+ selectedId=Array.from(selectedIds)[0]||null;document.getElementById('inspector').hidden=true;render();say('框选 '+(s.mode==='add'?'追加 ':s.mode==='sub'?'取消 ':'')+hit.size+' 个节点，选中 '+selectedIds.size);
 });
 window.addEventListener('pointerup',function(ev){if(portDrag)endPortDrag(ev);});
 const stage=svg.closest('section');
@@ -464,6 +465,7 @@ document.getElementById('zoomSlider').oninput=function(){const r=svg.getBounding
 document.getElementById('agentCapsule').onclick=function(ev){ev.stopPropagation();const r=this.getBoundingClientRect();openAgentMenu(r.left,r.top);};
 document.getElementById('minimapToggle').onclick=function(){const el=document.getElementById('minimapPanel');if(el.hidden)FloatingPanels.open('minimap');else FloatingPanels.close('minimap');};
 document.addEventListener('keydown',function(ev){if(ev.target&&/INPUT|TEXTAREA/.test(ev.target.tagName))return;
+ if(!(ev.ctrlKey||ev.metaKey||ev.altKey)&&ev.key.toLowerCase()==='m'){ev.preventDefault();setMarqueeMode(!marqueeMode);return;}
  if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='c'){ev.preventDefault();copySelectedNodes();return;}
  if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='v'){ev.preventDefault();pasteNodes(40);return;}
  if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='d'){ev.preventDefault();duplicateSelection();return;}
@@ -472,6 +474,8 @@ document.addEventListener('keydown',function(ev){if(ev.target&&/INPUT|TEXTAREA/.
  if(ev.key==='+'||ev.key==='='){ev.preventDefault();zoomBy(1.1);}else if(ev.key==='-'){ev.preventDefault();zoomBy(.9);}});
 document.getElementById('depthToggle').onclick=function(){depth3d=!depth3d;this.style.background=depth3d?'#8b5cf6':'#1c2740';say(depth3d?'3D 层：拖动节点时显示 z 深度':'2D 视图');render();};
 document.getElementById('manualToggle').onclick=function(){const a=document.querySelector('aside');a.style.display=(a.style.display==='block'?'none':'block');};
+function setMarqueeMode(on){marqueeMode=!!on;const b=document.getElementById('marqueeToggle');if(b)b.style.background=marqueeMode?'#2f6fed':'#1c2740';svg.style.cursor=marqueeMode?'crosshair':'';say(marqueeMode?'框选工具：拖动画框，Shift 追加，Alt 取消':'框选工具已关闭');}
+document.getElementById('marqueeToggle').onclick=function(ev){ev.stopPropagation();setMarqueeMode(!marqueeMode);};
 if(embedded){document.querySelector('header').style.display='none';document.querySelector('main').style.height='100%';document.querySelector('footer').style.display='none';}
 window.addEventListener('message',function(ev){if(!ev.data)return;if(ev.data.type==='sases-ui'){if(ev.data.action==='palette'){document.querySelector('aside').style.display='block';say('选择要添加的节点');}else if(ev.data.action==='run'){runGraph();}return;}if(ev.data.type!=='sases-command')return;const input=document.getElementById('cmd');if(!input)return;input.value=String(ev.data.text||'');const send=document.getElementById('send');if(send)send.click();});
 window.addEventListener('keydown',function(ev){if(!(ev.ctrlKey||ev.metaKey))return;if(ev.key.toLowerCase()==='z'){ev.preventDefault();if(ev.shiftKey)redo();else undo();}else if(ev.key.toLowerCase()==='y'){ev.preventDefault();redo();}});
