@@ -1,4 +1,6 @@
 """Node graph API, scoped to the authenticated owner."""
+import hashlib
+import hmac
 import io
 import json
 import os
@@ -31,6 +33,19 @@ def _sid(user_id: int) -> str:
         cur.execute("SELECT sases_id FROM users WHERE id=?", (int(user_id),))
         r = cur.fetchone()
     return str(r["sases_id"]) if r else ""
+
+
+def _pack_checksums(graph_json: bytes, assets: list[tuple[str, bytes]]) -> dict:
+    out = {"graph.json": hashlib.sha256(graph_json).hexdigest()}
+    for name, data in assets:
+        out["assets/" + name] = hashlib.sha256(data).hexdigest()
+    return out
+
+
+def _pack_signature(checksums: dict) -> str:
+    from ..auth_service import SECRET_KEY
+    payload = json.dumps(checksums, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    return hmac.new(SECRET_KEY.encode("utf-8"), payload, hashlib.sha256).hexdigest()
 
 
 class GraphBody(BaseModel):
@@ -120,14 +135,21 @@ async def export_pack(graph_uid: str, user_id: int = Depends(_user)):
                 src = os.path.join(upload_service.UPLOAD_DIR, name)
                 if os.path.isfile(src) and name not in [a["name"] for a in assets]:
                     assets.append({"name": name, "path": value})
+    graph_json = json.dumps(graph, ensure_ascii=False, indent=2).encode("utf-8")
+    asset_bytes = []
+    for a in assets:
+        with open(os.path.join(upload_service.UPLOAD_DIR, a["name"]), "rb") as fh:
+            asset_bytes.append((a["name"], fh.read()))
+    checksums = _pack_checksums(graph_json, asset_bytes)
     manifest = {"format": "sasespack", "version": 1, "name": g.get("name") or "",
-                "graph_uid": graph_uid, "exported_at": time.strftime("%Y-%m-%dT%H:%M:%S"), "assets": assets, "plugins": sorted(plugins)}
+                "graph_uid": graph_uid, "exported_at": time.strftime("%Y-%m-%dT%H:%M:%S"), "assets": assets, "plugins": sorted(plugins),
+                "checksums": checksums, "signature": _pack_signature(checksums)}
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
-        zf.writestr("graph.json", json.dumps(graph, ensure_ascii=False, indent=2))
-        for a in assets:
-            zf.write(os.path.join(upload_service.UPLOAD_DIR, a["name"]), "assets/" + a["name"])
+        zf.writestr("graph.json", graph_json)
+        for name, data in asset_bytes:
+            zf.writestr("assets/" + name, data)
     buf.seek(0)
     return StreamingResponse(buf, media_type="application/zip",
                              headers={"Content-Disposition": f'attachment; filename="{graph_uid}.sasespack"'})
@@ -149,6 +171,17 @@ async def import_pack(file: UploadFile = File(...), user_id: int = Depends(_user
                 manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
                 name = str(manifest.get("name") or name)
                 required_plugins = list(manifest.get("plugins") or [])
+                checksums = manifest.get("checksums") or {}
+                if checksums:
+                    expected_sig = str(manifest.get("signature") or "")
+                    if expected_sig and not hmac.compare_digest(expected_sig, _pack_signature(checksums)):
+                        raise ValueError("package signature invalid")
+                    if hashlib.sha256(zf.read("graph.json")).hexdigest() != checksums.get("graph.json"):
+                        raise ValueError("graph checksum mismatch")
+                    for member in zf.namelist():
+                        if member.startswith("assets/") and member in checksums:
+                            if hashlib.sha256(zf.read(member)).hexdigest() != checksums[member]:
+                                raise ValueError("asset checksum mismatch: " + member)
             if required_plugins:
                 from ..services import plugin_registry_service
                 installed = {p["plugin_id"]: p for p in plugin_registry_service.list_plugins()}
