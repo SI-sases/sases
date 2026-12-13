@@ -86,7 +86,15 @@ function renderQuote(){
 function autoGrow(){
  const t=document.getElementById('cmd');if(!t)return;t.style.height='auto';t.style.height=Math.min(132,Math.max(42,t.scrollHeight))+'px';
 }
-function chatAdd(role,text,attachments,quote){
+async function persistChat(role,text,attachments,quote){
+ if(!graph)return;
+ try{await api('POST','/node-graphs/'+graph.graph_uid+'/chat',{role:role,content:String(text||''),attachments:(attachments||[]).map(a=>({file_id:a.file_id,url:a.url,name:a.name}))});}catch(e){}
+}
+async function loadChat(){
+ if(!graph)return;
+ try{const r=await api('GET','/node-graphs/'+graph.graph_uid+'/chat');const body=document.getElementById('chatBody');body.innerHTML='';chatUnread=0;(r.messages||[]).forEach(m=>chatAdd(m.role,m.content,m.attachments||[],null,false));const c=document.getElementById('chatCount');if(c)c.textContent=String(body.children.length);const u=document.getElementById('chatUnread');if(u)u.textContent='0';document.getElementById('chatToggle').classList.remove('has-unread');}catch(e){}
+}
+function chatAdd(role,text,attachments,quote,persist){
  const body=document.getElementById('chatBody');if(!body)return;
  const row=document.createElement('div');row.className='message-row '+role;
  const av=document.createElement('div');av.className='message-avatar';av.textContent=role==='user'?'我':'AI';
@@ -97,6 +105,7 @@ function chatAdd(role,text,attachments,quote){
  row.appendChild(av);row.appendChild(bubble);body.appendChild(row);body.scrollTop=body.scrollHeight;
  const n=body.children.length;const c=document.getElementById('chatCount');if(c)c.textContent=String(n);
  if(role!=='system'&&document.getElementById('chatPanel').hidden){chatUnread++;const u=document.getElementById('chatUnread');if(u)u.textContent=String(chatUnread);document.getElementById('chatToggle').classList.add('has-unread');}
+ if(persist!==false&&(role==='user'||role==='assistant'))persistChat(role,text,attachments,quote);
 }
 function chatOpen(){const p=document.getElementById('chatPanel');if(!p)return;p.hidden=false;chatUnread=0;const u=document.getElementById('chatUnread');if(u)u.textContent='0';document.getElementById('chatToggle').classList.remove('has-unread');const b=document.getElementById('chatBody');if(b)b.scrollTop=b.scrollHeight;}
 function chatClose(){const p=document.getElementById('chatPanel');if(p)p.hidden=true;}
@@ -148,7 +157,7 @@ async function boot(){
  if(!token){say('请先登录');return}
  try{const cs=await api('GET','/node-trust/cluster-state');if(cs&&cs.mode&&cs.mode!=='normal'){const b=document.getElementById('clusterBanner');b.hidden=false;b.textContent='集群状态：'+cs.mode+'（写操作可能被拒绝）';}}catch(e){}
  try{const f=await api('GET','/features');if(f&&f.enforce&&f.flags&&f.flags.node_editor===false){const m=document.querySelector('main');if(m)m.style.display='none';const ov=document.createElement('div');ov.className='cdk-lock';ov.innerHTML='<div><h2>节点编辑器未激活</h2><p>请输入 CDK 激活后继续</p><input id="cdkCode" placeholder="SASES-XXXX"><button id="cdkGo">激活</button><div id="cdkMsg"></div></div>';document.body.appendChild(ov);document.getElementById('cdkGo').onclick=async function(){try{await api('POST','/features/cdk/redeem',{code:document.getElementById('cdkCode').value.trim()});location.reload();}catch(e){document.getElementById('cdkMsg').textContent=e.message||'激活失败';}};return;}if(f&&f.flags&&f.flags.node_editor===false){const b=document.getElementById('clusterBanner');b.hidden=false;b.textContent='节点编辑器未激活（开发预览）';}}catch(e){}
- try{catalog=(await api('GET','/node-assets')).assets||[];renderPalette();const gs=(await api('GET','/node-graphs')).graphs||[];if(targetGraph){graph=await api('GET','/node-graphs/'+encodeURIComponent(targetGraph));}else if(gs.length){graph=gs[0]}else{graph=await api('POST','/node-graphs',{name:'未命名图',graph:{nodes:[],edges:[]}})};say((readOnly?'只读：':'已加载 ')+graph.graph_uid);if(readOnly){document.querySelector('aside').style.display='none';document.getElementById('newGraph').style.display='none';document.getElementById('saveGraph').style.display='none';document.getElementById('cmd').disabled=true;document.getElementById('send').disabled=true;}await loadResults();render()}catch(e){say(e.message)}
+ try{catalog=(await api('GET','/node-assets')).assets||[];renderPalette();const gs=(await api('GET','/node-graphs')).graphs||[];if(targetGraph){graph=await api('GET','/node-graphs/'+encodeURIComponent(targetGraph));}else if(gs.length){graph=gs[0]}else{graph=await api('POST','/node-graphs',{name:'未命名图',graph:{nodes:[],edges:[]}})};say((readOnly?'只读：':'已加载 ')+graph.graph_uid);if(readOnly){document.querySelector('aside').style.display='none';document.getElementById('newGraph').style.display='none';document.getElementById('saveGraph').style.display='none';document.getElementById('cmd').disabled=true;document.getElementById('send').disabled=true;}await loadResults();render();await loadChat()}catch(e){say(e.message)}
 }
 function renderPalette(){
  document.getElementById('official').innerHTML='';document.getElementById('mine').innerHTML='';

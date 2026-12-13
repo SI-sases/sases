@@ -6,7 +6,7 @@ from jose import jwt, JWTError
 
 from ..auth_service import SECRET_KEY
 from ..db import db_cursor
-from ..services import node_graph_service, node_graph_intent_service, node_graph_run_service
+from ..services import node_graph_service, node_graph_intent_service, node_graph_run_service, node_chat_service
 
 router = APIRouter(prefix="/node-graphs", tags=["node-graphs"])
 security = HTTPBearer()
@@ -43,6 +43,12 @@ class IntentBody(BaseModel):
     attachments: list = []
 
 
+class ChatMessageBody(BaseModel):
+    role: str = "user"
+    content: str = ""
+    attachments: list = []
+
+
 class RunBody(BaseModel):
     dry_run: bool = True
     approve: bool = False
@@ -60,6 +66,22 @@ async def create_graph(body: GraphBody, user_id: int = Depends(_user)):
         return node_graph_service.create_graph(_sid(user_id), body.name, body.description, body.graph)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/{graph_uid}/chat")
+async def list_chat(graph_uid: str, user_id: int = Depends(_user)):
+    try:
+        return {"messages": node_chat_service.list_messages(_sid(user_id), graph_uid)}
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="graph not found") from exc
+
+
+@router.post("/{graph_uid}/chat")
+async def add_chat(graph_uid: str, body: ChatMessageBody, user_id: int = Depends(_user)):
+    try:
+        return node_chat_service.add(_sid(user_id), graph_uid, body.role, body.content, body.attachments)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="graph not found") from exc
 
 
 @router.get("/{graph_uid}/results")
