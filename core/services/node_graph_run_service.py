@@ -5,7 +5,7 @@ import json
 import secrets
 import time
 
-from core.db import db_cursor
+from core.db import db_cursor, _ensure_column
 from core.services import chat_service, node_graph_service, tool_policy
 
 
@@ -39,6 +39,8 @@ def ensure_schema() -> None:
                 finished_at TEXT NOT NULL DEFAULT ''
             )
         """)
+        _ensure_column(cur, "node_graph_runs", "parent_run_id", "TEXT NOT NULL DEFAULT ''")
+        _ensure_column(cur, "node_graph_runs", "conversation_id", "INTEGER")
 
 
 def _order(graph: dict) -> list[str]:
@@ -75,12 +77,12 @@ def quote_graph(graph: dict) -> dict:
     return {"estimated_cost": round(total, 6), "items": items}
 
 
-def _report_node_failure(graph_uid: str, node_id: str, node_type: str, error: str, attempts: int, user_id: int, job_id: str = "") -> None:
+def _report_node_failure(graph_uid: str, node_id: str, node_type: str, error: str, attempts: int, user_id: int, job_id: str = "", parent_run_id: str = "") -> None:
     try:
         import json as _json
         from core.services import feedback_inbox_service
         body = {"graph_uid": graph_uid, "node_id": node_id, "node_type": node_type,
-                "attempts": attempts, "error": str(error)[:2000], "user_id": int(user_id)}
+                "attempts": attempts, "error": str(error)[:2000], "user_id": int(user_id), "parent_run_id": parent_run_id}
         feedback_inbox_service.add(source="node_graph", severity="P1",
                                    title="节点执行失败：" + node_type,
                                    body=_json.dumps(body, ensure_ascii=False),
@@ -90,7 +92,7 @@ def _report_node_failure(graph_uid: str, node_id: str, node_type: str, error: st
     try:
         import json as _json
         from core.services import incident_service, agent_feedback_service
-        incident_service.record(parent_run_id=graph_uid, child_run_id=job_id, agent_id=node_type,
+        incident_service.record(parent_run_id=(parent_run_id or graph_uid), child_run_id=job_id, agent_id=node_type,
                                 status="failed", error_code=agent_feedback_service.classify(error),
                                 retryable=True, attempts=int(attempts),
                                 evidence=_json.dumps({"node_id": node_id, "error": str(error)[:1500]}, ensure_ascii=False),
@@ -99,7 +101,7 @@ def _report_node_failure(graph_uid: str, node_id: str, node_type: str, error: st
         pass
 
 
-async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool = True, approve: bool = False, max_cost: float | None = None) -> dict:
+async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool = True, approve: bool = False, max_cost: float | None = None, parent_run_id: str = "", conversation_id: int | None = None) -> dict:
     g = node_graph_service.get_graph(owner_sases_id, graph_uid)
     if not g:
         raise KeyError("graph not found")
@@ -114,7 +116,7 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
     ensure_schema()
     run_id = "gr_" + secrets.token_hex(8)
     with db_cursor(commit=True) as cur:
-        cur.execute("INSERT INTO node_graph_runs(run_id,graph_uid,user_id,status,created_at) VALUES(?,?,?,?,?)", (run_id, graph_uid, user_id, "running", _now()))
+        cur.execute("INSERT INTO node_graph_runs(run_id,graph_uid,user_id,status,created_at,parent_run_id,conversation_id) VALUES(?,?,?,?,?,?,?)", (run_id, graph_uid, user_id, "running", _now(), str(parent_run_id or ""), conversation_id))
     cost = float(price["estimated_cost"])
     charged = False
     if cost > 0:
@@ -182,7 +184,7 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
                         node_job_service.update_job(job["job_id"], status="running", progress=min(90, 5 + _attempt * 25), error=str(exc))
                 if last_exc is not None:
                     node_job_service.update_job(job["job_id"], status="failed", error=str(last_exc))
-                    _report_node_failure(graph_uid, nid, ntype, str(last_exc), 3, user_id, job["job_id"])
+                    _report_node_failure(graph_uid, nid, ntype, str(last_exc), 3, user_id, job["job_id"], parent_run_id)
                     results.append({"id": nid, "type": ntype, "ok": False, "error": str(last_exc)[:300], "job_id": job["job_id"]})
                     status = "partial"
                     continue

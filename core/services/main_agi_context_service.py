@@ -28,7 +28,20 @@ def build(user_id: int, conversation_id: int | None = None, limit: int = 5) -> s
                 edges = len(g.get("edges") or [])
             except Exception:
                 nodes = edges = 0
-            lines.append("- 图 %s %s status=%s v%s nodes=%s edges=%s" % (r["graph_uid"], r["name"], r["status"], r["version"], nodes, edges))
+            extra = ""
+            try:
+                with db_cursor() as c2:
+                    c2.execute("SELECT run_id,status,parent_run_id,finished_at FROM node_graph_runs WHERE graph_uid=? ORDER BY id DESC LIMIT 1", (r["graph_uid"],))
+                    rr = c2.fetchone()
+                    if rr:
+                        extra += " run=%s/%s" % (rr["run_id"], rr["status"])
+                    c2.execute("SELECT COUNT(*) FROM agent_incidents WHERE parent_run_id=? AND status='failed'", (r["graph_uid"],))
+                    fc = int(c2.fetchone()[0] or 0)
+                    if fc:
+                        extra += " failures=%s" % fc
+            except Exception:
+                pass
+            lines.append("- 图 %s %s status=%s v%s nodes=%s edges=%s%s" % (r["graph_uid"], r["name"], r["status"], r["version"], nodes, edges, extra))
     except Exception:
         pass
     try:

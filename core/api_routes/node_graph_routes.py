@@ -85,6 +85,8 @@ class RunBody(BaseModel):
     dry_run: bool = True
     approve: bool = False
     max_cost: float | None = None
+    parent_run_id: str = ""
+    conversation_id: int | None = None
 
 
 @router.get("")
@@ -322,7 +324,7 @@ async def get_run(graph_uid: str, run_id: str, user_id: int = Depends(_user)):
 @router.post("/{graph_uid}/run")
 async def run_graph(graph_uid: str, body: RunBody, user_id: int = Depends(_user)):
     try:
-        return await node_graph_run_service.run(user_id, _sid(user_id), graph_uid, body.dry_run, body.approve, body.max_cost)
+        return await node_graph_run_service.run(user_id, _sid(user_id), graph_uid, body.dry_run, body.approve, body.max_cost, body.parent_run_id, body.conversation_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="graph not found") from exc
     except PermissionError as exc:
