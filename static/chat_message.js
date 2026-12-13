@@ -15,7 +15,12 @@
   function renderAttachments(atts) {
     var box = el("div", "chat-imgs");
     (atts || []).forEach(function (a) {
-      var im = document.createElement("img"); im.src = a.dataUrl || a.url; im.alt = a.name || "附件"; box.appendChild(im);
+      if (String(a.type || "").indexOf("image/") === 0 || a.dataUrl) {
+        var im = document.createElement("img"); im.src = a.dataUrl || a.url; im.alt = a.name || "附件"; box.appendChild(im);
+      } else {
+        var f = document.createElement("a"); f.className = "chat-file"; f.href = a.url || "#"; f.target = "_blank";
+        f.textContent = "📄 " + String(a.name || "附件"); box.appendChild(f);
+      }
     });
     return box;
   }

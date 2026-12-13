@@ -57,6 +57,7 @@ footer .hint{font-size:11px;color:#8fa3c8}
 .quote-chip{display:inline-flex;align-items:center;gap:3px;max-width:190px;background:#18243c;border:1px solid #2a3b5f;border-radius:10px;padding:2px 6px;color:#cfe0ff;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 0 auto}.quote-chip button{background:transparent;border:0;color:#8fa3c8;cursor:pointer;font-size:12px;padding:0 1px}
 .secondary-action{display:none!important}
 footer textarea#cmd,.chat-panel textarea#cmd{color:#eaf2ff!important;-webkit-text-fill-color:#eaf2ff;caret-color:#fff;background:#111a2e!important}footer textarea#cmd:-webkit-autofill,.chat-panel textarea#cmd:-webkit-autofill{-webkit-text-fill-color:#eaf2ff;-webkit-box-shadow:0 0 0 1000px #111a2e inset;box-shadow:0 0 0 1000px #111a2e inset}
+.attach-file{display:inline-block;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;color:#cfe0ff}
 </style>
 </head>
 <body>
@@ -180,15 +181,27 @@ function chatClose(){const p=document.getElementById('chatPanel');if(p)p.hidden=
 let chatAttachments=[];
 function renderAttachBar(){
  const bar=document.getElementById('attachBar');if(!bar)return;bar.innerHTML='';
- chatAttachments.forEach(function(a,i){const c=document.createElement('div');c.className='attach-chip';const im=document.createElement('img');im.src=a.dataUrl||a.url;c.appendChild(im);const x=document.createElement('button');x.textContent='×';x.onclick=function(){chatAttachments.splice(i,1);renderAttachBar();};c.appendChild(x);bar.appendChild(c);});
+ chatAttachments.forEach(function(a,i){
+  const c=document.createElement('div');c.className='attach-chip';
+  if((a.type||'').startsWith('image/')||a.dataUrl){const im=document.createElement('img');im.src=a.dataUrl||a.url;c.appendChild(im);}
+  else{const f=document.createElement('span');f.className='attach-file';f.textContent='📄 '+String(a.name||'附件').slice(0,18);c.appendChild(f);}
+  const x=document.createElement('button');x.textContent='×';x.onclick=function(){chatAttachments.splice(i,1);renderAttachBar();};c.appendChild(x);bar.appendChild(c);
+ });
 }
 async function attachFiles(files){
- const list=Array.from(files||[]).filter(f=>f.type&&f.type.startsWith('image/'));if(!list.length)return;
+ const list=Array.from(files||[]).slice(0,8);
  for(const f of list){
-  if(f.size>5*1024*1024){chatAdd('assistant','图片太大（上限 5MB）：'+f.name);continue;}
-  const dataUrl=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)});
-  try{const u=await api('POST','/upload/image',{original_name:f.name,base64_data:String(dataUrl).split(',')[1]});chatAttachments.push({file_id:u.file_id,url:u.url,name:u.original_name||f.name,dataUrl});}
-  catch(e){chatAdd('assistant','图片上传失败：'+(e.message||e));}
+  if(f.size>25*1024*1024){chatAdd('assistant','文件过大（上限 25MB）：'+f.name);continue;}
+  try{
+   const dataUrl=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)});
+   if(f.type && f.type.startsWith('image/')){
+    const u=await api('POST','/upload/image',{original_name:f.name,base64_data:String(dataUrl).split(',')[1]});
+    chatAttachments.push({file_id:u.file_id,url:u.url,name:u.original_name||f.name,type:f.type,dataUrl});
+   }else{
+    const u=await api('POST','/upload/file',{original_name:f.name,base64_data:String(dataUrl).split(',')[1]});
+    chatAttachments.push({file_id:u.file_id,url:u.url,name:u.original_name||f.name,type:f.type||''});
+   }
+  }catch(e){chatAdd('assistant','附件上传失败：'+f.name+' / '+(e.message||e));}
  }
  renderAttachBar();
 }

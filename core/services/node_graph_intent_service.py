@@ -17,6 +17,11 @@ connect 必须有 from, to。
 用户需求：{request}
 当前图：{graph}
 可用节点：{catalog}
+
+3D/STL/logo 3D 规则：
+- 只用 si.3d.box / si.3d.import / si.3d.transform / si.3d.export。
+- 不要用 si.user / si.agent / si.task 冒充 3D 流程。
+- 如果输入是图片/logo 但没有可用的图片转 3D 节点，返回 {"ops":[]}，不要生成空壳图。
 """
 
 
