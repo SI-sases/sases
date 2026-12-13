@@ -278,11 +278,12 @@ function renderMapNodes(mapData) {
     ringTotals[ring]++;
   });
 
-  visibleTasks.forEach(task => {
+  visibleTasks.forEach((task, taskIndex) => {
     const ring = getTaskRing(task.distance_meters);
     const seed = hashTaskId(task.id);
     const cols = 4, rows = 3;
-    const cell = seed % (cols * rows);
+    const cornerCells = [0, 3, 8, 11];
+    const cell = taskIndex < 4 ? cornerCells[taskIndex] : seed % (cols * rows);
     const col = cell % cols, row = Math.floor(cell / cols);
     const left = 7 + (col + 0.12 + ((seed >>> 4) % 760) / 1000) / cols * 86;
     const top = 7 + (row + 0.12 + ((seed >>> 12) % 760) / 1000) / rows * 86;
@@ -629,7 +630,8 @@ async function renderDemoNodes(mapData) {
     el.className = 'wisdom-user-node';
     const seed = hashTaskId('user-' + item.label + '-' + i);
     const cols = 5, rows = 3;
-    const cell = seed % (cols * rows);
+    const cornerCells = [0, 4, 10, 14];
+    const cell = i < 4 ? cornerCells[i] : seed % (cols * rows);
     const col = cell % cols, row = Math.floor(cell / cols);
     el.style.left = (4 + (col + 0.1 + ((seed >>> 4) % 780) / 1000) / cols * 92) + '%';
     el.style.top = (6 + (row + 0.1 + ((seed >>> 12) % 780) / 1000) / rows * 88) + '%';
