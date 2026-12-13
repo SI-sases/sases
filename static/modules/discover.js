@@ -608,14 +608,16 @@ function openWisdomAddNode() {
           return;
         }
         window.closeSubpage();
-        const demo = document.createElement('div');
-        demo.className = 'wisdom-demo-node';
-        demo.style.left = (30 + Math.random() * 40) + '%';
-        demo.style.top = (30 + Math.random() * 35) + '%';
-        demo.textContent = el.textContent.trim();
-        demo.title = 'Demo 节点';
-        demo.onclick = function () { alert('Demo 节点：暂未开放实际内容'); };
-        (document.getElementById('map-demo-container') || document.getElementById('map-canvas')).appendChild(demo);
+        setTimeout(function () {
+          const demo = document.createElement('div');
+          demo.className = 'wisdom-demo-node';
+          demo.style.left = (30 + Math.random() * 40) + '%';
+          demo.style.top = (30 + Math.random() * 35) + '%';
+          demo.textContent = el.textContent.trim();
+          demo.title = 'Demo 节点';
+          demo.onclick = function () { alert('Demo 节点：暂未开放实际内容'); };
+          (document.getElementById('map-demo-container') || document.getElementById('map-canvas')).appendChild(demo);
+        }, 150);
       };
     });
   }, 100);
