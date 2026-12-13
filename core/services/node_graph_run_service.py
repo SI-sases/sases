@@ -139,6 +139,12 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
                 from core.services import geometry_service
                 upstream = [by_id_results[e.get("from")] for e in edges if str(e.get("to")) == str(nid) and e.get("from") in by_id_results]
                 out = geometry_service.run_node(ntype, cfg, upstream)
+                try:
+                    from core.services import node_job_service
+                    artifact = node_job_service.register_file(out.get("output") or "", graph_uid, nid, user_id, "geometry", out.get("format") or "")
+                    out["artifact_id"] = artifact["artifact_id"]
+                except Exception:
+                    pass
                 by_id_results[nid] = {"id": nid, "type": ntype, "ok": True, "result": out}
                 results.append(by_id_results[nid])
                 continue

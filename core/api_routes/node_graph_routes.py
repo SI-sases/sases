@@ -246,6 +246,14 @@ async def add_chat(graph_uid: str, body: ChatMessageBody, user_id: int = Depends
         raise HTTPException(status_code=404, detail="graph not found") from exc
 
 
+@router.get("/{graph_uid}/artifacts")
+async def artifacts(graph_uid: str, user_id: int = Depends(_user)):
+    if not node_graph_service.get_graph(_sid(user_id), graph_uid):
+        raise HTTPException(status_code=404, detail="graph not found")
+    from ..services import node_job_service
+    return {"artifacts": node_job_service.list_artifacts(graph_uid)}
+
+
 @router.get("/{graph_uid}/results")
 async def graph_results(graph_uid: str, user_id: int = Depends(_user)):
     g = node_graph_service.get_graph(_sid(user_id), graph_uid)
