@@ -24,6 +24,28 @@ def run(params):
         if not g:
             return {"success": False, "error": "graph not found"}
         version = int(params.get("base_version") or g.get("version") or 1)
+        existing = {str(n.get("id")) for n in (g.get("graph") or {}).get("nodes") or []}
+        used = set(existing)
+        mapping = {}
+        import secrets
+        for op in ops:
+            if not isinstance(op, dict) or str(op.get("op")) != "add_node":
+                continue
+            oid = str(op.get("id") or "")
+            if not oid or oid in used:
+                base = oid or "node"
+                nid = base + "_" + secrets.token_hex(2)
+                while nid in used:
+                    nid = base + "_" + secrets.token_hex(2)
+                mapping[oid] = nid
+                op["id"] = nid
+                used.add(nid)
+        for op in ops:
+            if isinstance(op, dict):
+                for key in ("id", "from", "to"):
+                    val = op.get(key)
+                    if val is not None and str(val) in mapping:
+                        op[key] = mapping[str(val)]
         out = node_graph_service.apply_patch(owner, uid, version, ops)
         return {"success": True, "graph_uid": uid, "version": out.get("version"), "graph": out.get("graph")}
     except Exception as exc:
