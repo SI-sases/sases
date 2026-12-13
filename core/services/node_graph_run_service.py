@@ -101,6 +101,8 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
             _ledger.sync_user_projection_cur(cur, int(user_id))
         charged = True
     results = []
+    by_id_results = {}
+    edges = (g.get("graph") or {}).get("edges") or []
     status = "completed"
     try:
         for nid in order:
@@ -133,10 +135,12 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
                 out = media_service.run_node(ntype, cfg)
                 results.append({"id": nid, "type": ntype, "ok": True, "result": out})
                 continue
-            if ntype == "si.3d.box":
+            if ntype in ("si.3d.box", "si.3d.export"):
                 from core.services import geometry_service
-                out = geometry_service.run_node(ntype, cfg)
-                results.append({"id": nid, "type": ntype, "ok": True, "result": out})
+                upstream = [by_id_results[e.get("from")] for e in edges if str(e.get("to")) == str(nid) and e.get("from") in by_id_results]
+                out = geometry_service.run_node(ntype, cfg, upstream)
+                by_id_results[nid] = {"id": nid, "type": ntype, "ok": True, "result": out}
+                results.append(by_id_results[nid])
                 continue
             results.append({"id": nid, "type": ntype, "ok": True, "skipped": True})
     except Exception as exc:

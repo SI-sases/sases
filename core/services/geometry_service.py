@@ -28,7 +28,20 @@ def box_stl(width: float = 20, depth: float = 20, height: float = 20) -> bytes:
     return "".join(out).encode("utf-8")
 
 
-def run_node(ntype: str, cfg: dict) -> dict:
+def run_node(ntype: str, cfg: dict, inputs: list | None = None) -> dict:
+    if ntype == "si.3d.export":
+        src = ""
+        for item in (inputs or []):
+            res = item.get("result") if isinstance(item, dict) else None
+            if isinstance(res, dict) and res.get("output"):
+                src = str(res["output"]); break
+        if not src or not Path(src).is_file():
+            raise ValueError("si.3d.export requires an upstream geometry result")
+        ARTIFACTS.mkdir(parents=True, exist_ok=True)
+        path = ARTIFACTS / ("export_" + uuid.uuid4().hex[:16] + ".stl")
+        path.write_bytes(Path(src).read_bytes())
+        return {"output": str(path), "url": "/artifacts/" + path.name, "format": "stl",
+                "source": src, "bytes": path.stat().st_size}
     if ntype != "si.3d.box":
         raise ValueError("unsupported 3d node: " + ntype)
     w = float(cfg.get("width") or 20); d = float(cfg.get("depth") or 20); h = float(cfg.get("height") or 20)
