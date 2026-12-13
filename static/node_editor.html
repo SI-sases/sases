@@ -257,9 +257,22 @@ function fitAll(){const ns=graph?graph.graph.nodes||[]:[];if(!ns.length){cam.x=0
 function ensureMediaPanel(){
  if(document.getElementById('mediaPreview'))return;
  const panel=document.createElement('div');panel.id='mediaPreview';panel.className='chat-panel';panel.hidden=true;
- panel.innerHTML='<div class="chat-head" id="mediaHead" title="拖动移动"><b>媒体预览</b><button id="mediaPin" title="固定 / 取消固定">📌</button><button id="mediaClose" title="关闭">×</button></div><div class="chat-body" style="padding:10px;display:flex;align-items:center;justify-content:center;background:#080d18"><video id="mediaVideo" controls style="max-width:100%;max-height:100%;display:none"></video><audio id="mediaAudio" controls style="width:100%;display:none"></audio></div>';
+ panel.innerHTML='<div class="chat-head" id="mediaHead" title="拖动移动"><b>媒体预览</b><button id="mediaPin" title="固定 / 取消固定">📌</button><button id="mediaClose" title="关闭">×</button></div><div class="chat-body" style="padding:10px;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;background:#080d18"><video id="mediaVideo" controls style="max-width:100%;max-height:100%;display:none"></video><audio id="mediaAudio" controls style="width:100%;display:none"></audio><canvas id="mediaWave" width="360" height="80" style="width:100%;height:80px;background:#0b1020;border:1px solid #1c2740;border-radius:8px;display:none"></canvas></div>';
  document.body.appendChild(panel);
  FloatingPanels.register({id:'mediaPreview',el:panel,head:document.getElementById('mediaHead'),pin:document.getElementById('mediaPin'),close:document.getElementById('mediaClose'),storage:'sases_nodeeditor_media_rect',pinKey:'sases_nodeeditor_media_pinned'});
+}
+async function drawWaveform(blob){
+ const canvas=document.getElementById('mediaWave');if(!canvas)return;
+ canvas.style.display='block';
+ const ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);
+ try{
+  const Ctx=window.AudioContext||window.webkitAudioContext;const ac=new Ctx();
+  const buf=await ac.decodeAudioData(await blob.arrayBuffer());
+  const data=buf.getChannelData(0);const step=Math.max(1,Math.floor(data.length/canvas.width));
+  ctx.strokeStyle='#4da3ff';ctx.lineWidth=1;ctx.beginPath();
+  for(let x=0;x<canvas.width;x++){let min=1,max=-1;for(let i=0;i<step;i++){const v=data[x*step+i]||0;if(v<min)min=v;if(v>max)max=v;}const y1=(1-min)*canvas.height/2,y2=(1-max)*canvas.height/2;ctx.moveTo(x,y1);ctx.lineTo(x,y2);}
+  ctx.stroke();ac.close();
+ }catch(e){ctx.fillStyle='#8fa3c8';ctx.font='11px sans-serif';ctx.fillText('波形不可用',10,24);}
 }
 async function previewMedia(path){
  if(!path)return;ensureMediaPanel();
@@ -269,7 +282,8 @@ async function previewMedia(path){
  const video=document.getElementById('mediaVideo'),audio=document.getElementById('mediaAudio');
  const isVideo=/\.(mp4|webm|mov|mkv)$/i.test(path);
  video.hidden=!isVideo;audio.hidden=isVideo;
- if(isVideo){video.src=url;video.play().catch(()=>{});}else{audio.src=url;audio.play().catch(()=>{});}
+ const wave=document.getElementById('mediaWave');if(wave)wave.style.display=isVideo?'none':'block';
+ if(isVideo){video.src=url;video.play().catch(()=>{});}else{audio.src=url;audio.play().catch(()=>{});drawWaveform(blob);}
  FloatingPanels.open('mediaPreview');
 }
 function showInspector(n){const _asset=catalog.find(x=>x.node_uid===n.node_type);const el=document.getElementById('inspector');el.hidden=false;document.getElementById('insp-title').textContent=(catalog.find(x=>x.node_uid===n.node_type)||{}).title||n.node_type;document.getElementById('insp-type').innerHTML='类型：<b>'+String(n.node_type)+'</b>' + (_asset ? ' · ' + (_asset.published ? '已发布' : '草稿') : '');const rr=results[n.id];document.getElementById('insp-status').innerHTML='状态：<b>'+(rr?(rr.status==='ok'?'已完成':'未完成'):'未运行')+'</b>';document.getElementById('insp-config').value=JSON.stringify(n.config||{},null,2);const _so=sceneObjects.find(o=>String(o.node_id)===String(n.id));const _cb=document.getElementById('insp-wisdom');if(_cb){_cb.disabled=!_so;_cb.checked=_so?!!_so.visible_in_wisdom:true;_cb.dataset.objectId=_so?String(_so.id):'';}
@@ -303,8 +317,8 @@ function render(){
   const _cat=catalog.find(x=>x.node_uid===n.node_type);const t=el('text',{x:10,y:24,fill:'#fff','font-size':12});t.textContent=(_cat&&_cat.title)||n.node_type;g.appendChild(t);
   const idt=el('text',{x:10,y:44,fill:'#8fa3c8','font-size':10});idt.textContent=rr?(rr.status==='ok'?'已完成':'未完成'):'';g.appendChild(idt);
   const outT=portType(n.node_type,'out'),inT=portType(n.node_type,'in');
-  if(outT!=='any'){const oc=el('circle',{cx:160,cy:30,r:6,fill:portColor(outT),stroke:'#0b1020','stroke-width':2,style:'cursor:crosshair'});oc.dataset.nodeOut=n.id;oc.onpointerdown=function(ev){ev.stopPropagation();ev.preventDefault();beginPortDrag(n,ev);};g.appendChild(oc);}
-  if(inT!=='any'){const ic=el('circle',{cx:0,cy:30,r:6,fill:portColor(inT),stroke:'#0b1020','stroke-width':2,style:'cursor:crosshair'});ic.dataset.nodeIn=n.id;ic.onclick=async function(ev){ev.stopPropagation();if(!pendingFrom){say('先拖拽输出端口');return;}if(pendingFrom===n.id)return;try{await apply([{op:'connect',from:pendingFrom,to:n.id}]);pendingFrom=null;connectMode=false;}catch(e){say('连线失败：'+e.message)}};g.appendChild(ic);}
+  if(outT!=='any'){const oc=el('circle',{cx:160,cy:30,r:6,fill:portColor(outT),stroke:'#0b1020','stroke-width':2,style:'cursor:crosshair'});oc.dataset.nodeOut=n.id;oc.setAttribute('title','输出：'+outT);oc.onpointerdown=function(ev){ev.stopPropagation();ev.preventDefault();beginPortDrag(n,ev);};g.appendChild(oc);}
+  if(inT!=='any'){const ic=el('circle',{cx:0,cy:30,r:6,fill:portColor(inT),stroke:'#0b1020','stroke-width':2,style:'cursor:crosshair'});ic.dataset.nodeIn=n.id;ic.setAttribute('title','输入：'+inT);ic.onclick=async function(ev){ev.stopPropagation();if(!pendingFrom){say('先拖拽输出端口');return;}if(pendingFrom===n.id)return;try{await apply([{op:'connect',from:pendingFrom,to:n.id}]);pendingFrom=null;connectMode=false;}catch(e){say('连线失败：'+e.message)}};g.appendChild(ic);}
   let drag=null;g.addEventListener('pointerdown',ev=>{ev.stopPropagation();pushHistory();const p=toWorld(ev);drag={ox:n.x-p.x,oy:n.y-p.y};g.setPointerCapture(ev.pointerId)});g.addEventListener('pointermove',ev=>{if(!drag)return;const p=toWorld(ev);n.x=Math.max(0,p.x+drag.ox);n.y=Math.max(0,p.y+drag.oy);const pj=proj(n);g.setAttribute('transform',`translate(${pj.x},${pj.y}) scale(${pj.s})`)});g.addEventListener('pointerup',()=>{drag=null});
   g.addEventListener('click',async(ev)=>{ev.stopPropagation();selectedId=n.id;showInspector(n);render();if(!connectMode)return;if(!pendingFrom){pendingFrom=n.id;box.setAttribute('stroke','#ffd60a');return}if(pendingFrom!==n.id){try{await apply([{op:'connect',from:pendingFrom,to:n.id}]);}catch(e){say('连线失败：'+e.message)}}pendingFrom=null});
   camEl.appendChild(g)});
