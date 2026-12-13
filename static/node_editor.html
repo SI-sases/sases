@@ -506,7 +506,7 @@ document.getElementById('importPackInput').onchange=async function(){const f=thi
 document.getElementById('importGraphInput').onchange=async function(){const f=this.files&&this.files[0];this.value='';if(!f)return;try{const d=JSON.parse(await f.text());const r=await api('POST','/node-graphs/import',{version:d.version||1,name:d.name||f.name,description:d.description||'',graph:d.graph||{}});graph=r;selectedId=null;historyStack=[];redoStack=[];await loadResults();await loadSceneObjects();render();say('已导入 '+graph.graph_uid);}catch(e){say('导入失败：'+e.message)}};
 document.getElementById('insp-media-pick').onclick=function(){document.getElementById('insp-media-input').click();};
 document.getElementById('insp-media-input').onchange=async function(){const f=this.files&&this.files[0];this.value='';if(!f)return;try{const dataUrl=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)});const u=await api('POST','/upload/file',{original_name:f.name,base64_data:String(dataUrl).split(',')[1]});const el=document.getElementById('insp-config');let cfg={};try{cfg=JSON.parse(el.value||'{}')}catch(e){}cfg.path=u.url;el.value=JSON.stringify(cfg,null,2);document.getElementById('insp-config-save').click();say('媒体已上传并写入配置');}catch(e){say('媒体上传失败：'+e.message)}};
-document.getElementById('insp-config-save').onclick=async function(){if(!graph||!selectedId)return;try{const raw=document.getElementById('insp-config').value;const cfg=raw.trim()?JSON.parse(raw):{};await apply([{op:'update_node',id:selectedId,config:cfg}]);say('配置已应用');}catch(e){say('配置失败：'+e.message)}};
+document.getElementById('insp-config-save').onclick=async function(){if(!graph||!selectedId)return;try{const raw=document.getElementById('insp-config').value;let cfg;try{cfg=raw.trim()?JSON.parse(raw):{};}catch(e){toast('配置不是合法 JSON','error');say('配置不是合法 JSON');return;}await apply([{op:'update_node',id:selectedId,config:cfg}]);say('配置已应用');toast('配置已应用','success');}catch(e){say('配置失败：'+e.message);toast('配置失败：'+e.message,'error')}};
 document.getElementById('insp-wisdom').onchange=async function(){const oid=this.dataset.objectId;if(!oid)return;try{const r=await api('PATCH','/scene/objects/'+oid+'/visibility',{field:'visible_in_wisdom',value:!!this.checked});const o=sceneObjects.find(x=>String(x.id)===String(oid));if(o)o.visible_in_wisdom=!!r.visible_in_wisdom;say(this.checked?'已在智维空间显示':'已在智维空间隐藏');}catch(e){say('可见性修改失败：'+e.message)}};
 document.getElementById('insp-close').onclick=function(){document.getElementById('inspector').hidden=true};
 svg.addEventListener('pointermove',function(ev){if(!panning)return;cam.x=panning.cx+(ev.clientX-panning.x);cam.y=panning.cy+(ev.clientY-panning.y);if(Math.abs(ev.clientX-panning.x)>1||Math.abs(ev.clientY-panning.y)>1)panMoved=true;applyCam();});
@@ -711,6 +711,20 @@ const MEDIA_FORM_FIELDS={
  'si.media.video.export':[['path','源视频'],['format','格式'],['output','输出路径（可选）']],
  'si.music.midi.import':[['path','MIDI 文件']],
 };
+function validateMediaCfg(ntype,cfg){
+ const noPath=ntype==='si.media.audio.concat'||ntype==='si.media.video.concat'||ntype==='si.media.video.mux_audio';
+ if(!noPath&&!String(cfg.path||'').trim())return '请选择文件或填写路径';
+ if(ntype==='si.media.audio.concat'||ntype==='si.media.video.concat'){
+  if(!Array.isArray(cfg.inputs)||cfg.inputs.length<2)return '至少需要两个输入文件';
+ }
+ if(ntype==='si.media.video.mux_audio'){
+  if(!String(cfg.video||'').trim()||!String(cfg.audio||'').trim())return '请填写视频和音频路径';
+ }
+ if(cfg.width!=null&&cfg.width!==''&&Number(cfg.width)<=0)return '宽度必须大于 0';
+ if(cfg.height!=null&&cfg.height!==''&&Number(cfg.height)<=0)return '高度必须大于 0';
+ if(cfg.fps!=null&&cfg.fps!==''&&Number(cfg.fps)<=0)return '帧率必须大于 0';
+ return '';
+}
 function renderMediaForm(n){
  const box=document.getElementById('mediaForm');if(!box)return;
  const fields=MEDIA_FORM_FIELDS[String(n.node_type||'')];
@@ -726,7 +740,7 @@ function renderMediaForm(n){
   inp.dataset.field=f[0];inp.dataset.multi=f[2]?'1':'';
   lab.appendChild(inp);if(f[0]==='path'||f[0]==='video'||f[0]==='audio'){const pick=document.createElement('button');pick.textContent='选择文件';pick.className='ghost';pick.style.cssText='font-size:10px;padding:3px 6px;align-self:flex-start';pick.onclick=function(){mediaPickTarget=inp;document.getElementById('mediaFileInput').click();};lab.appendChild(pick);}box.appendChild(lab);
  });
- const btn=document.createElement('button');btn.textContent='应用参数';btn.className='ghost';btn.style.marginTop='4px';btn.onclick=async function(){const next=Object.assign({},cfg);box.querySelectorAll('[data-field]').forEach(function(el){const k=el.dataset.field;if(el.dataset.multi)next[k]=el.value.split('\n').map(s=>s.trim()).filter(Boolean);else next[k]=el.value;});await apply([{op:'update_node',id:n.id,config:next}]);say('参数已应用');};
+ const btn=document.createElement('button');btn.textContent='应用参数';btn.className='ghost';btn.style.marginTop='4px';btn.onclick=async function(){const next=Object.assign({},cfg);box.querySelectorAll('[data-field]').forEach(function(el){const k=el.dataset.field;if(el.dataset.multi)next[k]=el.value.split('\n').map(s=>s.trim()).filter(Boolean);else next[k]=el.value;});const _err=validateMediaCfg(String(n.node_type||''),next);if(_err){toast(_err,'error');say(_err);return;}await apply([{op:'update_node',id:n.id,config:next}]);say('参数已应用');toast('参数已应用','success');};
  box.appendChild(btn);
 }
 document.getElementById('runConfirmGo').onclick=function(){closeRunConfirm(true);};
