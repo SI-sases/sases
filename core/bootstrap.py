@@ -847,14 +847,18 @@ def create_app() -> FastAPI:
             state = {"mode": "normal"}
         if state.get("mode") != "normal":
             queued = False
-            if request.method == "POST" and (path == "/node-catalog" or (path.endswith("/publish") and "/node-workspace/graphs/" in path)):
+            try:
+                from core.services import readonly_queue_service
+                _queueable = readonly_queue_service.should_queue(request.method, path)
+            except Exception:
+                _queueable = False
+            if _queueable:
                 try:
                     from core.auth_service import SECRET_KEY
                     from jose import jwt
                     token = (request.headers.get("Authorization") or "").replace("Bearer ", "")
                     uid = int(jwt.decode(token, SECRET_KEY, algorithms=["HS256"]).get("sub"))
                     body = await request.json()
-                    from core.services import readonly_queue_service
                     readonly_queue_service.enqueue(uid, request.method, path, body if isinstance(body, dict) else {})
                     queued = True
                 except Exception:
