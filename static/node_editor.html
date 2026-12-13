@@ -50,6 +50,7 @@ footer .capsules{width:100%;display:flex;gap:6px;margin-bottom:0}
 footer .hint{font-size:11px;color:#8fa3c8}
 .chat-panel{height:min(46vh,380px)}
 .msg-quote{margin-top:5px;background:transparent;border:0;color:#8fa3c8;font-size:10px;padding:0;cursor:pointer;opacity:0;transition:opacity .15s}.chat-panel .message:hover .msg-quote{opacity:1}
+#canvas line:hover{stroke:#ff9f0a!important;stroke-width:3!important}
 </style>
 </head>
 <body>
@@ -296,7 +297,7 @@ function endPortDrag(ev){
 function render(){
  const camEl=document.getElementById('camera');camEl.innerHTML='';document.getElementById('emptyHint').style.display=((graph.graph.nodes||[]).length?'none':'block');
  const nodes=graph.graph.nodes||[]; const edges=graph.graph.edges||[]; const by={};nodes.forEach(n=>by[n.id]=n);
- edges.forEach(e=>{const a=by[e.from],b=by[e.to];if(!a||!b)return;const pa=proj(a),pb=proj(b);const line=el('line',{x1:pa.x+80*pa.s,y1:pa.y+30*pa.s,x2:pb.x,y2:pb.y+30*pb.s,stroke:'#4da3ff','stroke-width':2});camEl.appendChild(line)});
+ edges.forEach(e=>{const a=by[e.from],b=by[e.to];if(!a||!b)return;const pa=proj(a),pb=proj(b);const line=el('line',{x1:pa.x+80*pa.s,y1:pa.y+30*pa.s,x2:pb.x,y2:pb.y+30*pb.s,stroke:'#4da3ff','stroke-width':2,style:'cursor:pointer'});line.addEventListener('click',async function(ev){ev.stopPropagation();if(!confirm('删除这条连线？'))return;try{await apply([{op:'disconnect',from:e.from,to:e.to}]);say('已删除连线');}catch(err){say('删除连线失败：'+err.message)}});camEl.appendChild(line)});
  nodes.forEach(n=>{const pj=proj(n);const g=el('g',{transform:`translate(${pj.x},${pj.y}) scale(${pj.s})`,style:'cursor:grab'});
   const rr=results[n.id];const stroke=rr?(rr.status==='ok'?'#34c759':'#ff453a'):'#4da3ff';const box=el('rect',{width:160,height:60,rx:10,fill:'#1a2a4a',stroke});g.appendChild(box);if(selectedId===n.id)g.classList.add('sel');else if(selectedId)g.classList.add('dim');
   const _cat=catalog.find(x=>x.node_uid===n.node_type);const t=el('text',{x:10,y:24,fill:'#fff','font-size':12});t.textContent=(_cat&&_cat.title)||n.node_type;g.appendChild(t);
