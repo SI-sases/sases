@@ -62,6 +62,21 @@ let wisdomLoadSeq = 0;
 let wisdomIconsCache = null;
 let wisdomIconsPromise = null;
 
+function applyMapUserAvatar() {
+  const logo = document.getElementById('map-user-logo');
+  if (!logo) return;
+  const avatar = localStorage.getItem('sases_user_avatar') || '';
+  logo.src = avatar || '/static/favicon.svg';
+  logo.classList.toggle('custom-avatar', !!avatar);
+  logo.title = avatar ? '点击修改头像' : '点击设置头像';
+  logo.onclick = function (ev) {
+    ev.stopPropagation();
+    try { window.closeSubpage(); } catch (e) {}
+    if (window.activateMainView) window.activateMainView('me');
+    setTimeout(function () { const el = document.getElementById('me-profile-main'); if (el) el.click(); }, 120);
+  };
+}
+
 async function openWisdomMap() {
   const seq = ++wisdomLoadSeq;
   try { if (location.hash !== '#wisdom') history.replaceState(null, '', '#wisdom'); } catch (e) {}
@@ -107,7 +122,7 @@ async function openWisdomMap() {
         </div>
         
         <div class="map-user">
-          <img class="map-user-logo" src="/static/favicon.svg" alt="SASES">
+          <img class="map-user-logo" id="map-user-logo" src="/static/favicon.svg" alt="SASES" title="点击设置头像">
         </div>
         <div id="map-users-container"></div>
         <div id="map-demo-container"></div>
@@ -141,6 +156,7 @@ async function openWisdomMap() {
   `;
 
   window.openSubpage(t('wisdom_space'), html, { showMore: false, fullscreen: true, route: 'wisdom' });
+  applyMapUserAvatar();
 
   window.__wisdomData = mapData;
   window.__wisdomSceneObjects = sceneObjects;

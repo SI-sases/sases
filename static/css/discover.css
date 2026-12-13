@@ -430,7 +430,7 @@
 .wisdom-top-tabs{position:absolute;left:50%;top:8px;transform:translateX(-50%);display:flex;gap:18px;z-index:20;background:rgba(0,0,0,.25);padding:5px 14px;border-radius:20px;backdrop-filter:blur(8px)}
 .wisdom-tab{border:0;background:none;color:rgba(255,255,255,.65);font-size:14px;padding:3px 6px;cursor:pointer}
 .wisdom-tab.active{color:#fff;font-weight:700;border-bottom:2px solid #4da3ff}
-.map-user-logo{width:64px;height:64px;border-radius:50%;background:#f2f3f5;border:3px solid #fff;box-shadow:0 0 0 6px rgba(77,163,255,.35),0 0 28px rgba(77,163,255,.75);object-fit:contain;animation:mapPulse 2s infinite}
+.map-user-logo{width:64px;height:64px;border-radius:50%;background:transparent;border:0;box-shadow:0 0 0 6px rgba(77,163,255,.35),0 0 28px rgba(77,163,255,.75);object-fit:contain;animation:mapPulse 2s infinite;cursor:pointer}.map-user-logo.custom-avatar{filter:drop-shadow(0 0 14px rgba(77,163,255,.65))}
 #map-users-container,#map-demo-container{position:absolute;inset:0;pointer-events:none}
 .wisdom-user-node{position:absolute;transform:translate(-50%,-50%);width:48px;text-align:center;pointer-events:auto;cursor:pointer;z-index:4;background:transparent}
 .wisdom-user-node img{width:48px;height:48px;object-fit:contain;border:0;background:transparent;border-radius:0;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}
