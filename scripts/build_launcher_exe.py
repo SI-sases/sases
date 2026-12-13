@@ -15,11 +15,11 @@ icon_path = os.path.join(ROOT, "launcher", "icon.ico")
 cmd = [
     sys.executable, "-m", "PyInstaller",
     "--noconsole",
-    "--onefile",
+    "--onedir",
     "--icon", icon_path,
     "--name", "SASES启动器",
-    "--distpath", os.path.join(ROOT, "launcher", "dist"),
-    "--workpath", os.path.join(ROOT, "launcher", "build"),
+    "--distpath", os.path.join(ROOT, "launcher", "dist_onedir"),
+    "--workpath", os.path.join(ROOT, "launcher", "build_onedir_release"),
     "--paths", os.path.join(ROOT, "launcher"),
     "--hidden-import", "urllib.request",
     "--hidden-import", "urllib.error",
@@ -40,4 +40,19 @@ cmd = [
 ]
 
 subprocess.run(cmd, check=True)
-print("打包成功！EXE 位于 launcher/dist/SASES启动器.exe")
+import shutil
+_src = os.path.join(ROOT, "launcher", "dist_onedir", "SASES启动器")
+_dst = os.path.join(ROOT, "launcher", "dist")
+os.makedirs(_dst, exist_ok=True)
+for _name in ("SASES启动器.exe", "_internal"):
+    _s = os.path.join(_src, _name)
+    _d = os.path.join(_dst, _name)
+    if os.path.isdir(_d):
+        shutil.rmtree(_d, ignore_errors=True)
+    elif os.path.isfile(_d):
+        os.remove(_d)
+    if os.path.isdir(_s):
+        shutil.copytree(_s, _d)
+    elif os.path.isfile(_s):
+        shutil.copy2(_s, _d)
+print("打包成功！EXE 位于 launcher/dist/SASES启动器.exe（onedir）")
