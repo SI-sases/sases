@@ -336,6 +336,18 @@ async def list_runs(graph_uid: str, user_id: int = Depends(_user)):
     return {"runs": node_graph_run_service.list_runs(user_id, graph_uid)}
 
 
+@router.get("/{graph_uid}/jobs")
+async def list_graph_jobs(graph_uid: str, since: str = Query(""), user_id: int = Depends(_user)):
+    g = node_graph_service.get_graph(_sid(user_id), graph_uid)
+    if not g:
+        raise HTTPException(status_code=404, detail="graph not found")
+    from ..services import node_job_service
+    jobs = node_job_service.list_jobs(graph_uid)
+    if since:
+        jobs = [j for j in jobs if str(j.get("created_at") or "") >= since]
+    return {"jobs": jobs}
+
+
 @router.get("/{graph_uid}/runs/{run_id}")
 async def get_run(graph_uid: str, run_id: str, user_id: int = Depends(_user)):
     r = node_graph_run_service.get_run(user_id, run_id)
@@ -501,7 +513,7 @@ async def run_graph_async(graph_uid: str, body: RunBody, user_id: int = Depends(
                 cur.execute("UPDATE node_graph_runs SET status='failed',result_json=?,finished_at=? WHERE run_id=?",
                             (json.dumps([{"ok": False, "error": str(exc)[:500]}], ensure_ascii=False), time.strftime("%Y-%m-%dT%H:%M:%S"), run_id))
     asyncio.create_task(_task())
-    return {"graph_uid": graph_uid, "run_id": run_id, "status": "queued"}
+    return {"graph_uid": graph_uid, "run_id": run_id, "status": "queued", "created_at": time.strftime("%Y-%m-%dT%H:%M:%S")}
 
 
 @router.post("/{graph_uid}/run")
