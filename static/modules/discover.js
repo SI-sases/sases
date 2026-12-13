@@ -88,7 +88,7 @@ async function openWisdomMap() {
   const mapData = await Promise.race([loadMapData(), new Promise(function(resolve){ setTimeout(function(){ resolve({credits:0, tasks:[], next_refresh_seconds:900}); }, 3000); })]);
   if (seq !== wisdomLoadSeq) return;
   let sceneObjects = [];
-  try { sceneObjects = (await api.getSceneObjects()).objects || []; } catch (e) {}
+  try { sceneObjects = (await Promise.race([api.getSceneObjects(), new Promise(function(resolve){ setTimeout(function(){ resolve({objects:[]}); }, 3000); })])).objects || []; } catch (e) {}
 
   const html = `
     <div class="wisdom-map">
