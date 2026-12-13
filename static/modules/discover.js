@@ -348,10 +348,18 @@ async function openNodeMarket() {
   try { listings = (await api.listNodeListings()).listings || []; } catch (e) {}
   try { assets = (await api.getNodeAssets()).assets || []; } catch (e) {}
   const by = {}; assets.forEach(a => by[a.node_uid] = a);
-  const html = '<div class="node-market">' + (listings.length ? listings.map(function (l) {
+  let orders = [];
+  try { orders = (await api.listNodeOrders()).orders || []; } catch (e) {}
+  const listingsHtml = listings.length ? listings.map(function (l) {
     const a = by[l.node_uid] || {};
     return '<div class="node-market-card"><div class="node-market-title">' + String(a.title || l.node_uid) + '</div><div class="node-market-meta">' + String(l.seller_sases_id || '') + ' · ' + String(l.price || 0) + ' 积分</div><button data-buy="' + l.listing_id + '" data-price="' + l.price + '">购买</button></div>';
-  }).join('') : '<div class="node-market-empty">暂无挂单</div>') + '</div>';
+  }).join('') : '<div class="node-market-empty">暂无挂单</div>';
+  const ordersHtml = orders.length ? '<div class="node-market-orders"><div class="node-market-orders-title">我的订单</div>' + orders.map(function (o) {
+    const a = by[o.node_uid] || {};
+    const refund = o.status === 'pending' ? '<button class="ghost" data-refund="' + o.order_id + '">退款</button>' : '';
+    return '<div class="node-market-order"><span>' + String(a.title || o.node_uid) + '</span><span>' + String(o.status) + '</span><span>' + String(o.price || 0) + ' 积分</span>' + refund + '</div>';
+  }).join('') + '</div>' : '';
+  const html = '<div class="node-market">' + listingsHtml + ordersHtml + '</div>';
   window.openSubpage('节点市场', html, { showMore: false, returnAction: () => openWisdomMap() });
   setTimeout(function () {
     document.querySelectorAll('[data-buy]').forEach(function (btn) {
@@ -364,6 +372,13 @@ async function openNodeMarket() {
           alert('购买成功，已获得节点授权');
           window.closeSubpage();
         } catch (e) { alert('购买失败：' + (e.message || e)); btn.disabled = false; }
+      };
+    });
+    document.querySelectorAll('[data-refund]').forEach(function (btn) {
+      btn.onclick = async function () {
+        btn.disabled = true;
+        try { await api.refundNodeOrder(btn.dataset.refund); alert('已退款'); window.closeSubpage(); }
+        catch (e) { alert('退款失败：' + (e.message || e)); btn.disabled = false; }
       };
     });
   }, 100);
