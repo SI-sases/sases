@@ -346,6 +346,39 @@ function applyWisdomCam() {
   if (c) { c.classList.toggle('wisdom-low-zoom', wisdomCam.k < 0.75); c.classList.toggle('wisdom-high-zoom', wisdomCam.k > 1.45); }
 }
 
+function resolveWisdomCollisions() {
+  const canvas = document.getElementById('map-canvas');
+  if (!canvas) return;
+  const all = Array.from(canvas.querySelectorAll('.map-node, .wisdom-user-node, .wisdom-scene-object, .wisdom-facility-node'));
+  if (!all.length) return;
+  const movable = all.filter(function (el) { return !el.classList.contains('wisdom-facility-node') && !el.classList.contains('map-yunchong-node'); });
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  const pad = 14;
+  for (let pass = 0; pass < 4; pass++) {
+    let changed = false;
+    for (let i = 0; i < movable.length; i++) {
+      const a = movable[i];
+      for (let j = 0; j < all.length; j++) {
+        const b = all[j];
+        if (a === b) continue;
+        const ax = a.offsetLeft + a.offsetWidth / 2, ay = a.offsetTop + a.offsetHeight / 2;
+        const bx = b.offsetLeft + b.offsetWidth / 2, by = b.offsetTop + b.offsetHeight / 2;
+        const ox = (a.offsetWidth + b.offsetWidth) / 2 + pad - Math.abs(ax - bx);
+        const oy = (a.offsetHeight + b.offsetHeight) / 2 + pad - Math.abs(ay - by);
+        if (ox <= 0 || oy <= 0) continue;
+        const dx = ox > oy ? (ax >= bx ? ox : -ox) : 0;
+        const dy = oy >= ox ? (ay >= by ? oy : -oy) : 0;
+        const nx = Math.max(8, Math.min(W - a.offsetWidth - 8, a.offsetLeft + dx));
+        const ny = Math.max(8, Math.min(H - a.offsetHeight - 8, a.offsetTop + dy));
+        a.style.left = nx + 'px';
+        a.style.top = ny + 'px';
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+}
+
 function fitWisdomAll() {
   const canvas = document.getElementById('map-canvas');
   const w = document.getElementById('wisdom-world');
@@ -413,6 +446,7 @@ function initWisdomCamera() {
       canvas.dataset.initialFit = '1';
       wisdomCam = { x: 0, y: 0, k: 1 };
       applyWisdomCam();
+      resolveWisdomCollisions();
       if (document.querySelector('.map-node, .wisdom-scene-object, .map-user')) fitWisdomAll();
     } else {
       applyWisdomCam();
