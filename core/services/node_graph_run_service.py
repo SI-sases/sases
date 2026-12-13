@@ -128,6 +128,11 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
                 text = await chat_service.call_default_agent_chat(user_id, prompt)
                 results.append({"id": nid, "type": ntype, "ok": True, "result": str(text)[:1000]})
                 continue
+            if ntype.startswith("si.media."):
+                from core.services import media_service
+                out = media_service.run_node(ntype, cfg)
+                results.append({"id": nid, "type": ntype, "ok": True, "result": out})
+                continue
             results.append({"id": nid, "type": ntype, "ok": True, "skipped": True})
     except Exception as exc:
         status = "failed"

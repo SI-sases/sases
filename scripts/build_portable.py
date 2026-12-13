@@ -183,6 +183,7 @@ def _verify(zip_path: str) -> None:
                 "core/services/scene_object_service.py",
                 "core/services/scene_view_profile_service.py",
                 "core/services/plugin_registry_service.py",
+                "core/services/media_service.py",
                 "core/services/node_trust_service.py",
                 "core/services/tool_server_service.py",
                 "core/services/tool_executor.py",
