@@ -107,7 +107,11 @@ async def export_pack(graph_uid: str, user_id: int = Depends(_user)):
     graph = g.get("graph") or {}
     from ..services import upload_service
     assets = []
+    plugins = set()
     for n in (graph.get("nodes") or []):
+        ntype = str(n.get("node_type") or "")
+        if ntype.startswith("si.media."):
+            plugins.add("sases.media")
         cfg = n.get("config") or {}
         for key in ("path", "output"):
             value = str(cfg.get(key) or "")
@@ -117,7 +121,7 @@ async def export_pack(graph_uid: str, user_id: int = Depends(_user)):
                 if os.path.isfile(src) and name not in [a["name"] for a in assets]:
                     assets.append({"name": name, "path": value})
     manifest = {"format": "sasespack", "version": 1, "name": g.get("name") or "",
-                "graph_uid": graph_uid, "exported_at": time.strftime("%Y-%m-%dT%H:%M:%S"), "assets": assets}
+                "graph_uid": graph_uid, "exported_at": time.strftime("%Y-%m-%dT%H:%M:%S"), "assets": assets, "plugins": sorted(plugins)}
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
@@ -140,9 +144,17 @@ async def import_pack(file: UploadFile = File(...), user_id: int = Depends(_user
                 raise ValueError("graph.json missing")
             graph = json.loads(zf.read("graph.json").decode("utf-8"))
             name = "导入包"
+            required_plugins = []
             if "manifest.json" in zf.namelist():
                 manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
                 name = str(manifest.get("name") or name)
+                required_plugins = list(manifest.get("plugins") or [])
+            if required_plugins:
+                from ..services import plugin_registry_service
+                installed = {p["plugin_id"]: p for p in plugin_registry_service.list_plugins()}
+                for plugin_id in required_plugins:
+                    if not installed.get(plugin_id, {}).get("enabled"):
+                        raise ValueError("required plugin missing: " + str(plugin_id))
             from ..services import upload_service
             for member in zf.namelist():
                 if not member.startswith("assets/"):
