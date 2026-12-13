@@ -45,6 +45,7 @@ PORT_TYPES = {
     "si.media.audio.trim": {"in": ["audio"], "out": ["audio"]},
     "si.media.video.load": {"in": [], "out": ["video"]},
     "si.media.video.export": {"in": ["video"], "out": []},
+    "si.3d.box": {"in": [], "out": ["geometry"]},
 }
 
 
@@ -53,6 +54,24 @@ def _port_types(ntype: str, direction: str) -> list[str] | None:
     if not spec:
         return None
     return spec.get(direction)
+
+
+def _resolve_slot(ports: list[str] | None, value, direction: str) -> str:
+    if not ports:
+        return str(value or ("out" if direction == "out" else "in"))
+    raw = str(value or "").strip()
+    defaults = ("out", "in", "")
+    if raw in defaults:
+        return ports[0]
+    if raw not in ports:
+        raise ValueError("unknown " + direction + " slot: " + raw)
+    return raw
+
+
+def _slot_type(ports: list[str] | None, slot: str) -> str:
+    if not ports:
+        return ""
+    return slot if slot in ports else ""
 
 
 def validate_graph(owner_sases_id: str, graph: dict) -> dict:
@@ -87,6 +106,7 @@ def validate_graph(owner_sases_id: str, graph: dict) -> dict:
     if not isinstance(edges, list) or len(edges) > 200:
         raise ValueError("invalid edges")
     out_edges = []
+    used_inputs = set()
     for e in edges:
         if not isinstance(e, dict):
             raise ValueError("invalid edge")
@@ -96,9 +116,16 @@ def validate_graph(owner_sases_id: str, graph: dict) -> dict:
             raise ValueError("invalid edge endpoint")
         out_ports = _port_types(type_by_id[a], "out")
         in_ports = _port_types(type_by_id[b], "in")
-        if out_ports is not None and in_ports is not None and not (set(out_ports) & set(in_ports)):
-            raise ValueError("port type mismatch: " + type_by_id[a] + " -> " + type_by_id[b])
-        out_edges.append({"from": a, "to": b, "from_port": str(e.get("from_port") or "out"), "to_port": str(e.get("to_port") or "in")})
+        from_slot = _resolve_slot(out_ports, e.get("from_port"), "out")
+        to_slot = _resolve_slot(in_ports, e.get("to_port"), "in")
+        if (b, to_slot) in used_inputs:
+            raise ValueError("input slot already connected: " + b + "." + to_slot)
+        used_inputs.add((b, to_slot))
+        out_type = _slot_type(out_ports, from_slot)
+        in_type = _slot_type(in_ports, to_slot)
+        if out_type and in_type and out_type != "any" and in_type != "any" and out_type != in_type:
+            raise ValueError("port type mismatch: " + out_type + " -> " + in_type)
+        out_edges.append({"from": a, "to": b, "from_port": from_slot, "to_port": to_slot})
     return {"nodes": out_nodes, "edges": out_edges}
 
 

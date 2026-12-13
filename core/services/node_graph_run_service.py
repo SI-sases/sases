@@ -133,6 +133,11 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
                 out = media_service.run_node(ntype, cfg)
                 results.append({"id": nid, "type": ntype, "ok": True, "result": out})
                 continue
+            if ntype == "si.3d.box":
+                from core.services import geometry_service
+                out = geometry_service.run_node(ntype, cfg)
+                results.append({"id": nid, "type": ntype, "ok": True, "result": out})
+                continue
             results.append({"id": nid, "type": ntype, "ok": True, "skipped": True})
     except Exception as exc:
         status = "failed"

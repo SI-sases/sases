@@ -22,6 +22,7 @@ OFFICIAL = (
     ("si.media.audio.trim", "音频裁剪", "插件节点：音频裁剪"),
     ("si.media.video.load", "视频加载", "插件节点：视频加载"),
     ("si.media.video.export", "视频导出", "插件节点：视频导出"),
+    ("si.3d.box", "3D 立方体", "3D 节点：生成立方体 STL"),
 )
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,40}$")
 

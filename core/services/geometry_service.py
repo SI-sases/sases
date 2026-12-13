@@ -1,0 +1,43 @@
+"""Minimal local 3D geometry executor (Phase 0 spike)."""
+from __future__ import annotations
+
+import struct
+import time
+import uuid
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+ARTIFACTS = ROOT / "data" / "artifacts"
+
+
+def _tri(n, a, b, c) -> str:
+    return ("facet normal %f %f %f\n  outer loop\n" % n + "    vertex %f %f %f\n" % a +
+            "    vertex %f %f %f\n" % b + "    vertex %f %f %f\n" % c +
+            "  endloop\nendfacet\n")
+
+
+def box_stl(width: float = 20, depth: float = 20, height: float = 20) -> bytes:
+    w, d, h = float(width) / 2, float(depth) / 2, float(height) / 2
+    v = [(-w,-d,-h),(w,-d,-h),(w,d,-h),(-w,d,-h),(-w,-d,h),(w,-d,h),(w,d,h),(-w,d,h)]
+    faces = [((0,0,-1),(0,1,2,3)),((0,0,1),(4,7,6,5)),((0,-1,0),(0,4,5,1)),
+             ((0,1,0),(3,2,6,7)),((-1,0,0),(0,3,7,4)),((1,0,0),(1,5,6,2))]
+    out = ["solid sases_box\n"]
+    for n, (a,b,c,e) in faces:
+        out.append(_tri(n, v[a], v[b], v[c])); out.append(_tri(n, v[a], v[c], v[e]))
+    out.append("endsolid sases_box\n")
+    return "".join(out).encode("utf-8")
+
+
+def run_node(ntype: str, cfg: dict) -> dict:
+    if ntype != "si.3d.box":
+        raise ValueError("unsupported 3d node: " + ntype)
+    w = float(cfg.get("width") or 20); d = float(cfg.get("depth") or 20); h = float(cfg.get("height") or 20)
+    if not (0 < w <= 10000 and 0 < d <= 10000 and 0 < h <= 10000):
+        raise ValueError("dimensions out of range")
+    ARTIFACTS.mkdir(parents=True, exist_ok=True)
+    name = "box_" + uuid.uuid4().hex[:16] + ".stl"
+    path = ARTIFACTS / name
+    path.write_bytes(box_stl(w, d, h))
+    return {"output": str(path), "url": "/artifacts/" + name, "format": "stl",
+            "triangles": 12, "width": w, "depth": d, "height": h, "bytes": path.stat().st_size,
+            "created_at": time.strftime("%Y-%m-%dT%H:%M:%S")}
