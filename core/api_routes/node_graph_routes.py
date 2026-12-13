@@ -354,6 +354,25 @@ async def schedule_graph(graph_uid: str, user_id: int = Depends(_user)):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+def _migrate_node_chat(cid: int, graph_uid: str, owner: str) -> None:
+    try:
+        with db_cursor() as cur:
+            cur.execute("SELECT COUNT(*) FROM messages WHERE conversation_id=?", (int(cid),))
+            if int(cur.fetchone()[0] or 0) > 0:
+                return
+            cur.execute("SELECT role,content,attachments_json,references_json FROM node_chat_messages WHERE owner_sases_id=? AND graph_uid=? ORDER BY id", (owner, graph_uid))
+            rows = cur.fetchall()
+        if not rows:
+            return
+        with db_cursor(commit=True) as cur:
+            for r in rows:
+                cur.execute("INSERT INTO messages(conversation_id,sender,content,attachments,references_json) VALUES(?,?,?,?,?)",
+                            (int(cid), str(r["role"] or "user"), str(r["content"] or ""),
+                             r["attachments_json"] or "[]", r["references_json"] or "[]"))
+    except Exception as exc:
+        print("[graph-chat] migrate skipped: " + str(exc))
+
+
 @router.post("/{graph_uid}/chat/append")
 async def graph_chat_append(graph_uid: str, body: GraphChatAppendBody, user_id: int = Depends(_user)):
     g = node_graph_service.get_graph(_sid(user_id), graph_uid)
@@ -380,6 +399,7 @@ async def graph_chat_main(graph_uid: str, body: GraphChatBody, user_id: int = De
         cid = message_service.create_conversation(user_id, None, "节点图：" + str(g.get("name") or graph_uid))
         with db_cursor(commit=True) as cur:
             cur.execute("UPDATE node_graphs SET conversation_id=? WHERE graph_uid=?", (int(cid), graph_uid))
+    _migrate_node_chat(int(cid), graph_uid, _sid(user_id))
     proposal = {}
     try:
         proposal = await node_graph_intent_service.propose(user_id, _sid(user_id), graph_uid, body.content,
