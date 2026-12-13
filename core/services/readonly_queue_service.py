@@ -40,11 +40,28 @@ def pending(limit: int = 100) -> list[dict]:
 
 
 def replay_publish() -> dict:
-    from core.services import node_workspace_service, node_graph_service
+    from core.services import node_workspace_service, node_graph_service, node_catalog_service
     done = 0
     failed = 0
     for row in pending():
         path = str(row.get("path") or "")
+        body = json.loads(row.get("body_json") or "{}")
+        if path == "/node-catalog":
+            with db_cursor() as cur:
+                cur.execute("SELECT sases_id FROM users WHERE id=?", (int(row["user_id"]),))
+                u = cur.fetchone()
+            if not u:
+                continue
+            try:
+                node_catalog_service.create_user_node(str(u["sases_id"]), str(body.get("slug") or ""), str(body.get("title") or ""), str(body.get("description") or ""), body.get("config") or {})
+                with db_cursor(commit=True) as cur:
+                    cur.execute("UPDATE readonly_writes SET status='done',replayed_at=? WHERE id=?", (time.strftime("%Y-%m-%dT%H:%M:%S"), int(row["id"])))
+                done += 1
+            except Exception as exc:
+                with db_cursor(commit=True) as cur:
+                    cur.execute("UPDATE readonly_writes SET status='failed',error=?,replayed_at=? WHERE id=?", (str(exc)[:300], time.strftime("%Y-%m-%dT%H:%M:%S"), int(row["id"])))
+                failed += 1
+            continue
         if "/node-workspace/graphs/" not in path or not path.endswith("/publish"):
             continue
         graph_uid = path.split("/graphs/")[1].split("/")[0]
@@ -60,7 +77,6 @@ def replay_publish() -> dict:
             failed += 1
             continue
         try:
-            body = json.loads(row.get("body_json") or "{}")
             node_workspace_service.publish_graph(str(u["sases_id"]), graph_uid, g.get("graph") or {}, g.get("name") or "", int(g.get("version") or 1), str(body.get("visibility") or "public"))
             with db_cursor(commit=True) as cur:
                 cur.execute("UPDATE readonly_writes SET status='done',replayed_at=? WHERE id=?", (time.strftime("%Y-%m-%dT%H:%M:%S"), int(row["id"])))

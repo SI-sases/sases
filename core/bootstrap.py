@@ -840,7 +840,7 @@ def create_app() -> FastAPI:
             state = {"mode": "normal"}
         if state.get("mode") != "normal":
             queued = False
-            if request.method == "POST" and path.endswith("/publish") and "/node-workspace/graphs/" in path:
+            if request.method == "POST" and (path == "/node-catalog" or (path.endswith("/publish") and "/node-workspace/graphs/" in path)):
                 try:
                     from core.auth_service import SECRET_KEY
                     from jose import jwt

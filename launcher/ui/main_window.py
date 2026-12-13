@@ -139,7 +139,7 @@ class MainWindow(QMainWindow):
         _row.setContentsMargins(20, 0, 16, 0)
         _row.setSpacing(8)
         _lbl = QLabel("节点编辑器")
-        _lbl.setStyleSheet('color: #aaaaaa; font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif; font-size: 14px;')
+        _lbl.setStyleSheet('color: #aaaaaa; font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif; font-size: 14px; font-weight: 600;')
         _lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         _row.addSpacing(22)
         _row.addWidget(_lbl)
