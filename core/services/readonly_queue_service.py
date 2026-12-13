@@ -40,7 +40,12 @@ def pending(limit: int = 100) -> list[dict]:
 
 
 def replay_publish() -> dict:
-    from core.services import node_workspace_service, node_graph_service, node_catalog_service
+    from core.services import node_workspace_service, node_graph_service, node_catalog_service, node_trust_service
+    try:
+        if node_trust_service.cluster_state().get("mode") != "normal":
+            return {"done": 0, "failed": 0, "skipped": "cluster not normal"}
+    except Exception:
+        return {"done": 0, "failed": 0, "skipped": "cluster state unavailable"}
     done = 0
     failed = 0
     for row in pending():
