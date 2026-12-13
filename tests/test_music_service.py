@@ -40,3 +40,20 @@ def test_render_frames():
         with wave.open(str(Path(d) / "a.wav"), "rb") as w:
             assert w.getframerate() == 44100
             assert w.getnchannels() == 1
+
+
+def test_project_conversion_mute_solo():
+    project = {"tempo": 100, "tracks": [
+        {"id": "a", "name": "A", "notes": [{"pitch": 60, "start": 0, "duration": 1, "velocity": .5}]},
+        {"id": "b", "name": "B", "solo": True, "notes": [{"pitch": 62, "start": 0, "duration": 1, "velocity": .7}]},
+    ]}
+    score = music_service.project_to_score(project)
+    assert score["tempo"] == 100
+    assert len(score["tracks"]) == 1
+    assert score["tracks"][0]["id"] == "b"
+
+
+def test_project_velocity_kept():
+    project = {"tempo": 120, "tracks": [{"notes": [{"pitch": 60, "start": 0, "duration": 1, "velocity": .33}]}]}
+    score = music_service.project_to_score(project)
+    assert abs(score["tracks"][0]["notes"][0]["velocity"] - .33) < 1e-9

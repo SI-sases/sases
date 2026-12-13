@@ -111,20 +111,129 @@ def write_wav(pcm: bytes, out: str, sample_rate: int = 44100) -> dict:
     return {"path": str(path), "bytes": path.stat().st_size, "sample_rate": int(sample_rate), "frames": len(pcm) // 2}
 
 
+
+def _vlq(n: int) -> bytes:
+    n = max(0, int(n))
+    out = [n & 0x7F]
+    n >>= 7
+    while n:
+        out.append((n & 0x7F) | 0x80)
+        n >>= 7
+    return bytes(reversed(out))
+
+
+def score_to_midi(score: dict, ticks_per_beat: int = 480) -> bytes:
+    validate_score(score)
+    tempo = float(score.get("tempo", 120))
+    events = []
+    us_per_beat = int(60000000 / tempo)
+    events.append((0, 0, b"\xff\x51\x03" + us_per_beat.to_bytes(3, "big")))
+    for track in score["tracks"]:
+        for n in track["notes"]:
+            start = int(round(float(n["start"]) * ticks_per_beat))
+            end = int(round((float(n["start"]) + float(n["duration"])) * ticks_per_beat))
+            pitch = int(n["pitch"])
+            vel = max(1, min(127, int(round(float(n.get("velocity", 0.8)) * 127))))
+            events.append((start, 1, bytes([0x90, pitch, vel])))
+            events.append((end, 0, bytes([0x80, pitch, 0])))
+    events.sort(key=lambda x: (x[0], x[1]))
+    track = bytearray()
+    last = 0
+    for tick, _order, data in events:
+        track += _vlq(tick - last); track += data; last = tick
+    track += _vlq(0) + b"\xff\x2f\x00"
+    header = b"MThd" + (6).to_bytes(4, "big") + (0).to_bytes(2, "big") + (1).to_bytes(2, "big") + int(ticks_per_beat).to_bytes(2, "big")
+    return header + b"MTrk" + len(track).to_bytes(4, "big") + bytes(track)
+
+
+def normalize_project(project: dict) -> dict:
+    if not isinstance(project, dict):
+        raise ValueError("project must be an object")
+    tempo = float(project.get("tempo", 120))
+    if tempo < 20 or tempo > 300:
+        raise ValueError("tempo must be 20..300")
+    tracks = project.get("tracks")
+    if not isinstance(tracks, list) or not tracks:
+        raise ValueError("project.tracks required")
+    out = {"version": int(project.get("version", 1)), "tempo": tempo,
+           "time_signature": project.get("time_signature") or [4, 4],
+           "tracks": [], "instrument_slots": project.get("instrument_slots") or []}
+    for i, tr in enumerate(tracks):
+        if not isinstance(tr, dict):
+            raise ValueError("track must be an object")
+        notes = tr.get("notes") or []
+        if not isinstance(notes, list):
+            raise ValueError("track.notes must be a list")
+        clean = []
+        for n in notes:
+            pitch = int(n.get("pitch", -1)); start = float(n.get("start", 0))
+            duration = float(n.get("duration", 0)); velocity = float(n.get("velocity", .8))
+            if pitch < 0 or pitch > 127 or start < 0 or duration <= 0 or velocity < 0 or velocity > 1:
+                raise ValueError("invalid note")
+            clean.append({"pitch": pitch, "start": start, "duration": duration,
+                          "velocity": velocity, "channel": int(n.get("channel", 1))})
+        out["tracks"].append({"id": str(tr.get("id") or ("track_" + str(i + 1))),
+                              "name": str(tr.get("name") or ("Track " + str(i + 1))),
+                              "instrument_slot": str(tr.get("instrument_slot") or ""),
+                              "mute": bool(tr.get("mute", False)),
+                              "solo": bool(tr.get("solo", False)),
+                              "volume": float(tr.get("volume", .8)),
+                              "pan": float(tr.get("pan", 0)),
+                              "notes": clean})
+    return out
+
+
+def project_to_score(project: dict) -> dict:
+    p = normalize_project(project)
+    tracks = []
+    solo = any(t.get("solo") for t in p["tracks"])
+    for tr in p["tracks"]:
+        if tr.get("mute") or (solo and not tr.get("solo")):
+            continue
+        tracks.append({"id": tr["id"], "instrument": "sine", "notes": tr["notes"]})
+    return {"version": 1, "tempo": p["tempo"], "tuning": 440,
+            "time_signature": p["time_signature"], "tracks": tracks}
+
 def run_node(node_type: str, cfg: dict, upstream=None) -> dict:
     cfg = cfg or {}
     score = cfg.get("score")
     if isinstance(score, str):
         score = json.loads(score)
+    if node_type == "si.music.project":
+        project = cfg.get("project")
+        if isinstance(project, str):
+            project = json.loads(project)
+        if not project:
+            raise ValueError("si.music.project requires config.project")
+        p = normalize_project(project)
+        return {"project": p, "score": project_to_score(p), "format": "project"}
     if node_type == "si.music.score":
         if not score:
             raise ValueError("si.music.score requires config.score")
         validate_score(score)
         return {"score": score, "format": "score"}
+    if node_type == "si.music.midi.export":
+        if not score:
+            for item in upstream or []:
+                res = item.get("result") if isinstance(item, dict) else None
+                if isinstance(res, dict) and res.get("project"):
+                    score = project_to_score(res["project"]); break
+                if isinstance(res, dict) and res.get("score"):
+                    score = res["score"]; break
+        if not score:
+            raise ValueError("midi export requires score input")
+        import uuid
+        data = score_to_midi(score)
+        out = str(Path("data/artifacts") / ("music_" + uuid.uuid4().hex[:16] + ".mid"))
+        Path(out).parent.mkdir(parents=True, exist_ok=True)
+        Path(out).write_bytes(data)
+        return {"output": out, "url": "/artifacts/" + Path(out).name, "format": "midi", "bytes": len(data), "score": score}
     if node_type in ("si.music.synth", "si.music.render"):
         if not score:
             for item in upstream or []:
                 res = item.get("result") if isinstance(item, dict) else None
+                if isinstance(res, dict) and res.get("project"):
+                    score = project_to_score(res["project"]); break
                 if isinstance(res, dict) and res.get("score"):
                     score = res["score"]; break
         if not score:

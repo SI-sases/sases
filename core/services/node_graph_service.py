@@ -50,9 +50,11 @@ PORT_TYPES = {
     "si.3d.image": {"in": [], "out": ["geometry"]},
     "si.3d.transform": {"in": ["geometry"], "out": ["geometry"]},
     "si.3d.export": {"in": ["geometry"], "out": []},
+    "si.music.project": {"in": [], "out": ["score"]},
     "si.music.score": {"in": [], "out": ["score"]},
     "si.music.synth": {"in": ["score"], "out": ["audio"]},
     "si.music.render": {"in": ["score"], "out": ["audio"]},
+    "si.music.midi.export": {"in": ["score"], "out": ["midi"]},
 }
 
 
