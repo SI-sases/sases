@@ -49,6 +49,7 @@ async function apply(ops){
 async function boot(){
  if(!token){say('请先登录');return}
  try{const cs=await api('GET','/node-trust/cluster-state');if(cs&&cs.mode&&cs.mode!=='normal'){const b=document.getElementById('clusterBanner');b.hidden=false;b.textContent='集群状态：'+cs.mode+'（写操作可能被拒绝）';}}catch(e){}
+ try{const f=await api('GET','/features');if(f&&f.flags&&f.flags.node_editor===false){const b=document.getElementById('clusterBanner');b.hidden=false;b.textContent='节点编辑器未激活（开发预览）';}}catch(e){}
  try{catalog=(await api('GET','/node-assets')).assets||[];renderPalette();const gs=(await api('GET','/node-graphs')).graphs||[];if(targetGraph){graph=await api('GET','/node-graphs/'+encodeURIComponent(targetGraph));}else if(gs.length){graph=gs[0]}else{graph=await api('POST','/node-graphs',{name:'未命名图',graph:{nodes:[],edges:[]}})};say((readOnly?'只读：':'已加载 ')+graph.graph_uid);if(readOnly){document.querySelector('aside').style.display='none';document.getElementById('newGraph').style.display='none';document.getElementById('saveGraph').style.display='none';document.getElementById('cmd').disabled=true;document.getElementById('send').disabled=true;}await loadResults();render()}catch(e){say(e.message)}
 }
 function renderPalette(){
