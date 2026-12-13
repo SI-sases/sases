@@ -139,69 +139,61 @@ def publish_graph(sases_id: str, graph_uid: str, graph: dict, name: str = "", ve
     return {"manifest": manifest, "path": str(manifest_path / (graph_uid + ".json"))}
 
 
+def _graph_uid(node_uid: str) -> str:
+    parts = str(node_uid or "").split(".")
+    return parts[2] if len(parts) >= 3 else ""
+
+
+def _asset_manifest(asset: dict) -> dict:
+    node_uid = str(asset.get("node_uid") or "")
+    owner = str(asset.get("owner_sases_id") or "")
+    graph_uid = _graph_uid(node_uid)
+    manifest = {}
+    try:
+        path = user_dir(owner) / "published" / (graph_uid + ".json")
+        if path.is_file():
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        manifest = {}
+    if not manifest:
+        manifest = {"node_uid": node_uid, "owner_sases_id": owner, "graph_uid": graph_uid,
+                    "title": asset.get("title", node_uid), "node_type": asset.get("node_type", "user"),
+                    "version": int(asset.get("version") or 1), "content_hash": asset.get("content_hash", ""),
+                    "availability": asset.get("availability", "local"), "visibility": asset.get("visibility", "public")}
+    return manifest
+
+
+def _asset_row(asset: dict) -> dict:
+    manifest = _asset_manifest(asset)
+    return {"node_uid": asset.get("node_uid"), "owner_sases_id": asset.get("owner_sases_id", ""),
+            "graph_uid": manifest.get("graph_uid") or _graph_uid(asset.get("node_uid", "")),
+            "title": asset.get("title", manifest.get("title", "")), "node_type": asset.get("node_type", "user"),
+            "version": int(asset.get("version") or 1), "content_hash": asset.get("content_hash", ""),
+            "availability": asset.get("availability", "local"), "visibility": asset.get("visibility", "public"),
+            "published_at": asset.get("updated_at", ""), "updated_at": asset.get("updated_at", ""),
+            "manifest": manifest}
+
+
 def list_manifests(sases_id: str) -> list[dict]:
-    _ensure_manifest_table()
-    from core.db import db_cursor
-    with db_cursor() as cur:
-        cur.execute("SELECT * FROM node_manifests WHERE owner_sases_id=? ORDER BY updated_at DESC", (sases_id,))
-        out = []
-        for r in cur.fetchall():
-            d = dict(r)
-            try: d["manifest"] = json.loads(d.pop("manifest_json") or "{}")
-            except Exception: d["manifest"] = {}
-            out.append(d)
-        return out
-
-
-def apply_manifest(payload: dict) -> dict:
-    _ensure_manifest_table()
-    node_uid = str(payload.get("node_uid") or "")
-    owner = str(payload.get("owner_sases_id") or "")
-    if not node_uid or not owner:
-        raise ValueError("invalid manifest")
-    if payload.get("signature") and not verify_manifest(payload):
-        raise ValueError("invalid manifest signature")
-    from core.db import db_cursor
-    now = __import__("time").strftime("%Y-%m-%dT%H:%M:%S")
-    with db_cursor(commit=True) as cur:
-        cur.execute("SELECT owner_sases_id FROM node_manifests WHERE node_uid=?", (node_uid,))
-        row = cur.fetchone()
-        if row and row["owner_sases_id"] != owner:
-            raise ValueError("manifest owner mismatch")
-        cur.execute("INSERT INTO node_manifests(node_uid,owner_sases_id,graph_uid,title,node_type,version,content_hash,availability,visibility,manifest_json,published_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(node_uid) DO UPDATE SET title=excluded.title,version=excluded.version,content_hash=excluded.content_hash,manifest_json=excluded.manifest_json,availability=excluded.availability,visibility=excluded.visibility,updated_at=excluded.updated_at",
-                    (node_uid, owner, str(payload.get("graph_uid") or ""), str(payload.get("title") or node_uid), str(payload.get("node_type") or "user"), int(payload.get("version") or 1), str(payload.get("content_hash") or ""), "remote", str(payload.get("visibility") or "public"), json.dumps(payload, ensure_ascii=False), now, now))
-    return {"ok": True, "node_uid": node_uid}
+    from core.services import node_asset_store
+    rows = [a for a in node_asset_store.list_for(sases_id) if a.get("published") and a.get("owner_sases_id") == sases_id]
+    return [_asset_row(a) for a in rows]
 
 
 def recommend(sases_id: str, limit: int = 20) -> list[dict]:
-    _ensure_manifest_table()
-    from core.db import db_cursor
-    with db_cursor() as cur:
-        cur.execute("SELECT * FROM node_manifests WHERE owner_sases_id<>? AND visibility='public' ORDER BY updated_at DESC LIMIT ?", (sases_id, int(limit)))
-        out = []
-        for r in cur.fetchall():
-            d = dict(r)
-            try: d["manifest"] = json.loads(d.pop("manifest_json") or "{}")
-            except Exception: d["manifest"] = {}
-            out.append(d)
+    from core.services import node_asset_store
+    rows = [a for a in node_asset_store.list_published() if str(a.get("owner_sases_id") or "") != sases_id]
     import random
-    random.shuffle(out)
-    out.sort(key=lambda x: str(x.get("updated_at") or ""), reverse=True)
-    return out
+    random.shuffle(rows)
+    return [_asset_row(a) for a in rows[:int(limit)]]
 
 
 def get_manifest(node_uid: str) -> dict | None:
-    _ensure_manifest_table()
-    from core.db import db_cursor
-    with db_cursor() as cur:
-        cur.execute("SELECT * FROM node_manifests WHERE node_uid=?", (node_uid,))
-        r = cur.fetchone()
-        if not r:
-            return None
-        d = dict(r)
-        try: d["manifest"] = json.loads(d.pop("manifest_json") or "{}")
-        except Exception: d["manifest"] = {}
-        return d
+    from core.services import node_asset_store
+    asset = node_asset_store.get(node_uid)
+    if not asset or not asset.get("published"):
+        return None
+    return _asset_row(asset)
 
 
 def read_content(reader_sases_id: str, node_uid: str) -> dict:
@@ -225,7 +217,6 @@ def read_content(reader_sases_id: str, node_uid: str) -> dict:
     g = node_graph_service.get_graph(owner, str(m.get("graph_uid") or ""))
     if g:
         return {"manifest": m, "graph": g}
-    # Cross-node: published content is public and fetched from an online peer.
     try:
         import httpx
         from core import config as _cfg
@@ -262,6 +253,29 @@ def read_public_content(node_uid: str) -> dict:
     if not g:
         raise KeyError("content unavailable")
     return {"manifest": m, "graph": g}
+
+
+def apply_manifest(payload: dict) -> dict:
+    _ensure_manifest_table()
+    node_uid = str(payload.get("node_uid") or "")
+    owner = str(payload.get("owner_sases_id") or "")
+    if not node_uid or not owner:
+        raise ValueError("invalid manifest")
+    if payload.get("signature") and not verify_manifest(payload):
+        raise ValueError("invalid manifest signature")
+    from core.services import node_asset_store, node_manifest_projection_service
+    old = node_asset_store.get(node_uid) or {}
+    if old and str(old.get("owner_sases_id") or "") != owner:
+        raise ValueError("manifest owner mismatch")
+    node_asset_store.upsert({"node_uid": node_uid, "owner_sases_id": owner,
+                             "scope": old.get("scope") or "user", "title": payload.get("title") or node_uid,
+                             "visibility": payload.get("visibility") or "public",
+                             "version": int(payload.get("version") or 1),
+                             "content_hash": payload.get("content_hash") or "",
+                             "signature": payload.get("signature") or "", "availability": "remote",
+                             "published": True, "node_type": payload.get("node_type") or "user"})
+    node_manifest_projection_service.project_asset(node_asset_store.get(node_uid) or {})
+    return {"ok": True, "node_uid": node_uid}
 
 
 def availability(node_uid: str) -> dict:

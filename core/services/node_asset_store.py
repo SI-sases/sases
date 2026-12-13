@@ -83,3 +83,13 @@ def get(node_uid: str) -> dict | None:
         if not r:
             return None
         d = dict(r); d["published"] = bool(d.get("published")); return d
+
+
+def list_published() -> list[dict]:
+    ensure_schema()
+    with db_cursor() as cur:
+        cur.execute("SELECT * FROM node_assets WHERE published=1 AND visibility='public' ORDER BY updated_at DESC")
+        out = []
+        for r in cur.fetchall():
+            d = dict(r); d["published"] = bool(d.get("published")); out.append(d)
+        return out

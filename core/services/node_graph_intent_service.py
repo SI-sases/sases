@@ -32,7 +32,7 @@ def _extract_json(text: str) -> dict:
     return json.loads(m.group(0))
 
 
-async def propose(user_id: int, owner_sases_id: str, graph_uid: str, request: str, attachments: list | None = None) -> dict:
+async def propose(user_id: int, owner_sases_id: str, graph_uid: str, request: str, attachments: list | None = None, references: list | None = None) -> dict:
     g = node_graph_service.get_graph(owner_sases_id, graph_uid)
     if not g:
         raise KeyError("graph not found")
@@ -55,7 +55,12 @@ async def propose(user_id: int, owner_sases_id: str, graph_uid: str, request: st
                 details.append(f"图片 {name}（{desc.get('width',0)}x{desc.get('height',0)}，未识别到文字）")
         if details:
             extra = "\n用户附带图片，已做本地 OCR：\n" + "\n".join(details)
-    prompt = (PROMPT.replace("{request}", (request + extra)[:6000])
+    if references:
+        try:
+            extra += "\n用户引用节点：\n" + json.dumps(references[:6], ensure_ascii=False)[:6000]
+        except Exception:
+            pass
+    prompt = (PROMPT.replace("{request}", (request + extra)[:12000])
               .replace("{graph}", json.dumps(g.get("graph") or {}, ensure_ascii=False)[:12000])
               .replace("{catalog}", json.dumps(allowed, ensure_ascii=False)[:8000]))
     result = await chat_service.call_default_agent_chat(user_id, prompt, return_usage=True)

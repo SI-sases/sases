@@ -63,6 +63,7 @@ class PatchBody(BaseModel):
 class IntentBody(BaseModel):
     request: str = ""
     attachments: list = []
+    references: list = []
 
 
 class ChatMessageBody(BaseModel):
@@ -287,7 +288,7 @@ async def run_graph(graph_uid: str, body: RunBody, user_id: int = Depends(_user)
 @router.post("/{graph_uid}/intent")
 async def graph_intent(graph_uid: str, body: IntentBody, user_id: int = Depends(_user)):
     try:
-        return await node_graph_intent_service.propose(user_id, _sid(user_id), graph_uid, body.request, body.attachments)
+        return await node_graph_intent_service.propose(user_id, _sid(user_id), graph_uid, body.request, body.attachments, body.references)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="graph not found") from exc
     except PermissionError as exc:
