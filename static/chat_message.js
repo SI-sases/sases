@@ -39,6 +39,8 @@
     if (refs.length) bubble.appendChild(renderReferences(refs));
     bubble.appendChild(el("div", "message-text", content));
     if ((opts.attachments || []).length) bubble.appendChild(renderAttachments(opts.attachments));
+    var _copy = el("button", "msg-quote", "复制"); _copy.onclick = function (ev) { ev.stopPropagation(); try { navigator.clipboard.writeText(String(content || "")); } catch (e) {} };
+    bubble.appendChild(_copy);
     if (typeof opts.onQuote === "function") {
       var b = el("button", "msg-quote", "引用"); b.onclick = function (ev) { ev.stopPropagation(); opts.onQuote(); };
       bubble.appendChild(b);

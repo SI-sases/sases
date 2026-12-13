@@ -158,6 +158,14 @@ const FloatingPanels=(()=>{
 
 const svg=document.getElementById('canvas'), statusEl=document.getElementById('status');
 let chatSending=false;let lastIntentRequest=null;
+async function handleNoIntent(v,atts){
+ if(atts&&atts.some(function(a){return String(a.type||'').indexOf('image/')===0})&&/3d|三d|模型|建模/i.test(v)){
+  const _img=atts.find(function(a){return String(a.type||'').indexOf('image/')===0});
+  await apply([{op:'add_node',id:'img3d_'+(Date.now().toString(36)),node_type:'si.3d.image',x:120,y:120,z:0,config:{path:_img.url||'',width:40,depth:40,relief:4,resolution:32}}]);
+  chatAdd('assistant','已添加图片浮雕节点，点击运行生成 STL；这是浮雕，不是完整矢量 Logo 挤出');showRunPrompt('图片节点已生成，点击运行');return;
+ }
+ chatAdd('assistant','主 AGI 没有返回可执行修改。可以换一种描述，或确认模型/网关是否可用。');say('主 AGI 没有返回可执行修改');
+}
 async function retryLastIntent(){
  if(!lastIntentRequest||chatSending)return;chatSending=true;const btn=document.getElementById('send');if(btn)btn.disabled=true;
  try{const p=await api('POST','/node-graphs/'+graph.graph_uid+'/intent',lastIntentRequest);if(p.ops&&p.ops.length){const destructive=p.ops.some(function(o){return o.op==='remove'||o.op==='disconnect';});if(destructive&&!confirm('主 AGI 建议删除/断线，是否应用？'))return;await apply(p.ops);chatAdd('assistant','已应用 '+p.ops.length+' 个修改');showRunPrompt('图已更新（'+p.ops.length+' 个修改），点击运行执行');}else{say('主 AGI 未返回可执行修改');}}
@@ -501,7 +509,7 @@ document.getElementById('send').onclick=async()=>{if(chatSending)return;chatSend
  m=v.match(/删除\s+(\S+)/);if(m){try{await apply([{op:'remove',id:m[1]}]);clearCmd();return}catch(e){say('删除失败：'+e.message);return}}
  lastIntentRequest={request:v+qtext,attachments:atts.map(a=>({file_id:a.file_id,url:a.url,name:a.name})),references:qs.map(r=>({id:r.id||'',type:r.type||'',title:r.title||'',config:r.config||{},result:r.result||''})),agent_id:agentId||''};
  try{const p=await api('POST','/node-graphs/'+graph.graph_uid+'/intent',lastIntentRequest);if(p.usage&&p.usage.total_tokens){document.getElementById('chatTokens').textContent=String(p.usage.total_tokens)+' tokens';}chatRefs=[];renderQuote();if(p.ops&&p.ops.length){const destructive=p.ops.some(function(o){return o.op==='remove'||o.op==='disconnect'});if(!destructive||confirm('主 AGI 建议 '+p.ops.length+' 个修改，是否应用？')){await apply(p.ops);chatAdd('assistant','已应用 '+p.ops.length+' 个修改');showRunPrompt('图已更新（'+p.ops.length+' 个修改），点击运行执行');chatAttachments=[];renderAttachBar();chatRefs=[];renderQuote();clearCmd();return}}}catch(e){say('主 AGI 失败：'+e.message);toast('主 AGI 失败：'+(e.message||e),'error');const _row=chatAdd('assistant','主 AGI 暂时不可用：'+(e.message||e));try{const _b=_row&&_row.querySelector('.message');if(_b){const _rb=document.createElement('button');_rb.className='msg-quote';_rb.textContent='重试';_rb.onclick=function(){retryLastIntent();};_b.appendChild(_rb);}}catch(_){}return}
- say('已收到；主 AGI 未返回可执行修改')}finally{chatSending=false;_sendBtn.disabled=false;}};
+ handleNoIntent(v,atts);}finally{chatSending=false;_sendBtn.disabled=false;}};
 document.getElementById('insp-z').onchange=async function(){if(!graph||!selectedId)return;const n=(graph.graph.nodes||[]).find(x=>x.id===selectedId);if(!n)return;const z=Number(this.value||0);try{await apply([{op:'move',id:selectedId,z}]);const nn=(graph.graph.nodes||[]).find(x=>x.id===selectedId);if(nn)showInspector(nn)}catch(e){say('Z 修改失败：'+e.message)}};
 document.getElementById('importPackInput').onchange=async function(){const f=this.files&&this.files[0];this.value='';if(!f)return;try{const fd=new FormData();fd.append('file',f, f.name);const r=await fetch('/node-graphs/import-pack',{method:'POST',headers:{'Authorization':'Bearer '+token},body:fd});const d=await r.json();if(!r.ok)throw new Error(d.error||d.detail||('HTTP '+r.status));graph=d;selectedId=null;historyStack=[];redoStack=[];await loadResults();await loadSceneObjects();render();say('已导入包 '+graph.graph_uid);}catch(e){say('导入包失败：'+e.message)}};
 document.getElementById('importGraphInput').onchange=async function(){const f=this.files&&this.files[0];this.value='';if(!f)return;try{const d=JSON.parse(await f.text());const r=await api('POST','/node-graphs/import',{version:d.version||1,name:d.name||f.name,description:d.description||'',graph:d.graph||{}});graph=r;selectedId=null;historyStack=[];redoStack=[];await loadResults();await loadSceneObjects();render();say('已导入 '+graph.graph_uid);}catch(e){say('导入失败：'+e.message)}};
