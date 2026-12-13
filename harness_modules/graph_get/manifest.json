@@ -1,0 +1,12 @@
+{
+  "id": "graph_get",
+  "aliases": ["get_node_graph"],
+  "name": "读取节点图",
+  "description": "读取当前用户的节点图结构。",
+  "version": "1.0.0",
+  "capabilities": ["node_graph_read"],
+  "permissions": [],
+  "entrypoint": "main.py",
+  "node_type": "harness",
+  "params": {"graph_uid": {"type": "string", "required": true, "desc": "图 ID"}}
+}
