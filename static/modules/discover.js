@@ -227,6 +227,20 @@ function hashTaskId(value) {
   return (h >>> 0);
 }
 
+function sceneSlot(kind, key, index, total) {
+  const seed = hashTaskId(kind + '-' + String(key) + '-' + index);
+  const cols = kind === 'user' ? 5 : 4;
+  const rows = 3;
+  const corners = kind === 'user' ? [0, 4, 10, 14] : [0, 3, 8, 11];
+  const cell = index < 4 ? corners[index] : seed % (cols * rows);
+  const col = cell % cols, row = Math.floor(cell / cols);
+  const marginX = kind === 'user' ? 4 : 7;
+  const marginY = kind === 'user' ? 6 : 7;
+  const left = marginX + (col + 0.1 + ((seed >>> 4) % 780) / 1000) / cols * (100 - marginX * 2);
+  const top = marginY + (row + 0.1 + ((seed >>> 12) % 780) / 1000) / rows * (100 - marginY * 2);
+  return { left, top };
+}
+
 function renderSceneObjects(objects) {
   const box = document.getElementById('map-scene-container');
   if (!box) return;
@@ -281,18 +295,12 @@ function renderMapNodes(mapData) {
 
   visibleTasks.forEach((task, taskIndex) => {
     const ring = getTaskRing(task.distance_meters);
-    const seed = hashTaskId(task.id);
-    const cols = 4, rows = 3;
-    const cornerCells = [0, 3, 8, 11];
-    const cell = taskIndex < 4 ? cornerCells[taskIndex] : seed % (cols * rows);
-    const col = cell % cols, row = Math.floor(cell / cols);
-    const left = 7 + (col + 0.12 + ((seed >>> 4) % 760) / 1000) / cols * 86;
-    const top = 7 + (row + 0.12 + ((seed >>> 12) % 760) / 1000) / rows * 86;
+    const slot = sceneSlot('task', task.id, taskIndex, visibleTasks.length);
 
     const node = document.createElement('div');
     node.className = `map-node map-node-${ring}`;
-    node.style.left = left + '%';
-    node.style.top = top + '%';
+    node.style.left = slot.left + '%';
+    node.style.top = slot.top + '%';
     node.dataset.taskId = task.id;
 
     const rarityColor = getRarityColor(task.pet_level);
@@ -630,13 +638,9 @@ async function renderDemoNodes(mapData) {
   icons.forEach(function (item, i) {
     const el = document.createElement('div');
     el.className = 'wisdom-user-node';
-    const seed = hashTaskId('user-' + item.label + '-' + i);
-    const cols = 5, rows = 3;
-    const cornerCells = [0, 4, 10, 14];
-    const cell = i < 4 ? cornerCells[i] : seed % (cols * rows);
-    const col = cell % cols, row = Math.floor(cell / cols);
-    el.style.left = (4 + (col + 0.1 + ((seed >>> 4) % 780) / 1000) / cols * 92) + '%';
-    el.style.top = (6 + (row + 0.1 + ((seed >>> 12) % 780) / 1000) / rows * 88) + '%';
+    const slot = sceneSlot('user', item.id || item.label || i, i, icons.length);
+    el.style.left = slot.left + '%';
+    el.style.top = slot.top + '%';
     el.innerHTML = '<img src="' + item.icon + '" alt=""><span>' + item.label + '</span>';
     el.onclick = function (e) { e.stopPropagation(); alert(item.label + ' · Demo 用户节点'); };
     users.appendChild(el);
