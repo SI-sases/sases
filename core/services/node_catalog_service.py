@@ -44,6 +44,7 @@ OFFICIAL = (
     ("si.music.synth", "音乐合成", "音乐节点：乐谱转 WAV"),
     ("si.music.render", "音乐渲染", "音乐节点：渲染 WAV"),
     ("si.music.instrument", "音源插槽", "音乐节点：外部音源，不内置音色"),
+    ("si.music.midi.import", "MIDI 导入", "音乐节点：导入标准 MIDI"),
     ("si.music.midi.export", "MIDI 导出", "音乐节点：导出标准 MIDI"),
     ("si.3d.box", "3D 立方体", "3D 节点：生成立方体 STL"),
     ("si.3d.import", "3D 导入", "3D 节点：导入 STL"),

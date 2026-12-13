@@ -72,6 +72,7 @@ PORT_TYPES = {
     "si.music.synth": {"in": ["score"], "out": ["audio"]},
     "si.music.render": {"in": ["score"], "out": ["audio"]},
     "si.music.instrument": {"in": ["midi"], "out": ["audio"]},
+    "si.music.midi.import": {"in": [], "out": ["score"]},
     "si.music.midi.export": {"in": ["score"], "out": ["midi"]},
 }
 
