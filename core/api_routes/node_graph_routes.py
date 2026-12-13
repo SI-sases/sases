@@ -359,9 +359,23 @@ async def graph_chat_main(graph_uid: str, body: GraphChatBody, user_id: int = De
         cid = message_service.create_conversation(user_id, None, "节点图：" + str(g.get("name") or graph_uid))
         with db_cursor(commit=True) as cur:
             cur.execute("UPDATE node_graphs SET conversation_id=? WHERE graph_uid=?", (int(cid), graph_uid))
+    proposal = {}
+    try:
+        proposal = await node_graph_intent_service.propose(user_id, _sid(user_id), graph_uid, body.content,
+                                                          body.attachments, body.references, "")
+    except Exception as exc:
+        print("[graph-chat] intent skipped: " + str(exc))
+    ops = proposal.get("ops") or []
+    looks_graph = any(k in body.content for k in ("节点", "立方体", "建图", "连线", "添加", "删除", "3d", "3D", "模型"))
+    if ops or looks_graph:
+        reply = ("已生成 " + str(len(ops)) + " 个图修改，点击运行执行。") if ops else "当前没有生成可执行的图修改。请换一种描述，或检查模型/网关。"
+        with db_cursor(commit=True) as cur:
+            cur.execute("INSERT INTO messages(conversation_id,sender,content) VALUES(?,?,?)", (int(cid), "user", body.content))
+            cur.execute("INSERT INTO messages(conversation_id,sender,content) VALUES(?,?,?)", (int(cid), "assistant", reply))
+        return {"conversation_id": int(cid), "reply": reply, "user_message": body.content,
+                "run_id": "", "status": "completed", "ops": ops, "base_version": g.get("version")}
     quote = ("【节点编辑器上下文】graph_uid=" + graph_uid +
-             "\n当前图：" + json.dumps(g.get("graph") or {}, ensure_ascii=False)[:6000] +
-             "\n需要执行图时调用 graph_run(graph_uid=\"" + graph_uid + "\")。")
+             "\n当前图：" + json.dumps(g.get("graph") or {}, ensure_ascii=False)[:6000])
     try:
         res = await message_service.send_message(
             user_id=user_id, conversation_id=int(cid), agent_id="", content=body.content,
@@ -369,29 +383,19 @@ async def graph_chat_main(graph_uid: str, body: GraphChatBody, user_id: int = De
             attachments=body.attachments or [])
         reply = res.get("assistant_reply") or ""
         status = res.get("status") or "completed"
-        # The agent loop can fail on a transient model connection and leave a
-        # triage fallback. Keep the same conversation but answer with the model.
-        if status in ("partial", "failed") or "任务尚未达到最终失败条件" in reply or not reply:
+        if status not in ("completed",) or "任务尚未达到最终失败条件" in reply or "等待审批" in reply or not reply:
             from ..services import chat_service
             try:
                 text, _usage = await chat_service.call_default_agent_chat(user_id, body.content, return_usage=True)
                 if text:
-                    reply = str(text)
-                    status = "completed"
+                    reply = str(text); status = "completed"
                     with db_cursor(commit=True) as cur:
                         cur.execute("UPDATE messages SET content=? WHERE id=(SELECT id FROM messages WHERE conversation_id=? AND sender='assistant' ORDER BY id DESC LIMIT 1)", (reply, int(cid)))
             except Exception as exc:
                 print("[graph-chat] direct fallback failed: " + str(exc))
-        ops = []
-        try:
-            proposal = await node_graph_intent_service.propose(user_id, _sid(user_id), graph_uid, body.content,
-                                                              body.attachments, body.references, "")
-            ops = proposal.get("ops") or []
-        except Exception as exc:
-            print("[graph-chat] intent skipped: " + str(exc))
         return {"conversation_id": int(cid), "reply": reply or "主 AGI 暂无回复",
                 "user_message": res.get("user_message") or body.content,
-                "run_id": res.get("run_id") or "", "status": status, "ops": ops, "base_version": g.get("version")}
+                "run_id": res.get("run_id") or "", "status": status, "ops": [], "base_version": g.get("version")}
     except Exception as exc:
         import traceback; print("[graph-chat] " + traceback.format_exc())
         raise HTTPException(status_code=502, detail="主 AGI 暂时不可用：" + (str(exc) or type(exc).__name__)) from exc
