@@ -14,7 +14,7 @@ icon_path = os.path.join(ROOT, "launcher", "icon.ico")
 
 cmd = [
     sys.executable, "-m", "PyInstaller",
-    "--console",
+    "--noconsole",
     "--noconfirm",
     "--onedir",
     "--icon", icon_path,

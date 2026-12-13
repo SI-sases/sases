@@ -6,6 +6,19 @@ import subprocess
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication, QMessageBox, QDialog, QVBoxLayout, QLabel, QLineEdit, QHBoxLayout, QPushButton
 
+# Windowed PyInstaller builds have sys.stdout/stderr = None.
+if sys.stdout is None or sys.stderr is None:
+    try:
+        _log_base = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        _log = open(os.path.join(_log_base, "launcher.log"), "a", encoding="utf-8", buffering=1)
+        if sys.stdout is None:
+            sys.stdout = _log
+        if sys.stderr is None:
+            sys.stderr = _log
+    except Exception:
+        pass
+
+
 # 单实例锁：绑定一个不对外开放的本地端口
 _LOCK_PORT = int(os.environ.get("SASES_LAUNCHER_LOCK_PORT", "54821"))
 _lock_sock = None
