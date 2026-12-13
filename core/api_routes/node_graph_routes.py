@@ -400,21 +400,7 @@ async def graph_chat_main(graph_uid: str, body: GraphChatBody, user_id: int = De
         with db_cursor(commit=True) as cur:
             cur.execute("UPDATE node_graphs SET conversation_id=? WHERE graph_uid=?", (int(cid), graph_uid))
     _migrate_node_chat(int(cid), graph_uid, _sid(user_id))
-    proposal = {}
-    try:
-        proposal = await node_graph_intent_service.propose(user_id, _sid(user_id), graph_uid, body.content,
-                                                          body.attachments, body.references, "")
-    except Exception as exc:
-        print("[graph-chat] intent skipped: " + str(exc))
-    ops = proposal.get("ops") or []
-    looks_graph = any(k in body.content for k in ("节点", "立方体", "建图", "连线", "添加", "删除", "3d", "3D", "模型"))
-    if ops or looks_graph:
-        reply = ("已生成 " + str(len(ops)) + " 个图修改，点击运行执行。") if ops else "当前没有生成可执行的图修改。请换一种描述，或检查模型/网关。"
-        with db_cursor(commit=True) as cur:
-            cur.execute("INSERT INTO messages(conversation_id,sender,content) VALUES(?,?,?)", (int(cid), "user", body.content))
-            cur.execute("INSERT INTO messages(conversation_id,sender,content) VALUES(?,?,?)", (int(cid), "assistant", reply))
-        return {"conversation_id": int(cid), "reply": reply, "user_message": body.content,
-                "run_id": "", "status": "completed", "ops": ops, "base_version": g.get("version")}
+    before_version = g.get("version")
     quote = ("【节点编辑器上下文】graph_uid=" + graph_uid +
              "\n当前图：" + json.dumps(g.get("graph") or {}, ensure_ascii=False)[:6000] +
              "\n可用工具：graph_get(graph_uid)、graph_patch(graph_uid, ops)、graph_run(graph_uid)。"
@@ -436,9 +422,15 @@ async def graph_chat_main(graph_uid: str, body: GraphChatBody, user_id: int = De
                         cur.execute("UPDATE messages SET content=? WHERE id=(SELECT id FROM messages WHERE conversation_id=? AND sender='assistant' ORDER BY id DESC LIMIT 1)", (reply, int(cid)))
             except Exception as exc:
                 print("[graph-chat] direct fallback failed: " + str(exc))
+        g2 = node_graph_service.get_graph(_sid(user_id), graph_uid) or g
+        changed = int(g2.get("version") or 0) != int(before_version or 0)
+        if changed and (not reply or "达到步数上限" in reply or "任务尚未达到" in reply):
+            reply = "已更新图，点击运行执行。"
+            status = "completed"
         return {"conversation_id": int(cid), "reply": reply or "主 AGI 暂无回复",
                 "user_message": res.get("user_message") or body.content,
-                "run_id": res.get("run_id") or "", "status": status, "ops": [], "base_version": g.get("version")}
+                "run_id": res.get("run_id") or "", "status": status, "ops": [],
+                "graph_changed": changed, "version": g2.get("version")}
     except Exception as exc:
         import traceback; print("[graph-chat] " + traceback.format_exc())
         raise HTTPException(status_code=502, detail="主 AGI 暂时不可用：" + (str(exc) or type(exc).__name__)) from exc
