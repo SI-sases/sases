@@ -193,7 +193,7 @@ def apply_patch(owner_sases_id: str, graph_uid: str, base_version: int, ops: lis
             edges = [e for e in edges if not (str(e.get("from")) == a and str(e.get("to")) == b)]
         else:
             raise ValueError("unknown op: " + kind)
-    clean = validate_graph(owner_sases_id, {"nodes": nodes, "edges": edges})
+    clean = validate_graph(owner_sases_id, {"nodes": nodes, "edges": edges}) if nodes else {"nodes": [], "edges": []}
     with db_cursor(commit=True) as cur:
         cur.execute("UPDATE node_graphs SET graph_json=?,version=version+1,updated_at=? WHERE graph_uid=? AND owner_sases_id=?",
                     (json.dumps(clean, ensure_ascii=False), _now(), graph_uid, owner_sases_id))
