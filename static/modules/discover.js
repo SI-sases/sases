@@ -163,14 +163,10 @@ async function openWisdomMap() {
   window.__wisdomSceneObjects = sceneObjects;
   window.__wisdomAfterRestore = function () {
     if (!window.__wisdomData) return;
-    renderMapNodes(window.__wisdomData);
-    renderDemoNodes(window.__wisdomData);
-    renderSceneObjects(window.__wisdomSceneObjects || []);
+    renderWisdomScene(window.__wisdomData, window.__wisdomSceneObjects || []);
     bindWisdomMapEvents();
   };
-  renderMapNodes(mapData);
-  renderDemoNodes(mapData);
-  renderSceneObjects(sceneObjects);
+  renderWisdomScene(mapData, sceneObjects);
   bindWisdomMapEvents();
   startRefreshCountdown(mapData.next_refresh_seconds);
 
@@ -239,6 +235,12 @@ function sceneSlot(kind, key, index, total) {
   const left = marginX + (col + 0.1 + ((seed >>> 4) % 780) / 1000) / cols * (100 - marginX * 2);
   const top = marginY + (row + 0.1 + ((seed >>> 12) % 780) / 1000) / rows * (100 - marginY * 2);
   return { left, top };
+}
+
+function renderWisdomScene(mapData, sceneObjects) {
+  renderMapNodes(mapData);
+  renderDemoNodes(mapData);
+  renderSceneObjects(sceneObjects || []);
 }
 
 function renderSceneObjects(objects) {
