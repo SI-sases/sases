@@ -72,6 +72,8 @@ async function openWisdomMap() {
   window.openSubpage(t('wisdom_space'), `<div class="subpage-placeholder">${t('loading')}</div>`, { showMore: false, fullscreen: true, route: 'wisdom' });
   const mapData = await loadMapData();
   if (seq !== wisdomLoadSeq) return;
+  let sceneObjects = [];
+  try { sceneObjects = (await api.getSceneObjects()).objects || []; } catch (e) {}
 
   const html = `
     <div class="wisdom-map">
@@ -111,6 +113,7 @@ async function openWisdomMap() {
         <div id="map-demo-container"></div>
         
         <div id="map-nodes-container"></div>
+        <div id="map-scene-container"></div>
         </div>
       </div>
       <div class="wisdom-right-rail">
@@ -140,14 +143,17 @@ async function openWisdomMap() {
   window.openSubpage(t('wisdom_space'), html, { showMore: false, fullscreen: true, route: 'wisdom' });
 
   window.__wisdomData = mapData;
+  window.__wisdomSceneObjects = sceneObjects;
   window.__wisdomAfterRestore = function () {
     if (!window.__wisdomData) return;
     renderMapNodes(window.__wisdomData);
     renderDemoNodes(window.__wisdomData);
+    renderSceneObjects(window.__wisdomSceneObjects || []);
     bindWisdomMapEvents();
   };
   renderMapNodes(mapData);
   renderDemoNodes(mapData);
+  renderSceneObjects(sceneObjects);
   bindWisdomMapEvents();
   startRefreshCountdown(mapData.next_refresh_seconds);
 
@@ -195,6 +201,26 @@ function getTaskRing(distance) {
   if (distance <= 500) return 'mid';
   if (distance <= 1000) return 'far';
   return 'remote';
+}
+
+function renderSceneObjects(objects) {
+  const box = document.getElementById('map-scene-container');
+  if (!box) return;
+  box.innerHTML = '';
+  (objects || []).filter(o => o.visible_in_wisdom).slice(0, 24).forEach(function (o) {
+    if (!o || !o.node_id) return;
+    const el = document.createElement('button');
+    el.className = 'wisdom-scene-object';
+    el.style.left = 'calc(50% + ' + ((Number(o.x) || 0) - 250) * 0.55 + 'px)';
+    el.style.top = 'calc(50% + ' + ((Number(o.y) || 0) - 200) * 0.55 + 'px)';
+    el.textContent = String(o.node_uid || '节点').replace(/^[^.]+\./, '');
+    el.title = '打开节点编辑器';
+    el.onclick = function (ev) {
+      ev.stopPropagation();
+      window.open('/static/node_editor.html?graph_uid=' + encodeURIComponent(o.graph_uid), '_blank');
+    };
+    box.appendChild(el);
+  });
 }
 
 function renderMapNodes(mapData) {
