@@ -162,6 +162,7 @@ def _verify(zip_path: str) -> None:
                 "static/node_editor.html",
                 "static/assets/sases-logo-transparent.svg",
                 "static/chat_envelope.js",
+                "static/chat_message.js",
                 "plugins/sases.media/plugin.json",
                 "core/services/node_catalog_service.py",
                 "core/services/node_graph_service.py",

@@ -91,6 +91,7 @@ footer .hint{font-size:11px;color:#8fa3c8}
 </div></section><aside id="inspector" class="inspector" hidden><div class="insp-head"><b id="insp-title">节点</b><button id="insp-close">×</button></div><div class="insp-row" id="insp-type"></div><div class="insp-row" id="insp-status"></div><div class="insp-row">Z 深度 <input id="insp-z" type="number" step="10" style="width:70px;background:#111a2e;border:1px solid #2a3b5f;color:#fff;border-radius:4px;padding:2px 4px"></div>
 <div class="insp-row"><label><input id="insp-wisdom" type="checkbox"> 在智维空间显示</label></div><label class="insp-label">配置</label><textarea id="insp-config"></textarea><button id="insp-config-save" class="ghost" style="margin-top:6px;font-size:11px">应用配置</button><button id="insp-media-pick" class="ghost" style="margin-top:6px;font-size:11px">选择媒体</button><input id="insp-media-input" type="file" accept="audio/*,video/*" hidden><label class="insp-label">结果</label><pre id="insp-result"></pre><button id="insp-preview" class="ghost" style="margin-top:6px;font-size:11px" hidden>预览媒体</button></aside></main>
 <script src="/static/chat_envelope.js"></script>
+<script src="/static/chat_message.js"></script>
 <script>
 const token=localStorage.getItem('sases_token')||'';
 const params=new URLSearchParams(location.search);
@@ -166,14 +167,9 @@ async function loadChat(){
 }
 function chatAdd(role,text,attachments,quote,persist){
  const body=document.getElementById('chatBody');if(!body)return;
- const row=document.createElement('div');row.className='message-row '+role;
- const av=document.createElement('div');av.className='message-avatar';av.textContent=role==='user'?'我':'AI';
- const bubble=document.createElement('div');bubble.className='message';
- const _refs=Array.isArray(quote)?quote:(quote?[quote]:[]);if(_refs.length){const q=document.createElement('div');q.className='chat-quote';q.textContent='引用 '+_refs.length+' 项：'+_refs.map(function(r){return r.kind==='text'?'文本':String(r.title||r.id||'');}).join('、');bubble.appendChild(q);}
- const tx=document.createElement('div');tx.textContent=String(text||'');bubble.appendChild(tx);
- (attachments||[]).forEach(function(a){const im=document.createElement('img');im.src=a.dataUrl||a.url;im.alt=a.name||'附件';const box=document.createElement('div');box.className='chat-imgs';box.appendChild(im);bubble.appendChild(box);});
- const mq=document.createElement('button');mq.className='msg-quote';mq.textContent='引用';mq.onclick=function(ev){ev.stopPropagation();chatQuote={id:'msg',title:String(text||'').slice(0,40)};renderQuote();document.getElementById('cmd').focus();};bubble.appendChild(mq);
- row.appendChild(av);row.appendChild(bubble);body.appendChild(row);body.scrollTop=body.scrollHeight;
+ const _refs=Array.isArray(quote)?quote:(quote?[quote]:[]);
+ const row=window.SasesChatMessage.render(role,text,{references:_refs,attachments:attachments||[],onQuote:function(){chatRefs.push({id:'msg',kind:'text',title:String(text||'').slice(0,300)});renderQuote();document.getElementById('cmd').focus();}});
+ body.appendChild(row);body.scrollTop=body.scrollHeight;
  const n=body.children.length;const c=document.getElementById('chatCount');if(c)c.textContent=String(n);
  if(role!=='system'&&document.getElementById('chatPanel').hidden){chatUnread++;const u=document.getElementById('chatUnread');if(u)u.textContent=String(chatUnread);document.getElementById('chatToggle').classList.add('has-unread');}
  if(persist!==false&&(role==='user'||role==='assistant'))persistChat(role,text,attachments,quote);
