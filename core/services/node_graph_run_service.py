@@ -161,7 +161,7 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
     parallel_done = set()
     # Independent agent/subagent roots can run as parallel child AGIs.
     agent_roots = [nid for nid in order
-                   if str(nodes[nid].get("node_type") or "") in ("si.agent", "si.subagent")
+                   if nid not in parallel_done and str(nodes[nid].get("node_type") or "") in ("si.agent", "si.subagent")
                    and not any(str(e.get("to")) == str(nid) for e in edges)]
     if len(agent_roots) > 1:
         async def _run_agent_root(nid):
@@ -188,7 +188,7 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
                 _report_node_failure(graph_uid, nid, str(nodes[nid].get("node_type") or ""), str(out.get("error") or ""), 1, user_id, "", parent_run_id, str(out.get("child_run_id") or ""))
     # Independent 3D roots can also run as parallel branches.
     geom_roots = [nid for nid in order
-                  if str(nodes[nid].get("node_type") or "").startswith("si.3d.")
+                  if nid not in parallel_done and str(nodes[nid].get("node_type") or "").startswith("si.3d.")
                   and not any(str(e.get("to")) == str(nid) for e in edges)]
     if len(geom_roots) > 1:
         from core.services import geometry_service as _geom, node_job_service as _jobs
@@ -255,9 +255,61 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
                     _report_node_failure(graph_uid, x, str(nodes[x].get("node_type") or ""), str(out.get("error") or ""), 3, user_id, str(out.get("job_id") or ""), parent_run_id, str(out.get("child_run_id") or ""))
     except ValueError:
         pass
+    # Homogeneous agent/media/tool dependency layers also run in parallel.
+    try:
+        from core.services import node_graph_schedule_service as _sched2
+        _layers2 = _sched2.layers(g.get("graph") or {})
+        for _layer in _layers2:
+            _ids = [x["id"] for x in _layer.get("nodes") or [] if x["id"] not in parallel_done]
+            if len(_ids) < 2:
+                continue
+            if not all(str(nodes[x].get("node_type") or "") in ("si.agent", "si.subagent") for x in _ids) and not all(str(nodes[x].get("node_type") or "").startswith("si.media.") for x in _ids) and not all(str(nodes[x].get("node_type") or "") == "si.tool" for x in _ids):
+                continue
+            _deps_ok = all(all(str(e.get("from")) in by_id_results for e in edges if str(e.get("to")) == str(x)) for x in _ids)
+            if not _deps_ok:
+                continue
+            async def _run_generic(x):
+                ntype = str(nodes[x].get("node_type") or ""); cfg = nodes[x].get("config") or {}
+                if ntype in ("si.agent", "si.subagent"):
+                    prompt = str(cfg.get("prompt") or "").strip()
+                    if not prompt:
+                        return {"id": x, "type": ntype, "ok": False, "error": ntype + " requires config.prompt"}
+                    cid = "child_" + secrets.token_hex(6)
+                    try:
+                        text = await chat_service.call_default_agent_chat(user_id, prompt)
+                        return {"id": x, "type": ntype, "ok": True, "result": str(text)[:1000], "child_run_id": cid}
+                    except Exception as exc:
+                        return {"id": x, "type": ntype, "ok": False, "error": str(exc)[:300], "child_run_id": cid}
+                if ntype.startswith("si.media."):
+                    from core.services import media_service as _media2
+                    try:
+                        return {"id": x, "type": ntype, "ok": True, "result": await asyncio.to_thread(_media2.run_node, ntype, cfg)}
+                    except Exception as exc:
+                        return {"id": x, "type": ntype, "ok": False, "error": str(exc)[:300]}
+                from core.services import tool_executor as _tools2
+                tool = str(cfg.get("tool") or "")
+                if not tool:
+                    return {"id": x, "type": "si.tool", "ok": False, "error": "si.tool requires config.tool"}
+                try:
+                    out = await _tools2.run(tool, cfg.get("params") or {}, cfg, approve, run_id + ":" + x)
+                    return {"id": x, "type": "si.tool", "ok": out.get("ok"), "result": out.get("result"), "servers": out.get("servers"), "error": out.get("error")}
+                except Exception as exc:
+                    return {"id": x, "type": "si.tool", "ok": False, "error": str(exc)[:300]}
+            _gouts = await asyncio.gather(*[_run_generic(x) for x in _ids], return_exceptions=True)
+            for x, out in zip(_ids, _gouts):
+                if isinstance(out, Exception):
+                    out = {"id": x, "type": str(nodes[x].get("node_type") or ""), "ok": False, "error": str(out)[:300]}
+                results.append(out); parallel_done.add(x)
+                if out.get("ok"):
+                    by_id_results[x] = out
+                else:
+                    status = "partial"
+                    _report_node_failure(graph_uid, x, str(nodes[x].get("node_type") or ""), str(out.get("error") or ""), 1, user_id, "", parent_run_id, str(out.get("child_run_id") or ""))
+    except ValueError:
+        pass
     # Independent media/tool roots can run in parallel too.
     media_roots = [nid for nid in order
-                   if str(nodes[nid].get("node_type") or "").startswith("si.media.")
+                   if nid not in parallel_done and str(nodes[nid].get("node_type") or "").startswith("si.media.")
                    and not any(str(e.get("to")) == str(nid) for e in edges)]
     if len(media_roots) > 1:
         from core.services import media_service as _media
@@ -279,7 +331,7 @@ async def run(user_id: int, owner_sases_id: str, graph_uid: str, dry_run: bool =
                 status = "partial"
                 _report_node_failure(graph_uid, nid, str(nodes[nid].get("node_type") or ""), str(out.get("error") or ""), 1, user_id, "", parent_run_id)
     tool_roots = [nid for nid in order
-                  if str(nodes[nid].get("node_type") or "") == "si.tool"
+                  if nid not in parallel_done and str(nodes[nid].get("node_type") or "") == "si.tool"
                   and not any(str(e.get("to")) == str(nid) for e in edges)]
     if len(tool_roots) > 1:
         from core.services import tool_executor as _tools
