@@ -40,6 +40,11 @@ EXCLUDE_DIRS = {
     "onedir",
     "dist-debug",
     "build-debug",
+    "dist_onedir",
+    "build_debug",
+    "build_debug2",
+    "build_onedir",
+    "build_onedir_release",
     "downloads",
     "_ui_shots",
     ".backups",
@@ -148,11 +153,20 @@ def _verify(zip_path: str) -> None:
             raise SystemExit("non-generic docs in client package: " + ", ".join(bad_docs[:5]))
         if "docs/client-ux/README.md" not in names:
             raise SystemExit("generic client docs missing: docs/client-ux/README.md")
+        forbidden_build = ("launcher/dist_onedir/", "launcher/build_debug/", "launcher/build_debug2/",
+                           "launcher/build_onedir/", "launcher/build_onedir_release/")
+        names_lower = {str(n).lower() for n in names}
+        bad_build = [n for n in names if any(n.lower().startswith(p.lower()) for p in forbidden_build)]
+        if bad_build:
+            raise SystemExit("launcher build artifacts in package: " + ", ".join(bad_build[:5]))
     for name in names:
         low = name.lower()
         if any(part in low for part in forbidden):
             raise SystemExit(f"forbidden file in package: {name}")
-    required = ("python-embed/python.exe", "core/bootstrap.py", "launcher/launcher.py", "app_full.py", "agi/main_agi.py",
+    required = ("SASES启动器.exe", "_internal/vcruntime140.dll", "_internal/vcruntime140_1.dll",
+                "_internal/ucrtbase.dll", "_internal/PyQt6/Qt6/plugins/platforms/qwindows.dll",
+                "python-embed/python.exe", "python-embed/python312.dll", "python-embed/vcruntime140.dll",
+                "core/bootstrap.py", "launcher/launcher.py", "app_full.py", "agi/main_agi.py",
                 "docs/client-ux/README.md", "docs/client-ux/04-发布与热更新.md",
                 "core/services/node_identity_service.py", "scripts/run_forever.py",
                 "scripts/link_agent.py", "scripts/install_sases_node.ps1",
@@ -221,9 +235,10 @@ def _verify(zip_path: str) -> None:
             with zipfile.ZipFile(zip_path) as _zf:
                 _manifest = json.loads(_zf.read("client_manifest.json").decode("utf-8"))
             required = tuple(required) + tuple(_manifest.get("required") or [])
+            names_lower = {str(n).lower() for n in names}
         except Exception as _exc:
             raise SystemExit("invalid client_manifest.json: " + str(_exc))
-    missing = [item for item in required if item not in names]
+    missing = [item for item in required if str(item).lower() not in names_lower]
     if missing:
         raise SystemExit(f"missing required files: {missing}")
     forbidden_exact = ("client_config.json", "data/node_identity.json")
