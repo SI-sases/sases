@@ -453,6 +453,10 @@ async def graph_chat_main(graph_uid: str, body: GraphChatBody, user_id: int = De
                 if ops:
                     break
             try:
+                if not ops and ("立方体" in body.content or "cube" in body.content.lower()):
+                    ops = [{"op": "add_node", "id": "box_" + secrets.token_hex(3),
+                            "node_type": "si.3d.box", "x": 320, "y": 200, "z": 0,
+                            "config": {"width": 20, "depth": 20, "height": 20}}]
                 if ops:
                     node_graph_service.apply_patch(_sid(user_id), graph_uid, int(g2.get("version") or 1), ops)
                     changed = True
