@@ -358,6 +358,22 @@ function applyWisdomCam() {
   if (c) { c.classList.toggle('wisdom-low-zoom', wisdomCam.k < 0.75); c.classList.toggle('wisdom-high-zoom', wisdomCam.k > 1.45); }
 }
 
+function focusWisdomNode(node, zoom) {
+  const canvas = document.getElementById('map-canvas');
+  if (!canvas || !node) return;
+  const k = Math.max(0.5, Math.min(2.4, Number(zoom) || wisdomCam.k));
+  const cx = node.offsetLeft + node.offsetWidth / 2;
+  const cy = node.offsetTop + node.offsetHeight / 2;
+  wisdomCam.k = k;
+  wisdomCam.x = canvas.clientWidth / 2 - cx * k;
+  wisdomCam.y = canvas.clientHeight / 2 - cy * k;
+  applyWisdomCam();
+  try {
+    node.classList.add('center-pulse');
+    setTimeout(function () { node.classList.remove('center-pulse'); }, 1200);
+  } catch (e) {}
+}
+
 function resolveWisdomCollisions() {
   const canvas = document.getElementById('map-canvas');
   if (!canvas) return;
@@ -528,17 +544,6 @@ function bindWisdomMapEvents() {
   });
   const add = document.getElementById('wisdom-add-node');
   if (add) add.onclick = openWisdomAddNode;
-  const centerBtn = document.getElementById('wisdom-center-btn');
-  if (centerBtn) centerBtn.onclick = function () {
-    const center = document.querySelector('.map-user');
-    const canvas = document.getElementById('map-canvas');
-    if (canvas) canvas.scrollTo({left: (canvas.scrollWidth - canvas.clientWidth) / 2, top: (canvas.scrollHeight - canvas.clientHeight) / 2, behavior: 'smooth'});
-    if (center) {
-      center.scrollIntoView({behavior: 'smooth', block: 'center'});
-      center.classList.add('center-pulse');
-      setTimeout(function () { center.classList.remove('center-pulse'); }, 1200);
-    }
-  };
   document.querySelectorAll('[data-wmap-rail]').forEach(function (b) {
     b.onclick = function () {
       const k = b.dataset.wmapRail;

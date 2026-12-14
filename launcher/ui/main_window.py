@@ -79,6 +79,13 @@ class MainWindow(QMainWindow):
         self._init_ui()
         self._setup_tray()
         self._apply_language()
+        # Tail sases.log when reusing an already-running service; its stdout
+        # is not attached to this launcher process.
+        self._backend_log_pos = 0
+        self._backend_log_timer = QTimer(self)
+        self._backend_log_timer.setInterval(1500)
+        self._backend_log_timer.timeout.connect(self._tail_backend_log)
+        self._backend_log_timer.start()
         
         QTimer.singleShot(500, self._check_existing)
 
@@ -1219,7 +1226,7 @@ class MainWindow(QMainWindow):
     def _hide_noise(line):
         # Keep errors visible; hide only successful request noise and boot
         # diagnostics. Full raw output remains in launcher.log.
-        if any(x in line for x in ("404", "500", "Traceback", "ERROR", "错误", "失败")):
+        if any(x in line for x in ("401", "403", "404", "500", "502", "503", "Traceback", "ERROR", "错误", "失败")):
             return False
         noise = (
             "[wrapper]", "[timing]", "[seed]",
@@ -1287,6 +1294,37 @@ class MainWindow(QMainWindow):
             url = f"http://127.0.0.1:{self._chosen_port}/static/index.html"
             self._log(f"[启动器] 打开浏览器 {url}")
             webbrowser.open(url)
+
+    def _tail_backend_log(self):
+        if getattr(self, "proc", None) is not None:
+            return
+        try:
+            import os as _os
+            path = _os.path.join(self.work_dir, "sases.log")
+            if not _os.path.exists(path):
+                return
+            size = _os.path.getsize(path)
+            if self._backend_log_pos <= 0 or size < self._backend_log_pos:
+                start = max(0, size - 65536)
+            else:
+                start = self._backend_log_pos
+            if start >= size:
+                return
+            with open(path, "rb") as handle:
+                handle.seek(start)
+                raw = handle.read()
+            self._backend_log_pos = size
+            text = raw.decode("utf-8", errors="replace")
+            for line in text.splitlines():
+                if not line.strip():
+                    continue
+                if any(w in line for w in ("fatal: not a git repository", "PyTorch was not found", "[hive-register] no peers")):
+                    continue
+                if self._hide_noise(line):
+                    continue
+                self._log(line)
+        except Exception:
+            pass
 
     def _log(self, text):
         try:

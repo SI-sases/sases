@@ -797,6 +797,15 @@ def create_app() -> FastAPI:
     # 统一错误返回格式（兼容 error / message 两种前端读取方式）
     @app.exception_handler(HTTPException)
     async def _http_exception_handler(request, exc):
+        if exc.status_code >= 400:
+            try:
+                import logging as _logging
+                _msg = ("[API ERROR] " + str(request.method) + " " + str(request.url.path) +
+                        " - " + str(exc.status_code) + " " + str(exc.detail)[:500])
+                print(_msg, flush=True)
+                _logging.getLogger("business").info(_msg)
+            except Exception:
+                pass
         return JSONResponse(
             status_code=exc.status_code,
             content={'error': exc.detail, 'message': exc.detail, 'code': exc.status_code},
