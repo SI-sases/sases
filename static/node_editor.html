@@ -71,6 +71,15 @@ footer textarea#cmd,.chat-panel textarea#cmd{color:#eaf2ff!important;-webkit-tex
 .toast-host{position:fixed;right:16px;top:54px;z-index:220;display:flex;flex-direction:column;gap:6px;max-width:360px}.toast{background:#111a2e;border:1px solid #2a3b5f;border-left:3px solid #4da3ff;color:#e8f0ff;border-radius:8px;padding:8px 11px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.45);word-break:break-word}.toast.error{border-left-color:#ff453a}.toast.success{border-left-color:#34c759}.toast.out{opacity:0;transform:translateY(-4px);transition:.2s}
 .run-confirm{position:fixed;inset:0;z-index:230;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center}.run-confirm[hidden]{display:none!important}.run-confirm-box{width:340px;background:#0f1628;border:1px solid #2a3b5f;border-radius:12px;padding:16px;color:#cfe0ff;box-shadow:0 20px 60px rgba(0,0,0,.6)}.run-confirm-box p{color:#8fa3c8;font-size:12px}.run-confirm-box div{display:flex;gap:8px;justify-content:flex-end}.run-confirm-box button{padding:6px 12px;border-radius:7px;border:0;cursor:pointer}.run-confirm-box #runConfirmCancel{background:#1c2740;color:#cfe0ff}.run-confirm-box #runConfirmGo{background:#34c759;color:#06210f;font-weight:600}
 #chatQuoteBar{margin:4px 8px 0;max-height:54px;overflow:auto}
+@media(max-width:600px){
+ body{overflow-x:hidden}
+ header{flex-wrap:wrap;height:auto;min-height:52px;padding:5px 8px;gap:5px}
+ header b{font-size:13px}
+ header .grow{flex:1 1 auto;min-width:0}
+ #zoomPct,#zoomSlider,#marqueeToggle,#editorMore{display:none!important}
+ header button{padding:5px 8px;font-size:12px}
+ main{height:calc(100% - 92px)}
+}
 </style>
 </head>
 <body>
