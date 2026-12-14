@@ -44,10 +44,15 @@ def _refill(conn, interval: int = 3600) -> int:
 def _spawn(task: dict) -> str:
     steps = json.loads(task.get("steps_json") or "[]")
     body = {"node_id": task.get("node_id") or ("server" if task.get("verify") else "local"),
-            "role": "sub", "name": "backlog: " + str(task.get("goal") or "")[:60],
+            "role": "sub",
+            "name": "backlog #" + str(task.get("id") or "") + ": " + str(task.get("goal") or "")[:50] + " " + str(int(time.time())),
             "goal": str(task.get("goal") or ""), "status": "queued", "ttl": 600,
             "task": {"steps": steps}}
-    result = _call("POST", "/agents/spawn", body)
+    try:
+        result = _call("POST", "/agents/spawn", body)
+    except Exception as exc:
+        print("[scheduler] spawn failed: " + str(exc)[:200], flush=True)
+        return ""
     return str(result.get("agent_id") or "")
 
 
@@ -188,8 +193,6 @@ def main() -> int:
         time.sleep(max(2, args.interval))
 
 
-if __name__ == "__main__":
-    raise SystemExit(main())
 
 
 
@@ -285,3 +288,6 @@ def propose_known_code_task(conn: sqlite3.Connection, failure_type: str) -> int 
         ],
         ["tests/test_agi_incidents.py"],
     )
+
+if __name__ == "__main__":
+    raise SystemExit(main())
