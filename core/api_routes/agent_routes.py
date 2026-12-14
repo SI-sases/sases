@@ -272,12 +272,18 @@ async def accept_friend_request(body: AcceptRequest, user_id: int = Depends(get_
             _sender = cur.fetchone()
             if _sender:
                 import httpx, os
-                _master_url = (master_url() or os.environ.get("HIVE_MASTER", ""))
+                _master_url = (master_url() or os.environ.get("HIVE_MASTER", "")).rstrip("/")
                 cur.execute("SELECT sases_id FROM users WHERE id=?", (user_id,))
                 _my_sases = cur.fetchone()["sases_id"]
-                try:
-                    httpx.post(_master_url + "/hive/sync/accept_friend", json={"sender_sases_id": _sender["sases_id"], "target_sases_id": _my_sases}, timeout=3)
-                except Exception: pass
+                if not _master_url:
+                    print(f"[跨网同意好友] master_url 未配置，本地已接受，远端未同步 user_id={user_id}")
+                else:
+                    try:
+                        resp = httpx.post(_master_url + "/hive/sync/accept_friend", json={"sender_sases_id": _sender["sases_id"], "target_sases_id": _my_sases}, timeout=3, trust_env=False)
+                        if resp.status_code != 200:
+                            print(f"[跨网同意好友] 远端同步失败 HTTP {resp.status_code} user_id={user_id}")
+                    except Exception as exc:
+                        print(f"[跨网同意好友] 远端同步异常 user_id={user_id}: {type(exc).__name__}")
         return {"status": "accepted"}
     except PermissionError as e:
         raise HTTPException(status_code=403, detail=str(e))

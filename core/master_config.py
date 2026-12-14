@@ -1,7 +1,8 @@
 """Single source for the cloud master endpoint.
 
-Order: explicit environment, client_config.json, empty string.
-Never default to 127.0.0.1; a blank value means master sync is not configured.
+Order: explicit environment, client_config.json, local fallback only for a
+node that is itself the Hive master. Other nodes must configure a master so an
+empty value remains visible as a configuration error.
 """
 from __future__ import annotations
 
@@ -35,6 +36,9 @@ def master_url() -> str:
         value = str(cfg.get(key) or "").strip().rstrip("/")
         if value:
             return value
+    if os.environ.get("HIVE_ROLE", "").strip().lower() == "master":
+        port = os.environ.get("SASES_PORT", "8001").strip() or "8001"
+        return f"http://127.0.0.1:{port}"
     return ""
 
 
