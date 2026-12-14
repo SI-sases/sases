@@ -38,8 +38,8 @@ class ProfileBody(BaseModel):
 
 
 @router.get("/objects")
-async def objects(graph_uid: str = Query(""), user_id: int = Depends(_user)):
-    return {"objects": scene_object_service.list_objects(_sid(user_id), graph_uid)}
+async def objects(graph_uid: str = Query(""), include_unpublished: bool = Query(False), user_id: int = Depends(_user)):
+    return {"objects": scene_object_service.list_objects(_sid(user_id), graph_uid, include_unpublished=include_unpublished)}
 
 
 @router.patch("/objects/{object_id}/visibility")

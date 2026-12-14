@@ -47,13 +47,16 @@ def sync_graph(owner: str, graph_uid: str, graph: dict) -> int:
     return len(ids)
 
 
-def list_objects(owner: str, graph_uid: str = "") -> list[dict]:
+def list_objects(owner: str, graph_uid: str = "", include_unpublished: bool = False) -> list[dict]:
     ensure_schema()
     with db_cursor() as cur:
+        join = ""
+        if not include_unpublished:
+            join = "JOIN node_graphs g ON g.owner_sases_id=s.owner_sases_id AND g.graph_uid=s.graph_uid AND g.status='published' "
         if graph_uid:
-            cur.execute("SELECT * FROM scene_objects WHERE owner_sases_id=? AND graph_uid=? ORDER BY id", (owner, graph_uid))
+            cur.execute(f"SELECT s.* FROM scene_objects s {join}WHERE s.owner_sases_id=? AND s.graph_uid=? ORDER BY s.id", (owner, graph_uid))
         else:
-            cur.execute("SELECT * FROM scene_objects WHERE owner_sases_id=? ORDER BY id", (owner,))
+            cur.execute(f"SELECT s.* FROM scene_objects s {join}WHERE s.owner_sases_id=? ORDER BY s.id", (owner,))
         out = []
         for r in cur.fetchall():
             d = dict(r); d["visible_in_wisdom"] = bool(d["visible_in_wisdom"]); d["visible_in_editor"] = bool(d["visible_in_editor"]); out.append(d)

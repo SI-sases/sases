@@ -91,6 +91,14 @@ async def publish_graph(graph_uid: str, body: PublishBody | None = None, user_id
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@router.post("/graphs/{graph_uid}/unpublish")
+async def unpublish_graph(graph_uid: str, user_id: int = Depends(_user)):
+    try:
+        return node_workspace_service.unpublish_graph(_sid(user_id), graph_uid)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
 @router.post("/graphs/{graph_uid}/export")
 async def export_graph(graph_uid: str, user_id: int = Depends(_user)):
     sid = _sid(user_id)

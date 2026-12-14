@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+import time
 from pathlib import Path
 
 SAFE_ID = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
@@ -117,7 +118,17 @@ def publish_graph(sases_id: str, graph_uid: str, graph: dict, name: str = "", ve
     }
     manifest = _sign_manifest(manifest)
     (manifest_path / (graph_uid + ".json")).write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    snapshot = {"graph_uid": graph_uid, "owner_sases_id": sases_id, "version": int(version),
+                "content_hash": content_hash, "graph": graph}
+    (manifest_path / f"{graph_uid}.v{int(version)}.graph.json").write_text(
+        json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8")
     from core.db import db_cursor
+    try:
+        with db_cursor(commit=True) as cur:
+            cur.execute("UPDATE node_graphs SET status='published',updated_at=? WHERE owner_sases_id=? AND graph_uid=?",
+                        (time.strftime("%Y-%m-%dT%H:%M:%S"), sases_id, graph_uid))
+    except Exception:
+        pass
     try:
         from core.services import node_asset_store
         node_asset_store.upsert({"node_uid": node_uid, "owner_sases_id": sases_id, "scope": "user", "title": manifest["title"],
@@ -137,6 +148,36 @@ def publish_graph(sases_id: str, graph_uid: str, graph: dict, name: str = "", ve
     except Exception:
         pass
     return {"manifest": manifest, "path": str(manifest_path / (graph_uid + ".json"))}
+
+
+def unpublish_graph(sases_id: str, graph_uid: str) -> dict:
+    _ensure_manifest_table()
+    node_uid = "u." + sases_id + "." + graph_uid
+    from core.services import node_asset_store
+    asset = node_asset_store.get(node_uid)
+    if not asset or str(asset.get("owner_sases_id") or "") != sases_id:
+        raise ValueError("node not found")
+    node_asset_store.unpublish(node_uid)
+    from core.db import db_cursor
+    try:
+        with db_cursor(commit=True) as cur:
+            cur.execute("UPDATE node_graphs SET status='draft',updated_at=? WHERE owner_sases_id=? AND graph_uid=?",
+                        (time.strftime("%Y-%m-%dT%H:%M:%S"), sases_id, graph_uid))
+    except Exception:
+        pass
+    return {"ok": True, "node_uid": node_uid, "status": "unpublished"}
+
+
+def _published_snapshot(owner: str, graph_uid: str, version: int) -> dict | None:
+    path = user_dir(owner) / "published" / f"{graph_uid}.v{int(version)}.graph.json"
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    graph = data.get("graph") if isinstance(data, dict) else None
+    return graph if isinstance(graph, dict) else None
 
 
 def _graph_uid(node_uid: str) -> str:
@@ -213,8 +254,12 @@ def read_content(reader_sases_id: str, node_uid: str) -> dict:
         raise
     except Exception:
         pass
+    graph_uid = str(m.get("graph_uid") or "")
+    snapshot = _published_snapshot(owner, graph_uid, int(m.get("version") or 1))
+    if snapshot:
+        return {"manifest": m, "graph": snapshot}
     from core.services import node_graph_service
-    g = node_graph_service.get_graph(owner, str(m.get("graph_uid") or ""))
+    g = node_graph_service.get_graph(owner, graph_uid)
     if g:
         return {"manifest": m, "graph": g}
     try:
@@ -248,8 +293,13 @@ def read_public_content(node_uid: str) -> dict:
         raise
     except Exception:
         pass
+    owner = str(m.get("owner_sases_id") or "")
+    graph_uid = str(m.get("graph_uid") or "")
+    snapshot = _published_snapshot(owner, graph_uid, int(m.get("version") or 1))
+    if snapshot:
+        return {"manifest": m, "graph": snapshot}
     from core.services import node_graph_service
-    g = node_graph_service.get_graph(str(m.get("owner_sases_id") or ""), str(m.get("graph_uid") or ""))
+    g = node_graph_service.get_graph(owner, graph_uid)
     if not g:
         raise KeyError("content unavailable")
     return {"manifest": m, "graph": g}

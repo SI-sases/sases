@@ -369,7 +369,7 @@ async function addNode(cat){
  catch(e){say('添加失败：'+e.message)}
 }
 async function loadResults(){if(!graph)return;try{const r=await api('GET','/node-graphs/'+graph.graph_uid+'/results');results={};(r.results||[]).forEach(x=>results[x.node_id]=x)}catch(e){results={}}}
-async function loadSceneObjects(){sceneObjects=[];if(!graph)return;try{const r=await api('GET','/scene/objects?graph_uid='+encodeURIComponent(graph.graph_uid));sceneObjects=r.objects||[];}catch(e){}}
+async function loadSceneObjects(){sceneObjects=[];if(!graph)return;try{const r=await api('GET','/scene/objects?graph_uid='+encodeURIComponent(graph.graph_uid)+'&include_unpublished=1');sceneObjects=r.objects||[];}catch(e){}}
 
 function toWorld(ev){const p=svg.createSVGPoint();p.x=ev.clientX;p.y=ev.clientY;const m=document.getElementById('camera').getScreenCTM();return m?p.matrixTransform(m.inverse()):{x:0,y:0}}
 function applyCam(){const c=document.getElementById('camera');if(c)c.setAttribute('transform',`translate(${cam.x},${cam.y}) scale(${cam.k})`);const z=document.getElementById('zoomLevel');if(z)z.textContent=Math.round(cam.k*100)+'%';const sl=document.getElementById('zoomSlider');if(sl&&document.activeElement!==sl)sl.value=String(Math.round(cam.k*100));drawMini()}
