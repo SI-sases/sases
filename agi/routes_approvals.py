@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import sqlite3
 
-from . import approvals
+from . import approvals, backlog
 
 
 def handle_get(handler, path: str) -> bool:
@@ -40,6 +40,17 @@ def handle_post(handler, path: str, body: dict) -> bool:
                                (approval_id,)).fetchone()
             ok = approvals.decide(conn, approval_id, decision,
                                   str(body.get("decided_by") or "commander"))
+            if ok and row and str(row[0]) == "backlog.execute":
+                try:
+                    _args = json.loads(row[1] or "{}")
+                    _task_id = int(_args.get("task_id") or 0)
+                    if _task_id:
+                        backlog.set_status(
+                            conn, _task_id, "queued" if decision == "allow" else "skipped",
+                            reason="" if decision == "allow" else "approval_denied",
+                            approval_id=approval_id)
+                except Exception as exc:
+                    print("[approval] backlog sync failed: " + str(exc), flush=True)
             write_result = None
             if ok and decision == "allow" and row and (
                     str(row[0]).startswith("fs.") or str(row[0]) in {"shell.write", "office.write", "fs"}):
