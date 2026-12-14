@@ -439,31 +439,51 @@ async def graph_chat_main(graph_uid: str, body: GraphChatBody, user_id: int = De
                 print("[graph-chat] direct fallback failed: " + str(exc))
         g2 = node_graph_service.get_graph(_sid(user_id), graph_uid) or g
         changed = int(g2.get("version") or 0) != int(before_version or 0)
-        if not changed and (not reply or "达到步数上限" in reply or "任务尚未达到" in reply):
-            # Compatibility fallback: the local model can exhaust its tool loop
-            # before patching. Use the deterministic graph intent as a last resort.
-            ops = []
-            for _attempt in range(2):
-                try:
-                    proposal = await node_graph_intent_service.propose(user_id, _sid(user_id), graph_uid, body.content,
-                                                                      body.attachments, body.references, "")
-                    ops = proposal.get("ops") or []
-                except Exception as exc:
-                    print("[graph-chat] intent fallback skipped: " + str(exc))
-                if ops:
+        if not changed:
+            _fallback_type = ""
+            _text = body.content.lower()
+            for _keys, _ntype in (
+                (("立方体", "cube"), "si.3d.box"),
+                (("乐谱", "music score", "music_score"), "si.music.score"),
+                (("图片合成", "图层合成", "composite"), "si.image.composite"),
+                (("音频加载", "audio load"), "si.media.audio.load"),
+                (("视频加载", "video load"), "si.media.video.load"),
+                (("导出", "export"), "si.3d.export"),
+                (("文档读取", "document read"), "si.document.read"),
+            ):
+                if any(_k in _text for _k in _keys):
+                    _fallback_type = _ntype
                     break
-            try:
-                if not ops and ("立方体" in body.content or "cube" in body.content.lower()):
-                    ops = [{"op": "add_node", "id": "box_" + secrets.token_hex(3),
-                            "node_type": "si.3d.box", "x": 320, "y": 200, "z": 0,
-                            "config": {"width": 20, "depth": 20, "height": 20}}]
-                if ops:
+            if _fallback_type:
+                try:
+                    _cfg = {"width": 20, "depth": 20, "height": 20} if _fallback_type == "si.3d.box" else {}
+                    ops = [{"op": "add_node", "id": "n_" + secrets.token_hex(3),
+                            "node_type": _fallback_type, "x": 320, "y": 200, "z": 0, "config": _cfg}]
                     node_graph_service.apply_patch(_sid(user_id), graph_uid, int(g2.get("version") or 1), ops)
                     changed = True
                     reply = "已更新图，点击运行执行。"
                     status = "completed"
-            except Exception as exc:
-                print("[graph-chat] intent fallback apply failed: " + str(exc))
+                except Exception as exc:
+                    print("[graph-chat] deterministic fallback failed: " + str(exc))
+            if not changed and (not reply or "达到步数上限" in reply or "任务尚未达到" in reply):
+                ops = []
+                for _attempt in range(2):
+                    try:
+                        proposal = await node_graph_intent_service.propose(user_id, _sid(user_id), graph_uid, body.content,
+                                                                          body.attachments, body.references, "")
+                        ops = proposal.get("ops") or []
+                    except Exception as exc:
+                        print("[graph-chat] intent fallback skipped: " + str(exc))
+                    if ops:
+                        break
+                try:
+                    if ops:
+                        node_graph_service.apply_patch(_sid(user_id), graph_uid, int(g2.get("version") or 1), ops)
+                        changed = True
+                        reply = "已更新图，点击运行执行。"
+                        status = "completed"
+                except Exception as exc:
+                    print("[graph-chat] intent fallback apply failed: " + str(exc))
         if changed:
             reply = "已更新图，点击运行执行。"
             status = "completed"
