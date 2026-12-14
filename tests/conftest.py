@@ -53,3 +53,25 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(pytest.mark.skip(reason="OCR backend is not available on this runner"))
         elif os.environ.get("CI") and any(item.nodeid.endswith(x) for x in CI_XFAIL_NODEIDS):
             item.add_marker(pytest.mark.xfail(reason="known integration gap; tracked for Windows full", strict=False))
+
+
+# Platform-specific tests: these exercise Windows-only APIs and paths.
+import sys as _sys
+import pytest as _pytest
+
+_WINDOWS_ONLY_NODE_IDS = (
+    "test_agi_gui.py",
+    "test_screen_tools.py",
+    "test_local_path_intent.py",
+    "test_session_regressions.py",
+    "test_verify_evidence.py",
+    "test_agi_office_tools.py::test_pdf_ocr_renders_pages",
+)
+
+
+def pytest_collection_modifyitems(config, items):
+    if _sys.platform == "win32":
+        return
+    for item in items:
+        if any(part in item.nodeid for part in _WINDOWS_ONLY_NODE_IDS):
+            item.add_marker(_pytest.mark.skip(reason="Windows-only test on non-Windows host"))
