@@ -454,6 +454,15 @@ async def graph_chat_main(graph_uid: str, body: GraphChatBody, user_id: int = De
                 if any(_k in _text for _k in _keys):
                     _fallback_type = _ntype
                     break
+            if not _fallback_type:
+                try:
+                    for _node in node_catalog_service.list_nodes(_sid(user_id)):
+                        _title = str(_node.get("title") or "")
+                        if _title and _title in body.content:
+                            _fallback_type = str(_node.get("node_uid") or "")
+                            break
+                except Exception as exc:
+                    print("[graph-chat] catalog fallback skipped: " + str(exc))
             if _fallback_type:
                 try:
                     _cfg = {"width": 20, "depth": 20, "height": 20} if _fallback_type == "si.3d.box" else {}
