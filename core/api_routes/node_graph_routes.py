@@ -457,8 +457,14 @@ async def graph_chat_main(graph_uid: str, body: GraphChatBody, user_id: int = De
             if _fallback_type:
                 try:
                     _cfg = {"width": 20, "depth": 20, "height": 20} if _fallback_type == "si.3d.box" else {}
-                    ops = [{"op": "add_node", "id": "n_" + secrets.token_hex(3),
-                            "node_type": _fallback_type, "x": 320, "y": 200, "z": 0, "config": _cfg}]
+                    _nid = "n_" + secrets.token_hex(3)
+                    ops = [{"op": "add_node", "id": _nid, "node_type": _fallback_type,
+                            "x": 320, "y": 200, "z": 0, "config": _cfg}]
+                    if _fallback_type == "si.3d.box" and ("导出" in body.content or "export" in _text or "stl" in _text):
+                        _eid = "n_" + secrets.token_hex(3)
+                        ops += [{"op": "add_node", "id": _eid, "node_type": "si.3d.export",
+                                 "x": 560, "y": 200, "z": 0, "config": {}},
+                                {"op": "connect", "from": _nid, "to": _eid}]
                     node_graph_service.apply_patch(_sid(user_id), graph_uid, int(g2.get("version") or 1), ops)
                     changed = True
                     reply = "已更新图，点击运行执行。"
