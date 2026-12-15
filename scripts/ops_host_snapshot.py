@@ -41,7 +41,7 @@ def _remote_command():
         "echo TIMERS:; %s; "
         "echo DISK:; df -P / | tail -1; "
         "echo MEM:; free -m | awk 'NR==2{print $7}'; "
-        "echo DB:; ls -l /root/sases*/users.db 2>/dev/null; "
+        "echo DB:; ls -lt /root/sases*/users.db 2>/dev/null | head -1; "
         "echo BACKUP:; ls -lt /root/sases*/backups/users_*.db 2>/dev/null | head -1"
     ) % units
 
