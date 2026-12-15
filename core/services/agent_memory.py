@@ -94,6 +94,14 @@ def _summary_record(conversation_id):
 def _task_state_block(conversation_id, run_id=None):
     parts = []
     try:
+        from . import conversation_state
+        checkpoint = conversation_state.get(conversation_id, run_id) or conversation_state.get(conversation_id, 0)
+        rendered = conversation_state.render(checkpoint)
+        if rendered:
+            parts.append(rendered)
+    except Exception:
+        pass
+    try:
         from . import todo_service
         todos = todo_service.get(conversation_id, run_id)
         if not todos and run_id:

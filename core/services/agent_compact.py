@@ -63,6 +63,11 @@ async def _count_compact(conversation_id, user_id, keep=20, threshold=40):
         cur.execute("DELETE FROM agent_summary WHERE conversation_id=?", (int(conversation_id),))
         cur.execute("INSERT INTO agent_summary (conversation_id, covered_until_id, summary, created_at) "
                     "VALUES (?,?,?,?)", (int(conversation_id), covered_id, summary, now))
+    try:
+        from . import conversation_state
+        conversation_state.refresh(conversation_id, run_id=0, summary=summary, covered_until_message_id=covered_id)
+    except Exception as exc:
+        print("[compact] checkpoint update failed: " + str(exc))
     print("[compact] conv=" + str(conversation_id) + " covered_until=" + str(covered_id))
     return True
 
@@ -176,6 +181,11 @@ async def _token_compact(conversation_id, user_id, force=False):
             (int(conversation_id), old_ids[-1], summary, now, summary_id, before,
              token_meter.measure([{"role": "assistant", "content": summary}])["total"], "token_pressure"),
         )
+    try:
+        from . import conversation_state
+        conversation_state.refresh(conversation_id, run_id=0, summary=summary, covered_until_message_id=old_ids[-1])
+    except Exception as exc:
+        print("[compact] checkpoint update failed: " + str(exc))
     print("[compact] conv=" + str(conversation_id) + " token " + str(before) +
           " -> covered " + str(len(old_ids)) + " msgs")
     return True

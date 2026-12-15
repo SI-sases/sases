@@ -1541,6 +1541,27 @@ def init_db():
         """)
 
         cur.execute("""
+            CREATE TABLE IF NOT EXISTS conversation_checkpoints (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                conversation_id INTEGER NOT NULL,
+                run_id INTEGER NOT NULL DEFAULT 0,
+                goal TEXT,
+                summary TEXT,
+                constraints_json TEXT,
+                decisions_json TEXT,
+                completed_json TEXT,
+                in_progress_json TEXT,
+                blocked_json TEXT,
+                open_questions_json TEXT,
+                artifacts_json TEXT,
+                next_actions_json TEXT,
+                covered_until_message_id INTEGER,
+                version INTEGER DEFAULT 1,
+                updated_at TEXT,
+                UNIQUE (conversation_id, run_id)
+            )
+        """)
+        cur.execute("""
             CREATE TABLE IF NOT EXISTS ops_inspections (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 run_id INTEGER,
