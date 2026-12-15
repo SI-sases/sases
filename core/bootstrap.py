@@ -174,6 +174,36 @@ async def wisdom_heartbeat_loop():
         await asyncio.sleep(15)
 
 
+async def wisdom_invocation_loop():
+    import asyncio
+    from pathlib import Path
+    while True:
+        try:
+            from core import wisdom_directory_client
+            if wisdom_directory_client.hub_url():
+                from core.services.node_identity_service import ensure_identity
+                from core.db import db_cursor
+                node_id = str(ensure_identity(Path(".")).get("node_id") or "")
+                with db_cursor() as cur:
+                    users = cur.execute("SELECT id, sases_id FROM users WHERE username NOT LIKE 'remote_%' ORDER BY id").fetchall()
+                for user in users:
+                    invocations = wisdom_directory_client.poll_invocations(str(user["sases_id"] or ""))
+                    for inv in invocations:
+                        inv_id = str(inv.get("id") or "")
+                        try:
+                            from core.services import node_graph_run_service
+                            result = await node_graph_run_service.run(
+                                int(user["id"]), str(user["sases_id"]), str(inv.get("graph_uid") or ""),
+                                dry_run=False, approve=True
+                            )
+                            wisdom_directory_client.report_result(inv_id, result=result)
+                        except Exception as exc:
+                            wisdom_directory_client.report_result(inv_id, error=f"{type(exc).__name__}: {exc}"[:500])
+        except Exception:
+            pass
+        await asyncio.sleep(3)
+
+
 # core/bootstrap.py
 from fastapi import FastAPI, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
@@ -744,6 +774,7 @@ async def lifespan(app: FastAPI):
     _background_tasks.append(asyncio.create_task(periodic_syntax_check()))
     _background_tasks.append(asyncio.create_task(poll_cross_network_messages()))
     _background_tasks.append(asyncio.create_task(wisdom_heartbeat_loop()))
+    _background_tasks.append(asyncio.create_task(wisdom_invocation_loop()))
 
     # 【分钟级】
     _background_tasks.append(asyncio.create_task(periodic_source_vesting()))

@@ -69,6 +69,19 @@ def _connect() -> sqlite3.Connection:
         node_id TEXT PRIMARY KEY,
         last_seen REAL NOT NULL DEFAULT 0
     )""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS directory_invocations(
+        id TEXT PRIMARY KEY,
+        node_uid TEXT NOT NULL,
+        owner_sases_id TEXT NOT NULL,
+        caller_sases_id TEXT NOT NULL DEFAULT '',
+        graph_uid TEXT NOT NULL DEFAULT '',
+        params_json TEXT NOT NULL DEFAULT '{}',
+        status TEXT NOT NULL DEFAULT 'queued',
+        result_json TEXT NOT NULL DEFAULT '',
+        error TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )""")
     return conn
 
 
@@ -113,6 +126,92 @@ def directory(limit: int = 50):
                 item["online"] = bool(seen and now - float(seen["last_seen"] or 0) <= 60)
             items.append(item)
     return {"items": items}
+
+
+@app.post("/wisdom/invoke")
+async def invoke_remote_node(request: Request):
+    supplied = request.headers.get("X-SASES-Wisdom-Token", "")
+    if not supplied or not secrets.compare_digest(supplied, _token()):
+        raise HTTPException(status_code=401, detail="wisdom token required")
+    body = await request.json()
+    node_uid = str((body or {}).get("node_uid") or "")
+    caller = str((body or {}).get("caller_sases_id") or "")
+    if not node_uid:
+        raise HTTPException(status_code=400, detail="node_uid required")
+    now = time.strftime("%Y-%m-%dT%H:%M:%S")
+    with _connect() as conn:
+        manifest = conn.execute(
+            "SELECT owner_sases_id,graph_uid FROM directory_manifests "
+            "WHERE node_uid=? AND published=1", (node_uid,)
+        ).fetchone()
+        if not manifest:
+            raise HTTPException(status_code=404, detail="published node not found")
+        invocation_id = "inv_" + secrets.token_hex(10)
+        conn.execute(
+            """INSERT INTO directory_invocations(id,node_uid,owner_sases_id,caller_sases_id,graph_uid,params_json,status,created_at,updated_at)
+               VALUES(?,?,?,?,?,?,'queued',?,?)""",
+            (invocation_id, node_uid, manifest["owner_sases_id"], caller, manifest["graph_uid"],
+             json.dumps((body or {}).get("params") or {}, ensure_ascii=False), now, now)
+        )
+        conn.commit()
+    return {"ok": True, "invocation_id": invocation_id, "status": "queued"}
+
+
+@app.post("/wisdom/node/poll")
+async def poll_remote_invocations(request: Request):
+    supplied = request.headers.get("X-SASES-Wisdom-Token", "")
+    if not supplied or not secrets.compare_digest(supplied, _token()):
+        raise HTTPException(status_code=401, detail="wisdom token required")
+    body = await request.json()
+    owner = str((body or {}).get("owner_sases_id") or "")
+    if not owner:
+        raise HTTPException(status_code=400, detail="owner_sases_id required")
+    now = time.strftime("%Y-%m-%dT%H:%M:%S")
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM directory_invocations WHERE owner_sases_id=? AND status='queued' ORDER BY rowid LIMIT 10",
+            (owner,)
+        ).fetchall()
+        ids = [r["id"] for r in rows]
+        if ids:
+            conn.executemany("UPDATE directory_invocations SET status='claimed',updated_at=? WHERE id=?",
+                             [(now, i) for i in ids])
+        conn.commit()
+        return {"invocations": [dict(r) for r in rows]}
+
+
+@app.post("/wisdom/node/result")
+async def report_remote_result(request: Request):
+    supplied = request.headers.get("X-SASES-Wisdom-Token", "")
+    if not supplied or not secrets.compare_digest(supplied, _token()):
+        raise HTTPException(status_code=401, detail="wisdom token required")
+    body = await request.json()
+    invocation_id = str((body or {}).get("id") or "")
+    if not invocation_id:
+        raise HTTPException(status_code=400, detail="id required")
+    error = str((body or {}).get("error") or "")
+    result = (body or {}).get("result")
+    now = time.strftime("%Y-%m-%dT%H:%M:%S")
+    with _connect() as conn:
+        conn.execute(
+            "UPDATE directory_invocations SET status=?,result_json=?,error=?,updated_at=? WHERE id=?",
+            ("failed" if error else "completed", json.dumps(result, ensure_ascii=False), error,
+             now, invocation_id)
+        )
+        conn.commit()
+    return {"ok": True}
+
+
+@app.get("/wisdom/invoke/{invocation_id}")
+def get_invocation(invocation_id: str, request: Request):
+    supplied = request.headers.get("X-SASES-Wisdom-Token", "")
+    if not supplied or not secrets.compare_digest(supplied, _token()):
+        raise HTTPException(status_code=401, detail="wisdom token required")
+    with _connect() as conn:
+        row = conn.execute("SELECT * FROM directory_invocations WHERE id=?", (invocation_id,)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="invocation not found")
+    return dict(row)
 
 
 @app.post("/wisdom/node/heartbeat")
