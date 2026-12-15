@@ -140,6 +140,8 @@ async def invoke_remote_node(request: Request):
     params = (body or {}).get("params") or {}
     if not node_uid:
         raise HTTPException(status_code=400, detail="node_uid required")
+    if not caller:
+        raise HTTPException(status_code=400, detail="caller_sases_id required")
     if len(json.dumps(params, ensure_ascii=False).encode("utf-8")) > 65536:
         raise HTTPException(status_code=413, detail="params too large")
     now = time.strftime("%Y-%m-%dT%H:%M:%S")
@@ -231,6 +233,25 @@ def get_invocation(invocation_id: str, request: Request):
     if not row:
         raise HTTPException(status_code=404, detail="invocation not found")
     return dict(row)
+
+
+@app.get("/wisdom/invocations")
+def list_invocations(owner_sases_id: str = "", limit: int = 50, request: Request = None):
+    supplied = request.headers.get("X-SASES-Wisdom-Token", "") if request else ""
+    if not supplied or not secrets.compare_digest(supplied, _token()):
+        raise HTTPException(status_code=401, detail="wisdom token required")
+    limit = max(1, min(int(limit), 200))
+    with _connect() as conn:
+        if owner_sases_id:
+            rows = conn.execute(
+                "SELECT * FROM directory_invocations WHERE owner_sases_id=? ORDER BY rowid DESC LIMIT ?",
+                (owner_sases_id, limit),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM directory_invocations ORDER BY rowid DESC LIMIT ?", (limit,)
+            ).fetchall()
+    return {"items": [dict(r) for r in rows]}
 
 
 @app.post("/wisdom/node/heartbeat")
