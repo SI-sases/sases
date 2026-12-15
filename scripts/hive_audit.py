@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import urllib.request
+import sys
 from pathlib import Path
 
 NODES = {
@@ -45,6 +46,14 @@ def main() -> int:
                 item[path] = {"error": str(exc)[:300]}
         out["nodes"][name] = item
     print(json.dumps(out, ensure_ascii=False, indent=2))
+    try:
+        from core.db import init_db
+        from core.services import ops_inspection_service
+        init_db()
+        findings = ops_inspection_service.findings_from_hive_audit(out)
+        ops_inspection_service.record_inspection(findings, raw=out, scope="hive_daily")
+    except Exception as exc:
+        print("[inspection] record skipped: " + str(exc), file=sys.stderr)
     return 0
 
 
