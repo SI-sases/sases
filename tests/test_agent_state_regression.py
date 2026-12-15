@@ -1,6 +1,10 @@
 """Regression coverage for long-context state and structured results."""
 import asyncio
 import json
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 import core.db as db
 from core.services import agent_compact, agent_memory, conversation_state
@@ -86,3 +90,30 @@ def test_subagent_envelope_fields(tmp_path, monkeypatch):
     assert envelope["evidence"] == ["e"]
     assert envelope["next_actions"] == ["n"]
     assert envelope["token_usage"] == 12
+
+
+def test_state_survives_new_process(tmp_path, monkeypatch):
+    _db(tmp_path, monkeypatch)
+    with db.db_cursor(commit=True) as cur:
+        cur.execute("INSERT INTO agent_messages(conversation_id,run_id,seq,role,content,compacted,created_at) "
+                    "VALUES(1,0,1,'user','persist me',1,datetime('now'))")
+        cur.execute("INSERT INTO agent_messages(conversation_id,run_id,seq,role,content,compacted,created_at) "
+                    "VALUES(1,7,2,'user','current task',0,datetime('now'))")
+        cur.execute("INSERT INTO agent_summary(conversation_id,covered_until_id,summary,created_at) "
+                    "VALUES(1,1,'persisted summary',datetime('now'))")
+        cur.execute("INSERT INTO agent_goals(user_id,conversation_id,goal,status) VALUES(7,1,'persisted goal','active')")
+    todo_service.write(7, 1, 7, [{"content": "persisted todo", "status": "pending"}])
+    conversation_state.refresh(1, 0, summary="persisted summary", covered_until_message_id=1)
+    env = dict(os.environ)
+    env["SASES_DB_PATH"] = str(tmp_path / "state.db")
+    env["PYTHONIOENCODING"] = "utf-8"
+    code = ("import json; from core.services import agent_memory; "
+            "print(json.dumps(agent_memory.history(1, run_id=7), ensure_ascii=False))")
+    proc = subprocess.run([sys.executable, "-c", code], cwd=str(Path(__file__).resolve().parents[1]),
+                          env=env, capture_output=True, text=True, encoding="utf-8", timeout=30)
+    assert proc.returncode == 0, proc.stderr
+    rows = json.loads(proc.stdout)
+    text = "\n".join(str(r.get("content") or "") for r in rows)
+    assert "persisted summary" in text
+    assert "persisted todo" in text
+    assert "persisted goal" in text
