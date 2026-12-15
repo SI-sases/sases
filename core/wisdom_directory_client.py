@@ -131,7 +131,7 @@ def fetch_directory(limit: int = 50) -> list[dict]:
     if not base:
         return []
     try:
-        response = httpx.get(base + "/directory", params={"limit": int(limit)}, timeout=3, trust_env=False)
+        response = httpx.get(base + "/directory", params={"limit": int(limit)}, timeout=10, trust_env=False)
         if response.status_code != 200:
             print(f"[wisdom-directory] directory HTTP {response.status_code}")
             return []
