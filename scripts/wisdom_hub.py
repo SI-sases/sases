@@ -137,22 +137,40 @@ async def invoke_remote_node(request: Request):
     body = await request.json()
     node_uid = str((body or {}).get("node_uid") or "")
     caller = str((body or {}).get("caller_sases_id") or "")
+    params = (body or {}).get("params") or {}
     if not node_uid:
         raise HTTPException(status_code=400, detail="node_uid required")
+    if len(json.dumps(params, ensure_ascii=False).encode("utf-8")) > 65536:
+        raise HTTPException(status_code=413, detail="params too large")
     now = time.strftime("%Y-%m-%dT%H:%M:%S")
     with _connect() as conn:
         manifest = conn.execute(
-            "SELECT owner_sases_id,graph_uid FROM directory_manifests "
+            "SELECT owner_sases_id,graph_uid,manifest_json FROM directory_manifests "
             "WHERE node_uid=? AND published=1", (node_uid,)
         ).fetchone()
         if not manifest:
             raise HTTPException(status_code=404, detail="published node not found")
+        try:
+            manifest_data = json.loads(manifest["manifest_json"] or "{}")
+        except Exception:
+            manifest_data = {}
+        node_id = str(manifest_data.get("node_id") or "")
+        if node_id:
+            seen = conn.execute("SELECT last_seen FROM directory_nodes WHERE node_id=?", (node_id,)).fetchone()
+            if not seen or time.time() - float(seen["last_seen"] or 0) > 90:
+                raise HTTPException(status_code=503, detail="owner node offline")
+        queued = conn.execute(
+            "SELECT COUNT(*) AS n FROM directory_invocations WHERE owner_sases_id=? AND status='queued'",
+            (manifest["owner_sases_id"],)
+        ).fetchone()
+        if queued and int(queued["n"]) >= 100:
+            raise HTTPException(status_code=429, detail="too many queued invocations")
         invocation_id = "inv_" + secrets.token_hex(10)
         conn.execute(
             """INSERT INTO directory_invocations(id,node_uid,owner_sases_id,caller_sases_id,graph_uid,params_json,status,created_at,updated_at)
                VALUES(?,?,?,?,?,?,'queued',?,?)""",
             (invocation_id, node_uid, manifest["owner_sases_id"], caller, manifest["graph_uid"],
-             json.dumps((body or {}).get("params") or {}, ensure_ascii=False), now, now)
+             json.dumps(params, ensure_ascii=False), now, now)
         )
         conn.commit()
     return {"ok": True, "invocation_id": invocation_id, "status": "queued"}
