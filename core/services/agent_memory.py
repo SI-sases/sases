@@ -74,9 +74,54 @@ def _repair_tool_pairs(messages):
                     "content": "[tool result unavailable]"})
     return out
 
-def history(conversation_id, limit=400, run_id=None):
+def _summary_record(conversation_id):
     with db_cursor() as cur:
-        # 恢复同一个 run：只取这个 run 的消息，避免其他任务/旧上下文污染
+        cur.execute("SELECT * FROM agent_summary WHERE conversation_id=?", (int(conversation_id),))
+        row = cur.fetchone()
+        if not row:
+            return "", 0, ""
+        d = dict(row)
+        summary = d.get("summary") or ""
+        summary_msg_id = d.get("summary_message_id")
+        if summary_msg_id:
+            cur.execute("SELECT content FROM agent_messages WHERE id=?", (int(summary_msg_id),))
+            sr = cur.fetchone()
+            if sr:
+                summary = sr["content"] or summary
+        return summary, int(d.get("covered_until_id") or 0), str(summary_msg_id or "")
+
+
+def _task_state_block(conversation_id, run_id=None):
+    parts = []
+    try:
+        from . import todo_service
+        todos = todo_service.get(conversation_id, run_id)
+        if not todos and run_id:
+            todos = todo_service.latest(conversation_id)
+        plan = todo_service.format_items(todos)
+        if plan:
+            parts.append(plan)
+    except Exception:
+        pass
+    try:
+        with db_cursor() as cur:
+            cur.execute(
+                "SELECT goal FROM agent_goals WHERE conversation_id=? AND status='active' "
+                "ORDER BY id DESC LIMIT 5",
+                (int(conversation_id),),
+            )
+            goals = [str(r["goal"]) for r in cur.fetchall() if r["goal"]]
+        if goals:
+            parts.append("【活跃目标】\n" + "\n".join("- " + g[:500] for g in goals))
+    except Exception:
+        pass
+    return "\n\n".join(parts)
+
+
+def history(conversation_id, limit=400, run_id=None):
+    summary, covered, summary_msg_id = _summary_record(conversation_id)
+    state = _task_state_block(conversation_id, run_id)
+    with db_cursor() as cur:
         if run_id:
             cur.execute(
                 "SELECT role, content, tool_calls, tool_call_id FROM agent_messages "
@@ -84,28 +129,7 @@ def history(conversation_id, limit=400, run_id=None):
                 "ORDER BY seq DESC LIMIT ?",
                 (int(conversation_id), int(run_id), int(limit)),
             )
-            rows = [dict(r) for r in cur.fetchall()]
-            rows.reverse()
-            return _repair_tool_pairs([{"role": r["role"], "content": r["content"] or "",
-                     **({"tool_calls": json.loads(r["tool_calls"])} if r.get("tool_calls") else {}),
-                     **({"tool_call_id": r["tool_call_id"]} if r.get("tool_call_id") else {})}
-                    for r in rows])
-        cur.execute("SELECT * FROM agent_summary WHERE conversation_id=?", (int(conversation_id),))
-        srow = cur.fetchone()
-        summary_msg_id = None
-        covered = 0
-        _sum = ""
-        if srow:
-            d = dict(srow)
-            summary_msg_id = d.get("summary_message_id")
-            covered = int(d.get("covered_until_id") or 0)
-            _sum = d.get("summary") or ""
-
-        if summary_msg_id:
-            cur.execute("SELECT content FROM agent_messages WHERE id=?", (int(summary_msg_id),))
-            sr = cur.fetchone()
-            if sr:
-                _sum = sr["content"] or _sum
+        elif summary_msg_id:
             cur.execute(
                 "SELECT role, content, tool_calls, tool_call_id FROM agent_messages "
                 "WHERE conversation_id=? AND COALESCE(compacted,0)=0 AND id<>? "
@@ -121,9 +145,11 @@ def history(conversation_id, limit=400, run_id=None):
         rows = [dict(r) for r in cur.fetchall()]
     rows.reverse()
     out = []
-    if srow and _sum:
+    if summary:
         out.append({"role": "assistant" if summary_msg_id else "user",
-                    "content": _sum if summary_msg_id else "【历史摘要】\n" + str(_sum)})
+                    "content": summary if summary_msg_id else "【历史摘要】\n" + str(summary)})
+    if state:
+        out.append({"role": "user", "content": "【当前任务状态】\n" + state})
     for r in rows:
         m = {"role": r["role"], "content": r["content"] or ""}
         if r.get("tool_calls"):
