@@ -49,7 +49,7 @@ def _post(path: str, payload: dict) -> bool:
     if token():
         headers["X-SASES-Wisdom-Token"] = token()
     try:
-        response = httpx.post(base + path, json=payload, headers=headers, timeout=5, trust_env=False)
+        response = httpx.post(base + path, json=payload, headers=headers, timeout=15, trust_env=False)
         if response.status_code >= 400:
             print(f"[wisdom-directory] {path} HTTP {response.status_code}")
             return False
@@ -80,7 +80,7 @@ def invoke(node_uid: str, caller_sases_id: str, params: dict | None = None) -> d
     headers = {"Content-Type": "application/json", "X-SASES-Wisdom-Token": token()}
     try:
         response = httpx.post(base + "/invoke", json={"node_uid": node_uid, "caller_sases_id": caller_sases_id,
-                                                     "params": params or {}}, headers=headers, timeout=5, trust_env=False)
+                                                     "params": params or {}}, headers=headers, timeout=15, trust_env=False)
         return response.json() if response.status_code == 200 else None
     except Exception:
         return None
@@ -92,7 +92,7 @@ def get_invocation(invocation_id: str) -> dict | None:
         return None
     headers = {"X-SASES-Wisdom-Token": token()}
     try:
-        response = httpx.get(base + "/invoke/" + invocation_id, headers=headers, timeout=5, trust_env=False)
+        response = httpx.get(base + "/invoke/" + invocation_id, headers=headers, timeout=15, trust_env=False)
         return response.json() if response.status_code == 200 else None
     except Exception:
         return None
@@ -105,7 +105,7 @@ def poll_invocations(owner_sases_id: str) -> list[dict]:
     headers = {"Content-Type": "application/json", "X-SASES-Wisdom-Token": token()}
     try:
         response = httpx.post(base + "/node/poll", json={"owner_sases_id": owner_sases_id},
-                              headers=headers, timeout=5, trust_env=False)
+                              headers=headers, timeout=15, trust_env=False)
         if response.status_code != 200:
             return []
         return list(response.json().get("invocations") or [])
@@ -120,7 +120,7 @@ def report_result(invocation_id: str, result=None, error: str = "") -> bool:
     headers = {"Content-Type": "application/json", "X-SASES-Wisdom-Token": token()}
     try:
         response = httpx.post(base + "/node/result", json={"id": invocation_id, "result": result, "error": error},
-                              headers=headers, timeout=5, trust_env=False)
+                              headers=headers, timeout=15, trust_env=False)
         return response.status_code == 200
     except Exception:
         return False
@@ -131,7 +131,7 @@ def fetch_directory(limit: int = 50) -> list[dict]:
     if not base:
         return []
     try:
-        response = httpx.get(base + "/directory", params={"limit": int(limit)}, timeout=10, trust_env=False)
+        response = httpx.get(base + "/directory", params={"limit": int(limit)}, timeout=20, trust_env=False)
         if response.status_code != 200:
             print(f"[wisdom-directory] directory HTTP {response.status_code}")
             return []
