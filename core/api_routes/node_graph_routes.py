@@ -583,6 +583,36 @@ async def graph_intent(graph_uid: str, body: IntentBody, user_id: int = Depends(
         raise HTTPException(status_code=502, detail="主 AGI 暂时不可用：" + (str(exc) or type(exc).__name__)[:200]) from exc
 
 
+@router.get("/{graph_uid}/versions")
+async def list_graph_versions(graph_uid: str, user_id: int = Depends(_user)):
+    try:
+        return {"versions": node_graph_service.list_versions(_sid(user_id), graph_uid)}
+    except KeyError:
+        raise HTTPException(status_code=404, detail="graph not found")
+
+
+@router.get("/{graph_uid}/versions/{version}")
+async def get_graph_version(graph_uid: str, version: int, user_id: int = Depends(_user)):
+    try:
+        snap = node_graph_service.get_version(_sid(user_id), graph_uid, version)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="graph not found")
+    if not snap:
+        raise HTTPException(status_code=404, detail="version not found")
+    return snap
+
+
+@router.post("/{graph_uid}/versions/{version}/restore")
+async def restore_graph_version(graph_uid: str, version: int, user_id: int = Depends(_user)):
+    try:
+        graph = node_graph_service.restore_version(_sid(user_id), graph_uid, version)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="version not found")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return graph
+
+
 @router.post("/{graph_uid}/patch")
 async def patch_graph(graph_uid: str, body: PatchBody, user_id: int = Depends(_user)):
     try:

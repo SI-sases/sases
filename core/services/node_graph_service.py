@@ -30,6 +30,31 @@ def ensure_schema() -> None:
             )
         """)
         _ensure_column(cur, "node_graphs", "conversation_id", "INTEGER")
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS node_graph_versions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                graph_uid TEXT NOT NULL,
+                owner_sases_id TEXT NOT NULL,
+                version INTEGER NOT NULL,
+                name TEXT NOT NULL DEFAULT '',
+                description TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'draft',
+                graph_json TEXT NOT NULL DEFAULT '{}',
+                source TEXT NOT NULL DEFAULT '',
+                label TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                UNIQUE (graph_uid, version)
+            )
+        """)
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_node_graph_versions_graph ON node_graph_versions(graph_uid, version)")
+        cur.execute("SELECT graph_uid, owner_sases_id, name, description, status, graph_json, version, updated_at FROM node_graphs")
+        for row in cur.fetchall():
+            cur.execute(
+                "INSERT OR IGNORE INTO node_graph_versions(graph_uid, owner_sases_id, version, name, description, status, graph_json, source, label, created_at) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?)",
+                (row["graph_uid"], row["owner_sases_id"], int(row["version"] or 1), row["name"] or "",
+                 row["description"] or "", row["status"] or "draft", row["graph_json"] or "{}", "legacy", "", row["updated_at"] or _now()),
+            )
 
 
 def _row(r) -> dict:
@@ -39,6 +64,30 @@ def _row(r) -> dict:
     except Exception:
         d["graph"] = {}
     return d
+
+
+def _snapshot(cur, owner_sases_id, graph_uid, version, name, description, status, graph_json, source="", label=""):
+    cur.execute(
+        "INSERT OR IGNORE INTO node_graph_versions(graph_uid, owner_sases_id, version, name, description, status, graph_json, source, label, created_at) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?)",
+        (graph_uid, owner_sases_id, int(version), name or "", description or "", status or "draft",
+         graph_json or "{}", source or "", label or "", _now()),
+    )
+
+
+def _snapshot_current(owner_sases_id, graph_uid, source="", label=""):
+    # Callers have already ensured the schema. Read the committed graph directly so
+    # ensure_schema's legacy backfill cannot pre-empt this explicit snapshot.
+    with db_cursor() as cur:
+        row = cur.execute(
+            "SELECT name,description,status,graph_json,version FROM node_graphs WHERE graph_uid=? AND owner_sases_id=?",
+            (graph_uid, owner_sases_id),
+        ).fetchone()
+    if not row:
+        return
+    with db_cursor(commit=True) as cur:
+        _snapshot(cur, owner_sases_id, graph_uid, int(row["version"] or 1), row["name"] or "",
+                  row["description"] or "", row["status"] or "draft", row["graph_json"] or "{}", source, label)
 
 
 PORT_TYPES = {
@@ -178,6 +227,7 @@ def create_graph(owner_sases_id: str, name: str, description: str = "", graph: d
         scene_object_service.sync_graph(owner_sases_id, uid, clean)
     except Exception:
         pass
+    _snapshot_current(owner_sases_id, uid, "create", "initial")
     return get_graph(owner_sases_id, uid) or {}
 
 
@@ -218,6 +268,8 @@ def update_graph(owner_sases_id: str, graph_uid: str, fields: dict) -> dict:
     status = str(fields.get("status", g.get("status") or "draft"))
     if status not in ("draft", "published"):
         raise ValueError("invalid status")
+    _source = str(fields.get("_source") or "update")
+    _label = str(fields.get("_label") or "")
     with db_cursor(commit=True) as cur:
         cur.execute("UPDATE node_graphs SET name=?,description=?,status=?,graph_json=?,version=version+1,updated_at=? WHERE graph_uid=? AND owner_sases_id=?",
                     (name, description, status, json.dumps(clean, ensure_ascii=False), _now(), graph_uid, owner_sases_id))
@@ -226,6 +278,7 @@ def update_graph(owner_sases_id: str, graph_uid: str, fields: dict) -> dict:
         scene_object_service.sync_graph(owner_sases_id, graph_uid, clean)
     except Exception:
         pass
+    _snapshot_current(owner_sases_id, graph_uid, _source, _label)
     return get_graph(owner_sases_id, graph_uid) or {}
 
 
@@ -234,6 +287,7 @@ def delete_graph(owner_sases_id: str, graph_uid: str) -> None:
         raise KeyError("not found")
     with db_cursor(commit=True) as cur:
         cur.execute("DELETE FROM node_graphs WHERE graph_uid=? AND owner_sases_id=?", (graph_uid, owner_sases_id))
+        cur.execute("DELETE FROM node_graph_versions WHERE graph_uid=? AND owner_sases_id=?", (graph_uid, owner_sases_id))
     try:
         from core.services import scene_object_service
         scene_object_service.delete_for_graph(owner_sases_id, graph_uid)
@@ -310,4 +364,60 @@ def apply_patch(owner_sases_id: str, graph_uid: str, base_version: int, ops: lis
         scene_object_service.sync_graph(owner_sases_id, graph_uid, clean)
     except Exception:
         pass
+    _snapshot_current(owner_sases_id, graph_uid, "patch", "")
     return get_graph(owner_sases_id, graph_uid) or {}
+
+def list_versions(owner_sases_id: str, graph_uid: str) -> list[dict]:
+    ensure_schema()
+    if not get_graph(owner_sases_id, graph_uid):
+        raise KeyError("not found")
+    with db_cursor() as cur:
+        rows = cur.execute(
+            "SELECT version,name,description,status,source,label,created_at,graph_json FROM node_graph_versions "
+            "WHERE graph_uid=? AND owner_sases_id=? ORDER BY version DESC", (graph_uid, owner_sases_id),
+        ).fetchall()
+    out = []
+    for r in rows:
+        d = dict(r)
+        try:
+            g = json.loads(d.pop("graph_json", "{}") or "{}")
+            d["node_count"] = len(g.get("nodes") or [])
+            d["edge_count"] = len(g.get("edges") or [])
+        except Exception:
+            d["node_count"] = 0; d["edge_count"] = 0
+        out.append(d)
+    return out
+
+
+def get_version(owner_sases_id: str, graph_uid: str, version: int) -> dict | None:
+    ensure_schema()
+    if not get_graph(owner_sases_id, graph_uid):
+        raise KeyError("not found")
+    with db_cursor() as cur:
+        row = cur.execute(
+            "SELECT * FROM node_graph_versions WHERE graph_uid=? AND owner_sases_id=? AND version=?",
+            (graph_uid, owner_sases_id, int(version)),
+        ).fetchone()
+    if not row:
+        return None
+    d = dict(row)
+    try:
+        d["graph"] = json.loads(d.pop("graph_json", "{}") or "{}")
+    except Exception:
+        d["graph"] = {}
+    return d
+
+
+def restore_version(owner_sases_id: str, graph_uid: str, version: int) -> dict:
+    snap = get_version(owner_sases_id, graph_uid, version)
+    if not snap:
+        raise KeyError("version not found")
+    return update_graph(owner_sases_id, graph_uid, {
+        "name": snap.get("name") or "",
+        "description": snap.get("description") or "",
+        "status": snap.get("status") or "draft",
+        "graph": snap.get("graph") or {},
+        "_source": "restore",
+        "_label": "restore v" + str(version),
+    })
+

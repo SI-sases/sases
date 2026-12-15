@@ -110,6 +110,7 @@ footer textarea#cmd,.chat-panel textarea#cmd{color:#eaf2ff!important;-webkit-tex
 <div id="moreMenu" class="more-menu" hidden>
   <div class="more-head" id="moreHead" title="拖动移动"><b>工具</b><button id="morePin" title="固定 / 取消固定">📌</button><button id="moreClose" title="关闭">×</button></div>
   <div class="more-body">
+    <button data-more="versions">版本历史</button>
     <button data-more="run">▶ 运行</button><button data-more="add">＋ 添加节点</button><button data-more="agi">✨ AGI 修改</button><button data-more="undo">↶ 撤销</button><button data-more="redo">↷ 重做</button><button data-more="connect">🔗 连线</button><button data-more="quote">💰 报价</button><button data-more="history">🕘 记录</button><button data-more="export-pack">📦 导出包</button><button data-more="import-pack">📥 导入包</button><button data-more="export">⬇ 导出图</button><button data-more="import">⬆ 导入图</button><button data-more="save">💾 保存</button><button data-more="publish">📦 发布</button>
     <input id="importGraphInput" type="file" accept=".json,.sasesgraph,application/json" hidden>
     <input id="importPackInput" type="file" accept=".sasespack,.zip,application/zip" hidden>
@@ -117,6 +118,11 @@ footer textarea#cmd,.chat-panel textarea#cmd{color:#eaf2ff!important;-webkit-tex
 </div></section><aside id="inspector" class="inspector" hidden><div class="insp-head"><b id="insp-title">节点</b><button id="insp-close">×</button></div><div class="insp-row" id="insp-type"></div><div class="insp-row" id="insp-status"></div><div class="insp-row">Z 深度 <input id="insp-z" type="number" step="10" style="width:70px;background:#111a2e;border:1px solid #2a3b5f;color:#fff;border-radius:4px;padding:2px 4px"></div>
 <div class="insp-row"><label><input id="insp-wisdom" type="checkbox"> 在智维空间显示</label></div><div id="mediaForm" class="media-form" hidden></div><input id="mediaFileInput" type="file" accept="video/*,audio/*,image/*,.mid,.midi,.docx,.xlsx,.pptx,.pdf" hidden><label class="insp-label">配置</label><textarea id="insp-config"></textarea><button id="insp-config-save" class="ghost" style="margin-top:6px;font-size:11px">应用配置</button><button id="insp-media-pick" class="ghost" style="margin-top:6px;font-size:11px">选择媒体</button><input id="insp-media-input" type="file" accept="audio/*,video/*" hidden><label class="insp-label">结果</label><pre id="insp-result"></pre><button id="insp-preview" class="ghost" style="margin-top:6px;font-size:11px" hidden>预览媒体</button><button id="musicEdit" class="ghost" style="margin-top:6px;font-size:11px" hidden>打开钢琴卷帘</button><button id="instPick" class="ghost" style="margin-top:6px;font-size:11px" hidden>选择音源</button><button id="devicePick" class="ghost" style="margin-top:6px;font-size:11px" hidden>选择声卡</button><button id="midiPick" class="ghost" style="margin-top:6px;font-size:11px" hidden>选择 MIDI</button><button id="imageLayers" class="ghost" style="margin-top:6px;font-size:11px" hidden>图层</button></aside></main>
 <div id="runConfirm" class="run-confirm" hidden><div class="run-confirm-box"><b>执行这张图？</b><p id="runConfirmText"></p><div><button id="runConfirmCancel">取消</button><button id="runConfirmGo">运行</button></div></div></div>
+<div id="versionsEditor" class="music-editor" hidden>
+  <div class="music-head"><b>节点图版本历史</b><span id="versionsInfo" style="font-size:11px;color:#8fa3c8"></span><span class="grow"></span><button id="versionsRefresh">刷新</button><button id="versionsClose">关闭</button></div>
+  <div id="versionsList" class="inst-list"></div>
+  <div class="music-foot">恢复旧版本会生成新的版本号，不会删除当前版本。</div>
+</div>
 <div id="toastHost" class="toast-host"></div>
 <div id="layersEditor" class="music-editor" hidden><div class="music-head"><b>图片图层</b><span id="layerCount" style="font-size:11px;color:#8fa3c8"></span><span class="grow"></span><button id="layerPreviewBtn">预览</button><button id="layerUndo">撤销</button><button id="layerAddFile">添加图片</button><button id="layerSave">保存</button><button id="layerClose">关闭</button></div><div style="display:flex;gap:8px;flex:1;min-height:0"><div id="layerList" class="inst-list" style="flex:1"></div><img id="layerPreviewImg" alt="" style="width:45%;max-height:100%;object-fit:contain;background:#080d18;border-radius:8px"></div><input id="layerFile" type="file" accept="image/*" hidden><div class="music-foot">图层按顺序从下往上合成；支持透明度、混合模式、位置和蒙版路径。</div></div>
 <div id="midiPicker" class="music-editor" hidden><div class="music-head"><b>选择 MIDI 设备</b><span id="midiCount" style="font-size:11px;color:#8fa3c8"></span><span class="grow"></span><button id="midiScan">刷新</button><button id="midiClose">关闭</button></div><div id="midiList" class="inst-list"></div><div class="music-foot">只列出 WinMM MIDI 端口；不自动打开设备。</div></div>
@@ -779,5 +785,59 @@ function renderMediaForm(n){
 document.getElementById('runConfirmGo').onclick=function(){closeRunConfirm(true);};
 document.getElementById('runConfirmCancel').onclick=function(){closeRunConfirm(false);};
 boot();
+
+// Node graph persistent version history
+let versionsCache=[];
+function versionsRender(){
+  const box=document.getElementById('versionsList');
+  if(!box)return;
+  box.innerHTML='';
+  if(!versionsCache.length){box.textContent='暂无版本记录';return;}
+  versionsCache.forEach(function(v){
+    const row=document.createElement('div');
+    row.style.cssText='display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid #1c2740;';
+    const meta=document.createElement('div');
+    meta.style.cssText='flex:1;min-width:0;';
+    const title=document.createElement('div');
+    title.style.cssText='color:#dce9ff;font-size:13px;';
+    title.textContent='v'+v.version+'  '+(v.name||'未命名图')+(v.version===Number(graph&&graph.version)?'（当前）':'');
+    const sub=document.createElement('div');
+    sub.style.cssText='color:#7890b5;font-size:11px;margin-top:3px;';
+    sub.textContent=(v.source||'version')+' · '+v.created_at+' · 节点 '+v.node_count+' / 连线 '+v.edge_count+' '+(v.label||'');
+    meta.appendChild(title);meta.appendChild(sub);row.appendChild(meta);
+    const btn=document.createElement('button');
+    btn.textContent=v.version===Number(graph&&graph.version)?'当前':'恢复';
+    btn.disabled=!v.version||v.version===Number(graph&&graph.version);
+    btn.onclick=async function(){
+      if(!confirm('恢复到 v'+v.version+'？将生成新的版本号。'))return;
+      try{
+        const updated=await api('POST','/node-graphs/'+encodeURIComponent(graph.graph_uid)+'/versions/'+v.version+'/restore',{});
+        graph=updated;selectedId=null;historyStack=[];redoStack=[];
+        if(typeof loadResults==='function')await loadResults();
+        if(typeof loadSceneObjects==='function')await loadSceneObjects();
+        if(typeof render==='function')render();
+        await versionsLoad();
+        say('已恢复到 v'+v.version+'，当前版本 v'+graph.version);
+      }catch(e){toast('恢复失败：'+e.message,'error');}
+    };
+    row.appendChild(btn);box.appendChild(row);
+  });
+}
+async function versionsLoad(){
+  if(!graph)return;
+  const box=document.getElementById('versionsList');
+  if(box)box.textContent='加载中...';
+  try{
+    const r=await api('GET','/node-graphs/'+encodeURIComponent(graph.graph_uid)+'/versions');
+    versionsCache=r.versions||[];
+    const info=document.getElementById('versionsInfo');
+    if(info)info.textContent='当前 v'+graph.version+' · 共 '+versionsCache.length+' 个版本';
+    versionsRender();
+  }catch(e){if(box)box.textContent='加载失败：'+e.message;}
+}
+function openVersions(){if(!graph)return;document.getElementById('versionsEditor').hidden=false;versionsLoad();}
+document.querySelectorAll('[data-more="versions"]').forEach(function(b){b.onclick=function(){closeMore();openVersions();};});
+document.getElementById('versionsClose').onclick=function(){document.getElementById('versionsEditor').hidden=true;};
+document.getElementById('versionsRefresh').onclick=versionsLoad;
 </script>
 </body></html>
