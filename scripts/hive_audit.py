@@ -8,6 +8,10 @@ import urllib.request
 import sys
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 NODES = {
     "hz": "http://10.0.0.1:8001",
     "peer": "http://10.0.0.2:8001",
