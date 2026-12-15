@@ -147,3 +147,69 @@ def refresh(conversation_id, run_id=None, summary=None, covered_until_message_id
              data["covered_until_message_id"], data["version"], data["updated_at"]),
         )
     return data
+
+
+def record_summary(conversation_id, level, range_start_id, range_end_id, summary,
+                   source_message_ids=None, parent_summary_id=None):
+    now = _now()
+    try:
+        ids = list(source_message_ids or [])
+    except Exception:
+        ids = []
+    with db_cursor(commit=True) as cur:
+        cur.execute(
+            "INSERT OR IGNORE INTO conversation_summaries(conversation_id, level, range_start_id, "
+            "range_end_id, summary, source_message_ids, parent_summary_id, created_at) "
+            "VALUES (?,?,?,?,?,?,?,?)",
+            (int(conversation_id), int(level), range_start_id, range_end_id, str(summary or ""),
+             json.dumps(ids, ensure_ascii=False), parent_summary_id, now),
+        )
+    return True
+
+
+def list_summaries(conversation_id, level=None, limit=20):
+    sql = "SELECT * FROM conversation_summaries WHERE conversation_id=?"
+    args = [int(conversation_id)]
+    if level is not None:
+        sql += " AND level=?"
+        args.append(int(level))
+    sql += " ORDER BY id DESC LIMIT ?"
+    args.append(max(1, min(int(limit), 100)))
+    with db_cursor() as cur:
+        rows = []
+        for r in cur.execute(sql, args).fetchall():
+            d = dict(r)
+            d["source_message_ids"] = _loads(d.get("source_message_ids"), [])
+            rows.append(d)
+        return rows
+
+
+def rollup_level1(conversation_id, batch=5):
+    rows = list_summaries(conversation_id, level=1, limit=batch)
+    if len(rows) < batch:
+        return None
+    rows = list(reversed(rows))
+    start = rows[0].get("range_start_id")
+    end = rows[-1].get("range_end_id")
+    with db_cursor() as cur:
+        existing = cur.execute(
+            "SELECT id FROM conversation_summaries WHERE conversation_id=? AND level=2 AND "
+            "range_start_id=? AND range_end_id=?", (int(conversation_id), start, end),
+        ).fetchone()
+    if existing:
+        return None
+    summary = "【阶段摘要】\n" + "\n\n".join(
+        "章节 %s-%s: %s" % (r.get("range_start_id"), r.get("range_end_id"), str(r.get("summary") or "")[:1500])
+        for r in rows
+    )
+    source = []
+    for r in rows:
+        source.extend(r.get("source_message_ids") or [])
+    with db_cursor(commit=True) as cur:
+        cur.execute(
+            "INSERT INTO conversation_summaries(conversation_id, level, range_start_id, range_end_id, "
+            "summary, source_message_ids, parent_summary_id, created_at) VALUES (?,?,?,?,?,?,?,?)",
+            (int(conversation_id), 2, start, end, summary[:8000],
+             json.dumps(source[-500:], ensure_ascii=False), rows[-1].get("id"), _now()),
+        )
+        return cur.lastrowid

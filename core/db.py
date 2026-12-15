@@ -1541,6 +1541,20 @@ def init_db():
         """)
 
         cur.execute("""
+            CREATE TABLE IF NOT EXISTS conversation_summaries (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                conversation_id INTEGER NOT NULL,
+                level INTEGER NOT NULL DEFAULT 1,
+                range_start_id INTEGER,
+                range_end_id INTEGER,
+                summary TEXT,
+                source_message_ids TEXT,
+                parent_summary_id INTEGER,
+                created_at TEXT,
+                UNIQUE (conversation_id, level, range_start_id, range_end_id)
+            )
+        """)
+        cur.execute("""
             CREATE TABLE IF NOT EXISTS conversation_checkpoints (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 conversation_id INTEGER NOT NULL,

@@ -68,6 +68,9 @@ async def _count_compact(conversation_id, user_id, keep=20, threshold=40):
                     "VALUES (?,?,?,?)", (int(conversation_id), covered_id, summary, now))
     try:
         from . import conversation_state
+        ids = [int(r["id"]) for r in old]
+        conversation_state.record_summary(conversation_id, 1, ids[0], ids[-1], summary, ids)
+        conversation_state.rollup_level1(conversation_id)
         conversation_state.refresh(conversation_id, run_id=0, summary=summary, covered_until_message_id=covered_id)
     except Exception as exc:
         print("[compact] checkpoint update failed: " + str(exc))
@@ -192,6 +195,8 @@ async def _token_compact(conversation_id, user_id, force=False):
         )
     try:
         from . import conversation_state
+        conversation_state.record_summary(conversation_id, 1, old_ids[0], old_ids[-1], summary, old_ids)
+        conversation_state.rollup_level1(conversation_id)
         conversation_state.refresh(conversation_id, run_id=0, summary=summary, covered_until_message_id=old_ids[-1])
     except Exception as exc:
         print("[compact] checkpoint update failed: " + str(exc))
