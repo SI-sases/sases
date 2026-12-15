@@ -1540,6 +1540,40 @@ def init_db():
             )
         """)
 
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS ops_inspections (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                run_id INTEGER,
+                started_at TEXT,
+                finished_at TEXT,
+                scope TEXT,
+                overall_status TEXT,
+                p0_count INTEGER DEFAULT 0,
+                p1_count INTEGER DEFAULT 0,
+                raw_json TEXT,
+                created_at TEXT
+            )
+        """)
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS ops_findings (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                inspection_id INTEGER,
+                fingerprint TEXT NOT NULL UNIQUE,
+                severity TEXT NOT NULL,
+                node TEXT,
+                category TEXT,
+                message TEXT,
+                evidence TEXT,
+                status TEXT DEFAULT 'open',
+                first_seen TEXT,
+                last_seen TEXT,
+                owner TEXT,
+                next_action TEXT,
+                resolved_at TEXT
+            )
+        """)
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_ops_findings_status ON ops_findings(status, severity)")
+
         # ========== 任务执行轨迹（run_trace，P3-C1） ==========
         cur.execute("""
             CREATE TABLE IF NOT EXISTS run_trace (
