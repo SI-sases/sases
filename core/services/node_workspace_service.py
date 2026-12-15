@@ -235,14 +235,14 @@ def list_manifests(sases_id: str) -> list[dict]:
 
 def recommend(sases_id: str, limit: int = 20) -> list[dict]:
     from core.services import node_asset_store
-    rows = [a for a in node_asset_store.list_published() if str(a.get("owner_sases_id") or "") != sases_id]
+    rows = node_asset_store.list_published()
     import random
     random.shuffle(rows)
     result = [_asset_row(a) for a in rows[:int(limit)]]
     try:
         from core import wisdom_directory_client
         for item in wisdom_directory_client.fetch_directory(limit):
-            if not isinstance(item, dict) or str(item.get("owner_sases_id") or "") == sases_id:
+            if not isinstance(item, dict):
                 continue
             node_uid = str(item.get("node_uid") or "")
             if not node_uid or any(x.get("node_uid") == node_uid for x in result):
