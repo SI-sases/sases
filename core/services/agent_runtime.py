@@ -41,6 +41,28 @@ def _extract_artifacts(text: str) -> list[str]:
     return out[:10]
 
 
+def _child_token_usage(run_id) -> int:
+    try:
+        with db_cursor() as cur:
+            row = cur.execute("SELECT conversation_id FROM supervisor_runs WHERE id=?", (int(run_id),)).fetchone()
+            if not row or not row["conversation_id"]:
+                return 0
+            total = cur.execute("SELECT COALESCE(SUM(total_tokens),0) FROM llm_usage WHERE conversation_id=?",
+                                (int(row["conversation_id"]),)).fetchone()[0]
+            return int(total or 0)
+    except Exception:
+        return 0
+
+
+def _extract_next_actions(text: str) -> list[str]:
+    out = []
+    for line in str(text or "").splitlines():
+        s = line.strip().lstrip("-*0123456789. ").strip()
+        if s.startswith(("下一步", "next:", "next action", "接下来")):
+            out.append(s[:300])
+    return out[:5]
+
+
 def _report_child(parent_run_id, run_id, result, failure=""):
     try:
         from . import subagent_report_service
@@ -53,7 +75,7 @@ def _report_child(parent_run_id, run_id, result, failure=""):
             status="failed" if failure else str(result.get("status") or "completed"),
             summary=("child run did not complete" if failure else content[:1500]),
             error=failure[:2000], artifacts=artifacts, evidence=evidence,
-            token_usage=0,
+            next_actions=_extract_next_actions(content), token_usage=_child_token_usage(run_id),
         )
     except Exception as exc:
         print("[agent-runtime] report failed: " + str(exc))
