@@ -26,6 +26,7 @@ async def _count_compact(conversation_id, user_id, keep=20, threshold=40):
                     (int(conversation_id),))
         srow = cur.fetchone()
         covered = int(srow["covered_until_id"] or 0) if srow else 0
+        previous_summary = str(srow["summary"] or "") if srow else ""
         cur.execute("SELECT id, role, content FROM agent_messages WHERE conversation_id=? AND id>? ORDER BY seq",
                     (int(conversation_id), covered))
         rows = [dict(r) for r in cur.fetchall()]
@@ -41,7 +42,9 @@ async def _count_compact(conversation_id, user_id, keep=20, threshold=40):
         body.append(str(r.get("role")) + ": " + str(r.get("content") or "")[:500])
     prompt = ("请把下面的旧对话压缩成中文摘要，供后续继续任务。\n"
               "保留：用户目标、已改文件、失败原因、未决问题。\n"
-              "不超过 800 字，不要输出 JSON。\n\n【旧对话】\n" + "\n".join(body)[:20000])
+              "不超过 800 字，不要输出 JSON。\n"
+              + (("【已有摘要】\n" + previous_summary[:8000] + "\n") if previous_summary else "")
+              + "\n【新增旧对话】\n" + "\n".join(body)[:20000])
     try:
         from .swarm.llm_parser import _call_llm
         from .swarm.prompts import BASE_SYSTEM
@@ -80,6 +83,9 @@ async def _token_compact(conversation_id, user_id, force=False):
                     "WHERE conversation_id=? AND COALESCE(compacted,0)=0 ORDER BY seq",
                     (int(conversation_id),))
         rows = [dict(r) for r in cur.fetchall()]
+        cur.execute("SELECT summary FROM agent_summary WHERE conversation_id=?", (int(conversation_id),))
+        _ps = cur.fetchone()
+        previous_summary = str(_ps["summary"] or "") if _ps else ""
     if len(rows) < 10:
         return False
 
@@ -136,8 +142,11 @@ async def _token_compact(conversation_id, user_id, force=False):
             old_msgs.append({"role": role, "content": text})
     from .swarm.llm_parser import client, MODEL
     from .swarm.prompts import BASE_PREFIX_HASH
-    messages = [{"role": "system", "content": BASE_SYSTEM}] + old_msgs + [
-        {"role": "user", "content": "请总结以上历史，保留用户目标、已改文件、失败原因、未决问题；不要调用工具。"}
+    messages = [{"role": "system", "content": BASE_SYSTEM}]
+    if previous_summary:
+        messages.append({"role": "user", "content": "【已有摘要】\n" + previous_summary[:8000]})
+    messages += old_msgs + [
+        {"role": "user", "content": "请把【已有摘要】和新增历史合并成一份新摘要，保留用户目标、已改文件、失败原因、未决问题；不要调用工具。"}
     ]
     try:
         resp = await __import__("asyncio").to_thread(
