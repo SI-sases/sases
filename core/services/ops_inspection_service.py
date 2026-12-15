@@ -158,9 +158,15 @@ def findings_from_hive_audit(audit: dict) -> list[dict]:
     schemas = {}
     commits = {}
     health_versions = {}
+    avatar_bad = []
+    manifest_bad = []
     for name, node in nodes.items():
         health = node.get("/health") or {}
         version = node.get("/version") or {}
+        if (health.get("avatar_moderation") or {}).get("ready") is False:
+            avatar_bad.append(name)
+        if (health.get("static_manifest") or {}).get("ok") is False:
+            manifest_bad.append(name)
         if health.get("error") or health.get("ok") is False:
             findings.append({"severity": "P0", "node": name, "category": "node_health",
                              "message": str(health.get("error") or health.get("error") or "health not ok")[:300],
@@ -183,6 +189,14 @@ def findings_from_hive_audit(audit: dict) -> list[dict]:
         findings.append({"severity": "P1", "node": "cluster", "category": "health_version_mismatch",
                          "message": "health version labels: " + str(health_versions),
                          "fingerprint": "cluster:health_version_mismatch"})
+    if avatar_bad:
+        findings.append({"severity": "P1", "node": "cluster", "category": "avatar_moderation_unavailable",
+                         "message": "avatar moderation not ready: " + str(avatar_bad),
+                         "fingerprint": "cluster:avatar_moderation"})
+    if manifest_bad:
+        findings.append({"severity": "P1", "node": "cluster", "category": "static_manifest",
+                         "message": "static manifest not ok: " + str(manifest_bad),
+                         "fingerprint": "cluster:static_manifest"})
     for name, node in nodes.items():
         status = node.get("/hive/status") or {}
         if status.get("dead_letters"):
