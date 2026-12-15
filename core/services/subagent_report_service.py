@@ -28,10 +28,19 @@ def ensure_schema() -> None:
                 error TEXT,
                 correlation_id TEXT,
                 created_at TEXT NOT NULL,
-                delivered_at TEXT
+                delivered_at TEXT,
+                artifacts_json TEXT,
+                evidence_json TEXT,
+                next_actions_json TEXT,
+                token_usage INTEGER DEFAULT 0
             )
             """
         )
+        cols = {r[1] for r in cur.execute("PRAGMA table_info(subagent_reports)").fetchall()}
+        for name, typ in (("artifacts_json", "TEXT"), ("evidence_json", "TEXT"),
+                          ("next_actions_json", "TEXT"), ("token_usage", "INTEGER DEFAULT 0")):
+            if name not in cols:
+                cur.execute("ALTER TABLE subagent_reports ADD COLUMN " + name + " " + typ)
 
 
 
@@ -75,22 +84,41 @@ def _deliver_to_parent(run_id, agent_id, status, summary, error):
     return delivered
 
 
+def envelope(status="completed", summary="", error="", artifacts=None, evidence=None,
+             next_actions=None, token_usage=0) -> dict:
+    return {
+        "status": str(status or "completed"),
+        "summary": str(summary or "")[:4000],
+        "artifacts": list(artifacts or []),
+        "evidence": list(evidence or []),
+        "errors": [str(error)] if error else [],
+        "next_actions": list(next_actions or []),
+        "token_usage": int(token_usage or 0),
+    }
+
+
 def report(parent_run_id="", subagent_run_id="", agent_id="", status="completed",
-           summary="", error="", correlation_id="") -> dict:
+           summary="", error="", correlation_id="", artifacts=None, evidence=None,
+           next_actions=None, token_usage=0) -> dict:
     ensure_schema()
     event_id = "sub-" + str(subagent_run_id or parent_run_id or int(time.time() * 1000)) + "-" + str(int(time.time() * 1000) % 100000)
+    import json as _json
+    env = envelope(status, summary, error, artifacts, evidence, next_actions, token_usage)
     payload = {
         "message": ("[subagent] " + str(agent_id or "") + " " + str(status) + ": " + str(summary or error or ""))[:500],
         "severity": "high" if status in ("failed", "blocked") else "info",
         "correlation_id": str(correlation_id or subagent_run_id or parent_run_id),
+        "envelope": env,
     }
     with db_cursor(commit=True) as cur:
         cur.execute(
-            "INSERT INTO subagent_reports(event_id,parent_run_id,subagent_run_id,agent_id,status,summary,error,correlation_id,created_at) "
-            "VALUES (?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO subagent_reports(event_id,parent_run_id,subagent_run_id,agent_id,status,summary,error,correlation_id,created_at, "
+            "artifacts_json,evidence_json,next_actions_json,token_usage) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (event_id, str(parent_run_id or ""), str(subagent_run_id or ""), str(agent_id or ""),
              str(status), str(summary or "")[:4000], str(error or "")[:2000],
-             str(correlation_id or ""), _now()),
+             str(correlation_id or ""), _now(),
+             _json.dumps(env["artifacts"], ensure_ascii=False), _json.dumps(env["evidence"], ensure_ascii=False),
+             _json.dumps(env["next_actions"], ensure_ascii=False), env["token_usage"]),
         )
     incident_id = 0
     error_code = ""
@@ -166,4 +194,4 @@ def report(parent_run_id="", subagent_run_id="", agent_id="", status="completed"
         except Exception as exc:
             print("[subagent-report] enqueue failed: " + str(exc))
     return {"ok": True, "event_id": event_id, "queued": queued,
-            "incident_id": incident_id, "error_code": error_code}
+            "incident_id": incident_id, "error_code": error_code, "envelope": env}
