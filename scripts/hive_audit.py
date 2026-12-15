@@ -43,7 +43,7 @@ def main() -> int:
     out = {"ok": True, "nodes": {}}
     for name, base in NODES.items():
         item = {}
-        for path in ("/hive/status", "/hive/reconcile", "/hive/fence", "/hive/alerts", "/hive/anchors"):
+        for path in ("/health", "/version", "/hive/status", "/hive/reconcile", "/hive/fence", "/hive/alerts", "/hive/anchors"):
             try:
                 item[path] = _get(base, path, token)
             except Exception as exc:

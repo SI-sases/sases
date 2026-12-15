@@ -114,7 +114,36 @@ def update_finding(fingerprint: str, status: str | None = None, owner: str | Non
 
 def findings_from_hive_audit(audit: dict) -> list[dict]:
     findings = []
-    for name, node in (audit.get("nodes") or {}).items():
+    nodes = audit.get("nodes") or {}
+    schemas = {}
+    commits = {}
+    health_versions = {}
+    for name, node in nodes.items():
+        health = node.get("/health") or {}
+        version = node.get("/version") or {}
+        if health.get("error") or health.get("ok") is False:
+            findings.append({"severity": "P0", "node": name, "category": "node_health",
+                             "message": str(health.get("error") or health.get("error") or "health not ok")[:300],
+                             "fingerprint": f"health:{name}"})
+        if health.get("schema_version") is not None:
+            schemas.setdefault("schema", set()).add(str(health.get("schema_version")))
+        if version.get("schema_version") is not None:
+            schemas.setdefault("version_schema", set()).add(str(version.get("schema_version")))
+        if version.get("commit"):
+            commits[name] = str(version.get("commit"))
+        if health.get("version"):
+            health_versions[name] = str(health.get("version"))
+    if len({v for values in schemas.values() for v in values}) > 1:
+        findings.append({"severity": "P0", "node": "cluster", "category": "schema_mismatch",
+                         "message": "schema_version mismatch", "fingerprint": "cluster:schema_mismatch"})
+    if len(set(commits.values())) > 1:
+        findings.append({"severity": "P1", "node": "cluster", "category": "commit_mismatch",
+                         "message": "commit mismatch: " + str(commits), "fingerprint": "cluster:commit_mismatch"})
+    if len(set(health_versions.values())) > 1:
+        findings.append({"severity": "P1", "node": "cluster", "category": "health_version_mismatch",
+                         "message": "health version labels: " + str(health_versions),
+                         "fingerprint": "cluster:health_version_mismatch"})
+    for name, node in nodes.items():
         status = node.get("/hive/status") or {}
         if status.get("dead_letters"):
             findings.append({"severity": "P0", "node": name, "category": "hive_dead_letters",
