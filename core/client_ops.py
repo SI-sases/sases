@@ -17,6 +17,7 @@ ALLOWED_ACTIONS = {
     "install_wireguard",
     "import_tunnel",
     "capture_screen",
+    "node_graphs_status",
     "target_identity",
     "show_target_marker",
     "scheduled_debug",

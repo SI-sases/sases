@@ -321,6 +321,36 @@ def _execute(action: str, payload: dict) -> dict:
         params.setdefault("save_path", os.path.join(ROOT, "data", "screenshots", "remote.png"))
         return modules["screen_capture"]["run_fn"](params)
 
+    if action == "node_graphs_status":
+        from core.db import DB_PATH, db_cursor
+        out = {"db_path": DB_PATH, "graphs": [], "users": []}
+        with db_cursor() as cur:
+            try:
+                rows = cur.execute("SELECT graph_uid,name,status,version,owner_sases_id,graph_json FROM node_graphs ORDER BY id DESC").fetchall()
+                for row in rows:
+                    item = dict(row)
+                    try:
+                        import json as _json
+                        gg = _json.loads(item.get("graph_json") or "{}")
+                        item["node_count"] = len(gg.get("nodes") or [])
+                        item["edge_count"] = len(gg.get("edges") or [])
+                        item["nodes"] = [{"id": n.get("id"), "node_type": n.get("node_type"),
+                                          "x": n.get("x"), "y": n.get("y"), "wisdom_visible": n.get("wisdom_visible")}
+                                         for n in (gg.get("nodes") or [])[:20]]
+                    except Exception as exc:
+                        item["graph_error"] = str(exc)
+                    item.pop("graph_json", None)
+                    out["graphs"].append(item)
+            except Exception as exc:
+                out["graphs_error"] = str(exc)
+            try:
+                rows = cur.execute("SELECT id,username,sases_id,is_admin FROM users ORDER BY id").fetchall()
+                out["users"] = [dict(r) for r in rows]
+            except Exception as exc:
+                out["users_error"] = str(exc)
+        out["node_graphs_count"] = len(out["graphs"])
+        return out
+
     return {"error": f"unsupported action: {action}"}
 
 
