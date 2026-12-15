@@ -1,12 +1,13 @@
-"""Standalone GZ Wisdom directory service.
+"""Standalone Wisdom directory service.
 
 Stores only signed node manifests. Graph content and execution stay on the
-publishing node. Run on the Guangzhou node behind the HZ public gateway:
+publishing node. Run on an HZ service node behind the public gateway; the GZ
+WireGuard peer is an ordinary client, not a service host.
 
     python scripts/wisdom_hub.py
 
 Environment:
-    SASES_WISDOM_BIND   default 10.0.0.10
+    SASES_WISDOM_BIND   default 127.0.0.1
     SASES_WISDOM_PORT   default 8113
     SASES_WISDOM_DB     default data/wisdom_directory.db
     SASES_WISDOM_TOKEN  optional; otherwise data/wisdom.token
@@ -246,7 +247,14 @@ async def publish_manifest(request: Request):
     if not node_uid or not owner or not graph_uid:
         raise HTTPException(status_code=400, detail="node_uid, owner_sases_id, graph_uid required")
     if manifest.get("signature") and manifest.get("public_key"):
-        from core.services.node_workspace_service import verify_manifest
+        try:
+            from core.services.node_workspace_service import verify_manifest
+        except Exception:
+            def verify_manifest(item: dict) -> bool:
+                from core.node import identity
+                body = {k: v for k, v in item.items() if k not in ("signature", "public_key", "node_id")}
+                raw = json.dumps(body, ensure_ascii=False, sort_keys=True).encode("utf-8")
+                return identity.verify(str(item.get("public_key")), str(item.get("signature")), raw)
         if not verify_manifest(manifest):
             raise HTTPException(status_code=400, detail="invalid manifest signature")
     now = time.strftime("%Y-%m-%dT%H:%M:%S")
@@ -288,6 +296,6 @@ async def unpublish_manifest(request: Request):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host=os.environ.get("SASES_WISDOM_BIND", "10.0.0.10"),
+    uvicorn.run(app, host=os.environ.get("SASES_WISDOM_BIND", "127.0.0.1"),
                 port=int(os.environ.get("SASES_WISDOM_PORT", "8113")),
                 log_level="warning", access_log=False)

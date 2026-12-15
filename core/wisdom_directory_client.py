@@ -1,4 +1,4 @@
-"""Client for the optional GZ Wisdom directory service.
+"""Client for the optional central Wisdom directory service.
 
 The directory stores only signed manifests. User graph content and local data
 stay on the publishing node. Configure with client_config.json or environment:
