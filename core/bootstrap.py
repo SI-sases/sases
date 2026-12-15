@@ -158,6 +158,22 @@ async def poll_cross_network_messages():
         except Exception as outer_e:
             _report_error(outer_e)
 
+async def wisdom_heartbeat_loop():
+    import asyncio
+    from pathlib import Path
+    while True:
+        try:
+            from core import wisdom_directory_client
+            if wisdom_directory_client.hub_url():
+                from core.services.node_identity_service import ensure_identity
+                node_id = str(ensure_identity(Path(".")).get("node_id") or "")
+                if node_id:
+                    wisdom_directory_client.heartbeat(node_id)
+        except Exception:
+            pass
+        await asyncio.sleep(15)
+
+
 # core/bootstrap.py
 from fastapi import FastAPI, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
@@ -727,6 +743,7 @@ async def lifespan(app: FastAPI):
 
     _background_tasks.append(asyncio.create_task(periodic_syntax_check()))
     _background_tasks.append(asyncio.create_task(poll_cross_network_messages()))
+    _background_tasks.append(asyncio.create_task(wisdom_heartbeat_loop()))
 
     # 【分钟级】
     _background_tasks.append(asyncio.create_task(periodic_source_vesting()))

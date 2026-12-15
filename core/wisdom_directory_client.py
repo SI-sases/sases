@@ -67,6 +67,12 @@ def unpublish(node_uid: str) -> bool:
     return _post("/directory/unpublish", {"node_uid": node_uid})
 
 
+def heartbeat(node_id: str) -> bool:
+    if not node_id:
+        return False
+    return _post("/node/heartbeat", {"node_id": node_id})
+
+
 def fetch_directory(limit: int = 50) -> list[dict]:
     base = hub_url()
     if not base:

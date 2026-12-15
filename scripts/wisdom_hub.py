@@ -65,6 +65,10 @@ def _connect() -> sqlite3.Connection:
         published INTEGER NOT NULL DEFAULT 1,
         updated_at TEXT NOT NULL
     )""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS directory_nodes(
+        node_id TEXT PRIMARY KEY,
+        last_seen REAL NOT NULL DEFAULT 0
+    )""")
     return conn
 
 
@@ -93,12 +97,39 @@ def health():
 @app.get("/wisdom/directory")
 def directory(limit: int = 50):
     limit = max(1, min(int(limit), 200))
+    now = time.time()
     with _connect() as conn:
         rows = conn.execute(
             "SELECT * FROM directory_manifests WHERE published=1 AND visibility='public' "
             "ORDER BY updated_at DESC LIMIT ?", (limit,)
         ).fetchall()
-    return {"items": [_row(r) for r in rows]}
+        items = []
+        for row in rows:
+            item = _row(row)
+            node_id = str((item.get("manifest") or {}).get("node_id") or "")
+            item["online"] = False
+            if node_id:
+                seen = conn.execute("SELECT last_seen FROM directory_nodes WHERE node_id=?", (node_id,)).fetchone()
+                item["online"] = bool(seen and now - float(seen["last_seen"] or 0) <= 60)
+            items.append(item)
+    return {"items": items}
+
+
+@app.post("/wisdom/node/heartbeat")
+async def node_heartbeat(request: Request):
+    supplied = request.headers.get("X-SASES-Wisdom-Token", "")
+    if not supplied or not secrets.compare_digest(supplied, _token()):
+        raise HTTPException(status_code=401, detail="wisdom token required")
+    body = await request.json()
+    node_id = str((body or {}).get("node_id") or "")
+    if not node_id:
+        raise HTTPException(status_code=400, detail="node_id required")
+    with _connect() as conn:
+        conn.execute("INSERT INTO directory_nodes(node_id,last_seen) VALUES(?,?) "
+                     "ON CONFLICT(node_id) DO UPDATE SET last_seen=excluded.last_seen",
+                     (node_id, time.time()))
+        conn.commit()
+    return {"ok": True, "node_id": node_id}
 
 
 @app.post("/wisdom/directory/manifest")

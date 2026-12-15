@@ -252,7 +252,8 @@ def recommend(sases_id: str, limit: int = 20) -> list[dict]:
                 "node_type": item.get("node_type", "user"), "version": int(item.get("version") or 1),
                 "content_hash": item.get("content_hash", ""), "availability": "remote",
                 "visibility": item.get("visibility", "public"), "published_at": item.get("updated_at", ""),
-                "updated_at": item.get("updated_at", ""), "manifest": manifest,
+                "updated_at": item.get("updated_at", ""), "online": bool(item.get("online")),
+                "manifest": manifest,
             })
             if len(result) >= int(limit):
                 break
@@ -361,8 +362,18 @@ def apply_manifest(payload: dict) -> dict:
 
 
 def availability(node_uid: str) -> dict:
-    m = get_manifest(node_uid)
+    try:
+        m = get_manifest(node_uid)
+    except KeyError:
+        m = None
     if not m:
+        try:
+            from core import wisdom_directory_client
+            for item in wisdom_directory_client.fetch_directory(200):
+                if str(item.get("node_uid") or "") == node_uid:
+                    return {"node_uid": node_uid, "online": bool(item.get("online")), "source": "wisdom"}
+        except Exception:
+            pass
         raise KeyError("manifest not found")
     if str(m.get("availability") or "") == "local":
         from core.services import node_graph_service
