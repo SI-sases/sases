@@ -1,0 +1,163 @@
+"""Standalone GZ Wisdom directory service.
+
+Stores only signed node manifests. Graph content and execution stay on the
+publishing node. Run on the Guangzhou node behind the HZ public gateway:
+
+    python scripts/wisdom_hub.py
+
+Environment:
+    SASES_WISDOM_BIND   default 10.0.0.10
+    SASES_WISDOM_PORT   default 8113
+    SASES_WISDOM_DB     default data/wisdom_directory.db
+    SASES_WISDOM_TOKEN  optional; otherwise data/wisdom.token
+"""
+from __future__ import annotations
+
+import json
+import os
+import secrets
+import sqlite3
+import sys
+import time
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+
+def _db_path() -> Path:
+    path = Path(os.environ.get("SASES_WISDOM_DB", "") or (ROOT / "data" / "wisdom_directory.db"))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _token() -> str:
+    if os.environ.get("SASES_WISDOM_TOKEN", "").strip():
+        return os.environ["SASES_WISDOM_TOKEN"].strip()
+    path = ROOT / "data" / "wisdom.token"
+    if path.is_file():
+        return path.read_text(encoding="utf-8").strip()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    token = secrets.token_urlsafe(32)
+    path.write_text(token, encoding="utf-8")
+    return token
+
+
+def _connect() -> sqlite3.Connection:
+    conn = sqlite3.connect(str(_db_path()))
+    conn.row_factory = sqlite3.Row
+    conn.execute("""CREATE TABLE IF NOT EXISTS directory_manifests(
+        node_uid TEXT PRIMARY KEY,
+        owner_sases_id TEXT NOT NULL,
+        graph_uid TEXT NOT NULL,
+        title TEXT NOT NULL DEFAULT '',
+        node_type TEXT NOT NULL DEFAULT 'user',
+        version INTEGER NOT NULL DEFAULT 1,
+        content_hash TEXT NOT NULL DEFAULT '',
+        visibility TEXT NOT NULL DEFAULT 'public',
+        availability TEXT NOT NULL DEFAULT 'local',
+        signature TEXT NOT NULL DEFAULT '',
+        public_key TEXT NOT NULL DEFAULT '',
+        manifest_json TEXT NOT NULL DEFAULT '{}',
+        published INTEGER NOT NULL DEFAULT 1,
+        updated_at TEXT NOT NULL
+    )""")
+    return conn
+
+
+def _row(row: sqlite3.Row) -> dict:
+    data = dict(row)
+    try:
+        data.pop("manifest_json", None)
+        manifest = json.loads(row["manifest_json"] or "{}")
+    except Exception:
+        manifest = {}
+    data["manifest"] = manifest
+    data["published"] = bool(data.get("published"))
+    return data
+
+
+app = FastAPI(title="SASES Wisdom Directory")
+
+
+@app.get("/wisdom/health")
+def health():
+    with _connect() as conn:
+        count = conn.execute("SELECT COUNT(*) FROM directory_manifests WHERE published=1").fetchone()[0]
+    return {"ok": True, "published": int(count), "service": "wisdom"}
+
+
+@app.get("/wisdom/directory")
+def directory(limit: int = 50):
+    limit = max(1, min(int(limit), 200))
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM directory_manifests WHERE published=1 AND visibility='public' "
+            "ORDER BY updated_at DESC LIMIT ?", (limit,)
+        ).fetchall()
+    return {"items": [_row(r) for r in rows]}
+
+
+@app.post("/wisdom/directory/manifest")
+async def publish_manifest(request: Request):
+    supplied = request.headers.get("X-SASES-Wisdom-Token", "")
+    if not supplied or not secrets.compare_digest(supplied, _token()):
+        raise HTTPException(status_code=401, detail="wisdom token required")
+    body = await request.json()
+    manifest = body.get("manifest") if isinstance(body, dict) else None
+    if not isinstance(manifest, dict):
+        raise HTTPException(status_code=400, detail="manifest required")
+    node_uid = str(manifest.get("node_uid") or "")
+    owner = str(manifest.get("owner_sases_id") or "")
+    graph_uid = str(manifest.get("graph_uid") or "")
+    if not node_uid or not owner or not graph_uid:
+        raise HTTPException(status_code=400, detail="node_uid, owner_sases_id, graph_uid required")
+    if manifest.get("signature") and manifest.get("public_key"):
+        from core.services.node_workspace_service import verify_manifest
+        if not verify_manifest(manifest):
+            raise HTTPException(status_code=400, detail="invalid manifest signature")
+    now = time.strftime("%Y-%m-%dT%H:%M:%S")
+    with _connect() as conn:
+        conn.execute(
+            """INSERT INTO directory_manifests(node_uid,owner_sases_id,graph_uid,title,node_type,version,
+               content_hash,visibility,availability,signature,public_key,manifest_json,published,updated_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,1,?)
+               ON CONFLICT(node_uid) DO UPDATE SET owner_sases_id=excluded.owner_sases_id,
+               graph_uid=excluded.graph_uid,title=excluded.title,node_type=excluded.node_type,
+               version=excluded.version,content_hash=excluded.content_hash,visibility=excluded.visibility,
+               availability=excluded.availability,signature=excluded.signature,public_key=excluded.public_key,
+               manifest_json=excluded.manifest_json,published=1,updated_at=excluded.updated_at""",
+            (node_uid, owner, graph_uid, str(manifest.get("title") or node_uid),
+             str(manifest.get("node_type") or "user"), int(manifest.get("version") or 1),
+             str(manifest.get("content_hash") or ""), str(manifest.get("visibility") or "public"),
+             str(manifest.get("availability") or "local"), str(manifest.get("signature") or ""),
+             str(manifest.get("public_key") or ""), json.dumps(manifest, ensure_ascii=False), now)
+        )
+        conn.commit()
+    return {"ok": True, "node_uid": node_uid}
+
+
+@app.post("/wisdom/directory/unpublish")
+async def unpublish_manifest(request: Request):
+    supplied = request.headers.get("X-SASES-Wisdom-Token", "")
+    if not supplied or not secrets.compare_digest(supplied, _token()):
+        raise HTTPException(status_code=401, detail="wisdom token required")
+    body = await request.json()
+    node_uid = str((body or {}).get("node_uid") or "")
+    if not node_uid:
+        raise HTTPException(status_code=400, detail="node_uid required")
+    with _connect() as conn:
+        conn.execute("UPDATE directory_manifests SET published=0,updated_at=? WHERE node_uid=?",
+                     (time.strftime("%Y-%m-%dT%H:%M:%S"), node_uid))
+        conn.commit()
+    return {"ok": True, "node_uid": node_uid}
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host=os.environ.get("SASES_WISDOM_BIND", "10.0.0.10"),
+                port=int(os.environ.get("SASES_WISDOM_PORT", "8113")),
+                log_level="warning", access_log=False)

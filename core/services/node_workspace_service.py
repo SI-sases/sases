@@ -147,6 +147,11 @@ def publish_graph(sases_id: str, graph_uid: str, graph: dict, name: str = "", ve
             "payload": manifest})
     except Exception:
         pass
+    try:
+        from core import wisdom_directory_client
+        wisdom_directory_client.publish_manifest(manifest)
+    except Exception:
+        pass
     return {"manifest": manifest, "path": str(manifest_path / (graph_uid + ".json"))}
 
 
@@ -163,6 +168,11 @@ def unpublish_graph(sases_id: str, graph_uid: str) -> dict:
         with db_cursor(commit=True) as cur:
             cur.execute("UPDATE node_graphs SET status='draft',updated_at=? WHERE owner_sases_id=? AND graph_uid=?",
                         (time.strftime("%Y-%m-%dT%H:%M:%S"), sases_id, graph_uid))
+    except Exception:
+        pass
+    try:
+        from core import wisdom_directory_client
+        wisdom_directory_client.unpublish(node_uid)
     except Exception:
         pass
     return {"ok": True, "node_uid": node_uid, "status": "unpublished"}
@@ -226,7 +236,29 @@ def recommend(sases_id: str, limit: int = 20) -> list[dict]:
     rows = [a for a in node_asset_store.list_published() if str(a.get("owner_sases_id") or "") != sases_id]
     import random
     random.shuffle(rows)
-    return [_asset_row(a) for a in rows[:int(limit)]]
+    result = [_asset_row(a) for a in rows[:int(limit)]]
+    try:
+        from core import wisdom_directory_client
+        for item in wisdom_directory_client.fetch_directory(limit):
+            if not isinstance(item, dict) or str(item.get("owner_sases_id") or "") == sases_id:
+                continue
+            node_uid = str(item.get("node_uid") or "")
+            if not node_uid or any(x.get("node_uid") == node_uid for x in result):
+                continue
+            manifest = item.get("manifest") if isinstance(item.get("manifest"), dict) else {}
+            result.append({
+                "node_uid": node_uid, "owner_sases_id": item.get("owner_sases_id", ""),
+                "graph_uid": item.get("graph_uid", ""), "title": item.get("title", node_uid),
+                "node_type": item.get("node_type", "user"), "version": int(item.get("version") or 1),
+                "content_hash": item.get("content_hash", ""), "availability": "remote",
+                "visibility": item.get("visibility", "public"), "published_at": item.get("updated_at", ""),
+                "updated_at": item.get("updated_at", ""), "manifest": manifest,
+            })
+            if len(result) >= int(limit):
+                break
+    except Exception:
+        pass
+    return result[:int(limit)]
 
 
 def get_manifest(node_uid: str) -> dict | None:
