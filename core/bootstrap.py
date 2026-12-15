@@ -40,7 +40,7 @@ async def poll_cross_network_messages():
             except Exception:
                 pass
 
-            async with httpx.AsyncClient(timeout=5, trust_env=False, headers=headers) as client:
+            async with httpx.AsyncClient(timeout=20, trust_env=False, headers=headers) as client:
                 for user in users:
                     user_id = user["id"]
                     sases_id = user["sases_id"]
