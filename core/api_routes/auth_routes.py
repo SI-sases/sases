@@ -120,7 +120,7 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
         cur.execute("SELECT id, username, sases_id FROM users WHERE id=?", (user_id,))
         user = cur.fetchone()
         if not user:
-            raise HTTPException(status_code=404, detail="User not found")
+            raise HTTPException(status_code=401, detail="Invalid token")
         sases_id = ensure_sases_id(user_id, cur)
 
     return {
@@ -137,6 +137,10 @@ def get_current_user_id(credentials: HTTPAuthorizationCredentials = Depends(secu
         user_id = int(payload.get("sub"))
     except (JWTError, ValueError):
         raise HTTPException(status_code=401, detail="Invalid token")
+    with db_cursor() as cur:
+        cur.execute("SELECT 1 FROM users WHERE id=?", (user_id,))
+        if not cur.fetchone():
+            raise HTTPException(status_code=401, detail="Invalid token")
     return user_id
 
 @router.post("/token")

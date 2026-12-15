@@ -8,8 +8,18 @@ export function connectUserWs() {
   if (_ws && _ws.readyState <= 1) return;
   fetch('/auth/me', {
     headers: { 'Authorization': 'Bearer ' + (localStorage.getItem('sases_token') || '') }
-  }).then(r => r.json()).then(me => {
-    const uid = me.user_id;
+  }).then(r => {
+    if (r.status === 401 || r.status === 404) {
+      localStorage.removeItem('sases_token');
+      localStorage.removeItem('sases_username');
+      localStorage.removeItem('sases_user_id');
+      localStorage.removeItem('sases_sas_id');
+      window.location.reload();
+      return null;
+    }
+    return r.ok ? r.json() : null;
+  }).then(me => {
+    const uid = me && me.user_id;
     if (!uid) return;
     _openWs(uid);
   }).catch(() => {});
