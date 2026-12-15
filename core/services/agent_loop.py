@@ -245,6 +245,11 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
     except Exception as _e_cp:
         print("[compact] 跳过: " + str(_e_cp))
     agent_memory.backfill(conversation_id)
+    try:
+        from . import ops_inspection_service
+        ops_inspection_service.sync_admin_tasks(user_id, conversation_id, run_id)
+    except Exception as _e_ops:
+        print("[ops] task sync skipped: " + str(_e_ops))
     _client, _model = client, MODEL
     _agent_name = "default"
     if agent_id:

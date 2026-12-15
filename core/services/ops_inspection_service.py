@@ -98,6 +98,38 @@ def prompt_block(limit: int = 5) -> str:
     return "\n".join(lines)
 
 
+def sync_admin_tasks(user_id: int, conversation_id: int, run_id: int | None = None) -> dict:
+    """Merge open P0/P1 findings into an admin conversation's todo list."""
+    with db_cursor() as cur:
+        row = cur.execute("SELECT is_admin FROM users WHERE id=?", (int(user_id),)).fetchone()
+    if not row or not int(row["is_admin"] or 0):
+        return {"ok": True, "added": 0, "skipped": "not_admin"}
+    try:
+        from . import todo_service
+        current = todo_service.get(conversation_id, run_id)
+        if not current and run_id:
+            current = todo_service.latest(conversation_id)
+        current = [dict(t) for t in (current or []) if isinstance(t, dict)]
+        existing = {str(t.get("content") or "") for t in current}
+        added = 0
+        for f in list_findings(status="open", limit=50):
+            if str(f.get("severity") or "").upper() not in ("P0", "P1"):
+                continue
+            content = "[巡检] %s %s/%s: %s" % (
+                f.get("severity"), f.get("node") or "-", f.get("category") or "-",
+                str(f.get("message") or "")[:180])
+            if content in existing:
+                continue
+            current.append({"content": content, "status": "pending"})
+            existing.add(content)
+            added += 1
+        if added:
+            todo_service.write(user_id, conversation_id, run_id, current)
+        return {"ok": True, "added": added}
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+
+
 def update_finding(fingerprint: str, status: str | None = None, owner: str | None = None,
                    next_action: str | None = None) -> bool:
     if status and status not in ("open", "acked", "resolved", "wontfix"):
