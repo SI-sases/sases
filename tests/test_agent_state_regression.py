@@ -117,3 +117,19 @@ def test_state_survives_new_process(tmp_path, monkeypatch):
     assert "persisted summary" in text
     assert "persisted todo" in text
     assert "persisted goal" in text
+
+
+def test_ops_findings_only_injected_for_admin(tmp_path, monkeypatch):
+    _db(tmp_path, monkeypatch)
+    with db.db_cursor(commit=True) as cur:
+        cur.execute("INSERT INTO users(username,password_hash,is_admin) VALUES('admin','x',1)")
+        cur.execute("INSERT INTO users(username,password_hash,is_admin) VALUES('normal','x',0)")
+    ops_inspection_service.record_inspection([
+        {"severity": "P1", "node": "sz", "category": "host_access", "message": "Permission denied",
+         "fingerprint": "sz:access"}
+    ])
+    admin_text = "\n".join(str(m.get("content") or "") for m in agent_memory.history(1, user_id=1))
+    user_text = "\n".join(str(m.get("content") or "") for m in agent_memory.history(1, user_id=2))
+    assert "未关闭巡检问题" in admin_text
+    assert "Permission denied" in admin_text
+    assert "未关闭巡检问题" not in user_text

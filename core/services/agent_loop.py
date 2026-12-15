@@ -262,7 +262,7 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
                 print("[model] child agent=" + str(agent_id) + " model=" + _model)
         except Exception as _e_mr:
             print("[model] 子智能体模型解析失败: " + str(_e_mr))
-    hist = agent_memory.history(conversation_id, run_id=(run_id if resume else None))
+    hist = agent_memory.history(conversation_id, run_id=(run_id if resume else None), user_id=user_id)
     try:
         from .run_context import set_current, get_current
         set_current(user_id, conversation_id, run_id, (get_current() or {}).get("run_id"), subagent_agent_id)
@@ -290,7 +290,7 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
     if not resume:
         if not hist or str(hist[-1].get("content") or "") != str(goal):
             _mem_append("user", goal)
-            hist = agent_memory.history(conversation_id, run_id=(run_id if resume else None))
+            hist = agent_memory.history(conversation_id, run_id=(run_id if resume else None), user_id=user_id)
     else:
         # P1-7: 恢复时沿用已有 history；不要把“继续”指令再写成新目标
         pass
@@ -549,7 +549,7 @@ async def _run(user_id, conversation_id, goal, allowed_tool_ids=None, max_steps=
             try:
                 if await maybe_compact(conversation_id, user_id):
                     messages = [{"role": "system", "content": BASE_SYSTEM}] + agent_memory.history(
-                        conversation_id, run_id=(run_id if resume else None))
+                        conversation_id, run_id=(run_id if resume else None), user_id=user_id)
                     try:
                         from . import memory_service
                         _mp_mid = memory_service.prompt_for(user_id, conversation_id)

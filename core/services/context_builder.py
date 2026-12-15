@@ -33,7 +33,7 @@ def _recall_block(user_id, goal):
 def build(conversation_id, run_id=None, system_prompt="", limit=400,
           user_id=None, goal="", mode="strict"):
     """Return recent history trimmed to the token budget plus a runtime block."""
-    messages = agent_memory.history(conversation_id, limit=limit, run_id=run_id)
+    messages = agent_memory.history(conversation_id, limit=limit, run_id=run_id, user_id=user_id)
     parts = []
     recall = _recall_block(user_id, goal)
     if recall:

@@ -141,7 +141,18 @@ def _summary_record(conversation_id):
         return summary, int(d.get("covered_until_id") or 0), str(summary_msg_id or "")
 
 
-def _task_state_block(conversation_id, run_id=None):
+def _is_admin_user(user_id):
+    if not user_id:
+        return False
+    try:
+        with db_cursor() as cur:
+            row = cur.execute("SELECT is_admin FROM users WHERE id=?", (int(user_id),)).fetchone()
+        return bool(row and int(row["is_admin"] or 0))
+    except Exception:
+        return False
+
+
+def _task_state_block(conversation_id, run_id=None, user_id=None):
     parts = []
     try:
         from . import conversation_state
@@ -161,20 +172,21 @@ def _task_state_block(conversation_id, run_id=None):
             parts.append(plan)
     except Exception:
         pass
-    try:
-        from . import ops_inspection_service
-        block = ops_inspection_service.prompt_block()
-        if block:
-            parts.append(block)
-    except Exception:
-        pass
-    try:
-        from . import task_graph_service
-        block = task_graph_service.render(conversation_id, run_id)
-        if block:
-            parts.append(block)
-    except Exception:
-        pass
+    if _is_admin_user(user_id):
+        try:
+            from . import ops_inspection_service
+            block = ops_inspection_service.prompt_block()
+            if block:
+                parts.append(block)
+        except Exception:
+            pass
+        try:
+            from . import task_graph_service
+            block = task_graph_service.render(conversation_id, run_id)
+            if block:
+                parts.append(block)
+        except Exception:
+            pass
     try:
         with db_cursor() as cur:
             cur.execute(
@@ -201,9 +213,9 @@ def _task_state_block(conversation_id, run_id=None):
     return "\n\n".join(parts)
 
 
-def history(conversation_id, limit=400, run_id=None):
+def history(conversation_id, limit=400, run_id=None, user_id=None):
     summary, covered, summary_msg_id = _summary_record(conversation_id)
-    state = _task_state_block(conversation_id, run_id)
+    state = _task_state_block(conversation_id, run_id, user_id)
     with db_cursor() as cur:
         if run_id:
             cur.execute(
