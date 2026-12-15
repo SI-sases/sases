@@ -684,11 +684,30 @@ async function renderDemoNodes(mapData) {
         e.stopPropagation();
         try {
           const a = await api.getNodeAvailability(m.node_uid);
+          if (m.availability === 'remote' || a.source === 'wisdom') {
+            if (!confirm('调用远程节点 ' + String(m.title || m.node_uid) + ' ？')) return;
+            const inv = await api.invokeNode(m.node_uid, {});
+            if (!inv || !inv.ok) { alert('远程调用创建失败'); return; }
+            let st = null;
+            for (let i = 0; i < 30; i++) {
+              await new Promise((r) => setTimeout(r, 1000));
+              st = await api.getNodeInvocation(inv.invocation_id);
+              if (st && (st.status === 'completed' || st.status === 'failed')) break;
+            }
+            if (st && st.status === 'completed') {
+              alert('远程节点调用完成：' + String(st.result_json || '').slice(0, 500));
+            } else if (st && st.status === 'failed') {
+              alert('远程节点调用失败：' + String(st.error || ''));
+            } else {
+              alert('调用已提交，节点未在 30 秒内完成');
+            }
+            return;
+          }
           if (!a.online) { alert('节点离线，暂时无法打开'); return; }
           const d = await api.getNodeContent(m.node_uid);
           const g = d.graph || {};
           window.open('/static/node_editor.html?graph_uid=' + encodeURIComponent(g.graph_uid) + '&readonly=1', '_blank');
-        } catch (err) { alert('该节点内容不在当前服务器，跨节点拉取尚未开放'); }
+        } catch (err) { alert('节点调用失败：' + String(err && err.message || err)); }
       };
       demo.appendChild(el);
     });

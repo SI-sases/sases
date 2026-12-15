@@ -425,6 +425,8 @@ export const api = {
   getNodeManifest: (uid) => request('/node-workspace/manifests/' + encodeURIComponent(uid)),
   getNodeContent: (uid) => request('/node-workspace/content/' + encodeURIComponent(uid)),
   getNodeAvailability: (uid) => request('/node-workspace/availability/' + encodeURIComponent(uid)),
+  invokeNode: (uid, params = {}) => request('/node-workspace/invoke/' + encodeURIComponent(uid), { method: 'POST', body: JSON.stringify({ params }) }),
+  getNodeInvocation: (id) => request('/node-workspace/invocation/' + encodeURIComponent(id)),
   getSceneObjects: (graphUid = '') => request('/scene/objects' + (graphUid ? '?graph_uid=' + encodeURIComponent(graphUid) : '')),
   listNodeListings: () => request('/market/listings'),
   createNodeOrder: (listingId) => request('/market/node-orders', { method: 'POST', body: JSON.stringify({ listing_id: listingId }) }),

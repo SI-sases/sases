@@ -40,6 +40,26 @@ class PublishBody(BaseModel):
     visibility: str = "public"
 
 
+class InvokeBody(BaseModel):
+    params: dict = {}
+
+
+@router.post("/invoke/{node_uid}")
+async def invoke_node(node_uid: str, body: InvokeBody | None = None, user_id: int = Depends(_user)):
+    try:
+        return node_workspace_service.invoke_remote(node_uid, _sid(user_id), (body.params if body else {}))
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@router.get("/invocation/{invocation_id}")
+async def invocation(invocation_id: str, user_id: int = Depends(_user)):
+    try:
+        return node_workspace_service.invocation_status(invocation_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="invocation not found") from exc
+
+
 @router.get("/availability/{node_uid}")
 async def availability(node_uid: str, user_id: int = Depends(_user)):
     try:

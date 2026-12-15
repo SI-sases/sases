@@ -392,3 +392,19 @@ def availability(node_uid: str) -> dict:
     except Exception:
         pass
     return {"node_uid": node_uid, "online": False, "source": "remote"}
+
+
+def invoke_remote(node_uid: str, caller_sases_id: str, params: dict | None = None) -> dict:
+    from core import wisdom_directory_client
+    result = wisdom_directory_client.invoke(node_uid, caller_sases_id, params or {})
+    if not result:
+        raise ValueError("remote invocation unavailable")
+    return result
+
+
+def invocation_status(invocation_id: str) -> dict:
+    from core import wisdom_directory_client
+    result = wisdom_directory_client.get_invocation(invocation_id)
+    if not result:
+        raise KeyError("invocation not found")
+    return result

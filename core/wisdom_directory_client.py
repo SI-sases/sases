@@ -86,6 +86,18 @@ def invoke(node_uid: str, caller_sases_id: str, params: dict | None = None) -> d
         return None
 
 
+def get_invocation(invocation_id: str) -> dict | None:
+    base = hub_url()
+    if not base or not invocation_id:
+        return None
+    headers = {"X-SASES-Wisdom-Token": token()}
+    try:
+        response = httpx.get(base + "/invoke/" + invocation_id, headers=headers, timeout=5, trust_env=False)
+        return response.json() if response.status_code == 200 else None
+    except Exception:
+        return None
+
+
 def poll_invocations(owner_sases_id: str) -> list[dict]:
     base = hub_url()
     if not base:
