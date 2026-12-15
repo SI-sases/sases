@@ -99,7 +99,7 @@ def verify_manifest(manifest: dict) -> bool:
     return identity.verify(str(manifest.get("public_key")), str(manifest.get("signature")), raw)
 
 
-def publish_graph(sases_id: str, graph_uid: str, graph: dict, name: str = "", version: int = 1, visibility: str = "public") -> dict:
+def publish_graph(sases_id: str, graph_uid: str, graph: dict, name: str = "", version: int = 1, visibility: str = "public", allowed_callers: list[str] | None = None) -> dict:
     _ensure_manifest_table()
     node_uid = "u." + sases_id + "." + graph_uid
     try:
@@ -116,6 +116,8 @@ def publish_graph(sases_id: str, graph_uid: str, graph: dict, name: str = "", ve
         "title": name or node_uid, "node_type": "user", "version": int(version),
         "content_hash": content_hash, "availability": "local", "visibility": visibility,
     }
+    if allowed_callers:
+        manifest["allowed_callers"] = [str(item) for item in allowed_callers if str(item).strip()]
     manifest = _sign_manifest(manifest)
     (manifest_path / (graph_uid + ".json")).write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     snapshot = {"graph_uid": graph_uid, "owner_sases_id": sases_id, "version": int(version),

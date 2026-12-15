@@ -38,6 +38,7 @@ async def list_manifests(user_id: int = Depends(_user)):
 
 class PublishBody(BaseModel):
     visibility: str = "public"
+    allowed_callers: list[str] = []
 
 
 class InvokeBody(BaseModel):
@@ -106,7 +107,7 @@ async def publish_graph(graph_uid: str, body: PublishBody | None = None, user_id
     if not g:
         raise HTTPException(status_code=404, detail="graph not found")
     try:
-        return node_workspace_service.publish_graph(sid, graph_uid, g.get("graph") or {}, g.get("name") or "", int(g.get("version") or 1), (body.visibility if body else "public"))
+        return node_workspace_service.publish_graph(sid, graph_uid, g.get("graph") or {}, g.get("name") or "", int(g.get("version") or 1), (body.visibility if body else "public"), (body.allowed_callers if body else []))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

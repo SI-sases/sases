@@ -156,6 +156,12 @@ async def invoke_remote_node(request: Request):
             manifest_data = json.loads(manifest["manifest_json"] or "{}")
         except Exception:
             manifest_data = {}
+        visibility = str(manifest_data.get("visibility") or "public")
+        allowed_callers = manifest_data.get("allowed_callers") or []
+        if visibility == "private" and caller != manifest["owner_sases_id"]:
+            raise HTTPException(status_code=403, detail="manifest is private")
+        if isinstance(allowed_callers, list) and allowed_callers and caller not in allowed_callers:
+            raise HTTPException(status_code=403, detail="caller not allowed")
         node_id = str(manifest_data.get("node_id") or "")
         if node_id:
             seen = conn.execute("SELECT last_seen FROM directory_nodes WHERE node_id=?", (node_id,)).fetchone()
