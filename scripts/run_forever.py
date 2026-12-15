@@ -170,8 +170,40 @@ def _start_builtin_node_agent():
         boot("[wrapper] node agent start failed: " + str(exc))
 
 
+def _start_remote_ops_agent():
+    """Start the built-in Remote Ops agent for explicitly enabled clients."""
+    try:
+        marker = os.path.join(ROOT, "data", "remote_ops.enabled")
+        if not os.path.exists(marker):
+            return
+        identity_path = os.path.join(ROOT, "node_identity.json")
+        if not os.path.exists(identity_path):
+            return
+        identity = json.loads(open(identity_path, encoding="utf-8-sig").read())
+        if not identity.get("manifest"):
+            return
+        base_url = ""
+        cfg_path = os.path.join(ROOT, "client_config.json")
+        if os.path.exists(cfg_path):
+            cfg = json.loads(open(cfg_path, encoding="utf-8-sig").read())
+            base_url = str(cfg.get("base_url") or cfg.get("master_url") or "").strip()
+        base_url = os.environ.get("SASES_BASE_URL") or base_url
+        env = os.environ.copy()
+        if base_url:
+            env["SASES_BASE_URL"] = base_url.rstrip("/")
+        pythonw = os.path.join(ROOT, "python-embed", "pythonw.exe")
+        exe = pythonw if os.path.exists(pythonw) else sys.executable
+        flags = 0x08000000 if os.name == "nt" else 0
+        subprocess.Popen([exe, os.path.join(ROOT, "scripts", "client_ops_agent.py")],
+                         cwd=ROOT, env=env, creationflags=flags, close_fds=True)
+        boot("[wrapper] built-in Remote Ops agent started")
+    except Exception as exc:
+        boot("[wrapper] Remote Ops agent start failed: " + str(exc))
+
+
 if __name__ == "__main__":
     _start_builtin_node_agent()
+    _start_remote_ops_agent()
     restart_count = 0
     while True:
         boot("[wrapper] starting uvicorn on " + HOST + ":" + str(PORT) + " (restart#" + str(restart_count) + ")")
