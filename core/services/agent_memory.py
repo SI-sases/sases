@@ -169,6 +169,13 @@ def _task_state_block(conversation_id, run_id=None):
     except Exception:
         pass
     try:
+        from . import task_graph_service
+        block = task_graph_service.render(conversation_id, run_id)
+        if block:
+            parts.append(block)
+    except Exception:
+        pass
+    try:
         with db_cursor() as cur:
             cur.execute(
                 "SELECT goal FROM agent_goals WHERE conversation_id=? AND status='active' "

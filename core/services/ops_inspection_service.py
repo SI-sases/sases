@@ -123,6 +123,14 @@ def sync_admin_tasks(user_id: int, conversation_id: int, run_id: int | None = No
             current.append({"content": content, "status": "pending"})
             existing.add(content)
             added += 1
+            try:
+                from . import task_graph_service
+                task_graph_service.create_task(
+                    conversation_id, run_id or 0, content, root_goal="巡检",
+                    owner=f.get("owner"), fingerprint="ops:" + str(f.get("fingerprint") or content),
+                )
+            except Exception:
+                pass
         if added:
             todo_service.write(user_id, conversation_id, run_id, current)
         return {"ok": True, "added": added}

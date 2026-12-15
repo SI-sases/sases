@@ -1555,6 +1555,28 @@ def init_db():
             )
         """)
         cur.execute("""
+            CREATE TABLE IF NOT EXISTS agent_tasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                conversation_id INTEGER NOT NULL,
+                run_id INTEGER NOT NULL DEFAULT 0,
+                parent_task_id INTEGER,
+                root_goal TEXT,
+                title TEXT NOT NULL,
+                status TEXT DEFAULT 'pending',
+                owner TEXT,
+                depends_on_json TEXT,
+                artifacts_json TEXT,
+                verification_json TEXT,
+                retry_count INTEGER DEFAULT 0,
+                failure_type TEXT,
+                next_action TEXT,
+                fingerprint TEXT,
+                created_at TEXT,
+                updated_at TEXT,
+                UNIQUE(conversation_id, run_id, fingerprint)
+            )
+        """)
+        cur.execute("""
             CREATE TABLE IF NOT EXISTS conversation_checkpoints (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 conversation_id INTEGER NOT NULL,
