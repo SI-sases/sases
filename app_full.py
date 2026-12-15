@@ -4,6 +4,9 @@ import uvicorn
 from fastapi import Request
 from fastapi.responses import JSONResponse, Response
 from core.bootstrap import create_app
+from core.dns_fallback import install_configured as _install_dns_fallbacks
+
+_install_dns_fallbacks()
 
 _t0 = time.time()
 app = create_app()
