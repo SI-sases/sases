@@ -58,6 +58,11 @@ def main() -> int:
         ops_inspection_service.record_inspection(findings, raw=out, scope="hive_daily")
     except Exception as exc:
         print("[inspection] record skipped: " + str(exc), file=sys.stderr)
+    try:
+        from scripts.ops_host_snapshot import run_and_record
+        run_and_record()
+    except Exception as exc:
+        print("[host-snapshot] skipped: " + str(exc), file=sys.stderr)
     return 0
 
 
