@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime
 
 from ..db import db_cursor
@@ -29,6 +30,33 @@ def _update(run_id, **fields):
 def _write_result(run_id, status, content):
     _update(run_id, result=json.dumps({"status": status, "summary": str(content or "")[:200000]}, ensure_ascii=False))
 
+
+
+def _extract_artifacts(text: str) -> list[str]:
+    found = re.findall(r"(?:[A-Za-z]:\\[^\s\"'<>|]+|[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+)", str(text or ""))
+    out = []
+    for item in found:
+        if item not in out:
+            out.append(item)
+    return out[:10]
+
+
+def _report_child(parent_run_id, run_id, result, failure=""):
+    try:
+        from . import subagent_report_service
+        loop = result.get("loop") or {}
+        content = str(loop.get("content") or result.get("error") or "")
+        evidence = [content[:2000]] if content else []
+        artifacts = _extract_artifacts(content)
+        subagent_report_service.report(
+            parent_run_id=parent_run_id, subagent_run_id=run_id, agent_id="child-" + str(run_id),
+            status="failed" if failure else str(result.get("status") or "completed"),
+            summary=("child run did not complete" if failure else content[:1500]),
+            error=failure[:2000], artifacts=artifacts, evidence=evidence,
+            token_usage=0,
+        )
+    except Exception as exc:
+        print("[agent-runtime] report failed: " + str(exc))
 
 
 def _child_failure(result: dict) -> str:
@@ -96,17 +124,7 @@ async def start_child(parent_run_id, goal, tools=None, context_refs=None, budget
                                             timeout_seconds=int(timeout_seconds or 0), **kwargs)
         _write_result(run_id, result.get("status"), (result.get("loop") or {}).get("content") or result.get("error"))
         _failure = _child_failure(result)
-        if _failure:
-            try:
-                from . import subagent_report_service
-                subagent_report_service.report(
-                    parent_run_id=parent_run_id, subagent_run_id=run_id,
-                    agent_id="child-" + str(run_id), status="failed",
-                    error=_failure,
-                    summary="child run did not complete",
-                )
-            except Exception as _exc:
-                print("[agent-runtime] report failed: " + str(_exc))
+        _report_child(parent_run_id, run_id, result, _failure)
         return {"run_id": run_id, "parent_run_id": parent_run_id, "root_run_id": root_id,
                 "depth": depth, "status": result.get("status"), "loop": result.get("loop")}
     except Exception as exc:
