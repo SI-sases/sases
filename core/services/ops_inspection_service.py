@@ -81,6 +81,23 @@ def list_findings(status: str | None = None, severity: str | None = None,
         return [dict(r) for r in cur.execute(sql, args).fetchall()]
 
 
+def prompt_block(limit: int = 5) -> str:
+    """Small open-findings block for the main agent context."""
+    try:
+        rows = list_findings(status="open", limit=max(limit, 1))
+    except Exception:
+        return ""
+    rows = [r for r in rows if str(r.get("severity") or "").upper() in ("P0", "P1")][:limit]
+    if not rows:
+        return ""
+    lines = ["【未关闭巡检问题】"]
+    for r in rows:
+        lines.append("- [%s] %s / %s: %s" % (
+            str(r.get("severity") or "P1"), str(r.get("node") or "-"),
+            str(r.get("category") or "-"), str(r.get("message") or "")[:240]))
+    return "\n".join(lines)
+
+
 def update_finding(fingerprint: str, status: str | None = None, owner: str | None = None,
                    next_action: str | None = None) -> bool:
     if status and status not in ("open", "acked", "resolved", "wontfix"):
