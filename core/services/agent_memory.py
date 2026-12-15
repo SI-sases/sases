@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 """A0: LLM 消息日志（append-only），与 UI 的 messages 双写。"""
 import json
+import re
 from datetime import datetime
 
 from ..db import db_cursor
@@ -74,6 +75,55 @@ def _repair_tool_pairs(messages):
                     "content": "[tool result unavailable]"})
     return out
 
+def _query_tokens(query):
+    text = str(query or "").strip()
+    if not text:
+        return []
+    out = []
+    for part in re.findall(r"[\u4e00-\u9fff]{2,}|[A-Za-z0-9_./-]{2,}", text):
+        if re.search(r"[\u4e00-\u9fff]", part):
+            out.extend(part[i:i+2] for i in range(max(0, len(part)-1)))
+        else:
+            out.append(part)
+    seen = set()
+    return [x for x in out if not (x in seen or seen.add(x))][:8]
+
+
+def search(conversation_id, query, limit=4, before_id=None):
+    tokens = _query_tokens(query)
+    if not tokens:
+        return []
+    where = ["conversation_id=?", "COALESCE(compacted,0)=1"]
+    args = [int(conversation_id)]
+    if before_id:
+        where.append("id < ?")
+        args.append(int(before_id))
+    where.append("(" + " OR ".join("content LIKE ? ESCAPE '\\'" for _ in tokens) + ")")
+    args.extend(["%" + tok.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" for tok in tokens])
+    sql = ("SELECT id, role, substr(content,1,800) as content FROM agent_messages WHERE " +
+           " AND ".join(where) + " ORDER BY id DESC LIMIT ?")
+    args.append(max(1, min(int(limit), 20)))
+    try:
+        with db_cursor() as cur:
+            rows = [dict(r) for r in cur.execute(sql, args).fetchall()]
+        rows.reverse()
+        return rows
+    except Exception:
+        return []
+
+
+def _latest_user_text(conversation_id):
+    try:
+        with db_cursor() as cur:
+            row = cur.execute(
+                "SELECT id, content FROM agent_messages WHERE conversation_id=? AND role='user' "
+                "AND COALESCE(compacted,0)=0 ORDER BY id DESC LIMIT 1", (int(conversation_id),),
+            ).fetchone()
+        return (int(row["id"]), str(row["content"] or "")) if row else (0, "")
+    except Exception:
+        return (0, "")
+
+
 def _summary_record(conversation_id):
     with db_cursor() as cur:
         cur.execute("SELECT * FROM agent_summary WHERE conversation_id=?", (int(conversation_id),))
@@ -128,6 +178,17 @@ def _task_state_block(conversation_id, run_id=None):
             goals = [str(r["goal"]) for r in cur.fetchall() if r["goal"]]
         if goals:
             parts.append("【活跃目标】\n" + "\n".join("- " + g[:500] for g in goals))
+    except Exception:
+        pass
+    try:
+        latest_id, query = _latest_user_text(conversation_id)
+        if query:
+            hits = search(conversation_id, query, limit=3, before_id=latest_id or None)
+            if hits:
+                lines = ["【旧消息检索】"]
+                for h in hits:
+                    lines.append("#%s %s: %s" % (h.get("id"), h.get("role"), str(h.get("content") or "")[:500]))
+                parts.append("\n".join(lines))
     except Exception:
         pass
     return "\n\n".join(parts)
