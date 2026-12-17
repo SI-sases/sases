@@ -9,8 +9,14 @@ from __future__ import annotations
 import json
 import os
 import sys
+from pathlib import Path
 
 import httpx
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
 
 HQ = os.environ.get("SASES_HQ_URL", "http://127.0.0.1:8001").rstrip("/")
 TOKEN = os.environ.get("SASES_HQ_TOKEN", "")
@@ -31,6 +37,13 @@ def call(method: str, path: str, body: dict | None = None, params: dict | None =
     with httpx.Client(base_url=HQ, headers=headers(), timeout=20, trust_env=False) as c:
         r = c.request(method, path, json=body, params=params)
     return {"status": r.status_code, "body": r.text}
+
+
+def main_agi_policy_text() -> str:
+    try:
+        return (Path(__file__).resolve().parent / "主AGI.md").read_text(encoding="utf-8")
+    except Exception:
+        return "SASES main AGI: use natural language goals, orchestrate multiple sub-AGIs, use incident feedback to optimize and retry; a normal client is not a developer machine."
 
 
 TOOLS = [
@@ -71,6 +84,13 @@ TOOLS = [
 ]
 
 
+TOOLS.append({
+    "name": "sases_main_agi_policy",
+    "description": "Read the public SASES main-AGI execution policy: natural-language orchestration, sub-AGI scheduling, failure feedback and client boundaries.",
+    "inputSchema": {"type": "object", "properties": {}},
+})
+
+
 def tool_call(name: str, args: dict) -> dict:
     if name == "sases_list_campaigns":
         return call("GET", "/hq/campaigns")
@@ -85,6 +105,8 @@ def tool_call(name: str, args: dict) -> dict:
         return call("POST", f"/hq/campaigns/{int(args['campaign_id'])}/approve")
     if name == "sases_list_tasks":
         return call("GET", "/hq/tasks", params={"status": args.get("status")} if args.get("status") else None)
+    if name == "sases_main_agi_policy":
+        return {"policy": main_agi_policy_text()}
     return {"status": 404, "body": json.dumps({"error": "unknown tool"})}
 
 
@@ -114,6 +136,7 @@ def main() -> int:
                 "protocolVersion": PROTOCOL,
                 "capabilities": {"tools": {}},
                 "serverInfo": {"name": "sases-control", "version": "1.0.0"},
+                "instructions": main_agi_policy_text(),
             })
         elif method == "notifications/initialized":
             continue

@@ -80,7 +80,11 @@ sases_list_campaigns
 sases_create_campaign
 sases_approve_campaign
 sases_list_tasks
+sases_main_agi_policy
 ```
+
+`sases_main_agi_policy` returns the public main-AGI execution policy
+(`主AGI.md`). The MCP `initialize` result also exposes it as `instructions`.
 
 ## Result contract
 

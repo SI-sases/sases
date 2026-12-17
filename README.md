@@ -103,6 +103,7 @@ SASES instances:
 - [Architecture](docs/architecture.md)
 - [Build your own adapter](docs/build-your-own-sases-adapter.md)
 - [SASES Control](skills/sases-control/SKILL.md)
+- [Main AGI execution policy](主AGI.md)
 - [MCP client](docs/mcp-client.md)
 - [Tool policy](docs/tool-policy.md)
 - [Session events](docs/session-events.md)
